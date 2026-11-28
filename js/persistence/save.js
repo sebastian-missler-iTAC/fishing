@@ -1,7 +1,8 @@
-// IndexedDB checkpoints for a single game. The manual checkpoint keeps the legacy key.
+// IndexedDB saves. Each game has its own manual and auto checkpoint; game 1 keeps the legacy keys.
 const DB_NAME = "cozy-fishing";
 const STORE = "saves";
-const SLOTS = { manual: "slot1", auto: "auto" };
+const SLOTS = ["manual", "auto"];
+const LEGACY_KEYS = { manual: "slot1", auto: "auto" };
 
 let dbPromise = null;
 
@@ -30,36 +31,59 @@ function tx(mode, run) {
   }));
 }
 
-function slotKey(slot) {
-  if (!Object.hasOwn(SLOTS, slot)) throw new RangeError(`Unknown save slot: ${String(slot)}`);
-  return SLOTS[slot];
+function slotKey(game, slot) {
+  if (!Number.isSafeInteger(game) || game < 1 || !SLOTS.includes(slot)) throw new RangeError(`Unknown save: ${game}/${slot}`);
+  return game === 1 ? LEGACY_KEYS[slot] : `game${game}-${slot}`;
 }
 
-export function loadSaves() {
+function parseKey(key) {
+  const legacy = SLOTS.find(slot => LEGACY_KEYS[slot] === key);
+  if (legacy) return { game: 1, slot: legacy };
+  const match = /^game(\d+)-(manual|auto)$/.exec(key);
+  return match && { game: Number(match[1]), slot: match[2] };
+}
+
+/** All saved games as a Map of game number to { manual, auto } (a missing checkpoint is null). */
+export function loadGames() {
   return tx("readonly", store => {
-    const manual = store.get(SLOTS.manual);
-    const auto = store.get(SLOTS.auto);
-    return () => ({ manual: manual.result ?? null, auto: auto.result ?? null });
+    const keys = store.getAllKeys();
+    const values = store.getAll(); // same key order as getAllKeys
+    return () => {
+      const games = new Map();
+      keys.result.forEach((key, i) => {
+        const parsed = parseKey(key);
+        if (!parsed || !values.result[i]) return;
+        if (!games.has(parsed.game)) games.set(parsed.game, { manual: null, auto: null });
+        games.get(parsed.game)[parsed.slot] = values.result[i];
+      });
+      return games;
+    };
   });
 }
 
-export function writeSave(data, slot = "manual") {
-  return tx("readwrite", store => { store.put(data, slotKey(slot)); });
+export function writeSave(data, game, slot = "manual") {
+  return tx("readwrite", store => { store.put(data, slotKey(game, slot)); });
 }
 
-/** Install a new game and clear its predecessor in one committed transaction. */
-export function replaceSaves(data, slot = "auto") {
+/** Store a new game under the next free number, in one transaction so existing games can't be overwritten. */
+export function createGame(data, slot = "auto") {
   return tx("readwrite", store => {
-    const key = slotKey(slot);
-    store.delete(SLOTS.manual);
-    store.delete(SLOTS.auto);
-    store.put(data, key);
+    let game;
+    const keys = store.getAllKeys();
+    keys.onsuccess = () => {
+      game = 1 + Math.max(0, ...keys.result.map(key => parseKey(key)?.game ?? 0));
+      store.put(data, slotKey(game, slot));
+    };
+    return () => game;
   });
 }
 
-export function deleteSave() {
+export function deleteGame(game) {
   return tx("readwrite", store => {
-    store.delete(SLOTS.manual);
-    store.delete(SLOTS.auto);
+    for (const slot of SLOTS) store.delete(slotKey(game, slot));
   });
+}
+
+export function deleteAllSaves() {
+  return tx("readwrite", store => { store.clear(); });
 }

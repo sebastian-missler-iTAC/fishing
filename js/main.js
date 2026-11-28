@@ -15,7 +15,7 @@ import { createInput } from "./input/input.js";
 import { createUI } from "./ui/ui.js";
 import { createGameMenu } from "./ui/gameMenu.js";
 import { createRenderer } from "./render/scene.js";
-import { loadSaves, writeSave, replaceSaves, deleteSave } from "./persistence/save.js";
+import { loadGames, writeSave, createGame, deleteGame, deleteAllSaves } from "./persistence/save.js";
 import { createAudio } from "./audio/audio.js";
 
 const canvas = document.getElementById("world");
@@ -37,20 +37,22 @@ const game = {
 
 // --- Persistence -----------------------------------------------------------
 const AUTOSAVE_MS = 10 * 60 * 1000;
-let checkpoints = { manual: null, auto: null };
+let games = new Map(); // game number -> { manual, auto } checkpoints
+let gameId = 1; // the game being played
 let saveWrites = Promise.resolve();
 let revision = 0, savedRevision = 0;
 let unsavedMs = 0; // active play since the last successful write
 const LEAVE_SAVE_MS = 30 * 1000;
 const progressChanged = () => { revision++; };
-const hasCheckpoints = () => !!(checkpoints.manual || checkpoints.auto);
+const checkpointsOf = id => games.get(id) ?? { manual: null, auto: null };
 
 function saveNow(slot = "manual") {
+  const id = gameId;
   const snapshot = serialize(state, rng);
   const snapshotRevision = revision;
   const write = saveWrites.then(async () => {
-    await writeSave(snapshot, slot);
-    checkpoints[slot] = snapshot;
+    await writeSave(snapshot, id, slot);
+    games.set(id, { ...checkpointsOf(id), [slot]: snapshot });
     savedRevision = snapshotRevision;
     unsavedMs = 0;
   });
@@ -328,6 +330,7 @@ const gameMenu = createGameMenu({
   onNewGame: newGame,
   onRequestLoad: showLoad,
   onLoad: loadGame,
+  onDelete: removeGame,
   onSettings: () => ui.openSettings(),
   onPause: pauseGame,
   onResume: () => input.releaseAll(),
@@ -364,50 +367,83 @@ function startGame(data) {
 async function newGame() {
   if (!game.menu || game.menuBusy) return;
   game.menuBusy = true;
+  gameMenu.setBusy(true);
   try {
-    if (hasCheckpoints()) {
-      const confirmed = await gameMenu.confirm({
-        title: "Start a new game?",
-        message: "Starting over replaces your manual save and autosave.",
-        confirmLabel: "Start New Game",
-      });
-      if (!confirmed) return;
-    }
-    gameMenu.setBusy(true);
     await saveWrites;
-    // The new game is written right away, so Load Game finds it before the first autosave.
+    // Written right away under its own number, so Load Game finds it before the first autosave.
     const snapshot = serialize(createState(), null);
     let saved = true;
     try {
-      await replaceSaves(snapshot, "auto");
-      checkpoints = { manual: null, auto: snapshot };
+      gameId = await createGame(snapshot);
+      games.set(gameId, { manual: null, auto: snapshot });
     } catch (err) {
-      if (hasCheckpoints()) throw err;
       console.warn("Could not save the new game:", err);
-      saved = false; // storage unavailable and nothing to lose: play anyway
+      gameId = Date.now(); // a number no existing game uses, should storage start working again
+      saved = false;
     }
     startGame(snapshot);
-    if (!saved) ui.toast("Saving is unavailable in this browser.");
-  } catch (err) {
-    console.warn("Could not start a new game:", err);
-    gameMenu.setTitleStatus("Could not replace the existing saves. Try again.", true);
+    if (!saved) ui.toast("Saving is not working right now.");
   } finally {
     game.menuBusy = false;
     gameMenu.setBusy(false);
   }
 }
 
-function showLoad() {
-  if (!game.menu || game.menuBusy || !hasCheckpoints()) return;
-  const entries = Object.entries(checkpoints).filter(([, data]) => data).map(([kind, data]) => {
-    const preview = deserialize(data);
-    return { kind, savedAt: Number(data.savedAt) || 0, level: skills.levelOf(preview.xp), location: regionName(preview.player) };
-  });
-  gameMenu.openLoad(entries);
+/** Every stored checkpoint, newest first. */
+function savedCheckpoints() {
+  return [...games].flatMap(([id, slots]) => Object.entries(slots)
+    .filter(([, data]) => data)
+    .map(([kind, data]) => ({ id, kind, data, savedAt: Number(data.savedAt) || 0 })))
+    .sort((a, b) => b.savedAt - a.savedAt);
 }
 
-function loadGame(slot) {
-  if (game.menu && !game.menuBusy && checkpoints[slot]) startGame(checkpoints[slot]);
+/** Load Game list: the most recently saved game first. */
+function loadMenuGames() {
+  const list = new Map();
+  for (const { id, kind, data, savedAt } of savedCheckpoints()) {
+    const preview = deserialize(data);
+    if (!list.has(id)) list.set(id, { id, entries: [] });
+    list.get(id).entries.push({ kind, savedAt, level: skills.levelOf(preview.xp), location: regionName(preview.player) });
+  }
+  return [...list.values()];
+}
+
+function showLoad() {
+  if (game.menu && !game.menuBusy && games.size) gameMenu.openLoad(loadMenuGames());
+}
+
+function loadGame(id, slot) {
+  const data = games.get(id)?.[slot];
+  if (!game.menu || game.menuBusy || !data) return;
+  gameId = id;
+  startGame(data);
+}
+
+async function removeGame(id) {
+  if (!game.menu || game.menuBusy || !games.has(id)) return;
+  game.menuBusy = true;
+  try {
+    const confirmed = await gameMenu.confirm({
+      title: `Delete Game ${id}?`,
+      message: "Its manual save and autosave are removed for good. Other games are kept.",
+      confirmLabel: "Delete",
+    });
+    if (!confirmed) return;
+    gameMenu.setBusy(true);
+    await saveWrites;
+    await deleteGame(id);
+    games.delete(id);
+    gameMenu.setBusy(false);
+    gameMenu.setHasSaves(games.size > 0);
+    if (games.size) gameMenu.openLoad(loadMenuGames());
+    else gameMenu.closeLoad();
+  } catch (err) {
+    console.warn("Could not delete the game:", err);
+    gameMenu.setLoadStatus("Could not delete the game. Try again.", true);
+  } finally {
+    game.menuBusy = false;
+    gameMenu.setBusy(false);
+  }
 }
 
 function pauseGame() {
@@ -452,7 +488,7 @@ async function returnToTitle() {
     game.menu = true;
     gameMenu.closePause();
     setGameState();
-    gameMenu.showTitle({ hasSaves: hasCheckpoints() });
+    gameMenu.showTitle({ hasSaves: games.size > 0 });
   } finally {
     game.menuBusy = false;
   }
@@ -817,20 +853,20 @@ async function boot() {
   if (game.menu) gameMenu.showTitle({ loading: true });
   let error = null;
   try {
-    if (params.has("debug") && params.has("reset")) await deleteSave(); // test hook: start a fresh game
-    checkpoints = await loadSaves();
+    if (params.has("debug") && params.has("reset")) await deleteAllSaves(); // test hook: start a fresh game
+    games = await loadGames();
   } catch (err) {
     console.warn("Could not read saves:", err);
     error = "Could not read your saves.";
   }
   if (game.menu) {
     setGameState();
-    gameMenu.showTitle({ hasSaves: hasCheckpoints() });
+    gameMenu.showTitle({ hasSaves: games.size > 0 });
     if (error) gameMenu.setTitleStatus(error, true);
   } else {
-    const { manual, auto } = checkpoints;
-    const latest = !manual || (auto && auto.savedAt > manual.savedAt) ? auto : manual;
-    setGameState(latest);
+    const latest = savedCheckpoints()[0]; // debug boot: continue the most recent checkpoint
+    if (latest) gameId = latest.id;
+    setGameState(latest?.data);
   }
   requestAnimationFrame(frame);
 
@@ -838,10 +874,10 @@ async function boot() {
   if (params.has("debug")) {
     window.cozy = {
       get state() { return state; }, get game() { return game; }, get rng() { return rng; },
-      content, fishing, economy, skills, orders, weather, saveNow,
+      content, fishing, economy, skills, orders, weather, saveNow, get gameId() { return gameId; },
       setAutosaveElapsed(ms) { game.autosaveMs = Math.max(0, Number(ms) || 0); },
       /** Override the weather for tests (null = back to the forecast). */
-      setWeather(id) { game.forcedWeather = id; }, deleteSave, audio, camera: renderer.camera,
+      setWeather(id) { game.forcedWeather = id; }, deleteAllSaves, audio, camera: renderer.camera,
       renderInfo: () => ({ ...renderer.renderer.info.render, geometries: renderer.renderer.info.memory.geometries }),
       setTime(ms) { state.timeMs = ms; },
       teleport(x, z, area = "land") { Object.assign(state.player, { x, z, area }); },

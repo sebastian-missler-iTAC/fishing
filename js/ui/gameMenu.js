@@ -48,13 +48,16 @@ export function createGameMenu(handlers) {
   mainMenu.addEventListener("click", () => handlers.onMainMenu());
   loadClose.addEventListener("click", () => load.close());
   loadEntries.addEventListener("click", e => {
-    const entry = e.target.closest("[data-load-kind]");
-    if (entry && !busy) handlers.onLoad(entry.dataset.loadKind);
+    const button = e.target.closest("button");
+    if (!button || busy) return;
+    const { loadGame, loadKind, deleteGame } = button.dataset;
+    if (loadKind) handlers.onLoad(Number(loadGame), loadKind);
+    else if (deleteGame) handlers.onDelete(Number(deleteGame));
   });
   for (const dialog of [pause, load]) dialog.addEventListener("cancel", e => { if (busy) e.preventDefault(); });
 
   const defaultTitleButton = () => hasSaves ? titleLoad : newGame;
-  const firstSave = () => loadEntries.querySelector("button");
+  const firstSave = () => loadEntries.querySelector(".save-entry");
   const anyDialogOpen = () => pause.open || load.open || confirmation.open;
 
   function updateControls() {
@@ -91,30 +94,44 @@ export function createGameMenu(handlers) {
     button.click();
   }
 
-  function openLoad(entries) {
+  function saveButton(gameNumber, entry) {
+    const button = saveEntry.content.firstElementChild.cloneNode(true);
+    button.dataset.loadGame = gameNumber;
+    button.dataset.loadKind = entry.kind;
+    button.querySelector(".save-entry-name").textContent = saveLabels[entry.kind];
+    button.querySelector(".save-entry-icon").innerHTML = saveIcons[entry.kind];
+    const summary = [Number.isFinite(entry.level) ? "Level " + entry.level : "", entry.location].filter(Boolean);
+    button.querySelector(".save-entry-progress").textContent = summary.join(" · ");
+    const date = new Date(entry.savedAt);
+    const time = button.querySelector("time");
+    if (Number.isFinite(entry.savedAt) && Number.isFinite(date.getTime())) {
+      time.dateTime = date.toISOString();
+      time.textContent = saveDate.format(date);
+    } else time.hidden = true;
+    return button;
+  }
+
+  function gameSection({ id, entries }) {
+    const section = document.createElement("section");
+    section.className = "save-game";
+    const head = document.createElement("header");
+    const name = document.createElement("h3");
+    name.textContent = `Game ${id}`;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "save-delete";
+    remove.dataset.deleteGame = id;
+    remove.title = `Delete Game ${id}`;
+    remove.setAttribute("aria-label", remove.title);
+    remove.innerHTML = ICONS.trash;
+    head.append(name, remove);
+    section.append(head, ...entries.map(entry => saveButton(id, entry)));
+    return section;
+  }
+
+  function openLoad(games) {
     setStatus(loadStatus, "", false);
-    const buttons = entries.filter(({ kind }) => Object.hasOwn(saveLabels, kind)).map(entry => {
-      const button = saveEntry.content.firstElementChild.cloneNode(true);
-      button.dataset.loadKind = entry.kind;
-      button.querySelector(".save-entry-name").textContent = saveLabels[entry.kind];
-      button.querySelector(".save-entry-icon").innerHTML = saveIcons[entry.kind];
-      const summary = [Number.isFinite(entry.level) ? "Level " + entry.level : "", entry.location].filter(Boolean);
-      button.querySelector(".save-entry-progress").textContent = summary.join(" · ");
-      const date = new Date(entry.savedAt);
-      const time = button.querySelector("time");
-      if (Number.isFinite(entry.savedAt) && Number.isFinite(date.getTime())) {
-        time.dateTime = date.toISOString();
-        time.textContent = saveDate.format(date);
-      } else time.hidden = true;
-      return button;
-    });
-    if (buttons.length) loadEntries.replaceChildren(...buttons);
-    else {
-      const empty = document.createElement("p");
-      empty.className = "empty";
-      empty.textContent = "No saves found.";
-      loadEntries.replaceChildren(empty);
-    }
+    loadEntries.replaceChildren(...games.map(gameSection));
     updateControls();
     if (!load.open) load.showModal();
     (firstSave() ?? loadClose).focus();
