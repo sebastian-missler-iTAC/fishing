@@ -13,10 +13,10 @@ import * as weather from "./game/weather.js";
 import { doneMilestones, milestoneEffects, claimable, claimMilestone } from "./game/collection.js";
 import { createInput } from "./input/input.js";
 import { createUI } from "./ui/ui.js";
+import { createGameMenu } from "./ui/gameMenu.js";
 import { createRenderer } from "./render/scene.js";
-import { loadSave, writeSave, deleteSave } from "./persistence/save.js";
+import { loadSaves, writeSave, replaceSaves, deleteSave } from "./persistence/save.js";
 import { createAudio } from "./audio/audio.js";
-import { ICONS } from "./ui/icons.js";
 
 const canvas = document.getElementById("world");
 const params = new URLSearchParams(location.search);
@@ -30,19 +30,39 @@ const game = {
   walking: false,
   travelling: false,
   elapsed: 0,
-  saveTimer: 0,
+  menu: !params.has("debug") || params.has("title"),
+  menuBusy: false,
+  autosaveMs: 0,
 };
 
 // --- Persistence -----------------------------------------------------------
-let saveQueued = null;
-function saveNow() {
-  clearTimeout(saveQueued);
-  saveQueued = null;
-  return writeSave(serialize(state, rng)).catch(err => console.warn("Save failed:", err));
+const AUTOSAVE_MS = 10 * 60 * 1000;
+let checkpoints = { manual: null, auto: null };
+let saveWrites = Promise.resolve();
+let revision = 0, savedRevision = 0;
+let unsavedMs = 0; // active play since the last successful write
+const LEAVE_SAVE_MS = 30 * 1000;
+const progressChanged = () => { revision++; };
+const hasCheckpoints = () => !!(checkpoints.manual || checkpoints.auto);
+
+function saveNow(slot = "manual") {
+  const snapshot = serialize(state, rng);
+  const snapshotRevision = revision;
+  const write = saveWrites.then(async () => {
+    await writeSave(snapshot, slot);
+    checkpoints[slot] = snapshot;
+    savedRevision = snapshotRevision;
+    unsavedMs = 0;
+  });
+  saveWrites = write.catch(() => {}); // A failed write must not stop the next save.
+  return write;
 }
-function saveSoon() {
-  clearTimeout(saveQueued);
-  saveQueued = setTimeout(saveNow, 300);
+
+/** Safety net when the tab or app goes away (phones kill background apps without warning). It writes only the
+ * autosave, and only after real progress, so peeking at an older checkpoint doesn't overwrite the newer one. */
+function saveOnLeave() {
+  if (game.menu || (revision === savedRevision && unsavedMs < LEAVE_SAVE_MS)) return;
+  saveNow("auto").catch(err => console.warn("Save on leave failed:", err));
 }
 
 // --- Audio: starts on the first user gesture (browser autoplay rules) ----------
@@ -176,7 +196,6 @@ const ui = createUI({
     ui.toast(`${m.name} claimed! ${m.reward}`);
     audio.play("levelup");
     renderer.setMilestones(milestoneEffects(state));
-    saveNow();
     afterChange();
   },
   mountTrophy(uid, slot) {
@@ -200,7 +219,7 @@ const ui = createUI({
   },
   toggleRumour(id) {
     const changed = state.rumour?.speciesId === id ? rumours.unpinRumour(state) : rumours.pinRumour(state, id);
-    if (changed) { audio.play("ui"); saveSoon(); }
+    if (changed) { audio.play("ui"); progressChanged(); }
   },
   learnSkill(id) {
     if (!skills.learn(state, id)) { audio.play("denied"); return; }
@@ -240,7 +259,7 @@ function goToSleep(bucket) {
     const wakingBucket = timeBucket(state.timeMs);
     const newDay = state.day > day;
     orders.ensureOrders(state);
-    saveNow();
+    progressChanged();
     setTimeout(() => {
       ui.fade(false);
       game.travelling = false;
@@ -277,7 +296,7 @@ function afterChange() {
   ui.refreshOpenPanels();
   renderer.setWallboard(state.discovered);
   renderer.setTrophies(state.trophies);
-  saveSoon();
+  progressChanged();
 }
 
 const input = createInput({
@@ -304,56 +323,167 @@ addEventListener("pointerdown", () => { screen.orientation?.lock?.("landscape").
 if (matchMedia("(pointer: coarse)").matches || params.has("touch")) markTouch();
 addEventListener("touchstart", markTouch, { once: true, passive: true });
 
-// --- Title screen: the world waits behind it; its music starts with the first key/click (autoplay rules).
-const title = {
-  el: document.getElementById("title-screen"),
-  press: document.getElementById("title-press"),
-  menu: document.getElementById("title-menu"),
-  play: document.getElementById("title-play"),
-  shownAt: 0,
-};
-title.el.querySelectorAll("[data-icon]").forEach(n => { n.innerHTML = ICONS[n.dataset.icon]; });
-game.menu = !params.has("debug") || params.has("title"); // automated tests start in the world unless ?title
-function showTitleMenu() {
-  if (!title.menu.hidden) return;
-  title.press.hidden = true;
-  title.menu.hidden = false;
-  title.shownAt = performance.now();
+// --- Main and pause menus --------------------------------------------------
+const gameMenu = createGameMenu({
+  onNewGame: newGame,
+  onRequestLoad: showLoad,
+  onLoad: loadGame,
+  onSettings: () => ui.openSettings(),
+  onPause: pauseGame,
+  onResume: () => input.releaseAll(),
+  onSave: saveManually,
+  onMainMenu: returnToTitle,
+});
+
+function setGameState(data) {
+  state = data ? deserialize(data) : createState();
+  rng = createRng(state.rngSeed);
+  revision = savedRevision = unsavedMs = 0;
+  Object.assign(game, {
+    session: null, sessionResult: null, moveTarget: null, walking: false, travelling: false,
+    autosaveMs: 0, ordersSeen: false, milestoneKey: undefined, weather: null,
+  });
+  ui.bind(state);
+  ui.hideCatchResult();
+  renderer.setWallboard(state.discovered);
+  renderer.setTrophies(state.trophies);
+  renderer.setUnlocked(state.unlocked);
+  renderer.setOwned(state);
+  renderer.setMilestones(milestoneEffects(state));
+  input.releaseAll();
+}
+
+function startGame(data) {
+  setGameState(data);
+  game.menu = false;
+  gameMenu.closeLoad();
+  gameMenu.hideTitle();
   audio.play("open");
 }
-function startGame() {
-  if (!game.menu || performance.now() - title.shownAt < 350) return; // the revealing click can't also press Play
-  game.menu = false;
-  input.cancelInteract();
-  document.body.classList.remove("at-title");
-  title.el.classList.add("leaving");
-  setTimeout(() => { title.el.hidden = true; }, 650);
-  canvas.focus?.();
+
+async function newGame() {
+  if (!game.menu || game.menuBusy) return;
+  game.menuBusy = true;
+  try {
+    if (hasCheckpoints()) {
+      const confirmed = await gameMenu.confirm({
+        title: "Start a new game?",
+        message: "Starting over replaces your manual save and autosave.",
+        confirmLabel: "Start New Game",
+      });
+      if (!confirmed) return;
+    }
+    gameMenu.setBusy(true);
+    await saveWrites;
+    // The new game is written right away, so Load Game finds it before the first autosave.
+    const snapshot = serialize(createState(), null);
+    let saved = true;
+    try {
+      await replaceSaves(snapshot, "auto");
+      checkpoints = { manual: null, auto: snapshot };
+    } catch (err) {
+      if (hasCheckpoints()) throw err;
+      console.warn("Could not save the new game:", err);
+      saved = false; // storage unavailable and nothing to lose: play anyway
+    }
+    startGame(snapshot);
+    if (!saved) ui.toast("Saving is unavailable in this browser.");
+  } catch (err) {
+    console.warn("Could not start a new game:", err);
+    gameMenu.setTitleStatus("Could not replace the existing saves. Try again.", true);
+  } finally {
+    game.menuBusy = false;
+    gameMenu.setBusy(false);
+  }
 }
-title.el.addEventListener("pointerdown", () => { if (!ui.anyDialogOpen()) showTitleMenu(); });
-title.play.addEventListener("click", startGame);
-document.getElementById("title-settings").addEventListener("click", () => ui.openSettings());
-addEventListener("keydown", e => {
-  if (!game.menu || ui.anyDialogOpen()) return; // the settings dialog handles its own keys
-  e.stopImmediatePropagation();
-  if (title.menu.hidden) { e.preventDefault(); showTitleMenu(); return; }
-  if (["KeyE", "Enter", "Space"].includes(e.code) && !e.repeat && document.activeElement?.id !== "title-settings") { e.preventDefault(); startGame(); }
-}, { capture: true });
+
+function showLoad() {
+  if (!game.menu || game.menuBusy || !hasCheckpoints()) return;
+  const entries = Object.entries(checkpoints).filter(([, data]) => data).map(([kind, data]) => {
+    const preview = deserialize(data);
+    return { kind, savedAt: Number(data.savedAt) || 0, level: skills.levelOf(preview.xp), location: regionName(preview.player) };
+  });
+  gameMenu.openLoad(entries);
+}
+
+function loadGame(slot) {
+  if (game.menu && !game.menuBusy && checkpoints[slot]) startGame(checkpoints[slot]);
+}
+
+function pauseGame() {
+  if (game.menu || game.menuBusy || game.travelling || ui.anyDialogOpen() || gameMenu.anyDialogOpen()) return;
+  input.releaseAll();
+  gameMenu.setSaveStatus("");
+  gameMenu.openPause();
+  audio.play("open");
+}
+
+async function saveManually() {
+  if (game.menu || game.menuBusy || !gameMenu.pauseOpen()) return;
+  game.menuBusy = true;
+  gameMenu.setBusy(true);
+  gameMenu.setSaveStatus("Saving…");
+  try {
+    await saveNow();
+    gameMenu.setSaveStatus("Game saved.");
+    audio.play("record");
+  } catch (err) {
+    console.warn("Manual save failed:", err);
+    gameMenu.setSaveStatus("Could not save the game. Try again.", true);
+  } finally {
+    game.menuBusy = false;
+    gameMenu.setBusy(false);
+  }
+}
+
+async function returnToTitle() {
+  if (game.menu || game.menuBusy || !gameMenu.pauseOpen()) return;
+  game.menuBusy = true;
+  try {
+    await saveWrites;
+    if (revision !== savedRevision) {
+      const confirmed = await gameMenu.confirm({
+        title: "Return to the main menu?",
+        message: "Progress since your last save will be lost.",
+        confirmLabel: "Return to Main Menu",
+      });
+      if (!confirmed) return;
+    }
+    game.menu = true;
+    gameMenu.closePause();
+    setGameState();
+    gameMenu.showTitle({ hasSaves: hasCheckpoints() });
+  } finally {
+    game.menuBusy = false;
+  }
+}
 
 addEventListener("keydown", e => {
   const consume = () => { e.stopImmediatePropagation(); e.preventDefault(); input.cancelInteract(); };
+  if (gameMenu.anyDialogOpen() && !ui.anyDialogOpen()) {
+    if (e.code === "KeyE" && !e.repeat) { consume(); gameMenu.activateDialog(); }
+    return;
+  }
+  if (game.menu && !ui.anyDialogOpen()) {
+    if (e.code === "KeyE" && !e.repeat) { consume(); gameMenu.activateTitle(); }
+    else e.stopImmediatePropagation(); // Focused title buttons retain normal Enter and Space activation.
+    return;
+  }
   if (e.code === "KeyE" && !e.repeat && (ui.catchVisible() || ui.anyDialogOpen())) {
     if (ui.catchVisible()) closeCatchCard();
     else ui.dialogPrimary();
     consume();
     return;
   }
-  if (e.code === "Escape" && ui.catchVisible()) { closeCatchCard(); return; }
-  if (e.code === "Escape" && game.session?.practice) { game.session = null; consume(); }
+  if (e.code !== "Escape" || e.repeat || ui.anyDialogOpen()) return;
+  if (ui.catchVisible()) closeCatchCard();
+  else if (game.session?.practice) game.session = null;
+  else { pauseGame(); }
+  consume();
 }, { capture: true });
 
 addEventListener("keydown", e => {
-  if (e.repeat || ui.anyDialogOpen() || game.session) return;
+  if (e.repeat || game.menu || gameMenu.anyDialogOpen() || ui.anyDialogOpen() || game.session) return;
   if (e.code === "KeyI") ui.openBag();
   if (e.code === "KeyK") ui.openSkills();
 });
@@ -361,7 +491,7 @@ addEventListener("keydown", e => {
 // Cheat: press X three times within a second for coins.
 const cheatTaps = [];
 addEventListener("keydown", e => {
-  if (e.code !== "KeyX" || e.repeat || e.ctrlKey || e.altKey || e.metaKey || game.menu) return;
+  if (e.code !== "KeyX" || e.repeat || e.ctrlKey || e.altKey || e.metaKey || game.menu || gameMenu.anyDialogOpen()) return;
   const now = performance.now();
   cheatTaps.push(now);
   while (cheatTaps.length && now - cheatTaps[0] > 1000) cheatTaps.shift();
@@ -393,7 +523,7 @@ function travel(to) {
     state.player.facing = to.facing ?? (to.area === "offshore" ? 0 : Math.PI);
     if (to.area === "trench") ui.toast("The Deep Trench. Hold on tight: the sea is rough out here.");
     game.moveTarget = null;
-    saveNow();
+    progressChanged();
     setTimeout(() => { ui.fade(false); game.travelling = false; }, 250);
   }, 500);
 }
@@ -484,7 +614,9 @@ function awardCatchXp(s) {
 
 function announceLevelUp(levels) {
   const level = skills.levelOf(state.xp);
+  const run = state;
   setTimeout(() => {
+    if (state !== run || game.menu) return;
     ui.toast(`Level ${level}! +${levels} skill point${levels > 1 ? "s" : ""} (press K)`);
     ui.levelUp();
     audio.play("levelup");
@@ -495,13 +627,13 @@ function finishSession() {
   const s = game.session;
   let xp = 0;
   const lost = economy.updateStreak(state, s.outcome, s.encounter);
-  if (lost) saveSoon();
+  if (lost) progressChanged();
   if (lost >= 2) setTimeout(() => ui.toast(`Streak of ${lost} lost`), 400);
   if (s.outcome === "caught") {
     xp = awardCatchXp(s);
     game.sessionResult = economy.addCatch(state, s.encounter);
     orders.recordCatch(state, s.encounter, s.location, s.bucket);
-    saveNow();
+    progressChanged();
     audio.play(content.FISH_BY_ID[s.encounter.speciesId].legendary ? "legendcatch" : "catch");
     if (game.sessionResult.discovered) audio.play("discover");
     else if (game.sessionResult.newRecord) audio.play("record");
@@ -550,7 +682,7 @@ function updateSession(actions, dtMs) {
   }
   if (ev === "harpooned") { audio.play("hook", true); ui.toast("Harpooned! Now reel it in!"); }
   if (ev === "bite") {
-    if (rumours.recordRumourBite(state, s.rumourTarget, s.encounter.speciesId)) saveSoon();
+    if (rumours.recordRumourBite(state, s.rumourTarget, s.encounter.speciesId)) progressChanged();
     audio.play(content.FISH_BY_ID[s.encounter.speciesId].legendary ? "legendbite" : "bite");
     if (document.body.classList.contains("touch") && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(80);
   }
@@ -595,17 +727,33 @@ function updateMovement(actions, dt) {
 
 // --- Main loop -------------------------------------------------------------
 let lastT = performance.now();
+let wasActive = false;
+document.addEventListener("visibilitychange", () => {
+  wasActive = false;
+  if (document.hidden) saveOnLeave();
+});
+addEventListener("pagehide", saveOnLeave);
+
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - lastT) / 1000);
+  const elapsedMs = Math.max(0, now - lastT);
+  const dt = Math.min(0.05, elapsedMs / 1000);
   lastT = now;
   game.elapsed += dt;
 
   const actions = input.poll();
-  const dialogOpen = ui.anyDialogOpen() || game.menu;
-  if (!game.menu) advanceTime(state, dt * 1000); // time waits on the title screen
-  if (orders.ensureOrders(state)) { ui.refreshOpenPanels(); if (game.ordersSeen) ui.toast("New orders on the village notice board"); saveSoon(); }
-  game.ordersSeen = true;
+  const active = !game.menu && !gameMenu.pauseOpen() && !document.hidden;
+  const dialogOpen = ui.anyDialogOpen() || gameMenu.anyDialogOpen() || !active;
+  if (active) {
+    advanceTime(state, dt * 1000);
+    if (wasActive) { game.autosaveMs += elapsedMs; unsavedMs += elapsedMs; }
+    if (orders.ensureOrders(state)) {
+      ui.refreshOpenPanels();
+      if (game.ordersSeen) ui.toast("New orders on the village notice board");
+    }
+    game.ordersSeen = true;
+  }
+  wasActive = active;
   checkMilestones();
 
   const bucket = timeBucket(state.timeMs);
@@ -652,37 +800,38 @@ function frame(now) {
   if (view.lightning) audio.play("thunder");
   if (view.footstep) audio.play("step", surfaceAt(state.player.x, state.player.z, state.player.area));
   const fight = game.session?.phase === "fight" ? game.session.fight : null;
-  audio.update({ menu: game.menu, bucket, weather: wx, area: state.player.area, x: state.player.x, z: state.player.z, fightHeld: !!(fight && game.session.reelHeld), tension: fight ? fight.tension / fight.tensionLimit : 0 });
+  audio.update({ menu: game.menu, bucket, weather: wx, area: state.player.area, x: state.player.x, z: state.player.z, fightHeld: !!(active && fight && game.session.reelHeld), tension: fight ? fight.tension / fight.tensionLimit : 0 });
 
-  game.saveTimer += dt;
-  if (game.saveTimer > 15) { game.saveTimer = 0; saveSoon(); } // position/time checkpoint
+  if (active && game.autosaveMs >= AUTOSAVE_MS) {
+    game.autosaveMs %= AUTOSAVE_MS;
+    saveNow("auto").then(() => {
+      if (!game.menu) ui.toast("Autosaved.");
+    }).catch(err => {
+      console.warn("Autosave failed:", err);
+      if (!game.menu) ui.toast("Autosave failed. You can try Save Game from the menu.");
+    });
+  }
 }
 
-addEventListener("pagehide", () => saveNow());
-document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); });
-
 async function boot() {
+  if (game.menu) gameMenu.showTitle({ loading: true });
+  let error = null;
   try {
     if (params.has("debug") && params.has("reset")) await deleteSave(); // test hook: start a fresh game
-    const data = await loadSave();
-    if (data) {
-      game.hadSave = true;
-      state = deserialize(data);
-      rng = createRng(state.rngSeed);
-    }
+    checkpoints = await loadSaves();
   } catch (err) {
-    console.warn("Could not load save, starting fresh:", err);
+    console.warn("Could not read saves:", err);
+    error = "Could not read your saves.";
   }
-  ui.bind(state);
   if (game.menu) {
-    document.body.classList.add("at-title");
-    title.el.hidden = false;
-    title.play.firstChild.textContent = game.hadSave ? "Continue " : "Start fishing ";
+    setGameState();
+    gameMenu.showTitle({ hasSaves: hasCheckpoints() });
+    if (error) gameMenu.setTitleStatus(error, true);
+  } else {
+    const { manual, auto } = checkpoints;
+    const latest = !manual || (auto && auto.savedAt > manual.savedAt) ? auto : manual;
+    setGameState(latest);
   }
-  renderer.setWallboard(state.discovered);
-  renderer.setTrophies(state.trophies);
-  renderer.setUnlocked(state.unlocked);
-  renderer.setOwned(state);
   requestAnimationFrame(frame);
 
   // Test/debug hook, only with ?debug in the URL.
@@ -690,6 +839,7 @@ async function boot() {
     window.cozy = {
       get state() { return state; }, get game() { return game; }, get rng() { return rng; },
       content, fishing, economy, skills, orders, weather, saveNow,
+      setAutosaveElapsed(ms) { game.autosaveMs = Math.max(0, Number(ms) || 0); },
       /** Override the weather for tests (null = back to the forecast). */
       setWeather(id) { game.forcedWeather = id; }, deleteSave, audio, camera: renderer.camera,
       renderInfo: () => ({ ...renderer.renderer.info.render, geometries: renderer.renderer.info.memory.geometries }),

@@ -104,7 +104,6 @@ export function createUI(handlers) {
   $("btn-bag").insertAdjacentHTML("afterbegin", ICONS.bag);
   $("btn-skills").insertAdjacentHTML("afterbegin", ICONS.sprout);
   $("hud-streak-ico").innerHTML = ICONS.flame;
-  $("btn-settings").insertAdjacentHTML("afterbegin", ICONS.gear);
   function selectTab(name) {
     document.querySelectorAll(".tabs [data-tab]").forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === name)));
     el.market.hidden = name !== "market";
@@ -200,7 +199,6 @@ export function createUI(handlers) {
     $("vol-mute").checked = p.muted;
     showModal(el.settings);
   }
-  $("btn-settings").addEventListener("click", openSettings);
   function showModal(d) { d.showModal(); last.dialogOpenedAt = performance.now(); handlers.onDialogOpened?.(); }
 
   el.action.addEventListener("click", () => handlers.onAction());

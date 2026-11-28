@@ -99,6 +99,7 @@ export function createInput({ canvas, joystick, knob, reelPad }) {
   joystick.addEventListener("pointercancel", endStick);
 
   return {
+    releaseAll,
     queueInteract() { interactQueued = true; },
     /** Drop a queued interact (when a keypress was already consumed by a dialog). */
     cancelInteract() { interactQueued = false; },

@@ -18,14 +18,14 @@
 
   <section id="title-screen" class="title-screen" aria-labelledby="title-name" hidden>
     <div class="title-card">
-      <p class="title-kicker">a cozy fishing game</p>
       <h1 id="title-name">Driftwood Cove</h1>
       <div class="title-waves" aria-hidden="true"></div>
-      <p id="title-press" class="title-press">Click or press any key</p>
-      <div id="title-menu" class="title-menu" hidden>
-        <button type="button" id="title-play" class="primary title-play">Play <span class="key">E</span></button>
-        <button type="button" id="title-settings" class="secondary title-settings"><span class="title-ico" data-icon="gear"></span>Settings</button>
+      <div class="title-menu">
+        <button type="button" id="title-new-game" class="primary title-game-button"><span data-menu-icon="rod" aria-hidden="true"></span>New Game</button>
+        <button type="button" id="title-load-game" class="secondary title-game-button" aria-haspopup="dialog" disabled><span data-menu-icon="book" aria-hidden="true"></span>Load Game</button>
+        <button type="button" id="title-settings" class="secondary title-game-button" aria-haspopup="dialog"><span data-menu-icon="gear" aria-hidden="true"></span>Settings</button>
       </div>
+      <p class="game-menu-status" id="title-menu-status" role="status"></p>
     </div>
   </section>
 
@@ -57,7 +57,7 @@
   <nav class="hud-buttons" aria-label="Menus">
     <button type="button" id="btn-bag" class="pill"><span class="key">I</span> Bag <span class="badge" id="bag-count">0</span></button>
     <button type="button" id="btn-skills" class="pill"><span class="key">K</span> Skills <span class="badge points" id="skill-points" hidden>0</span></button>
-    <button type="button" id="btn-settings" class="pill icon-only" aria-label="Settings" title="Settings"></button>
+    <button type="button" id="btn-game-menu" class="pill icon-only" aria-label="Menu" aria-haspopup="dialog" aria-controls="pause-dialog" aria-expanded="false" title="Menu (Esc)"><span class="menu-lines" aria-hidden="true"></span></button>
   </nav>
 
   <div id="finder" class="finder" hidden aria-label="Fish that can bite here now"></div>
@@ -224,6 +224,56 @@
     <div class="panel-body">
       <div id="sleep-body" class="sleep-options"></div>
     </div>
+  </dialog>
+
+  <dialog id="pause-dialog" class="panel small game-menu-dialog" aria-labelledby="pause-title">
+    <header class="panel-head">
+      <h2 id="pause-title">Paused</h2>
+      <button type="button" class="close" id="pause-close" aria-label="Close">✕</button>
+    </header>
+    <div class="panel-body game-menu-actions">
+      <button type="button" class="primary" id="pause-resume" autofocus>Resume <span class="key">Esc</span></button>
+      <button type="button" class="secondary" id="pause-save"><span data-menu-icon="book" aria-hidden="true"></span>Save Game</button>
+      <button type="button" class="secondary" id="pause-settings" aria-haspopup="dialog"><span data-menu-icon="gear" aria-hidden="true"></span>Settings</button>
+      <button type="button" class="secondary" id="pause-main-menu"><span data-menu-icon="boat" aria-hidden="true"></span>Main Menu</button>
+      <p class="game-menu-status" id="pause-save-status" role="status"></p>
+    </div>
+  </dialog>
+
+  <dialog id="load-game-dialog" class="panel small game-menu-dialog" aria-labelledby="load-game-title">
+    <header class="panel-head">
+      <h2 id="load-game-title">Load Game</h2>
+      <button type="button" class="close" id="load-game-close" aria-label="Close">✕</button>
+    </header>
+    <div class="panel-body">
+      <div class="save-entries" id="load-game-entries"></div>
+      <p class="game-menu-status" id="load-menu-status" role="status"></p>
+    </div>
+  </dialog>
+
+  <template id="save-entry-template">
+    <button type="button" class="save-entry">
+      <span class="save-entry-icon" aria-hidden="true"></span>
+      <span class="save-entry-text">
+        <strong class="save-entry-name"></strong>
+        <span class="save-entry-progress"></span>
+        <time class="save-entry-time"></time>
+      </span>
+      <span class="save-entry-arrow" aria-hidden="true">›</span>
+    </button>
+  </template>
+
+  <dialog id="game-confirm-dialog" class="panel small game-menu-dialog" aria-labelledby="game-confirm-title" aria-describedby="game-confirm-message">
+    <header class="panel-head">
+      <h2 id="game-confirm-title"></h2>
+    </header>
+    <form class="panel-body game-confirm-body" method="dialog">
+      <p id="game-confirm-message"></p>
+      <div class="game-confirm-actions">
+        <button type="submit" class="secondary" id="game-confirm-cancel" value="cancel" autofocus>Cancel</button>
+        <button type="submit" class="primary game-confirm-proceed" id="game-confirm-proceed" value="proceed"></button>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="settings-dialog" class="panel small" aria-labelledby="settings-title">

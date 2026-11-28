@@ -22,7 +22,7 @@ Project skills live in `.claude/skills/`:
 - daily village orders, catch streaks and 4 named legendary fish;
 - the river's Calm Eddy and Fast Bend, plus one pinned rumour with an eligible-window forecast, a bed shortcut and guaranteed encounters after repeated eligible casts;
 - weather (clear/rain/fog/storm per time of day, `js/game/weather.js`) with 5 weather-only species;
-- a title screen with its own menu music; recorded MP3 music per time of day.
+- a main menu (New Game / Load Game / Settings) with its own menu music, and an `Esc` pause menu with manual saving; one manual checkpoint plus an autosave every 10 minutes and on leaving the tab (no continuous saving); recorded MP3 music per time of day.
 - the fish expansion (`docs/fish-expansion.md`): 71 species incl. odd catches and mythics, the Deep Trench, five extra fight rules, a moon phase from the day counter and collection milestones. `tools/portraits.html` renders every portrait (add `?sil`) for art checks.
 - the Deep Trench update (`docs/deep-trench.md`): the trench is its own storm-swept area (`area: "trench"`, far out at `WORLD.trench`) reached on the Ironhull Trawler, with harder fights (`LOCATION_FIGHT`), a harpoon bow spot (`mode: "harpoon"`) for giants with a harpoon round before the reel fight, and Moby Dick. 76 species. The player rides a moving boat deck through `standOnDeck` in `scene.js`.
 - the balance pass (`docs/balance.md`): much higher prices, five gear tiers, harder fights and fish values rising with each place (`LOCATION_FIGHT`, nibbles), a slimmer skill tree, a 24-minute day and a bed at home to sleep until any time of day. Check changes with `node tools/balance-sim.mjs` and `node tools/progression-sim.mjs`.
@@ -33,7 +33,7 @@ Don't "fix" these back to the spec.
 
 - Dev server: `node tools/serve.mjs 8080` (also in `.claude/launch.json`), then open http://localhost:8080/.
 - The game starts on a title screen (music needs a user gesture); `?debug` skips it, `?debug&title` shows it.
-- `?debug` exposes `window.cozy`: state, game, rng, content, fishing, economy, `saveNow`, `setTime`, `teleport`, `setWeather(id | null)`, audio (`audio.track` = playing music file, `audio.level()` = output level), `renderInfo`. `?debug&reset` deletes the save.
+- `?debug` exposes `window.cozy`: state, game, rng, content, fishing, economy, `saveNow(slot)`, `setAutosaveElapsed(ms)`, `setTime`, `teleport`, `setWeather(id | null)`, audio (`audio.track` = playing music file, `audio.level()` = output level), `renderInfo`. `?debug&reset` deletes the save.
 - **Test in an isolated browser (Playwright).** Never reset, teleport or edit state in the user's own browser tab; it holds their real save.
 - The service worker is cache-first, so dev edits can be served stale. Before testing: unregister the worker and clear caches (for example from an off-app URL like `/icons/icon-192.png`), then reload.
 - Before calling work done, check for:

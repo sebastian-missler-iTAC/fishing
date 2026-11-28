@@ -709,19 +709,17 @@ body.boss-fight .vignette { opacity: 1; animation: vignettepulse 1.8s ease-in-ou
 #orders-body { max-height: calc(100dvh - 190px); }
 
 /* Title screen ------------------------------------------------------------------------------------ */
-body.at-title .hud, body.at-title .hud-buttons, body.at-title .action-btn, body.at-title .joystick, body.at-title .toasts { visibility: hidden; }
+body.at-title :is(.hud, .hud-buttons, .action-btn, .joystick, .toasts, .finder, .fishing-panel, .catch-card) { visibility: hidden; }
 .title-screen {
   position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px;
   background: radial-gradient(ellipse at 50% 45%, rgb(40 28 18 / 0.05), rgb(40 28 18 / 0.45));
-  transition: opacity 0.6s ease;
+  overflow-y: auto; touch-action: pan-y;
 }
-.title-screen.leaving { opacity: 0; pointer-events: none; }
 .title-card {
   display: grid; justify-items: center; gap: 6px; width: min(460px, 100%); padding: 28px 28px 26px;
   background: linear-gradient(#fbf5e8, #f3e8d2); border: 3px solid #c9a274; border-radius: 28px;
   box-shadow: 0 6px 0 #a8784e, 0 18px 50px rgb(40 28 18 / 0.35); text-align: center; animation: pop 0.4s ease-out;
 }
-.title-kicker { margin: 0; font-size: 14px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--wood); }
 .title-card h1 { margin: 0; font-size: clamp(38px, 8vw, 56px); line-height: 1.05; color: var(--sea); text-shadow: 0 3px 0 #d8c7a4; }
 .title-waves {
   width: 70%; height: 14px; margin: 4px 0 10px; opacity: 0.8;
@@ -729,13 +727,36 @@ body.at-title .hud, body.at-title .hud-buttons, body.at-title .action-btn, body.
   animation: titlewaves 3s linear infinite;
 }
 @keyframes titlewaves { to { background-position: 20px 0; } }
-.title-press { margin: 6px 0 0; font-weight: 800; color: var(--ink-soft); animation: titlepulse 1.8s ease-in-out infinite; }
-@keyframes titlepulse { 50% { opacity: 0.45; } }
 .title-menu { display: grid; gap: 10px; width: min(260px, 100%); margin-top: 8px; }
-.title-menu[hidden] { display: none; }
-.title-play { min-height: 54px; font-size: 20px; }
-.title-settings { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; }
-.title-ico .ico { width: 20px; height: 20px; vertical-align: middle; }
+.title-game-button, .game-menu-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; }
+.title-game-button.primary { min-height: 54px; font-size: 20px; }
+[data-menu-icon] { display: inline-flex; }
+[data-menu-icon] .ico { width: 20px; height: 20px; }
+.menu-lines { width: 18px; height: 14px; border-block: 2px solid currentColor; position: relative; }
+.menu-lines::after { content: ""; position: absolute; inset: 4px 0 auto; height: 2px; background: currentColor; }
+.game-menu-dialog .panel-body { touch-action: pan-y; }
+.game-menu-actions, .save-entries { display: grid; gap: 10px; }
+.game-menu-status { margin: 0; color: var(--leaf-dark); font-size: 14px; font-weight: 700; }
+.game-menu-status:not(:empty) { margin-top: 6px; }
+.game-menu-status[data-error] { color: #9c3a30; }
+.save-entry {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 68px;
+  padding: 10px 14px; border: 2px solid #dcccaf; border-radius: 12px; background: #fffaf0; text-align: left;
+}
+.save-entry:hover { background: #fff2d2; border-color: #c9a274; }
+.save-entry-icon {
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px;
+  background: var(--paper-2); color: var(--wood-dark);
+}
+.save-entry-text { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.save-entry-progress, .save-entry-time { color: var(--ink-soft); font-size: 13px; }
+.save-entry-arrow { color: var(--wood-dark); font-size: 28px; line-height: 1; }
+.game-confirm-body p { margin: 0 0 16px; line-height: 1.5; }
+.game-confirm-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; }
+.game-confirm-actions button { min-height: 44px; }
+.game-confirm-proceed { background: #b8473a; color: #fff; box-shadow: 0 3px 0 #84332d; }
+.game-confirm-proceed:hover { background: #a23d32; }
+@media (prefers-reduced-motion: reduce) { .title-card, .title-waves { animation: none; } }
 /* Special creature mechanics in the catch lane */
 .lane::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.25s; background:
   radial-gradient(circle at var(--ink-x, 50%) 50%, rgb(28 22 40 / 0.92) 0 38px, rgb(28 22 40 / 0.6) 60px, transparent 110px); }
@@ -819,6 +840,10 @@ body.at-title .hud, body.at-title .hud-buttons, body.at-title .action-btn, body.
   .panel-head h2 { font-size: 18px; }
   .close { width: 36px; height: 36px; }
   .title-card { zoom: 0.8; }
+  .title-game-button { min-height: 55px; }
+  .game-menu-actions button, .game-confirm-actions button { min-height: 52px; }
+  .game-menu-dialog .close { width: 52px; height: 52px; }
+  #btn-game-menu { min-height: 62px; min-width: 62px; }
 }
 
 /* Harpoon round (Deep Trench bow) ------------------------------------------------ */

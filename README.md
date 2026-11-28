@@ -19,6 +19,7 @@ Open http://localhost:8080/. Append `?debug` to expose a `window.cozy` test hook
 | Hook on a bite | `Space` or mouse click | Tap |
 | Reel (minigame) | Hold `Space` or hold the mouse button | Press & hold |
 | Bag / Skills / close | `I` / `K` / `Esc` | Buttons (top right) |
+| Game menu (pause) | `Esc` | Menu button (top right) |
 | Cheat: +10000 coins | `X` `X` `X` (three quick presses) | — |
 
 ## Progression
@@ -51,7 +52,11 @@ Every landed species is added to the **Collection Showroom** automatically, incl
 
 ## Audio
 
-The game opens on a **title screen** (the world waits behind it, time frozen): the first click or key press starts the menu music (`cozy-farming-village`; browsers only allow sound after a user gesture) and shows **Start fishing / Continue** and **Settings**. Music is recorded MP3 in `assets/music/` (playlists in `js/audio/audio.js`): Dawn and Day alternate the two *Sunlit Turnip Path* tracks, Dusk the two *Cedar Hearth Loop* tracks, Night the two *Glowspore Cavern* tracks; tracks crossfade into the next one and when the time of day changes, and pause while the tab is hidden. Everything else is generated with the Web Audio API: nature ambience (birds, crickets, owls, gulls, river, wind, surf) follows where the player is; footsteps change with the ground surface. Audio starts on the first tap/key press (browser autoplay rules). Volumes for music, sounds and nature, plus mute, are in the settings (gear button, top right) and stored in `localStorage`.
+The game opens on the **main menu** (the world waits behind it, time frozen): **New Game**, **Load Game** and **Settings**; the menu music (`cozy-farming-village`) starts with the first click or key press, because browsers only allow sound after a user gesture. In game, `Esc` or the menu button (top right) pauses and offers **Resume**, **Save Game**, **Settings** and **Main Menu** (it warns if progress would be lost).
+
+**Saves:** one game with two checkpoints, a **manual save** (Save Game) and an **autosave** every 10 minutes of active play. The autosave is also written when the tab or app is hidden or closed (after at least 30 seconds of play or any progress). Load Game lists both. Starting a new game replaces both, after a confirmation.
+
+Music is recorded MP3 in `assets/music/` (playlists in `js/audio/audio.js`): Dawn and Day alternate the two *Sunlit Turnip Path* tracks, Dusk the two *Cedar Hearth Loop* tracks, Night the two *Glowspore Cavern* tracks; tracks crossfade into the next one and when the time of day changes, and pause while the tab is hidden. Everything else is generated with the Web Audio API: nature ambience (birds, crickets, owls, gulls, river, wind, surf) follows where the player is; footsteps change with the ground surface. Audio starts on the first tap/key press (browser autoplay rules). Volumes for music, sounds and nature, plus mute, are in the settings (main menu or game menu) and stored in `localStorage`.
 
 ## Layout
 
@@ -60,7 +65,7 @@ js/game/        content data, state + save validation, time, world map/collision
 js/render/      Three.js scene built from world data; reads state each frame
 js/input/       keyboard, pointer and joystick -> game actions
 js/ui/          HUD, fishing panel, shop/bag/wallboard dialogs, procedural fish SVGs
-js/persistence/ IndexedDB save slot
+js/persistence/ IndexedDB save checkpoints
 js/audio/       music player (assets/music/*.mp3 playlists), procedural ambience and sound effects
 sw.js           hand-written service worker (versioned precache, cache-first)
 tools/serve.mjs zero-dependency static dev server
