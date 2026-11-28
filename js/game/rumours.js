@@ -3,8 +3,16 @@ import { huntChecks, inHuntWindow, missingGear, moonPhase } from "./fishing.js";
 import { reachableLocations } from "./orders.js";
 import { currentWeather, weatherAt } from "./weather.js";
 
-export const RUMOUR_SPECIES = FISH.filter(f => f.legendary || f.special || f.weather || f.giant);
+const RUMOUR_SPECIES = FISH.filter(f => f.legendary || f.special || f.weather || f.giant);
 const byId = new Map(RUMOUR_SPECIES.map(f => [f.id, f]));
+
+const availableAt = (state, species, locations = reachableLocations(state)) =>
+  locations.includes(species.location) && (!species.harpoon || state.harpoonOwned);
+
+export function availableRumours(state) {
+  const locations = reachableLocations(state);
+  return RUMOUR_SPECIES.filter(species => availableAt(state, species, locations));
+}
 
 export const rumourLimit = species => species.legendary ? RUMOURS.legendMisses : RUMOURS.otherMisses;
 
@@ -17,11 +25,12 @@ export function sanitizeRumour(raw) {
 
 export function pinnedSpecies(state) {
   const species = byId.get(state.rumour?.speciesId);
-  return species && !state.discovered.includes(species.id) ? species : null;
+  return species && availableAt(state, species) && !state.discovered.includes(species.id) ? species : null;
 }
 
 export function pinRumour(state, id) {
-  if (!byId.has(id) || state.discovered.includes(id) || state.rumour?.speciesId === id) return false;
+  const species = byId.get(id);
+  if (!species || !availableAt(state, species) || state.discovered.includes(id) || state.rumour?.speciesId === id) return false;
   state.rumour = { speciesId: id, misses: 0 };
   return true;
 }

@@ -67,12 +67,15 @@ const TEMPLATES = {
   },
 };
 
-const reachKey = state => orderLocations(state).join();
+const orderIsReachable = (order, locations) => {
+  const { location, speciesId } = order.need;
+  return (!location || locations.includes(location))
+    && (!speciesId || locations.includes(FISH_BY_ID[speciesId]?.location));
+};
 
 /** The day's 3 orders, deterministic for (save seed, day, reachable places), about the best places reached. */
-export function generateOrders(state) {
+export function generateOrders(state, locs = orderLocations(state)) {
   const rng = createRng((state.rngSeed ^ Math.imul(state.day + 1, 0x9e3779b1)) >>> 0);
-  const locs = orderLocations(state);
   const kinds = Object.keys(TEMPLATES);
   const picked = [];
   while (picked.length < ORDERS.perDay) {
@@ -85,18 +88,25 @@ export function generateOrders(state) {
     const coins = Math.max(10, Math.round((o.base * ORDERS.rewardMult) / 5) * 5);
     return { id: `d${state.day}-${i}`, kind: o.kind, need: o.need, count: o.count, coins, xp: Math.round(ORDERS.xpBase + coins * ORDERS.xpPerCoin), progress: 0, done: false };
   });
-  return { day: state.day, reach: reachKey(state), list };
+  return { day: state.day, reach: locs.join(), list };
 }
 
 /**
- * Regenerate when a new day has dawned, or when a new place opened up today (orders already done or started
- * stay). Returns true if the orders changed.
+ * Refresh for a new day or a change in access. Keep progress on orders the player can still finish.
+ * A saved list can contain an inaccessible order even when its stored reach key matches.
  */
 export function ensureOrders(state) {
-  if (state.orders && state.orders.day === state.day && state.orders.reach === reachKey(state)) return false;
-  const fresh = generateOrders(state);
-  if (state.orders && state.orders.day === state.day) {
-    fresh.list = fresh.list.map((o, i) => { const old = state.orders.list[i]; return old && (old.done || old.progress > 0) ? old : o; });
+  const reachable = reachableLocations(state);
+  const locations = reachable.slice(-2);
+  const sameDay = state.orders?.day === state.day;
+  const sameReach = sameDay && state.orders.reach === locations.join();
+  if (sameReach && state.orders.list.every(o => orderIsReachable(o, reachable))) return false;
+  const fresh = generateOrders(state, locations);
+  if (sameDay) {
+    fresh.list = fresh.list.map((order, i) => {
+      const old = state.orders.list[i];
+      return old && orderIsReachable(old, reachable) && (sameReach || old.done || old.progress > 0) ? old : order;
+    });
   }
   state.orders = fresh;
   return true;
@@ -129,6 +139,7 @@ export const canHandIn = (state, order) => !order.done && (order.kind === "catch
 
 /** Count a landed fish toward the day's catch orders. */
 export function recordCatch(state, encounter, location, bucket) {
+  if (!reachableLocations(state).includes(location)) return;
   if (location === "lake" && state.lakeOrder.progress < LAKE_ORDER.count) state.lakeOrder.progress += 1;
   for (const o of state.orders?.list ?? []) {
     if (o.done || o.kind !== "catch" || o.progress >= o.count) continue;
@@ -144,7 +155,7 @@ export function recordCatch(state, encounter, location, bucket) {
 export function handIn(state, id) {
   const starter = id === LAKE_ORDER.id;
   const o = starter ? lakeOrder(state) : state.orders?.list.find(x => x.id === id);
-  if (!o || !canHandIn(state, o)) return null;
+  if (!o || !orderIsReachable(o, reachableLocations(state)) || !canHandIn(state, o)) return null;
   let { coins, xp } = orderReward(state, o);
   if (o.kind === "deliver") {
     const fish = matchingFish(state, o);

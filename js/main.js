@@ -78,6 +78,10 @@ function startHarpoonPractice() {
 }
 
 function openTrawlerJobs() {
+  if (!state.boatOwned) {
+    ui.toast("Buy the small boat at the sea dock to start the trawler jobs.");
+    return;
+  }
   const { TRAWLER } = content;
   const trial = economy.offshoreTrial(state);
   const surveyed = state.trawlerSurveyed;
@@ -86,7 +90,6 @@ function openTrawlerJobs() {
     step = {
       text: "Survey the hull at the old pier. The shipwrights will lend you a practice harpoon after the survey.",
       confirmLabel: "Survey the hull",
-      blocked: state.boatOwned ? null : "Own the small boat first.",
       onConfirm: () => {
         if (!economy.surveyTrawler(state)) return;
         ui.toast("Hull surveyed. Harpoon practice is open at the rack along this pier.");

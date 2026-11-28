@@ -8,7 +8,7 @@ import { priceOf, inventoryWorth, bagCapacity, bagFull, streakBonus } from "../g
 import { activeOrders, orderText, matchingFish, canHandIn, orderReward } from "../game/orders.js";
 import { milestoneProgress, claimable } from "../game/collection.js";
 import { moonPhase } from "../game/fishing.js";
-import { RUMOUR_SPECIES, pinnedSpecies, rumourChecks, rumourForecast, rumourLimit, rumourSleepMs } from "../game/rumours.js";
+import { availableRumours, pinnedSpecies, rumourChecks, rumourForecast, rumourLimit, rumourSleepMs } from "../game/rumours.js";
 import { sleepMs } from "../game/time.js";
 import { levelInfo, pointsFree, pointsSpent, rankOf, tierOpen, canLearn, respecCost, skillEffects, branchOf } from "../game/skills.js";
 import { fishSvg, rarityIcon } from "./fishArt.js";
@@ -464,6 +464,7 @@ export function createUI(handlers) {
   }
 
   function renderRumours() {
+    const species = availableRumours(state);
     const opened = new Set([...el.rumourList.querySelectorAll("details[open]")].map(d => d.dataset.group));
     const firstRender = !el.rumourList.childElementCount;
     const row = f => {
@@ -484,11 +485,11 @@ export function createUI(handlers) {
         </div></article>`;
     };
     const groups = [
-      ["legends", "Legends", RUMOUR_SPECIES.filter(f => f.legendary && !f.mythic)],
-      ["myths", "Myths", RUMOUR_SPECIES.filter(f => f.mythic)],
-      ...LOCATIONS.map(loc => [loc, `${LOCATION_LABELS[loc]} sightings`, RUMOUR_SPECIES.filter(f => !f.legendary && f.location === loc)]),
+      ["legends", "Legends", species.filter(f => f.legendary && !f.mythic)],
+      ["myths", "Myths", species.filter(f => f.mythic)],
+      ...LOCATIONS.map(loc => [loc, `${LOCATION_LABELS[loc]} sightings`, species.filter(f => !f.legendary && f.location === loc)]),
     ];
-    el.rumourList.innerHTML = groups.map(([id, label, list]) => {
+    el.rumourList.innerHTML = groups.filter(([, , list]) => list.length).map(([id, label, list]) => {
       const isOpen = opened.has(id) || (firstRender && id === "legends");
       return `<details class="rumour-group" data-group="${id}" ${isOpen ? "open" : ""}>
         <summary>${label} <span class="muted">${list.filter(f => state.discovered.includes(f.id)).length} / ${list.length}</span></summary>
