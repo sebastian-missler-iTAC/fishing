@@ -14,6 +14,7 @@ export const WORLD = {
   walkways: [
     { id: "lake_pier", minX: -20, maxX: -15.5, minZ: -0.9, maxZ: 0.9 },
     { id: "river_platform", minX: 11.4, maxX: 14.6, minZ: -7.2, maxZ: -4.8 },
+    { id: "river_bend", minX: 11.9, maxX: 14.8, minZ: 5.8, maxZ: 7.8 },
     { id: "sea_jetty", minX: -9.1, maxX: -6.9, minZ: 15, maxZ: 18.6 },
     { id: "boat_dock", minX: 2.9, maxX: 5.1, minZ: 15, maxZ: 24 },
     // The old storm pier on the far (west) side of the beach: crooked, patched and half broken; the wrecked trawler lies at its end.
@@ -45,7 +46,7 @@ export const WORLD = {
     [-15, -16, 1], [-14, 8.5, 0.9], [11, -18, 1.1], [11.5, 4, 0.9], [-3, -18, 0.9], [4, -17.5, 0.8],
     [-18, -9.5, 1], [-29, -12, 0.9],
   ],
-  rocks: [[-17, 6, 0.7], [-30, 8.5, 0.9], [10.5, 9, 0.6], [-12, 12, 0.5], [7, 12.5, 0.6], [-20, -15, 0.7]],
+  rocks: [[-17, 6, 0.7], [-30, 8.5, 0.9], [10.5, 9, 0.6], [-12, 12, 0.5], [7, 12.5, 0.6], [-20, -15, 0.7], [18.6, 5.1, 0.85], [19.2, 6.6, 1.15], [18.8, 8.1, 0.7]],
   lamps: [[-3, -6.5], [3, -6.5], [-6.5, 13.5], [3, 14.3], [-25.4, 13.2]],
   // Construction barriers (see REGIONS in content.js). A locked zone cannot be entered.
   barriers: {
@@ -69,6 +70,7 @@ export const WORLD = {
     ["crate", -24.6, 14.6, 0.5, 0.9], ["crate", -24.1, 13.9, 0.1, 0.7], ["barrel", -29.2, 14.2, 0, 0.9], ["barrel", -29.9, 13.6, 0.6, 0.8],
     ["log", -32.5, 14.4, 0.4, 1], ["log", -21.5, 15.6, -0.3, 0.8], ["shell", -30.5, 15.6, 0, 1], ["shell", -23, 14.8, 0, 1], ["umbrella", -35, 13.2, 0, 1], ["crate", 5.6, 15.6, 0.2, 0.8], ["barrel", 1.9, 15.5, 0, 0.8],
     ["tacklebox", 12.5, -4.2, 0.5, 1], ["bucket", -16.3, 1.3, 0, 1],
+    ["reeds", 13.4, 8.2, 0, 0.9], ["reeds", 18.9, 7.25, 0.35, 0.95],
   ],
   // Decorative path strips (rendering only).
   paths: [
@@ -83,7 +85,8 @@ export const WORLD = {
 // Interactions: player within radius r (and in the same area) gets a contextual action.
 export const INTERACTIONS = [
   { id: "spot_lake", type: "fish", location: "lake", area: "land", x: -19.2, z: 0, r: 1.6, facing: -Math.PI / 2, label: "Fish in the lake" },
-  { id: "spot_river", type: "fish", location: "river", area: "land", x: 14, z: -6, r: 1.6, facing: Math.PI / 2, label: "Fish in the river" },
+  { id: "spot_river", type: "fish", location: "river", variant: "eddy", area: "land", x: 14, z: -6, r: 1.6, facing: Math.PI / 2, label: "Calm Eddy · gentler fights" },
+  { id: "spot_river_bend", type: "fish", location: "river", variant: "bend", area: "land", x: 14.2, z: 6.8, r: 1.6, facing: Math.PI / 2, label: "Fast Bend · better odds for odd catches" },
   { id: "spot_sea", type: "fish", location: "sea", area: "land", x: -8, z: 18, r: 1.6, facing: 0, label: "Fish from the shore" },
   { id: "spot_offshore", type: "fish", location: "offshore", area: "offshore", x: 0, z: 82.8, r: 1.4, facing: 0, label: "Fish offshore" },
   { id: "spot_trench", type: "fish", location: "trench", area: "trench", x: 1.3, z: 259.4, r: 1.3, facing: Math.PI / 2, label: "Fish the Deep Trench" },

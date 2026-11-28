@@ -50,6 +50,8 @@
       <span>Collection <strong id="hud-collection">0</strong></span>
       <span class="streak-chip" id="hud-streak" hidden title="Catch streak: bonus sell value on fish caught in a row"><span id="hud-streak-ico"></span><span id="hud-streak-text"></span></span>
     </div>
+    <div id="hud-lake-goal" class="hud-card hud-sub" hidden></div>
+    <div id="hud-rumour" class="hud-card hud-sub" hidden></div>
   </header>
 
   <nav class="hud-buttons" aria-label="Menus">
@@ -94,7 +96,8 @@
         <div class="hp-aim" id="hp-aim" aria-hidden="true"></div>
       </div>
       <div class="hp-count"><span class="hp-row" id="hp-hits" title="Hits needed"></span><span class="hp-row spare" id="hp-left" title="Harpoons left"></span></div>
-      <p class="mg-hint"><span class="hint-keys"><span class="key">Space</span><span class="hint-or">or</span><span class="mg-mouse" data-icon="mouse"></span></span> throw when the aim is on the giant · lead it a little, the harpoon takes a moment to land</p>
+      <p class="mg-hint"><span class="hint-keys"><span class="key">Space</span><span class="hint-or">or</span><span class="mg-mouse" data-icon="mouse"></span></span> throw when the aim turns green</p>
+      <button type="button" class="secondary hp-exit" id="hp-exit" hidden>Leave practice <span class="key">E</span></button>
     </div>
   </section>
 
@@ -108,10 +111,6 @@
     <p id="catch-xp" class="catch-xp"></p>
     <p id="catch-streak" class="catch-streak"></p>
     <button type="button" id="catch-ok" class="primary">Continue <span class="key">E</span></button>
-    <div id="catch-choice" class="catch-choice" hidden>
-      <button type="button" id="catch-wall" class="choice-btn wall"><span class="choice-ico" data-icon="board"></span><span><b>Put on the wallboard</b><small>Collect it · no coins</small></span><span class="key">E</span></button>
-      <button type="button" id="catch-bag" class="choice-btn bag"><span class="choice-ico" data-icon="bag"></span><span><b>Keep in bag</b><small id="catch-bag-sub">Sell it later</small></span><span class="key">B</span></button>
-    </div>
   </section>
 
   <div id="joystick" class="joystick" aria-hidden="true"><div id="joystick-knob" class="knob"></div></div>
@@ -148,13 +147,13 @@
 
   <dialog id="board-dialog" class="panel wide" aria-labelledby="board-title">
     <header class="panel-head">
-      <h2 id="board-title">Collection wallboard</h2>
+      <h2 id="board-title">Collection showroom</h2>
       <strong id="board-count">0</strong>
       <button type="button" class="close" data-close aria-label="Close">✕</button>
     </header>
     <div id="board-tabs" class="board-tabs" role="tablist" aria-label="Locations"></div>
     <div id="board-body" class="panel-body board-body"></div>
-    <p class="board-hint">Hover, focus or tap a fish to see your best catch.</p>
+    <p class="board-hint">Select a portrait for catch details or a silhouette for clues.</p>
     <div id="board-tip" class="board-tip" role="tooltip" hidden></div>
   </dialog>
 
@@ -164,8 +163,16 @@
       <span class="orders-day" id="orders-day"></span>
       <button type="button" class="close" data-close aria-label="Close">✕</button>
     </header>
-    <p class="board-hint">Nell collects requests from the villagers. They're optional, pay better than the market, and new ones go up every dawn.</p>
+    <div class="notice-tabs" role="group" aria-label="Notice board">
+      <button type="button" class="secondary small" data-notice="orders" aria-pressed="true" aria-controls="orders-body">Orders</button>
+      <button type="button" class="secondary small" data-notice="rumours" aria-pressed="false" aria-controls="rumours-body">Rumours</button>
+    </div>
+    <p class="board-hint" id="orders-hint">Nell collects requests from the villagers. They're optional, pay better than the market, and new ones go up every dawn.</p>
     <div id="orders-body" class="panel-body"></div>
+    <div id="rumours-body" class="panel-body" hidden>
+      <div id="pinned-rumour" class="pinned-rumour" hidden></div>
+      <div id="rumour-list"></div>
+    </div>
   </dialog>
 
   <dialog id="trophy-dialog" class="panel" aria-labelledby="trophy-title">
@@ -199,9 +206,11 @@
     <div class="panel-body unlock-body">
       <div id="unlock-art" class="unlock-art" aria-hidden="true"></div>
       <p id="unlock-text"></p>
-      <p class="unlock-price"><span class="value"><span class="coin-icon" aria-hidden="true"></span><span id="unlock-price">0</span></span> <span id="unlock-have" class="muted"></span></p>
+      <ol id="unlock-jobs" class="unlock-jobs" hidden></ol>
+      <p id="unlock-cost" class="unlock-price"><span class="value"><span class="coin-icon" aria-hidden="true"></span><span id="unlock-price">0</span></span> <span id="unlock-have" class="muted"></span></p>
       <div class="unlock-actions">
         <button type="button" class="secondary" data-close>Not now</button>
+        <button type="button" class="secondary" id="unlock-extra" hidden></button>
         <button type="button" class="primary" id="unlock-pay">Pay the builders</button>
       </div>
     </div>

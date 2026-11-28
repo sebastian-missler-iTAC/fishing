@@ -1,7 +1,7 @@
 // Three.js view of the game state. Holds no gameplay rules; reads plain state each frame.
 import * as THREE from "three";
 import { WORLD, CAST_DISTANCE, NPCS, INTERACTIONS } from "../game/world.js";
-import { FISH_BY_ID, BOAT_PRICE, TRAWLER, NIBBLE } from "../game/content.js";
+import { FISH_BY_ID, BOAT_PRICE, TRAWLER, HARPOON_GAME, NIBBLE } from "../game/content.js";
 import { dayFraction, bucketProgress } from "../game/time.js";
 import { createMaterials, TIME, WAVE_GAIN, TRENCH_GAIN, TRENCH_WAVES, G, Kit, Batch, GroupSink, waveHeight } from "./kit.js";
 import { buildTrench } from "./trench.js";
@@ -166,7 +166,7 @@ export function createRenderer(canvas) {
   {
     const rk = new Kit(new GroupSink(repairSign));
     rk.part(G.box(0.12, 1.7, 0.12), M.woodDark, [0, 0.85, 0]);
-    const tex = createSignTexture([["WRECKED", 58], [TRAWLER.name, 26], [`Repair: ${TRAWLER.price} coins`, 30]], { bg: "#f2e6cc", border: "#8a3a30" });
+    const tex = createSignTexture([["WRECKED", 58], [TRAWLER.name, 26], ["Repair jobs at the pier", 26]], { bg: "#f2e6cc", border: "#8a3a30" });
     const board = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.85, 0.06), [M.woodDark, M.woodDark, M.woodDark, M.woodDark, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }), M.woodDark]);
     board.position.set(0, 1.6, 0.07);
     board.rotation.z = 0.08;
@@ -712,7 +712,7 @@ export function createRenderer(canvas) {
       heldHarpoon.getWorldPosition(hv.b);
       laneWorld(s.spot, h.flight.at, 8.5, hv.c);
       hv.c.y = water + 0.3;
-      const t = 1 - h.flight.left / 0.45, arc = Math.sin(Math.PI * t) * 2.2;
+      const t = 1 - h.flight.left / HARPOON_GAME.flight, arc = Math.sin(Math.PI * t) * 2.2;
       const x = hv.b.x + (hv.c.x - hv.b.x) * t, y = hv.b.y + (hv.c.y - hv.b.y) * t + arc, z = hv.b.z + (hv.c.z - hv.b.z) * t;
       const vy = (hv.c.y - hv.b.y) + Math.cos(Math.PI * t) * Math.PI * 2.2;
       flyingHarpoon.position.set(x, y, z);

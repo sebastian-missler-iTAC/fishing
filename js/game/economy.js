@@ -1,5 +1,5 @@
 // Inventory, collection, selling, shop and boat rules on plain state.
-import { GEAR, BOAT_PRICE, TRAWLER, HARPOON, REGIONS, RARITY_RANK, BAGS, STREAK } from "./content.js";
+import { GEAR, BOAT_PRICE, TRAWLER, HARPOON, REGIONS, RARITY_RANK, BAGS, STREAK, regularAt } from "./content.js";
 import { skillEffects } from "./skills.js";
 
 export const bagCapacity = state => BAGS[state.bag].slots + skillEffects(state).bagBonus;
@@ -25,56 +25,34 @@ export function updateStreak(state, outcome, encounter) {
   return 0;
 }
 
-/** True if catch a beats catch b as a species record: rarer first, then bigger. */
+/** True if a is longer than b. Rarity breaks ties at the same length. */
 export function isBetterRecord(a, b) {
   if (!b) return true;
-  if (RARITY_RANK[a.rarity] !== RARITY_RANK[b.rarity]) return RARITY_RANK[a.rarity] > RARITY_RANK[b.rarity];
-  return a.sizeCm > b.sizeCm;
+  if (a.sizeCm !== b.sizeCm) return a.sizeCm > b.sizeCm;
+  return RARITY_RANK[a.rarity] > RARITY_RANK[b.rarity];
 }
 
-/** A species not yet on the wallboard: its catch waits for the player's choice (wallboard or bag). */
-export const isNewSpecies = (state, encounter) => !state.discovered.includes(encounter.speciesId);
-/** Never caught before (no record either): earns the first-catch XP bonus once, whatever the player chooses. */
-export const isFirstCatch = (state, encounter) => isNewSpecies(state, encounter) && !state.records[encounter.speciesId];
+export const isFirstCatch = (state, encounter) => !state.discovered.includes(encounter.speciesId);
 
-function logRecord(state, encounter, fish, released, mounted) {
-  const id = encounter.speciesId;
-  const better = isBetterRecord(encounter, state.records[id]);
-  if (better) state.records[id] = { rarity: encounter.rarity, sizeCm: encounter.sizeCm, value: encounter.value, uid: fish ? fish.uid : null, sold: false, released, mounted };
-  return better;
-}
-
-/**
- * Register a caught fish of an already-mounted species: it goes to the bag, or is released when the bag
- * is full. New species go through placeNewSpecies() instead. Any catch can become the best-catch record.
- */
+/** Log the catch in the collection and keep the fish when the bag has room. */
 export function addCatch(state, encounter) {
-  let fish = null, released = false;
-  if (bagFull(state)) released = true;
-  else {
+  const { speciesId, rarity, sizeCm, value } = encounter;
+  const discovered = isFirstCatch(state, encounter);
+  if (discovered) state.discovered.push(speciesId);
+
+  let fish = null;
+  const released = bagFull(state);
+  if (!released) {
     fish = { uid: state.nextFishUid++, ...encounter };
     state.inventory.push(fish);
   }
-  const hadRecord = !!state.records[encounter.speciesId];
-  const better = logRecord(state, encounter, fish, released, false);
-  return { discovered: false, fish, released, newRecord: better && hadRecord };
-}
 
-/**
- * The player's choice for a first catch: "wall" mounts it on the wallboard (no coins, species discovered),
- * "bag" keeps it as a sellable fish (the wallboard slot stays empty until a later catch is mounted).
- */
-export function placeNewSpecies(state, encounter, choice) {
-  if (choice === "wall") {
-    if (!state.discovered.includes(encounter.speciesId)) state.discovered.push(encounter.speciesId);
-    logRecord(state, encounter, null, false, true);
-    return { discovered: true, fish: null, released: false };
+  const previous = state.records[speciesId];
+  const better = isBetterRecord(encounter, previous);
+  if (better) {
+    state.records[speciesId] = { rarity, sizeCm, value, uid: fish?.uid ?? null, sold: false, released };
   }
-  if (bagFull(state)) return null;
-  const fish = { uid: state.nextFishUid++, ...encounter };
-  state.inventory.push(fish);
-  logRecord(state, encounter, fish, false, false);
-  return { discovered: false, fish, released: false };
+  return { discovered, fish, released, newRecord: better && !!previous };
 }
 
 /** Sell price today: fish.value (base) plus the catch streak, Haggler and Trophy Hunter bonuses. */
@@ -170,9 +148,26 @@ export function buyBoat(state) {
   return true;
 }
 
-/** The Deep Trench trawler: needs the small boat first. */
+export function surveyTrawler(state) {
+  if (!state.boatOwned || state.trawlerOwned || state.trawlerSurveyed) return false;
+  state.trawlerSurveyed = true;
+  return true;
+}
+
+const offshoreFish = regularAt("offshore");
+
+/** Prior catches count toward the sea trial, including catches made before surveying the wreck. */
+export function offshoreTrial(state) {
+  const found = offshoreFish.filter(f => state.discovered.includes(f.id)).length;
+  const legend = state.discovered.includes(TRAWLER.hunt);
+  return { found, legend, done: legend || found >= TRAWLER.speciesGoal };
+}
+
+export const canPracticeHarpoon = state => state.trawlerOwned || (state.boatOwned && state.trawlerSurveyed);
+
+/** The Deep Trench trawler requires a hull survey, offshore experience and financing. */
 export function buyTrawler(state) {
-  if (!state.boatOwned || state.trawlerOwned || state.coins < TRAWLER.price) return false;
+  if (!state.boatOwned || state.trawlerOwned || !state.trawlerSurveyed || !offshoreTrial(state).done || state.coins < TRAWLER.price) return false;
   state.coins -= TRAWLER.price;
   state.trawlerOwned = true;
   return true;

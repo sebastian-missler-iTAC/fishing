@@ -12,15 +12,15 @@ Project skills live in `.claude/skills/`:
 - `web-pwa` — hand-written service worker and manifest rules.
 
 **The user's explicit requests override the skills.** The game has intentionally diverged from `cozy-fishing-game` in these ways:
-- bag capacity 8/15/30 with bag upgrades;
-- per-species best-catch records shown on wallboard hover;
-- a golden first-catch card where the player chooses the wallboard (0 coins) or the bag;
-- construction barriers: river 250 coins, then sea 750;
+- bag capacity 8/14/20 with bag upgrades;
+- automatic discovery on a landed fish, a golden first-catch card, and a home showroom with the longest specimen per species;
+- construction barriers: river 350 coins, then sea 3,000, with Nell's three-catch welcome order leading to the river;
 - the boat is sold by an NPC at the sea dock;
 - shopkeeper, boat-seller and notice-board (Nell) NPCs;
 - leveling + skill tree (coins buy gear, XP buys technique), no hooks or tackle;
 - an enterable house with the collection board and a 3-spot trophy shelf;
 - daily village orders, catch streaks and 4 named legendary fish;
+- the river's Calm Eddy and Fast Bend, plus one pinned rumour with an eligible-window forecast, a bed shortcut and guaranteed encounters after repeated eligible casts;
 - weather (clear/rain/fog/storm per time of day, `js/game/weather.js`) with 5 weather-only species;
 - a title screen with its own menu music; recorded MP3 music per time of day.
 - the fish expansion (`docs/fish-expansion.md`): 71 species incl. odd catches and mythics, the Deep Trench, five extra fight rules, a moon phase from the day counter and collection milestones. `tools/portraits.html` renders every portrait (add `?sil`) for art checks.
@@ -58,7 +58,6 @@ Don't "fix" these back to the spec.
 - **Controls the user asked for:**
   - `E` interacts everywhere, including Continue and confirming or closing dialogs.
   - `Space` or mouse click hooks and reels. Catching inputs must never close the catch card.
-  - `B` keeps a first catch in the bag.
   - `I` opens the bag, `K` the skill tree, and `Esc` closes. There is no collection hotkey: the collection board and trophy shelf only open inside the house.
 - The user prefers icons over text in the UI and a warm, cozy look over generic styling.
 

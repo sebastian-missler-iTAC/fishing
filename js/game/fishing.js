@@ -2,7 +2,7 @@
 import {
   FISH, FISH_BY_ID, RARITY_WEIGHTS, RARITY_MULTIPLIER, RARITY_FIGHT, BEHAVIORS, EXHAUSTED,
   HOOK, BITE_WAIT_MS, MINIGAME, GEAR, LEGENDARIES, BOSS_FIGHT, WEATHER, LOCATION_GATES, MECHANICS, SPECIAL_FIGHT, SPECIAL_MAX_RARITY, RARITY_RANK, MOON, LOCATION_LABELS, SKILLS_BY_ID, regularAt,
-  LOCATION_FIGHT, HARPOON, HARPOON_GAME, NIBBLE
+  LOCATION_FIGHT, RIVER_SPOTS, HARPOON, HARPOON_GAME, NIBBLE
 } from "./content.js";
 import { skillEffects, rankOf, levelOf } from "./skills.js";
 import { currentWeather } from "./weather.js";
@@ -12,6 +12,8 @@ export const moonPhase = day => ((day % MOON.cycle) + MOON.cycle) % MOON.cycle;
 
 const CAST_MS = 600;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const riverSpot = (location, spot) => location === "river" ? RIVER_SPOTS[spot] : undefined;
+const fightAt = (location, spot) => ({ ...(LOCATION_FIGHT[location] ?? LOCATION_FIGHT.lake), ...riverSpot(location, spot)?.fight });
 
 /** Effective fishing stats from gear, learned skills and weather. bucket = time of day (Twilight Angler). */
 export function getStats(state, bucket, weather = "clear") {
@@ -64,10 +66,11 @@ export const missingGear = (state, location) => Object.entries(LOCATION_GATES[lo
   .filter(([slot, tier]) => state.gear[slot] < tier).map(([slot, tier]) => ({ slot, item: GEAR[slot][tier] }));
 
 /** Weighted pick: regular fish weigh 1, odd catches much less (species.weight). */
-function pickSpecies(rng, table) {
-  const total = table.reduce((a, f) => a + (f.weight ?? 1), 0);
+function pickSpecies(rng, table, oddWeightMult = 1) {
+  const weightOf = f => (f.weight ?? 1) * (f.special ? oddWeightMult : 1);
+  const total = table.reduce((a, f) => a + weightOf(f), 0);
   let r = rng.next() * total;
-  for (const f of table) if ((r -= f.weight ?? 1) < 0) return f;
+  for (const f of table) if ((r -= weightOf(f)) < 0) return f;
   return table[table.length - 1];
 }
 
@@ -125,10 +128,10 @@ export function salePrice(species, rarity, sizeCm) {
   return Math.max(1, Math.round(species.baseValue * (species.legendary ? 1 : RARITY_MULTIPLIER[rarity]) * sizeMultiplier));
 }
 
-export function rollEncounter(rng, location, bucket, stats, hunt = null, mode = "rod") {
+export function rollEncounter(rng, location, bucket, stats, hunt = null, mode = "rod", { spot, guaranteed } = {}) {
   const legend = hunt && rng.next() < Math.min(0.9, hunt.hunt.chance * (stats.huntChanceMult ?? 1));
-  const species = legend ? hunt : pickSpecies(rng, fishTable(location, bucket, stats.weather, stats.gear, mode));
-  let rarity = legend ? "legendary" : rollRarity(rng, location, stats.rareWeightMult);
+  const species = guaranteed ?? (legend ? hunt : pickSpecies(rng, fishTable(location, bucket, stats.weather, stats.gear, mode), riverSpot(location, spot)?.oddWeightMult));
+  let rarity = species.legendary ? "legendary" : rollRarity(rng, location, stats.rareWeightMult);
   // Odd catches and giants cap at SPECIAL_MAX_RARITY (so the Fish Whisperer preview already shows the capped rarity).
   if ((species.special || species.giant) && RARITY_RANK[rarity] > RARITY_RANK[SPECIAL_MAX_RARITY]) rarity = SPECIAL_MAX_RARITY;
   const sizeCm = Math.round(rng.range(species.sizeCm[0], species.sizeCm[1]) * 10) / 10;
@@ -136,11 +139,12 @@ export function rollEncounter(rng, location, bucket, stats, hunt = null, mode = 
 }
 
 /** Start a cast. The fish table is chosen from location + current time bucket at cast time; hunt = huntAt(...). */
-export function startCast(rng, location, bucket, stats, hunt = null, mode = "rod") {
-  const waitMs = rng.range(BITE_WAIT_MS[0] * stats.biteWaitMult, BITE_WAIT_MS[1] * stats.biteWaitMult) * (mode === "harpoon" ? 1.6 : 1);
-  const loc = LOCATION_FIGHT[location] ?? LOCATION_FIGHT.lake;
+export function startCast(rng, location, bucket, stats, hunt = null, mode = "rod", options = {}) {
+  const harpooning = mode === "harpoon";
+  const waitMs = rng.range(BITE_WAIT_MS[0] * stats.biteWaitMult, BITE_WAIT_MS[1] * stats.biteWaitMult) * (harpooning ? 1.6 : 1);
+  const loc = fightAt(location, options.spot);
   // Fake nibbles while waiting: spread over the wait, never right before the real bite.
-  const [n0, n1] = mode === "harpoon" ? [0, 0] : loc.nibbles;
+  const [n0, n1] = harpooning ? [0, 0] : loc.nibbles;
   const count = n0 + Math.floor(rng.next() * (n1 - n0 + 1));
   const nibbles = Array.from({ length: count }, () => CAST_MS + rng.range(0.1, 0.8) * waitMs).sort((a, b) => a - b);
   return {
@@ -148,14 +152,15 @@ export function startCast(rng, location, bucket, stats, hunt = null, mode = "rod
     mode, // "rod" | "harpoon" (the trawler's bow: giants only)
     location,
     bucket,
+    spotVariant: options.spot,
     t: 0,
     castMs: CAST_MS,
     biteAtMs: CAST_MS + waitMs,
-    hookWindowMs: stats.hookWindowMs * loc.hookMult,
-    perfectMs: stats.perfectMs * loc.hookMult,
+    hookWindowMs: stats.hookWindowMs * loc.hookMult + (harpooning ? HARPOON_GAME.sightingBonusMs : 0),
+    perfectMs: stats.perfectMs * loc.hookMult + (harpooning ? HARPOON_GAME.perfectSightingBonusMs : 0),
     nibbles, // ms times of fake nibbles during the wait
     nibbleAt: -1, // session.t of the latest nibble (for the bobber twitch and spooking)
-    encounter: rollEncounter(rng, location, bucket, stats, hunt, mode),
+    encounter: rollEncounter(rng, location, bucket, stats, hunt, mode, options),
     hookQuality: null,
     harpoon: null, // harpoon round (giants): see createHarpoon
     fight: null,
@@ -187,18 +192,22 @@ export function pressAction(session, rng, stats) {
 }
 
 // --- Harpoon round ------------------------------------------------------------------------------------------
-// The giant surfaces and swims along the lane, then dives and comes up somewhere else. The aim swings on its own;
-// a throw lands where the aim was HARPOON_GAME.flight s later. Enough hits and the reel fight starts; out of
-// harpoons and it swims off.
+// The aim sweeps across the swimming target. The ready cue uses the target's predicted position at impact.
+export function startHarpoonPractice(rng, bucket) {
+  const session = { phase: "harpoon", mode: "harpoon", practice: true, location: "sea", bucket, t: 0, outcome: null };
+  session.harpoon = createHarpoon(session, rng);
+  return session;
+}
+
 function createHarpoon(session, rng) {
-  const h = FISH_BY_ID[session.encounter.speciesId].harpoon;
+  const h = session.practice ? HARPOON_GAME.practice : FISH_BY_ID[session.encounter.speciesId].harpoon;
   const perfect = session.hookQuality === "perfect";
   return {
     need: h.hits,
     hits: 0,
     left: h.hits + HARPOON_GAME.spare + (perfect ? 1 : 0), // a perfect sighting earns one spare harpoon
-    width: h.width,
-    speed: h.speed,
+    width: h.width + (session.practice ? 0 : HARPOON_GAME.widthBonus),
+    speed: h.speed * (session.practice ? 1 : HARPOON_GAME.speedMult),
     pos: rng.range(0.25, 0.75),
     target: 0.5,
     retargetIn: 0,
@@ -206,6 +215,8 @@ function createHarpoon(session, rng) {
     phaseLeft: rng.range(...HARPOON_GAME.surface),
     aim: 0.08,
     aimDir: 1,
+    onTarget: false,
+    onTargetAt: -Infinity,
     flight: null, // { left, at } while a harpoon is in the air
     result: null, // "hit" | "miss" (last throw), for the UI
     resultAt: -1,
@@ -214,10 +225,22 @@ function createHarpoon(session, rng) {
   };
 }
 
+function harpoonTargetAt(h, seconds) {
+  const speed = h.speed * (1 + HARPOON_GAME.speedUp * h.hits);
+  const d = h.target - h.pos;
+  return h.pos + Math.sign(d) * Math.min(Math.abs(d), speed * seconds);
+}
+
 function throwHarpoon(h) {
-  if (h.flight || h.left <= 0) return null;
+  if (!h.surfaced || h.flight || h.left <= 0) return null;
+  const { flight, throwGrace } = HARPOON_GAME;
+  const target = harpoonTargetAt(h, flight);
+  // A slightly late press still counts when the aim was on target moments ago.
+  const edge = h.width * 0.44;
+  const at = h.t - h.onTargetAt <= throwGrace ? clamp(h.aim, target - edge, target + edge) : h.aim;
   h.left -= 1;
-  h.flight = { left: HARPOON_GAME.flight, at: h.aim };
+  h.onTarget = false;
+  h.flight = { left: flight, at };
   return "throw";
 }
 
@@ -229,17 +252,19 @@ function updateHarpoon(session, dt, rng, stats) {
   if (h.aim > 0.96 || h.aim < 0.04) { h.aimDir *= -1; h.aim = clamp(h.aim, 0.04, 0.96); }
   // Surfaced: swim toward shifting targets. Dived: resurface somewhere new.
   h.phaseLeft -= dt;
-  if (h.phaseLeft <= 0) {
+  if (h.phaseLeft <= 0 && !h.flight) {
     h.surfaced = !h.surfaced;
     h.phaseLeft = h.surfaced ? rng.range(...G.surface) : rng.range(...G.dive);
     if (h.surfaced) { h.pos = rng.range(0.12, 0.88); h.retargetIn = 0; }
+    h.onTargetAt = -Infinity;
   }
   if (h.surfaced) {
     h.retargetIn -= dt;
-    if (h.retargetIn <= 0 || Math.abs(h.target - h.pos) < 0.01) { h.target = rng.range(0.08, 0.92); h.retargetIn = rng.range(...G.retarget); }
-    const speed = h.speed * (1 + G.speedUp * h.hits);
-    const d = h.target - h.pos;
-    h.pos += Math.sign(d) * Math.min(Math.abs(d), speed * dt);
+    if (!h.flight && (h.retargetIn <= 0 || Math.abs(h.target - h.pos) < 0.01)) {
+      h.target = rng.range(0.08, 0.92);
+      h.retargetIn = rng.range(...G.retarget);
+    }
+    h.pos = harpoonTargetAt(h, h.flight ? Math.min(dt, h.flight.left) : dt);
   }
   let event = null;
   if (h.flight && (h.flight.left -= dt) <= 0) {
@@ -252,22 +277,31 @@ function updateHarpoon(session, dt, rng, stats) {
       h.hits += 1;
       event = "hit";
       if (h.hits >= h.need) {
+        if (session.practice) {
+          session.phase = "done";
+          session.outcome = "practiced";
+          return "practiced";
+        }
         session.phase = "fight";
         session.fight = createFight(session, rng, stats, h.left);
         return "harpooned";
       }
       h.surfaced = false; // it dives with the harpoon line
       h.phaseLeft = G.hitDive;
+      h.onTargetAt = -Infinity;
     } else event = "miss";
   }
   if (!h.flight && h.left <= 0 && h.hits < h.need) { session.phase = "done"; session.outcome = "escaped"; return "escaped"; }
+  const canThrow = h.surfaced && !h.flight;
+  if (canThrow && Math.abs(h.aim - harpoonTargetAt(h, G.flight)) <= h.width / 2) h.onTargetAt = h.t;
+  h.onTarget = canThrow && h.t - h.onTargetAt <= G.throwGrace;
   return event;
 }
 
 function createFight(session, rng, stats, spareHarpoons = 0) {
   const perfect = session.hookQuality === "perfect" && !session.harpoon; // a harpoon round already used the good sighting
   const species = FISH_BY_ID[session.encounter.speciesId];
-  const place = LOCATION_FIGHT[session.location] ?? LOCATION_FIGHT.lake;
+  const place = fightAt(session.location, session.spotVariant);
   const loc = species.legendary ? { fishSpeed: place.fishSpeed } : place; // bosses keep their own tuning besides speed
   const bonus = (perfect ? stats.perfectProgressBonus : 0) + spareHarpoons * HARPOON_GAME.spareBonus;
   const fight = {
@@ -439,7 +473,7 @@ function updateFight(session, dt, held, rng, stats) {
     if (f.swellLeft > 0) f.swellLeft -= dt;
     else if ((f.swellIn -= dt) <= 0) {
       f.swellLeft = loc.swell.time;
-      f.swellDir = rng.next() < 0.5 ? -1 : 1;
+      f.swellDir = loc.swell.direction ?? (rng.next() < 0.5 ? -1 : 1);
       f.swellIn = rng.range(...loc.swell.every);
       event = event ?? "swell";
     }

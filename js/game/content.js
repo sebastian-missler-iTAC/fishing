@@ -20,6 +20,11 @@ export const LOCATION_FIGHT = {
   offshore: { fishSpeed: 1.58, progressGain: 0.85, burstMult: 1.26, tensionGrowthMult: 1.18, zoneWidthMult: 0.86, hookMult: 0.75, nibbles: [1, 3], swell: { every: [4, 7], time: 0.8, push: 0.24 } },
   trench: { fishSpeed: 1.72, progressGain: 0.8, burstMult: 1.34, tensionGrowthMult: 1.24, zoneWidthMult: 0.82, hookMult: 0.68, nibbles: [1, 3], swell: { every: [3, 5], time: 0.9, push: 0.3 } },
 };
+export const RIVER_SPOTS = {
+  eddy: { oddWeightMult: 0.65, fight: { fishSpeed: 0.9, hookMult: 0.95, nibbles: [0, 1] } },
+  bend: { oddWeightMult: 3.2, fight: { fishSpeed: 1.13, swell: { every: [4, 4], time: 0.9, push: 0.2, direction: 1 } } },
+};
+export const RUMOURS = { legendMisses: 10, otherMisses: 15, forecastDays: 120, wakeLeadMs: 45_000 };
 // A nibble: the bobber twitches but nothing is hooked. Pressing within `spookMs` of one scares the fish away.
 export const NIBBLE = { ms: 260, spookMs: 450 };
 
@@ -29,19 +34,24 @@ export const CHEAT_COINS = 10000; // press X three times quickly
 export const STREAK = { perFish: 0.02, maxFish: 5 };
 // Notice-board orders: new ones every in-game dawn; rewards beat the market price.
 export const ORDERS = { perDay: 3, rewardMult: 1.6, xpBase: 10, xpPerCoin: 0.25 };
+export const LAKE_ORDER = { id: "lake-welcome", count: 3, coins: 80, xp: 20 };
 // Moon phase from the day counter: phase = day % cycle; full and new moons are what some mythics wait for.
 export const MOON = { cycle: 6, full: 3, new: 0, names: ["New moon", "Waxing crescent", "First quarter", "Full moon", "Last quarter", "Waning crescent"] };
 export const BOAT_PRICE = 13500;
-// Late game: the storm-proof trawler sails to the Deep Trench; the harpoon (sold by Captain Olsen too) is needed for giants.
-export const TRAWLER = { name: "Ironhull Trawler", price: 95000 };
-export const HARPOON = { name: "Whaler's Harpoon", price: 150000 };
-// Harpoon minigame: an aim swings along the lane, a thrown harpoon lands where the aim was after `flight` s and hits
-// if the creature is surfaced there. Each species sets hits needed, how fast it swims and how big a target it is.
-export const HARPOON_GAME = { spare: 4, flight: 0.45, aimSpeed: 0.75, surface: [2.4, 3.4], dive: [1.0, 1.6], hitDive: 1.5, retarget: [0.9, 1.8], speedUp: 0.1, spareBonus: 0.025 };
+// Survey the wreck and prove yourself offshore before financing the storm-proof hull.
+export const TRAWLER = { name: "Ironhull Trawler", price: 45000, hunt: "legend_abyssal_king", speciesGoal: 6 };
+export const HARPOON = { name: "Whaler's Harpoon", price: 75000 };
+// Each giant sets its baseline hits, speed and width. Shared adjustments leave time to react to the ready cue.
+export const HARPOON_GAME = {
+  spare: 5, flight: 0.16, aimSpeed: 0.48, surface: [3.5, 4.7], dive: [0.8, 1.3], hitDive: 1,
+  retarget: [0.9, 1.8], speedUp: 0.06, speedMult: 0.7, widthBonus: 0.065, throwGrace: 0.23, spareBonus: 0.02,
+  sightingBonusMs: 300, perfectSightingBonusMs: 75,
+  practice: { hits: 2, speed: 0.17, width: 0.28 },
+};
 
 // Construction barriers: areas that must be cleared with coins before they can be entered.
 export const REGIONS = {
-  river: { id: "river", name: "River bank", price: 300, sign: "River bank closed for repairs" },
+  river: { id: "river", name: "River bank", price: 350, sign: "River bank closed for repairs" },
   sea: { id: "sea", name: "Beach & docks", price: 3000, sign: "Beach & docks under construction", requires: "river" },
 };
 
@@ -197,7 +207,7 @@ export const FISH = [
     hunt: { bucket: "night", window: [0.4, 1], gear: { rod: 4, reel: 4, line: 4 }, complete: "trench", level: 12, chance: 0.15, clue: "The trench keeps its oldest secret for a seasoned angler who knows all its fish and carries the finest rod, reel and line." },
     art: { color: "#9a4478", back: "#4a1a4a", belly: "#f0b0c8", fin: "#c05a8a", limb: "#8a3a6c", shape: "kraken", pattern: "spots", patternColor: "#5a1a50", crown: "#e8dcc0", eyeR: 7, iris: "#ffd04a", shine: true } },
   // The most legendary find: only on a stormy night at the trench, for a seasoned harpooneer who has met every giant.
-  { id: "myth_moby_dick", name: "Moby Dick", location: "trench", times: ["night"], baseValue: 25000, sizeCm: [1800, 2600], behavior: "boss", legendary: true, mythic: true, harpoon: { hits: 4, speed: 0.4, width: 0.12 }, assetId: "myth_moby_dick", flavor: "The great white whale. Sailors tell tales of it; it tells tales of them.",
+  { id: "myth_moby_dick", name: "Moby Dick", location: "trench", times: ["night"], baseValue: 25000, sizeCm: [1800, 2600], behavior: "boss", legendary: true, mythic: true, harpoon: { hits: 4, speed: 0.4, width: 0.15 }, assetId: "myth_moby_dick", flavor: "The great white whale. Sailors tell tales of it; it tells tales of them.",
     hunt: { bucket: "night", window: [0, 1], gear: { rod: 4, reel: 4, line: 4 }, weather: "storm", giants: true, level: 15, chance: 0.2, clue: "On a stormy night at the trench, a white whale rises for the harpooneer who has met every giant of the deep." },
     art: { color: "#eeece4", back: "#c8c4b8", belly: "#fbfaf4", fin: "#d8d4c8", shape: "whale", pattern: "scars", patternColor: "#a8a296", boxHead: true, iris: "#6a8ab0", shine: true, len: 1 } },
 ];

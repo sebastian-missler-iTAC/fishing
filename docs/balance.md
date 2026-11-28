@@ -7,19 +7,19 @@
 | Lake | ~5 min → river gate | — |
 | River | ~15 min → sea gate | tier-1 set (~3 min) |
 | Sea | ~30 min → boat | tier-2 set + basket (~10 min) |
-| Offshore | ~60 min → trawler | tier-3 set + Big Creel (~20 min) |
-| Trench | — | tier-4 set (~1 h) and harpoon (~45 min) |
+| Offshore | Survey the wreck, complete the sea trial, then fund repairs | tier-3 set + Big Creel |
+| Trench | — | harpoon, then tier-4 set |
 
-The gear bought at a place makes that place comfortable and gets the player through the next one. That comes to about 4 hours of fishing to open everything, and 6–7 hours of real play with walking, selling and exploring. The full collection takes longer.
+The gear bought at a place makes that place comfortable and gets the player through the next one. Nell's fixed three-catch order pays 80 coins and 20 XP on the way to the 350-coin river gate. Across 96 simulated starts using individual catches, sales and orders, the median was 4:58 to the gate and 1:04 to claim the welcome order.
 
 Every number lives in `js/game/content.js`.
 
 ## Tools
 
 - `node tools/balance-sim.mjs [fights]` plays the real catch minigame with a human-like bot (220 ms reaction delay, slight aim noise, lets go near the tension limit). It prints win rates per place and gear tier, for odd catches, and with a few Angler skills. Before the balance pass, the bot won 99–100% everywhere except the trench, which matched the player's experience.
-- `node tools/progression-sim.mjs` simulates a sensible player. It fishes the best place it can handle, sells when the bag is full, buys upgrades in order and spends skill points. It prints a timeline.
+- `node tools/progression-sim.mjs` estimates purchase timing from average catch income. It includes Nell's lake order and assumes the sea trial and survey are complete when you can afford repairs.
 
-  Current result: river at 0.12 h, sea 0.45 h, boat 1.07 h, trawler 2.34 h, everything at ~4 h (level 21). Expect real players to need about 1.5 times as long.
+  The budget model reaches the river at roughly 6 minutes, the sea at 26, the boat at 63, the trawler at 1 h 50 min and the harpoon at 2 h 19 min. It buys the last tier-4 upgrade at about 3 h 14 min. Hunt scheduling, exploration and collection completion vary by player and save.
 
 Run both after changing fish values, prices, `LOCATION_FIGHT`, `MINIGAME`, gear stats or the skills. Prices were derived as *target minutes × coins per minute* at the gear the player has then.
 
@@ -68,11 +68,11 @@ Prices:
 
 | Item | Price |
 |---|---|
-| River gate | 300 |
+| River gate | 350 |
 | Sea gate | 3,000 |
 | Boat | 13,500 |
-| Trawler | 95,000 (needs the boat) |
-| Harpoon | 150,000 (needs the trawler) |
+| Trawler | 45,000 (after the survey and the sea trial) |
+| Harpoon | 75,000 (needs the trawler) |
 | Bags | 900 (14 slots), 5,000 (20 slots) |
 | Rods, tier 1–4 | 160 · 1,000 · 6,000 · 54,000 |
 | Reels, tier 1–4 | 145 · 900 · 5,500 · 52,000 |

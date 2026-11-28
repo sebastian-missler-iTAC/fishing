@@ -1,13 +1,14 @@
 // HTML/CSS UI: HUD, fishing panel, catch card, shop, bag, wallboard, skills. Reads state; calls handlers for actions.
 import {
   FISH, FISH_BY_ID, TIME_LABELS, DAY_LENGTH_MS, WEATHER, LOCATION_LABELS, RARITY_LABELS, GEAR, GEAR_SLOTS, GEAR_LABELS,
-  BAGS, SKILLS, SKILLS_BY_ID, SKILL_BRANCHES, TIER_POINTS, STREAK, LEGENDARIES,
-  LOCATIONS, COLLECTION, KINDS, KIND_LABELS, kindOf, MOON, MILESTONES,
+  BAGS, SKILLS, SKILLS_BY_ID, SKILL_BRANCHES, TIER_POINTS, STREAK, RUMOURS,
+  LOCATIONS, COLLECTION, KINDS, KIND_LABELS, kindOf, MOON, MILESTONES, LAKE_ORDER, REGIONS,
 } from "../game/content.js";
 import { priceOf, inventoryWorth, bagCapacity, bagFull, streakBonus } from "../game/economy.js";
-import { orderText, matchingFish, canHandIn, orderReward } from "../game/orders.js";
+import { activeOrders, orderText, matchingFish, canHandIn, orderReward } from "../game/orders.js";
 import { milestoneProgress, claimable } from "../game/collection.js";
-import { huntChecks, moonPhase } from "../game/fishing.js";
+import { moonPhase } from "../game/fishing.js";
+import { RUMOUR_SPECIES, pinnedSpecies, rumourChecks, rumourForecast, rumourLimit, rumourSleepMs } from "../game/rumours.js";
 import { sleepMs } from "../game/time.js";
 import { levelInfo, pointsFree, pointsSpent, rankOf, tierOpen, canLearn, respecCost, skillEffects, branchOf } from "../game/skills.js";
 import { fishSvg, rarityIcon } from "./fishArt.js";
@@ -58,12 +59,11 @@ const rarityHtml = (r, size) => rarityIcon(r, size);
 export function createUI(handlers) {
   const el = {
     moon: $("hud-moon"), coins: $("hud-coins"), time: $("hud-time"), timeChip: $("hud-time-chip"), timeBar: $("hud-time-bar"),
-    region: $("hud-region"), collection: $("hud-collection"), bagCount: $("bag-count"),
+    region: $("hud-region"), collection: $("hud-collection"), lakeGoal: $("hud-lake-goal"), bagCount: $("bag-count"),
     action: $("action-btn"), actionLabel: $("action-label"),
     fishing: $("fishing"), status: $("fishing-status"), statusIco: $("fishing-status-ico"), statusText: $("fishing-status-text"), minigame: $("minigame"),
     mgBehavior: $("mg-behavior"), mgBehaviorIco: $("mg-behavior-ico"), mgPhase: $("mg-phase"), zone: $("mg-zone"), laneFish: $("mg-fish"),
     progressVal: $("mg-progress-val"), tensionVal: $("mg-tension-val"), catchOk: $("catch-ok"),
-    catchChoice: $("catch-choice"), catchWall: $("catch-wall"), catchBag: $("catch-bag"), catchBagSub: $("catch-bag-sub"),
     progress: $("mg-progress"), tension: $("mg-tension"),
     catchCard: $("catch-card"), catchArt: $("catch-art"), catchTitle: $("catch-title"), catchDetails: $("catch-details"), catchNote: $("catch-note"),
     toasts: $("toasts"), fade: $("fade"),
@@ -71,6 +71,7 @@ export function createUI(handlers) {
     bag: $("bag-dialog"), bagBody: $("bag-body"),
     board: $("board-dialog"), boardBody: $("board-body"), boardTabs: $("board-tabs"), boardCount: $("board-count"), boardTip: $("board-tip"),
     unlock: $("unlock-dialog"), unlockTitle: $("unlock-title"), unlockText: $("unlock-text"), unlockPrice: $("unlock-price"), unlockHave: $("unlock-have"), unlockPay: $("unlock-pay"),
+    unlockJobs: $("unlock-jobs"), unlockCost: $("unlock-cost"), unlockExtra: $("unlock-extra"),
     catchExtra: $("catch-extra"), catchXp: $("catch-xp"),
     settings: $("settings-dialog"),
     level: $("hud-level"), levelChip: $("hud-level-chip"), xpBar: $("hud-xp-bar"), skillPoints: $("skill-points"), finder: $("finder"),
@@ -78,9 +79,10 @@ export function createUI(handlers) {
     skillsPoints: $("skills-points"), skillsDetail: $("skills-detail"),
     trophy: $("trophy-dialog"), trophyBody: $("trophy-body"),
     orders: $("orders-dialog"), ordersBody: $("orders-body"), ordersDay: $("orders-day"),
+    ordersHint: $("orders-hint"), rumoursBody: $("rumours-body"), rumourList: $("rumour-list"), pinnedRumour: $("pinned-rumour"), hudRumour: $("hud-rumour"),
     legendBanner: $("legend-banner"), mgBoss: $("mg-boss"),
     hpGame: $("harpoon-game"), hpTarget: $("hp-target"), hpAim: $("hp-aim"), hpMark: $("hp-mark"), hpHits: $("hp-hits"), hpLeft: $("hp-left"),
-    hpResult: $("hp-result"), hpName: $("hp-name"), hpTitle: $("hp-title"),
+    hpResult: $("hp-result"), hpName: $("hp-name"), hpTitle: $("hp-title"), hpExit: $("hp-exit"),
     streak: $("hud-streak"), streakText: $("hud-streak-text"), catchStreak: $("catch-streak"),
     sleep: $("sleep-dialog"), sleepBody: $("sleep-body"),
   };
@@ -129,29 +131,34 @@ export function createUI(handlers) {
     if (b.dataset.respec !== undefined) handlers.respec();
   });
   el.unlockPay.addEventListener("click", () => { purchase?.onConfirm(); el.unlock.close(); });
+  el.unlockExtra.addEventListener("click", () => { purchase?.extraAction?.run(); el.unlock.close(); });
+  el.hpExit.addEventListener("pointerdown", e => e.stopPropagation());
+  el.hpExit.addEventListener("click", () => handlers.onAction());
 
-  // Wallboard: hover / focus / tap a slot to see the best specimen caught so far.
+  // The showroom pairs each portrait with the longest recorded catch.
   function showTip(slot) {
     const f = FISH_BY_ID[slot.dataset.species];
     const found = state.discovered.includes(f.id);
     const rec = state.records[f.id];
     let html;
     if (!found) {
-      html = `<strong>Undiscovered</strong><span>Found at the ${LOCATION_LABELS[f.location]} · ${f.times.map(t => TIME_LABELS[t]).join(", ")}</span>`
+      html = `<strong>Undiscovered</strong><span>${LOCATION_LABELS[f.location]} · ${f.times.map(t => TIME_LABELS[t]).join(", ")}</span>`
         + (f.weather ? `<span class="tip-weather">${f.weather.map(w => `${ICONS[`wx_${w}`]} ${WEATHER[w].label}`).join(" ")} only</span>` : "")
-        + (f.giant ? `<span class="tip-weather">${ICONS.harpoon} Harpoon it at the trawler's bow</span>` : "")
-        + (rec ? `<span class="tip-label">Caught, not mounted yet</span><span>Best so far: ${rec.sizeCm.toFixed(1)} cm ${rarityHtml(rec.rarity, 18)}</span>` : "");
+        + (f.harpoon ? `<span class="tip-weather">${ICONS.harpoon} Harpoon it at the trawler's bow</span>` : "");
     } else if (!rec) {
-      html = `<strong>${f.name}</strong><span>No record yet — catch another one to log your best.</span>`;
+      html = `<strong>${f.name}</strong><span>Catch another one to record its length.</span>`;
     } else {
       const worth = coinHtml(priceOf(state, { ...rec, speciesId: f.id }));
-      const fate = rec.sold ? `Sold for ${coinHtml(rec.soldFor ?? rec.value)}` : rec.released ? `Released (bag was full) · worth ${worth}` : rec.mounted ? `Mounted on the wallboard · worth ${worth}` : `In your bag · worth ${worth}`;
+      const fate = rec.sold ? `Sold for ${coinHtml(rec.soldFor ?? rec.value)}`
+        : rec.released ? `Released · worth ${worth}`
+        : state.trophies.some(fish => fish?.uid === rec.uid) ? "On the trophy shelf"
+        : state.inventory.some(fish => fish.uid === rec.uid) ? `In your bag · worth ${worth}` : "";
       html = `<div class="tip-art">${fishSvg(f, { size: 200 })}</div>
         <strong>${f.name} ${rarityHtml(rec.rarity, 22)}</strong>
         ${f.flavor ? `<em class="tip-flavor">${f.flavor}</em>` : ""}
-        <span class="tip-label">Best catch</span>
+        <span class="tip-label">Longest catch</span>
         <span class="tip-stat">${rec.sizeCm.toFixed(1)} cm · ${RARITY_LABELS[rec.rarity]}</span>
-        <span>${fate}</span>`;
+        ${fate ? `<span>${fate}</span>` : ""}`;
     }
     el.boardTip.innerHTML = html;
     el.boardTip.hidden = false;
@@ -198,8 +205,6 @@ export function createUI(handlers) {
 
   el.action.addEventListener("click", () => handlers.onAction());
   el.catchOk.addEventListener("click", () => handlers.onCatchContinue());
-  el.catchWall.addEventListener("click", () => handlers.onCatchChoice("wall"));
-  el.catchBag.addEventListener("click", () => handlers.onCatchChoice("bag"));
   el.catchCard.querySelectorAll("[data-icon]").forEach(n => { n.innerHTML = ICONS[n.dataset.icon]; });
   // Space/Enter are catching keys: never let them activate the Continue button.
   el.catchOk.addEventListener("keydown", e => { if (e.code === "Space" || e.code === "Enter") e.preventDefault(); });
@@ -208,6 +213,15 @@ export function createUI(handlers) {
   el.laneFish.innerHTML = laneFishHtml("fish");
   $("btn-bag").addEventListener("click", () => openBag());
   el.ordersBody.addEventListener("click", e => { const b = e.target.closest("[data-hand-in]"); if (b && !b.disabled) handlers.handIn(b.dataset.handIn); });
+  el.orders.querySelectorAll("[data-notice]").forEach(button => button.addEventListener("click", () => selectNotice(button.dataset.notice)));
+  el.rumoursBody.addEventListener("click", e => {
+    const button = e.target.closest("[data-pin-rumour]");
+    if (!button) return;
+    const { pinRumour } = button.dataset;
+    handlers.toggleRumour(pinRumour);
+    renderRumours();
+    el.rumourList.querySelector(`[data-pin-rumour="${pinRumour}"]`)?.focus({ preventScroll: true });
+  });
   el.trophyBody.addEventListener("click", e => {
     const b = e.target.closest("button");
     if (!b || b.disabled) return;
@@ -323,11 +337,11 @@ export function createUI(handlers) {
       const n = list.filter(f => state.discovered.includes(f.id)).length;
       return `<h3 class="board-section">${ICONS[KIND_ICONS[kind]]} ${label} <span class="muted">${n} / ${list.length}</span></h3><div class="board-grid">${list.map(f => {
         const found = state.discovered.includes(f.id);
-        const rec = state.records[f.id];
-        return `<button type="button" class="board-slot ${found ? "found" : ""} ${f.legendary ? "legend" : ""}" data-species="${f.id}" aria-label="${found ? f.name : "Undiscovered creature"}">
-          ${rec ? `<span class="slot-rarity">${rarityHtml(rec.rarity, 20)}</span>` : ""}
-          ${fishSvg(f, { silhouette: !found, size: 120 })}
-          <span class="name">${found ? f.name : "???"}</span></button>`;
+        const rec = found && state.records[f.id];
+        return `<button type="button" class="board-slot ${found ? "found" : ""} ${f.legendary ? "legend" : ""}" data-species="${f.id}"${found ? "" : ' aria-label="Show clues for an undiscovered creature"'}>
+          <span class="slot-portrait">${fishSvg(f, { silhouette: !found, size: 142 })}</span>
+          <span class="name">${found ? f.name : "???"}</span>
+          ${rec ? `<span class="slot-measure">${rarityHtml(rec.rarity, 16)} ${rec.sizeCm.toFixed(1)} cm</span>` : ""}</button>`;
       }).join("")}</div>`;
     }).join("");
   }
@@ -351,14 +365,17 @@ export function createUI(handlers) {
 
   /** Harpoon round: the giant surfacing along the lane, the swinging aim, where the last harpoon landed and the count. */
   function updateHarpoon(session) {
-    const h = session.harpoon, species = FISH_BY_ID[session.encounter.speciesId];
-    if (last.hpSpecies !== species.id) {
-      last.hpSpecies = species.id;
-      el.hpTarget.querySelector(".hp-back").innerHTML = `<svg viewBox="0 0 64 32" aria-hidden="true">${LANE_ICONS.whale}</svg>`;
-      el.hpGame.dataset.rarity = session.encounter.rarity;
-      el.hpTitle.textContent = state.discovered.includes(species.id) ? species.name : species.legendary ? "Something enormous…" : "A giant!";
-      el.hpName.hidden = !species.legendary;
-      el.hpName.textContent = species.legendary ? "Legendary" : "";
+    const h = session.harpoon;
+    const species = FISH_BY_ID[session.encounter?.speciesId];
+    const target = species?.id ?? "practice";
+    if (last.hpSpecies !== target) {
+      last.hpSpecies = target;
+      el.hpTarget.querySelector(".hp-back").innerHTML = session.practice ? ICONS.bobber : `<svg viewBox="0 0 64 32" aria-hidden="true">${LANE_ICONS.whale}</svg>`;
+      el.hpGame.dataset.rarity = session.encounter?.rarity ?? "";
+      el.hpTitle.textContent = session.practice ? "Harpoon practice" : state.discovered.includes(species.id) ? species.name : species.legendary ? "Something enormous…" : "A giant!";
+      el.hpName.hidden = !species?.legendary;
+      el.hpName.textContent = species?.legendary ? "Legendary" : "";
+      el.hpExit.hidden = !session.practice;
     }
     el.hpTarget.style.width = `${h.width * 100}%`;
     el.hpTarget.style.left = `${(h.pos - h.width / 2) * 100}%`;
@@ -367,25 +384,26 @@ export function createUI(handlers) {
     last.hpPos = h.pos;
     if (Math.abs(dir) > 0.0005) el.hpTarget.classList.toggle("right", dir > 0);
     el.hpAim.style.left = `${h.aim * 100}%`;
-    el.hpAim.classList.toggle("on", h.surfaced && Math.abs(h.aim - h.pos) <= h.width / 2);
+    el.hpAim.classList.toggle("on", h.onTarget);
     const showMark = !!h.flight || (h.resultAt >= 0 && h.t - h.resultAt < 0.8);
     el.hpMark.hidden = !showMark;
     if (showMark) {
       el.hpMark.style.left = `${(h.flight ? h.flight.at : h.resultPos) * 100}%`;
       el.hpMark.className = `hp-mark ${h.flight ? "flying" : h.result}`;
     }
-    const key = `${h.hits}/${h.need}/${h.left}`;
+    const key = `${session.practice}/${h.hits}/${h.need}/${h.left}`;
     if (last.hpCount !== key) {
       last.hpCount = key;
-      el.hpHits.innerHTML = Array.from({ length: h.need }, (_, i) => `<span class="hp-pip ${i < h.hits ? "hit" : ""}">${ICONS.whale}</span>`).join("");
-      el.hpLeft.innerHTML = Array.from({ length: h.left }, () => `<span class="hp-pip">${ICONS.harpoon}</span>`).join("") || `<span class="hp-none">no harpoons left</span>`;
+      el.hpHits.innerHTML = Array.from({ length: h.need }, (_, i) => `<span class="hp-pip ${i < h.hits ? "hit" : ""}">${session.practice ? ICONS.bobber : ICONS.whale}</span>`).join("");
+      el.hpLeft.innerHTML = `<span class="hp-pip">${ICONS.harpoon}</span><strong>${h.left}</strong>`;
+      el.hpLeft.setAttribute("aria-label", `${h.left} harpoons left`);
     }
-    const result = h.resultAt >= 0 && h.t - h.resultAt < 1.1 ? h.result : !h.surfaced ? "dive" : null;
+    const result = h.onTarget ? "ready" : h.resultAt >= 0 && h.t - h.resultAt < 1.1 ? h.result : !h.surfaced ? "dive" : null;
     if (last.hpResult !== result) {
       last.hpResult = result;
       el.hpResult.hidden = !result;
-      el.hpResult.className = `mg-phase ${result === "hit" ? "secondwind" : result === "miss" ? "burst" : "exhausted"}`;
-      el.hpResult.innerHTML = result === "hit" ? `${ICONS.check} Hit!` : result === "miss" ? `${ICONS.alert} Missed!` : result === "dive" ? `${ICONS.sleep} It dived — wait for it` : "";
+      el.hpResult.className = `mg-phase ${result === "hit" || result === "ready" ? "secondwind" : result === "miss" ? "burst" : "exhausted"}`;
+      el.hpResult.innerHTML = result === "ready" ? `${ICONS.harpoon} Throw now` : result === "hit" ? `${ICONS.check} Hit!` : result === "miss" ? `${ICONS.alert} Missed!` : result === "dive" ? `${ICONS.sleep} Wait for it to surface` : "";
     }
   }
 
@@ -395,7 +413,7 @@ export function createUI(handlers) {
     if (el.board.open) renderBoard();
     if (el.skills.open) renderSkills();
     if (el.trophy.open) renderTrophies();
-    if (el.orders.open) renderOrders();
+    if (el.orders.open) { renderOrders(); if (!el.rumoursBody.hidden) renderRumours(); }
   }
 
   function orderArt(o) {
@@ -407,36 +425,76 @@ export function createUI(handlers) {
 
   function renderOrders() {
     el.ordersDay.textContent = `Day ${state.day + 1}`;
-    el.ordersBody.innerHTML = `<div class="orders-list">${state.orders.list.map(o => {
+    el.ordersBody.innerHTML = `<div class="orders-list">${activeOrders(state).map(o => {
       const fish = o.kind === "deliver" && !o.done ? matchingFish(state, o) : null;
+      const starter = o.id === LAKE_ORDER.id;
       const status = o.done ? `<span class="order-done">${ICONS.check} Done</span>`
         : `<button type="button" class="primary small" data-hand-in="${o.id}" ${canHandIn(state, o) ? "" : "disabled"}>${o.kind === "catch" ? "Claim" : "Hand in"}</button>`;
       const hint = o.done ? "Thank you!" : o.kind === "catch" ? `${o.progress} / ${o.count} caught` : fish ? `Uses ${fish.map(f => `${rarityHtml(f.rarity, 16)} ${FISH_BY_ID[f.speciesId].name} ${f.sizeCm.toFixed(0)} cm`).join(", ")}` : "Not in your bag yet";
       return `<article class="order-card ${o.done ? "done" : ""} ${canHandIn(state, o) ? "ready" : ""}">
         <div class="order-art">${orderArt(o)}</div>
         <div class="order-main"><strong>${orderText(o)}</strong>
+          ${starter ? '<span class="meta">Nell’s welcome order · keep your catch</span>' : ""}
           ${o.kind === "catch" ? `<div class="order-progress"><i style="width:${Math.min(100, (o.progress / o.count) * 100)}%"></i></div>` : ""}
           <span class="meta">${hint}</span></div>
         <div class="order-reward">${coinHtml(orderReward(state, o).coins)}<span class="order-xp">+${orderReward(state, o).xp} XP</span></div>
         ${status}</article>`;
-    }).join("")}</div>${rumorsHtml()}`;
+    }).join("")}</div>`;
   }
 
-  // Legendary hunts and mythics: clues, place and every condition (gear, moon, collection, skill, level) with ✓ / ✗.
-  function rumorsHtml() {
+
+  function selectNotice(which) {
+    const showRumours = which === "rumours";
+    el.orders.querySelectorAll("[data-notice]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.notice === which)));
+    el.ordersBody.hidden = el.ordersHint.hidden = showRumours;
+    el.rumoursBody.hidden = !showRumours;
+    if (showRumours) renderRumours();
+  }
+
+  function forecastText(forecast) {
+    if (forecast.blocked?.length) return `Needs ${forecast.blocked.map(c => c.label).join(", ")}`;
+    if (!forecast.bucket) return `No matching forecast in the next ${RUMOURS.forecastDays} days`;
+    const span = forecast.start === 0 && forecast.end === 1 ? "" : ` · ${Math.round(forecast.start * 100)}–${pct(forecast.end)} of the time bar`;
+    const when = forecast.open ? "Biting now" : `Day ${forecast.day + 1}`;
+    return `${when} · ${TIME_LABELS[forecast.bucket]}${span} · ${WEATHER[forecast.weather].label}`;
+  }
+
+  function rumourPlace(f) {
+    return LOCATION_LABELS[f.location] + (f.harpoon ? " · Bow" : "");
+  }
+
+  function renderRumours() {
+    const opened = new Set([...el.rumourList.querySelectorAll("details[open]")].map(d => d.dataset.group));
+    const firstRender = !el.rumourList.childElementCount;
     const row = f => {
-      const caught = !!state.records[f.id];
-      const checks = huntChecks(state, f).map(c =>
-        `<span class="rumor-gear ${c.ok ? "ok" : ""}" title="${c.label}${c.ok ? " — done" : ""}">${ICONS[c.icon] ?? ""} ${c.label} ${c.ok ? ICONS.check : "✗"}</span>`).join("");
-      return `<article class="rumor ${caught ? "caught" : ""} ${f.mythic ? "myth" : ""}"><div class="rumor-art">${fishSvg(f, { silhouette: !caught, size: 96 })}</div>
-        <div class="rumor-main"><strong>${caught ? `${rarityHtml("legendary", 18)} ${f.name}` : "???"} <span class="muted">· ${LOCATION_LABELS[f.location]} · ${TIME_LABELS[f.hunt.bucket]}</span></strong>
-          <span class="rumor-clue">“${f.hunt.clue}”</span><div class="rumor-gears">${checks}</div></div></article>`;
+      const caught = state.discovered.includes(f.id);
+      const pinned = !caught && state.rumour?.speciesId === f.id;
+      const checks = rumourChecks(state, f).map(c =>
+        `<span class="rumor-gear ${c.ok ? "ok" : ""}">${ICONS[c.icon] ?? ""} ${c.label} ${c.ok ? ICONS.check : "✗"}</span>`).join("");
+      const times = (f.hunt ? [f.hunt.bucket] : f.times).map(id => TIME_LABELS[id]).join(" / ");
+      const note = f.hunt?.clue ?? f.flavor;
+      const action = caught ? `<span class="order-done">${ICONS.check} Found</span>`
+        : `<button type="button" class="secondary small" data-pin-rumour="${f.id}" aria-label="${pinned ? "Unpin" : "Pin"} ${f.name}" aria-pressed="${pinned}">${pinned ? "Unpin" : "Pin"}</button>`;
+      return `<article class="rumor ${caught ? "caught" : ""} ${pinned ? "pinned" : ""} ${f.mythic ? "myth" : ""}">
+        <div class="rumor-art">${fishSvg(f, { silhouette: !caught, size: 96 })}</div>
+        <div class="rumor-main">
+          <div class="rumor-title"><strong>${f.name}</strong>${action}</div>
+          <span class="muted">${rumourPlace(f)} · ${times}</span>
+          <span class="rumor-clue">“${note}”</span><div class="rumor-gears">${checks}</div>
+        </div></article>`;
     };
-    const moon = MOON.names[moonPhase(state.day)];
-    return `<h3 class="section-title">${ICONS.whisper} Rumours <span class="muted">legendary fish, for the patient and well equipped</span></h3>
-      <div class="rumors">${LEGENDARIES.filter(f => !f.mythic).map(row).join("")}</div>
-      <h3 class="section-title">${ICONS.moon} Myths <span class="muted">tonight: ${moon}</span></h3>
-      <div class="rumors">${LEGENDARIES.filter(f => f.mythic).map(row).join("")}</div>`;
+    const groups = [
+      ["legends", "Legends", RUMOUR_SPECIES.filter(f => f.legendary && !f.mythic)],
+      ["myths", "Myths", RUMOUR_SPECIES.filter(f => f.mythic)],
+      ...LOCATIONS.map(loc => [loc, `${LOCATION_LABELS[loc]} sightings`, RUMOUR_SPECIES.filter(f => !f.legendary && f.location === loc)]),
+    ];
+    el.rumourList.innerHTML = groups.map(([id, label, list]) => {
+      const isOpen = opened.has(id) || (firstRender && id === "legends");
+      return `<details class="rumour-group" data-group="${id}" ${isOpen ? "open" : ""}>
+        <summary>${label} <span class="muted">${list.filter(f => state.discovered.includes(f.id)).length} / ${list.length}</span></summary>
+        <div class="rumors">${list.map(row).join("")}</div>
+      </details>`;
+    }).join("");
   }
 
   function renderTrophies() {
@@ -500,7 +558,7 @@ export function createUI(handlers) {
   function openShop(s) { state = s; el.shopCoins.textContent = s.coins; renderMarket(); renderGear(); selectTab("market"); showModal(el.shop); }
   function openBag() { renderBag(); showModal(el.bag); }
   function openBoard() { renderBoard(); showModal(el.board); }
-  function openOrders() { renderOrders(); showModal(el.orders); }
+  function openOrders(which = "orders") { renderOrders(); selectNotice(which); showModal(el.orders); }
   function openTrophies() { trophyPick = null; renderTrophies(); showModal(el.trophy); }
   function openSkills() { renderSkills(); el.skillsDetail.textContent = SKILL_HINT; showModal(el.skills); }
   /** The bed: wake up at the start of any time of day (later today or tomorrow). */
@@ -512,20 +570,40 @@ export function createUI(handlers) {
       return `<button type="button" class="sleep-option time-chip" data-bucket="${b}" data-sleep="${b}"><span class="time-icon"></span>
         <span><b>${TIME_LABELS[b]}</b><small>${tomorrow ? "Tomorrow" : "Today"} · ~${hours} h</small></span><span class="key">${i + 1}</span></button>`;
     }).join("");
+    const pinned = pinnedSpecies(s);
+    if (pinned && rumourSleepMs(s)) {
+      el.sleepBody.insertAdjacentHTML("beforeend", `<button type="button" class="sleep-option sleep-rumour" data-sleep="rumour">
+        ${ICONS.whisper}<span><b>Sleep near the rumour window</b><small>${pinned.name} · ${forecastText(rumourForecast(s, pinned))}</small></span></button>`);
+    }
     showModal(el.sleep);
   }
 
   /** Generic confirm-purchase dialog: construction barriers, the boat at the dock. */
-  function openPurchase(s, { title, art, text, price, confirmLabel, onConfirm, blocked }) {
+  function openPurchase(s, { title, art, text, price, confirmLabel, onConfirm, blocked, jobs, extraAction }) {
     state = s;
-    purchase = { onConfirm };
+    purchase = { onConfirm, extraAction };
     el.unlockTitle.textContent = title;
     $("unlock-art").innerHTML = ICONS[art] ?? "";
     el.unlockText.textContent = text;
-    el.unlockPrice.textContent = price;
-    el.unlockHave.textContent = s.coins >= price ? `(you have ${s.coins})` : `(you have ${s.coins} — keep fishing!)`;
+    el.unlockJobs.hidden = !jobs;
+    el.unlockJobs.replaceChildren(...(jobs ?? []).map(({ icon, label, done }) => {
+      const item = document.createElement("li");
+      item.classList.toggle("done", done);
+      item.innerHTML = ICONS[done ? "check" : icon];
+      const caption = document.createElement("span");
+      caption.textContent = done ? `${label} · done` : label;
+      item.append(caption);
+      return item;
+    }));
+    el.unlockCost.hidden = price === undefined && !blocked;
+    el.unlockCost.classList.toggle("no-price", price === undefined);
+    el.unlockPrice.parentElement.hidden = price === undefined;
+    el.unlockPrice.textContent = price ?? "";
+    el.unlockHave.textContent = price === undefined ? "" : s.coins >= price ? `(you have ${s.coins})` : `(you have ${s.coins} — keep fishing!)`;
     el.unlockPay.innerHTML = `${confirmLabel} <span class="key">E</span>`;
-    el.unlockPay.disabled = s.coins < price || !!blocked;
+    el.unlockPay.disabled = (price !== undefined && s.coins < price) || !!blocked;
+    el.unlockExtra.hidden = !extraAction;
+    el.unlockExtra.textContent = extraAction?.label ?? "";
     if (blocked) el.unlockHave.textContent = blocked;
     last.dialogOpenedAt = performance.now();
     showModal(el.unlock);
@@ -561,6 +639,15 @@ export function createUI(handlers) {
       }
       setText(el.region, "region", region);
       setText(el.collection, "collection", `${s.discovered.length} / ${FISH.length}`);
+      el.lakeGoal.hidden = s.unlocked.includes("river");
+      if (!el.lakeGoal.hidden) {
+        const { done, progress } = s.lakeOrder;
+        const cost = REGIONS.river.price;
+        const goal = done ? (s.coins >= cost ? "River repairs funded · visit the barrier" : `River repairs · ${s.coins} / ${cost} coins`)
+          : progress >= LAKE_ORDER.count ? `Collect ${LAKE_ORDER.coins} coins from Nell at the notice board`
+          : `Catch ${LAKE_ORDER.count} lake fish for Nell · ${progress} / ${LAKE_ORDER.count}`;
+        setText(el.lakeGoal, "lakeGoal", goal);
+      }
       const cap = bagCapacity(s);
       setText(el.bagCount, "bag", `${s.inventory.length}/${cap}`);
       el.bagCount.classList.toggle("full", s.inventory.length >= cap);
@@ -573,6 +660,26 @@ export function createUI(handlers) {
       el.levelChip.title = info.maxed ? `Level ${info.level} (max)` : `Level ${info.level} · ${info.into} / ${info.needed} XP`;
       setText(el.skillPoints, "points", String(free));
       el.skillPoints.hidden = free <= 0;
+    },
+
+    updateRumour(weather) {
+      const pinned = pinnedSpecies(state);
+      const key = pinned ? `${pinned.id}|${state.rumour.misses}|${state.day}|${Math.floor(state.timeMs / 1000)}|${weather}` : "";
+      if (last.rumourKey === key) return;
+      last.rumourKey = key;
+      el.hudRumour.hidden = !pinned;
+      el.pinnedRumour.hidden = !pinned;
+      if (!pinned) return;
+      const forecast = rumourForecast(state, pinned, weather);
+      const limit = rumourLimit(pinned);
+      const misses = state.rumour.misses;
+      const progress = misses >= limit ? "Guaranteed on the next eligible cast" : `${misses} / ${limit} eligible casts without a sighting`;
+      const html = `<strong>${pinned.name}</strong><span>${rumourPlace(pinned)} · ${forecastText(forecast)}</span><span>${progress}</span>`;
+      if (last.rumourHtml !== html) {
+        last.rumourHtml = html;
+        el.hudRumour.innerHTML = `${ICONS.whisper}<div>${html}</div>`;
+        el.pinnedRumour.innerHTML = `${ICONS.whisper}<div>${html}</div>`;
+      }
     },
 
     /** HUD weather chip: current weather, its fishing effect and the next time of day's forecast. */
@@ -617,7 +724,7 @@ export function createUI(handlers) {
       const show = !!session && session.phase !== "done";
       el.fishing.hidden = !show;
       document.body.classList.toggle("fishing", !!session);
-      const legend = show && !!FISH_BY_ID[session.encounter.speciesId].legendary && ["bite", "harpoon", "fight"].includes(session.phase);
+      const legend = show && !!FISH_BY_ID[session.encounter?.speciesId]?.legendary && ["bite", "harpoon", "fight"].includes(session.phase);
       if (last.legend !== legend) {
         last.legend = legend;
         el.fishing.classList.toggle("boss", legend);
@@ -664,7 +771,7 @@ export function createUI(handlers) {
       if (last.mgPhase !== label) {
         last.mgPhase = label;
         el.mgPhase.hidden = label === "normal";
-        const MECH_LABELS = { charge: `${ICONS.bolt} It crackles — let go!`, zap: `${ICONS.bolt} Zap!`, glow: `${ICONS.jelly} Glowing — keep clear!`, grab: `${ICONS.tentacle} Grabbed!`, ink: `${ICONS.ink} Ink!`, swell: `${ICONS.smooth} Big wave!` };
+        const MECH_LABELS = { charge: `${ICONS.bolt} It crackles — let go!`, zap: `${ICONS.bolt} Zap!`, glow: `${ICONS.jelly} Glowing — keep clear!`, grab: `${ICONS.tentacle} Grabbed!`, ink: `${ICONS.ink} Ink!`, swell: `${ICONS.smooth} ${session.spotVariant === "bend" ? "Current pulls right!" : "Big wave!"}` };
         el.mgPhase.innerHTML = MECH_LABELS[label] ?? (label === "secondwind" ? `${ICONS.recovery} Second wind!` : label === "rage" ? `${ICONS.flame} Enraged!` : label === "burst" ? `${ICONS.burst} Burst!` : `${ICONS.sleep} Tired`);
         el.mgPhase.className = `mg-phase ${label}`;
         el.laneFish.dataset.phase = f.enraged ? "burst" : f.fishPhase;
@@ -715,38 +822,25 @@ export function createUI(handlers) {
         el.catchXp.textContent = xp ? `+${xp} XP` : "";
         el.catchStreak.innerHTML = enc.streakBonus ? `${ICONS.flame} Streak ${state.streak} · +${Math.round(enc.streakBonus * 100)}% value` : "";
         const cap = bagCapacity(state);
-        if (result.newSpecies) {
-          el.catchNote.textContent = `First ${species.name} you've caught! Where should it go?`;
-          el.catchExtra.textContent = "";
-          const full = state.inventory.length >= cap;
-          el.catchBag.dataset.full = String(full);
-          el.catchBagSub.innerHTML = full ? `Bag full (${state.inventory.length}/${cap})` : `Sell later for ${coinHtml(price)}`;
+        el.catchNote.textContent = result.released
+          ? `Released. Your bag is full (${state.inventory.length}/${cap}).`
+          : `Added to your bag (${state.inventory.length}/${cap}).`;
+        if (result.discovered) {
+          el.catchExtra.innerHTML = `${ICONS.board} Collection updated · ${state.discovered.length}/${FISH.length}`;
         } else {
-          el.catchNote.textContent = result.released
-            ? `Your bag is full (${state.inventory.length}/${cap}) — you let it go.`
-            : `Added to your bag (${state.inventory.length}/${cap}).`;
-          el.catchExtra.innerHTML = result.newRecord ? `${ICONS.star} New personal best for this species!` : "";
+          el.catchExtra.innerHTML = result.newRecord ? `${ICONS.star} New personal best!` : "";
         }
-        el.catchNote.classList.toggle("warn", !!result.released);
       }
-      const choice = !!result?.newSpecies;
-      el.catchCard.classList.toggle("golden", choice);
-      el.catchChoice.hidden = !choice;
-      el.catchOk.hidden = choice;
+      el.catchNote.classList.toggle("warn", !!result?.released);
+      el.catchCard.classList.toggle("golden", !!result?.discovered);
       el.catchCard.hidden = false;
       // Brief guard so a reeling tap/click can't land on a button by accident.
-      const buttons = [el.catchOk, el.catchWall, el.catchBag];
-      buttons.forEach(b => { b.disabled = true; });
+      el.catchOk.disabled = true;
       clearTimeout(last.catchGuard);
-      last.catchGuard = setTimeout(() => {
-        el.catchOk.disabled = el.catchWall.disabled = false;
-        el.catchBag.disabled = el.catchBag.dataset.full === "true";
-      }, 700);
+      last.catchGuard = setTimeout(() => { el.catchOk.disabled = false; }, 700);
     },
     hideCatchResult() { el.catchCard.hidden = true; },
-    catchReady: () => !(el.catchChoice.hidden ? el.catchOk : el.catchWall).disabled,
-    catchIsChoice: () => !el.catchCard.hidden && !el.catchChoice.hidden,
-    bagChoiceAvailable: () => !el.catchBag.disabled,
+    catchReady: () => !el.catchOk.disabled,
     /** E inside a dialog: confirm a purchase (after a short guard), otherwise close the dialog. */
     dialogPrimary() {
       const open = [el.unlock, el.shop, el.bag, el.board, el.settings, el.skills, el.trophy, el.orders, el.sleep].find(d => d.open);

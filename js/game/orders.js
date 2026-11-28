@@ -1,10 +1,28 @@
 // Village orders on the notice board: 3 optional requests per in-game day, paying more than the market.
-import { FISH, FISH_BY_ID, LOCATIONS, LOCATION_GATES, LOCATION_LABELS, RARITIES, RARITY_LABELS, RARITY_RANK, TIME_BUCKETS, TIME_LABELS, ORDERS } from "./content.js";
+import { FISH, FISH_BY_ID, LOCATIONS, LOCATION_GATES, LOCATION_LABELS, RARITIES, RARITY_LABELS, RARITY_RANK, TIME_BUCKETS, TIME_LABELS, ORDERS, LAKE_ORDER } from "./content.js";
 import { createRng } from "./rng.js";
 import { priceOf } from "./economy.js";
 import { addXp, skillEffects } from "./skills.js";
 
 const avg = list => list.reduce((a, b) => a + b, 0) / list.length;
+
+/** Nell's first order stays up until claimed, independent of the three daily requests. */
+export function lakeOrder(state) {
+  return { ...LAKE_ORDER, kind: "catch", need: { location: "lake" }, ...state.lakeOrder };
+}
+
+export function activeOrders(state) {
+  const daily = state.orders?.list ?? [];
+  return state.lakeOrder.done ? daily : [lakeOrder(state), ...daily];
+}
+
+export function sanitizeLakeOrder(raw, caughtSpecies, alreadyOpenedRiver) {
+  if (alreadyOpenedRiver && !raw) return { progress: LAKE_ORDER.count, done: true };
+  const fromCollection = caughtSpecies.filter(id => FISH_BY_ID[id]?.location === "lake").length;
+  const progress = Number.isInteger(raw?.progress) ? raw.progress : fromCollection;
+  const done = raw?.done === true && progress >= LAKE_ORDER.count;
+  return { progress: Math.max(0, Math.min(progress, LAKE_ORDER.count)), done };
+}
 
 /** Locations the player can fish at right now. */
 export function reachableLocations(state) {
@@ -86,6 +104,7 @@ export function ensureOrders(state) {
 
 /** What an order pays today (Good Neighbour raises coins and XP). */
 export function orderReward(state, order) {
+  if (order.id === LAKE_ORDER.id) return { coins: LAKE_ORDER.coins, xp: LAKE_ORDER.xp };
   const m = skillEffects(state).orderMult;
   return { coins: Math.round(order.coins * m), xp: Math.round(order.xp * m) };
 }
@@ -110,6 +129,7 @@ export const canHandIn = (state, order) => !order.done && (order.kind === "catch
 
 /** Count a landed fish toward the day's catch orders. */
 export function recordCatch(state, encounter, location, bucket) {
+  if (location === "lake" && state.lakeOrder.progress < LAKE_ORDER.count) state.lakeOrder.progress += 1;
   for (const o of state.orders?.list ?? []) {
     if (o.done || o.kind !== "catch" || o.progress >= o.count) continue;
     if ((o.need.bucket && o.need.bucket !== bucket) || (o.need.location && o.need.location !== location)) continue;
@@ -122,7 +142,8 @@ export function recordCatch(state, encounter, location, bucket) {
  * would sell for) plus XP. Returns { coins, xp, levels } or null.
  */
 export function handIn(state, id) {
-  const o = state.orders?.list.find(x => x.id === id);
+  const starter = id === LAKE_ORDER.id;
+  const o = starter ? lakeOrder(state) : state.orders?.list.find(x => x.id === id);
   if (!o || !canHandIn(state, o)) return null;
   let { coins, xp } = orderReward(state, o);
   if (o.kind === "deliver") {
@@ -135,7 +156,8 @@ export function handIn(state, id) {
       if (rec && rec.uid === f.uid) { rec.sold = true; rec.soldFor = Math.round(coins / fish.length); }
     }
   }
-  o.done = true;
+  if (starter) state.lakeOrder.done = true;
+  else o.done = true;
   state.coins += coins;
   const levels = addXp(state, xp);
   return { coins, xp, levels };

@@ -5,6 +5,7 @@ import { createState, serialize, deserialize } from "./game/state.js";
 import { advanceTime, timeBucket, bucketProgress, sleepUntil } from "./game/time.js";
 import { PLAYER_SPEED, isWalkable, nearestInteraction, regionName, surfaceAt, TRAVEL } from "./game/world.js";
 import * as fishing from "./game/fishing.js";
+import * as rumours from "./game/rumours.js";
 import * as economy from "./game/economy.js";
 import * as skills from "./game/skills.js";
 import * as orders from "./game/orders.js";
@@ -50,7 +51,7 @@ for (const type of ["pointerdown", "keydown"]) addEventListener(type, () => audi
 
 function buyBoat() {
   if (!economy.buyBoat(state)) return;
-  ui.toast("The boat is yours! Hop aboard to sail offshore.");
+  ui.toast("The boat is yours! Sail offshore or survey the wreck at the old pier.");
   audio.play("buy");
   afterChange();
 }
@@ -67,6 +68,77 @@ function buyHarpoon() {
   audio.play("buy");
   renderer.setOwned(state);
   afterChange();
+}
+
+function startHarpoonPractice() {
+  if (!economy.canPracticeHarpoon(state)) return;
+  game.session = fishing.startHarpoonPractice(rng, timeBucket(state.timeMs));
+  game.moveTarget = null;
+  audio.play("ui");
+}
+
+function openTrawlerJobs() {
+  const { TRAWLER } = content;
+  const trial = economy.offshoreTrial(state);
+  const surveyed = state.trawlerSurveyed;
+  let step;
+  if (!surveyed) {
+    step = {
+      text: "Survey the hull at the old pier. The shipwrights will lend you a practice harpoon after the survey.",
+      confirmLabel: "Survey the hull",
+      blocked: state.boatOwned ? null : "Own the small boat first.",
+      onConfirm: () => {
+        if (!economy.surveyTrawler(state)) return;
+        ui.toast("Hull surveyed. Harpoon practice is open at the rack along this pier.");
+        audio.play("unlock");
+        afterChange();
+      },
+    };
+  } else if (!trial.done) {
+    step = {
+      text: `For the sea trial, log ${TRAWLER.speciesGoal} different regular offshore fish or land the Abyssal King. It bites offshore in the first half of the night with a Master Rod, Pro Reel and Heavy Line or better.`,
+      confirmLabel: "Track the Abyssal King",
+      blocked: state.rumour?.speciesId === TRAWLER.hunt ? "Abyssal King is already tracked." : null,
+      onConfirm: () => {
+        if (!rumours.pinRumour(state, TRAWLER.hunt)) return;
+        ui.toast("Tracking the Abyssal King.");
+        afterChange();
+      },
+    };
+  } else {
+    step = {
+      text: "The shipwrights have seen what you can handle offshore. Fund the repairs to sail to the Deep Trench.",
+      confirmLabel: "Pay for the repairs",
+      onConfirm: buyTrawler,
+      price: TRAWLER.price,
+    };
+  }
+  ui.openPurchase(state, {
+    ...step,
+    title: `Repair the ${TRAWLER.name}`,
+    art: "trawler",
+    jobs: [
+      { icon: "eye", label: "Survey the wreck", done: surveyed },
+      { icon: "fish", label: trial.legend ? "Land the Abyssal King" : `Sea trial · ${Math.min(trial.found, TRAWLER.speciesGoal)} / ${TRAWLER.speciesGoal} offshore fish`, done: trial.done },
+      { icon: "coin", label: "Fund the hull repairs", done: false },
+    ],
+  });
+}
+
+function openHarpoonRack() {
+  const { HARPOON } = content;
+  const canBuy = state.trawlerOwned && !state.harpoonOwned;
+  ui.openPurchase(state, {
+    title: canBuy ? HARPOON.name : "Harpoon rack",
+    art: "harpoon",
+    text: canBuy ? "Buy a harpoon for the trawler’s bow to go after giants. You can practice on a buoy here anytime."
+      : "Land two hits on a practice buoy. Throw when the aim turns green.",
+    price: canBuy ? HARPOON.price : undefined,
+    blocked: economy.canPracticeHarpoon(state) ? null : "Survey the wreck at the end of the pier to practice.",
+    confirmLabel: canBuy ? "Buy the harpoon" : "Practice throws",
+    onConfirm: canBuy ? buyHarpoon : startHarpoonPractice,
+    extraAction: canBuy ? { label: "Practice throws", run: startHarpoonPractice } : null,
+  });
 }
 
 // --- UI handlers ------------------------------------------------------------
@@ -115,13 +187,17 @@ const ui = createUI({
     ui.toast("Trophy back in your bag"); audio.play("ui"); afterChange();
   },
   handIn(id) {
-    const order = state.orders?.list.find(o => o.id === id);
+    const order = orders.activeOrders(state).find(o => o.id === id);
     const res = orders.handIn(state, id);
     if (!res) { audio.play("denied"); return; }
     ui.toast(`Order done: ${orders.orderText(order)} · +${res.coins} coins, +${res.xp} XP`);
     audio.play("coin"); setTimeout(() => audio.play("coin"), 140);
     if (res.levels > 0) announceLevelUp(res.levels);
     afterChange();
+  },
+  toggleRumour(id) {
+    const changed = state.rumour?.speciesId === id ? rumours.unpinRumour(state) : rumours.pinRumour(state, id);
+    if (changed) { audio.play("ui"); saveSoon(); }
   },
   learnSkill(id) {
     if (!skills.learn(state, id)) { audio.play("denied"); return; }
@@ -138,32 +214,10 @@ const ui = createUI({
   onDialogOpened: () => audio.play("open"),
   sleep: goToSleep,
   onCatchContinue: closeCatchCard,
-  onCatchChoice: chooseFirstCatch,
 });
 
-/** Golden first-catch card: mount the new species on the wallboard or keep it to sell. */
-function chooseFirstCatch(choice) {
-  const s = game.session;
-  if (!s || !ui.catchIsChoice() || !ui.catchReady()) return;
-  if (choice === "bag" && !ui.bagChoiceAvailable()) return;
-  const res = economy.placeNewSpecies(state, s.encounter, choice);
-  if (!res) return;
-  const name = content.FISH_BY_ID[s.encounter.speciesId].name;
-  if (choice === "wall") {
-    ui.toast(`${name} mounted on the collection board at home (${state.discovered.length} / ${content.FISH.length})`);
-    audio.play("discover");
-  } else {
-    ui.toast(`${name} is in your bag — mount a later catch to fill its wallboard slot`);
-    audio.play("coin");
-  }
-  renderer.setWallboard(state.discovered);
-  saveNow();
-  ui.hideCatchResult();
-  game.session = null;
-}
-
 function closeCatchCard() {
-  if (!ui.catchVisible() || !ui.catchReady() || ui.catchIsChoice()) return;
+  if (!ui.catchVisible() || !ui.catchReady()) return;
   ui.hideCatchResult();
   game.session = null;
   audio.play("ui");
@@ -171,17 +225,23 @@ function closeCatchCard() {
 
 /** The bed: fade out, skip ahead to the chosen time of day, fade back in. */
 function goToSleep(bucket) {
+  const tracked = bucket === "rumour";
+  if (tracked && !rumours.rumourSleepMs(state)) return;
   game.travelling = true;
   audio.play("door");
   ui.fade(true);
   setTimeout(() => {
-    const newDay = sleepUntil(state, bucket);
+    const day = state.day;
+    if (tracked) advanceTime(state, rumours.rumourSleepMs(state));
+    else sleepUntil(state, bucket);
+    const wakingBucket = timeBucket(state.timeMs);
+    const newDay = state.day > day;
     orders.ensureOrders(state);
     saveNow();
     setTimeout(() => {
       ui.fade(false);
       game.travelling = false;
-      ui.toast(`${newDay ? `Good morning! Day ${state.day + 1} · new village orders` : "What a nap"} · it's ${content.TIME_LABELS[bucket]} now`);
+      ui.toast(`${newDay ? `Good morning! Day ${state.day + 1} · new village orders` : "What a nap"} · it's ${content.TIME_LABELS[wakingBucket]} now`);
     }, 700);
   }, 600);
 }
@@ -280,14 +340,13 @@ addEventListener("keydown", e => {
 addEventListener("keydown", e => {
   const consume = () => { e.stopImmediatePropagation(); e.preventDefault(); input.cancelInteract(); };
   if (e.code === "KeyE" && !e.repeat && (ui.catchVisible() || ui.anyDialogOpen())) {
-    if (ui.catchIsChoice()) chooseFirstCatch("wall");
-    else if (ui.catchVisible()) closeCatchCard();
+    if (ui.catchVisible()) closeCatchCard();
     else ui.dialogPrimary();
     consume();
     return;
   }
-  if (e.code === "KeyB" && !e.repeat && ui.catchIsChoice()) { chooseFirstCatch("bag"); consume(); return; }
   if (e.code === "Escape" && ui.catchVisible()) { closeCatchCard(); return; }
+  if (e.code === "Escape" && game.session?.practice) { game.session = null; consume(); }
 }, { capture: true });
 
 addEventListener("keydown", e => {
@@ -359,20 +418,9 @@ function interact(it) {
       break;
     case "trawler":
       if (state.trawlerOwned) travel(TRAVEL.toTrench);
-      else ui.openPurchase(state, {
-        blocked: state.boatOwned ? null : "Buy the small fishing boat first!",
-        title: `Wrecked ${content.TRAWLER.name}`, art: "trawler", price: content.TRAWLER.price, confirmLabel: "Pay for the repairs", onConfirm: buyTrawler,
-        text: "A steel-hulled storm trawler, run aground at the old pier years ago. Once the shipwrights fix her up, she's the only boat that survives the waves of the Deep Trench, where the hardest fish and the giants live.",
-      });
+      else openTrawlerJobs();
       break;
-    case "harpoon":
-      if (state.harpoonOwned) { ui.toast("Your harpoon waits on the trawler's bow."); break; }
-      ui.openPurchase(state, {
-        blocked: state.trawlerOwned ? null : `Only for trawler owners: buy the ${content.TRAWLER.name} first!`,
-        title: content.HARPOON.name, art: "harpoon", price: content.HARPOON.price, confirmLabel: "Buy the harpoon", onConfirm: buyHarpoon,
-        text: "A heavy harpoon with a long line and a winch, left on the old pier's rack. At the trawler's bow it lets you take on the giants of the trench: narwhals, orcas and whales. Some say the Kraken too.",
-      });
-      break;
+    case "harpoon": openHarpoonRack(); break;
     case "return": travel(state.player.area === "trench" ? TRAVEL.fromTrench : TRAVEL.toShore); break;
     case "barrier": {
       const region = content.REGIONS[it.region];
@@ -389,9 +437,9 @@ function interact(it) {
 
 function actionLabelFor(it) {
   if (it.type === "dock" && !state.boatOwned) return { label: `Buy the boat — ${content.BOAT_PRICE} coins`, locked: state.coins < content.BOAT_PRICE };
-  if (it.type === "trawler" && !state.trawlerOwned) return { label: `Repair the ${content.TRAWLER.name} — ${content.TRAWLER.price} coins${state.boatOwned ? "" : " · needs the small boat"}`, locked: !state.boatOwned || state.coins < content.TRAWLER.price };
-  if (it.type === "harpoon" && !state.harpoonOwned) return { label: `${content.HARPOON.name} — ${content.HARPOON.price} coins${state.trawlerOwned ? "" : " · needs the trawler"}`, locked: !state.trawlerOwned || state.coins < content.HARPOON.price };
-  if (it.type === "harpoon") return { label: "Harpoon rack · yours is on the trawler", locked: false };
+  if (it.type === "trawler" && !state.trawlerOwned) return { label: `${state.trawlerSurveyed ? "View trawler repair jobs" : "Survey the trawler wreck"}${state.boatOwned ? "" : " · needs the small boat"}`, locked: !state.boatOwned };
+  if (it.type === "harpoon" && state.trawlerOwned && !state.harpoonOwned) return { label: "Harpoon rack · buy or practice", locked: false };
+  if (it.type === "harpoon") return { label: "Harpoon practice", locked: !economy.canPracticeHarpoon(state) };
   if (it.type === "barrier" && !economy.regionAvailable(state, it.region)) {
     return { label: `${content.REGIONS[it.region].name} — clear the ${content.REGIONS[content.REGIONS[it.region].requires].name.toLowerCase()} first`, locked: true };
   }
@@ -403,12 +451,16 @@ function actionLabelFor(it) {
 }
 
 function startFishing(spot) {
-  if (economy.bagFull(state)) ui.toast(`Bag full (${state.inventory.length}/${economy.bagCapacity(state)}) — only new species can be kept. Sell at the shop!`);
+  if (economy.bagFull(state)) ui.toast(`Bag full (${state.inventory.length}/${economy.bagCapacity(state)}) — catches will be released. Sell fish to make room.`);
   const bucket = timeBucket(state.timeMs);
   const wx = weatherNow();
   const stats = fishing.getStats(state, bucket, wx);
-  const hunt = fishing.huntAt(state, spot.location, bucket, bucketProgress(state.timeMs), wx, spot.mode);
-  game.session = fishing.startCast(rng, spot.location, bucket, stats, hunt, spot.mode);
+  const progress = bucketProgress(state.timeMs);
+  const target = rumours.rumourAt(state, spot.location, bucket, progress, wx, spot.mode);
+  const hunt = target?.legendary ? target : fishing.huntAt(state, spot.location, bucket, progress, wx, spot.mode);
+  const guaranteed = target && state.rumour.misses >= rumours.rumourLimit(target) ? target : null;
+  game.session = fishing.startCast(rng, spot.location, bucket, stats, hunt, spot.mode, { spot: spot.variant, guaranteed });
+  game.session.rumourTarget = target?.id;
   game.session.spot = spot;
   game.session.weather = wx;
   game.moveTarget = null;
@@ -444,17 +496,12 @@ function finishSession() {
   if (lost >= 2) setTimeout(() => ui.toast(`Streak of ${lost} lost`), 400);
   if (s.outcome === "caught") {
     xp = awardCatchXp(s);
+    game.sessionResult = economy.addCatch(state, s.encounter);
     orders.recordCatch(state, s.encounter, s.location, s.bucket);
-    saveSoon();
+    saveNow();
     audio.play(content.FISH_BY_ID[s.encounter.speciesId].legendary ? "legendcatch" : "catch");
-    if (economy.isNewSpecies(state, s.encounter)) {
-      game.sessionResult = { newSpecies: true };
-      audio.play("discover");
-    } else {
-      game.sessionResult = economy.addCatch(state, s.encounter);
-      saveNow();
-      if (game.sessionResult.newRecord) audio.play("record");
-    }
+    if (game.sessionResult.discovered) audio.play("discover");
+    else if (game.sessionResult.newRecord) audio.play("record");
   } else {
     game.sessionResult = null;
     if (s.outcome === "broke") audio.play("snap");
@@ -468,6 +515,7 @@ function updateSession(actions, dtMs) {
   const s = game.session;
   const stats = fishing.getStats(state, s.bucket, s.weather);
   if (ui.catchVisible()) return; // closed only by its Continue button or Esc
+  if (s.practice && actions.interact) { game.session = null; return; }
   const reelIn = actions.interact && (s.phase === "cast" || s.phase === "wait");
   // Striking while waiting reels in an empty line, or spooks the fish if it was only nibbling.
   const hook = actions.hook && (s.phase === "bite" || s.phase === "harpoon" || (s.phase === "wait" && s.mode !== "harpoon"));
@@ -489,12 +537,24 @@ function updateSession(actions, dtMs) {
   if (ev === "hit") audio.play("harpoonhit");
   if (ev === "swell") audio.play("splash");
   if (ev === "miss") audio.play("splash");
+  if (s.practice && s.phase === "done") {
+    if (ev === "practiced") {
+      audio.play("harpoonhit");
+      ui.toast("Practice complete. Two hits!");
+    } else ui.toast("Out of harpoons. Try again at the rack.");
+    game.session = null;
+    return;
+  }
   if (ev === "harpooned") { audio.play("hook", true); ui.toast("Harpooned! Now reel it in!"); }
   if (ev === "bite") {
+    if (rumours.recordRumourBite(state, s.rumourTarget, s.encounter.speciesId)) saveSoon();
     audio.play(content.FISH_BY_ID[s.encounter.speciesId].legendary ? "legendbite" : "bite");
     if (document.body.classList.contains("touch") && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(80);
   }
-  if (s.phase === "done") finishSession();
+  if (s.phase === "done") {
+    if (s.outcome === "caught" && s.encounter.speciesId === state.rumour?.speciesId) rumours.unpinRumour(state);
+    finishSession();
+  }
 }
 
 const SLIDE_ANGLES = [0, 0.6, -0.6, 1.2, -1.2];
@@ -569,7 +629,9 @@ function frame(now) {
       ui.setAction(label, locked);
       if (it.type === "fish" && skills.skillEffects(state).fishFinder) {
         finder = fishing.fishTable(it.location, bucket, wx, state.gear, it.mode);
-        finderHunt = fishing.huntAt(state, it.location, bucket, bucketProgress(state.timeMs), wx, it.mode);
+        const progress = bucketProgress(state.timeMs);
+        const target = rumours.rumourAt(state, it.location, bucket, progress, wx, it.mode);
+        finderHunt = target?.legendary ? target : fishing.huntAt(state, it.location, bucket, progress, wx, it.mode);
       }
       if (actions.interact) interact(it);
     } else ui.setAction(null);
@@ -578,10 +640,12 @@ function frame(now) {
 
   ui.updateHud(state, bucket, bucketProgress(state.timeMs), regionName(state.player));
   ui.setWeather(wx, weather.nextWeather(state));
+  ui.updateRumour(wx);
   ui.updateFishing(game.session);
   const result = ui.catchVisible() && game.session ? (game.session.outcome === "caught" ? "caught" : "lost") : null;
-  const questReady = !!state.orders?.list.some(o => orders.canHandIn(state, o));
-  const view = renderer.render({ state, session: game.session, walking: game.walking, dt, elapsed: game.elapsed, result, questReady, weather: wx });
+  const questReady = (!state.lakeOrder.done && state.lakeOrder.progress >= content.LAKE_ORDER.count)
+    || !!state.orders?.list.some(o => orders.canHandIn(state, o));
+  const view = renderer.render({ state, session: game.session?.practice ? null : game.session, walking: game.walking, dt, elapsed: game.elapsed, result, questReady, weather: wx });
   if (view.lightning) audio.play("thunder");
   if (view.footstep) audio.play("step", surfaceAt(state.player.x, state.player.z, state.player.area));
   const fight = game.session?.phase === "fight" ? game.session.fight : null;

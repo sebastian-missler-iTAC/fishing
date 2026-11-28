@@ -1,11 +1,13 @@
 // Rough playtime check: a simulated player fishes the best place it can handle, sells when the bag is full and buys
 // upgrades in a sensible order. Win rates come from the minigame bot (balance-sim.mjs); times are estimates of a
-// human's pace (walking, catch cards, selling). Usage: node tools/progression-sim.mjs
+// human's pace (walking, catch cards, selling). Survey and offshore trial completion are assumed by the
+// time the trawler repair is affordable. Usage: node tools/progression-sim.mjs
 import * as C from "../js/game/content.js";
 import { createState } from "../js/game/state.js";
 import * as fishing from "../js/game/fishing.js";
 import * as skills from "../js/game/skills.js";
 import { bagCapacity, priceOf } from "../js/game/economy.js";
+import { handIn } from "../js/game/orders.js";
 import { winRate } from "./balance-sim.mjs";
 
 const HOOK_RATE = { lake: 0.95, river: 0.9, sea: 0.86, offshore: 0.82, trench: 0.78 }; // bites hooked (nibbles, reaction)
@@ -49,7 +51,7 @@ const PLAN = [
   ["region", "river"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"], ["region", "sea"],
   ["gear", "rod"], ["gear", "reel"], ["gear", "line"], ["bag"], ["boat"],
   ["gear", "rod"], ["gear", "reel"], ["gear", "line"], ["bag"], ["trawler"],
-  ["gear", "rod"], ["gear", "reel"], ["gear", "line"], ["harpoon"],
+  ["harpoon"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"],
 ];
 const SKILL_ORDER = ["steady_hands", "strong_arm", "haggler", "iron_grip", "extra_pockets", "steady_hands", "strong_arm", "fish_courier", "haggler",
   "quick_reflexes", "steady_hands", "strong_arm", "keen_eye", "second_wind", "haggler", "iron_grip", "extra_pockets", "good_neighbour", "fish_finder",
@@ -71,7 +73,7 @@ function buy([kind, what]) {
   if (kind === "harpoon") state.harpoonOwned = true;
 }
 
-let t = 0, step = 0, levelSeen = 1, skillIdx = 0, fishInBag = 0;
+let t = 0, step = 0, levelSeen = 1, skillIdx = 0, fishInBag = 0, lakeCatches = 0;
 const log = (msg) => console.log(`${(t / 3600).toFixed(2).padStart(5)} h  lvl ${String(skills.levelOf(state.xp)).padStart(2)}  ${msg}`);
 while (step < PLAN.length && t < 40 * 3600) {
   while (step < PLAN.length && priceOfStep(PLAN[step]) === undefined) step++;
@@ -93,6 +95,14 @@ while (step < PLAN.length && t < 40 * 3600) {
   state.xp += Math.round(best.xp * casts);
   fishInBag += best.land * casts;
   t += 60;
+  if (best.loc === "lake" && !state.lakeOrder.done) {
+    lakeCatches += best.land * casts;
+    state.lakeOrder.progress = Math.min(C.LAKE_ORDER.count, Math.floor(lakeCatches));
+    if (handIn(state, C.LAKE_ORDER.id)) {
+      t += 22; // round trip to Nell and claiming the order
+      log(`claimed Nell's lake order (+${C.LAKE_ORDER.coins} coins)`);
+    }
+  }
   const cap = bagCapacity(state);
   if (fishInBag >= cap) { fishInBag -= cap; t += SELL_TRIP_S[best.loc]; }
   while (skills.levelOf(state.xp) > levelSeen) {
