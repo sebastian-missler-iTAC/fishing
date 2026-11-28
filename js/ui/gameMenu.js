@@ -25,6 +25,9 @@ export function createGameMenu(handlers) {
   const confirmation = byId("game-confirm-dialog");
   const confirmCancel = byId("game-confirm-cancel");
   const confirmProceed = byId("game-confirm-proceed");
+  const rename = byId("rename-dialog");
+  const renameInput = byId("rename-input");
+  const renameCancel = byId("rename-cancel");
   const pauseStatus = byId("pause-save-status");
   const titleStatus = byId("title-menu-status");
   const loadStatus = byId("load-menu-status");
@@ -50,15 +53,17 @@ export function createGameMenu(handlers) {
   loadEntries.addEventListener("click", e => {
     const button = e.target.closest("button");
     if (!button || busy) return;
-    const { loadGame, loadKind, deleteGame } = button.dataset;
+    const { loadGame, loadKind, renameGame, deleteGame } = button.dataset;
     if (loadKind) handlers.onLoad(Number(loadGame), loadKind);
+    else if (renameGame) handlers.onRename(Number(renameGame));
     else if (deleteGame) handlers.onDelete(Number(deleteGame));
   });
+  renameCancel.addEventListener("click", () => rename.close());
   for (const dialog of [pause, load]) dialog.addEventListener("cancel", e => { if (busy) e.preventDefault(); });
 
   const defaultTitleButton = () => hasSaves ? titleLoad : newGame;
   const firstSave = () => loadEntries.querySelector(".save-entry");
-  const anyDialogOpen = () => pause.open || load.open || confirmation.open;
+  const anyDialogOpen = () => pause.open || load.open || confirmation.open || rename.open;
 
   function updateControls() {
     for (const button of [newGame, titleSettings, menuButton, pauseClose, resume, save, pauseSettings, mainMenu, loadClose, ...loadEntries.querySelectorAll("button")]) {
@@ -111,30 +116,48 @@ export function createGameMenu(handlers) {
     return button;
   }
 
-  function gameSection({ id, entries }) {
+  function toolButton(key, id, label, icon) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "save-tool";
+    button.dataset[key] = id;
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    button.innerHTML = icon;
+    return button;
+  }
+
+  function gameSection({ id, name, entries }) {
     const section = document.createElement("section");
     section.className = "save-game";
     const head = document.createElement("header");
-    const name = document.createElement("h3");
-    name.textContent = `Game ${id}`;
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "save-delete";
-    remove.dataset.deleteGame = id;
-    remove.title = `Delete Game ${id}`;
-    remove.setAttribute("aria-label", remove.title);
-    remove.innerHTML = ICONS.trash;
-    head.append(name, remove);
+    const heading = document.createElement("h3");
+    heading.textContent = name;
+    head.append(heading,
+      toolButton("renameGame", id, `Rename ${name}`, ICONS.pencil),
+      toolButton("deleteGame", id, `Delete ${name}`, ICONS.trash));
     section.append(head, ...entries.map(entry => saveButton(id, entry)));
     return section;
   }
 
-  function openLoad(games) {
+  function openLoad(games, renamed) {
     setStatus(loadStatus, "", false);
     loadEntries.replaceChildren(...games.map(gameSection));
     updateControls();
     if (!load.open) load.showModal();
-    (firstSave() ?? loadClose).focus();
+    (loadEntries.querySelector(`[data-rename-game="${renamed}"]`) ?? firstSave() ?? loadClose).focus();
+  }
+
+  /** Resolves with the typed name, or null when cancelled. */
+  function askName({ value, placeholder, maxLength }) {
+    if (rename.open) return Promise.resolve(null);
+    Object.assign(renameInput, { value, placeholder, maxLength });
+    rename.returnValue = "";
+    return new Promise(resolve => {
+      rename.addEventListener("close", () => resolve(rename.returnValue === "save" ? renameInput.value : null), { once: true });
+      rename.showModal();
+      renameInput.select();
+    });
   }
 
   function confirm({ title: name, message, confirmLabel }) {
@@ -166,7 +189,8 @@ export function createGameMenu(handlers) {
       if (!title.hidden && !anyDialogOpen()) focusAction(title, defaultTitleButton());
     },
     activateDialog() {
-      if (confirmation.open) focusAction(confirmation, confirmCancel);
+      if (rename.open) focusAction(rename, renameCancel);
+      else if (confirmation.open) focusAction(confirmation, confirmCancel);
       else if (load.open) focusAction(load, firstSave() ?? loadClose);
       else if (pause.open) focusAction(pause, resume);
     },
@@ -183,6 +207,7 @@ export function createGameMenu(handlers) {
     closeLoad: () => load.close(),
     anyDialogOpen,
     confirm,
+    askName,
     setHasSaves,
     setBusy,
     setSaveStatus: (message, isError = false) => setStatus(pauseStatus, message, isError),

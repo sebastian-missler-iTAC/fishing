@@ -15,7 +15,7 @@ import { createInput } from "./input/input.js";
 import { createUI } from "./ui/ui.js";
 import { createGameMenu } from "./ui/gameMenu.js";
 import { createRenderer } from "./render/scene.js";
-import { loadGames, writeSave, createGame, deleteGame, deleteAllSaves } from "./persistence/save.js";
+import { loadGames, writeSave, createGame, renameGame, deleteGame, deleteAllSaves, NAME_MAX } from "./persistence/save.js";
 import { createAudio } from "./audio/audio.js";
 
 const canvas = document.getElementById("world");
@@ -37,14 +37,15 @@ const game = {
 
 // --- Persistence -----------------------------------------------------------
 const AUTOSAVE_MS = 10 * 60 * 1000;
-let games = new Map(); // game number -> { manual, auto } checkpoints
+let games = new Map(); // game number -> { manual, auto, name }
 let gameId = 1; // the game being played
 let saveWrites = Promise.resolve();
 let revision = 0, savedRevision = 0;
 let unsavedMs = 0; // active play since the last successful write
 const LEAVE_SAVE_MS = 30 * 1000;
 const progressChanged = () => { revision++; };
-const checkpointsOf = id => games.get(id) ?? { manual: null, auto: null };
+const gameEntry = id => games.get(id) ?? { manual: null, auto: null, name: "" };
+const gameName = id => games.get(id)?.name || `Game ${id}`;
 
 function saveNow(slot = "manual") {
   const id = gameId;
@@ -52,7 +53,7 @@ function saveNow(slot = "manual") {
   const snapshotRevision = revision;
   const write = saveWrites.then(async () => {
     await writeSave(snapshot, id, slot);
-    games.set(id, { ...checkpointsOf(id), [slot]: snapshot });
+    games.set(id, { ...gameEntry(id), [slot]: snapshot });
     savedRevision = snapshotRevision;
     unsavedMs = 0;
   });
@@ -330,6 +331,7 @@ const gameMenu = createGameMenu({
   onNewGame: newGame,
   onRequestLoad: showLoad,
   onLoad: loadGame,
+  onRename: editGameName,
   onDelete: removeGame,
   onSettings: () => ui.openSettings(),
   onPause: pauseGame,
@@ -375,7 +377,7 @@ async function newGame() {
     let saved = true;
     try {
       gameId = await createGame(snapshot);
-      games.set(gameId, { manual: null, auto: snapshot });
+      games.set(gameId, { manual: null, auto: snapshot, name: "" });
     } catch (err) {
       console.warn("Could not save the new game:", err);
       gameId = Date.now(); // a number no existing game uses, should storage start working again
@@ -391,9 +393,9 @@ async function newGame() {
 
 /** Every stored checkpoint, newest first. */
 function savedCheckpoints() {
-  return [...games].flatMap(([id, slots]) => Object.entries(slots)
-    .filter(([, data]) => data)
-    .map(([kind, data]) => ({ id, kind, data, savedAt: Number(data.savedAt) || 0 })))
+  return [...games].flatMap(([id, entry]) => ["manual", "auto"]
+    .filter(kind => entry[kind])
+    .map(kind => ({ id, kind, data: entry[kind], savedAt: Number(entry[kind].savedAt) || 0 })))
     .sort((a, b) => b.savedAt - a.savedAt);
 }
 
@@ -402,7 +404,7 @@ function loadMenuGames() {
   const list = new Map();
   for (const { id, kind, data, savedAt } of savedCheckpoints()) {
     const preview = deserialize(data);
-    if (!list.has(id)) list.set(id, { id, entries: [] });
+    if (!list.has(id)) list.set(id, { id, name: gameName(id), entries: [] });
     list.get(id).entries.push({ kind, savedAt, level: skills.levelOf(preview.xp), location: regionName(preview.player) });
   }
   return [...list.values()];
@@ -419,12 +421,34 @@ function loadGame(id, slot) {
   startGame(data);
 }
 
+async function editGameName(id) {
+  if (!game.menu || game.menuBusy || !games.has(id)) return;
+  game.menuBusy = true;
+  try {
+    const name = await gameMenu.askName({ value: gameName(id), placeholder: `Game ${id}`, maxLength: NAME_MAX });
+    if (name === null) return;
+    gameMenu.setBusy(true);
+    await saveWrites;
+    // The prefilled default is not a custom name.
+    const stored = await renameGame(id, name.trim() === `Game ${id}` ? "" : name);
+    games.set(id, { ...gameEntry(id), name: stored });
+    gameMenu.setBusy(false);
+    gameMenu.openLoad(loadMenuGames(), id);
+  } catch (err) {
+    console.warn("Could not rename the game:", err);
+    gameMenu.setLoadStatus("Could not rename the game. Try again.", true);
+  } finally {
+    game.menuBusy = false;
+    gameMenu.setBusy(false);
+  }
+}
+
 async function removeGame(id) {
   if (!game.menu || game.menuBusy || !games.has(id)) return;
   game.menuBusy = true;
   try {
     const confirmed = await gameMenu.confirm({
-      title: `Delete Game ${id}?`,
+      title: `Delete ${gameName(id)}?`,
       message: "Its manual save and autosave are removed for good. Other games are kept.",
       confirmLabel: "Delete",
     });
@@ -496,6 +520,7 @@ async function returnToTitle() {
 
 addEventListener("keydown", e => {
   const consume = () => { e.stopImmediatePropagation(); e.preventDefault(); input.cancelInteract(); };
+  if (e.target instanceof HTMLInputElement && e.target.type === "text") return; // typing a save name
   if (gameMenu.anyDialogOpen() && !ui.anyDialogOpen()) {
     if (e.code === "KeyE" && !e.repeat) { consume(); gameMenu.activateDialog(); }
     return;

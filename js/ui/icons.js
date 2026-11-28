@@ -3,6 +3,7 @@ const svg = (body, cls = "") => `<svg viewBox="0 0 24 24" class="ico ${cls}" ari
 const ink = `fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"`;
 
 export const ICONS = {
+  pencil: svg(`<path d="M4 20l1-4.5L16 4.5a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.500 19ZM14 6.500l3.500 3.500" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`),
   trash: svg(`<path d="M6 8h12l-1 12H7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 7.5h16M9.5 7V4.5h5V7M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>`),
   // Gear slots (full colour)
   rod: svg(`<path d="M4 20 19 4" stroke="#6b4a2e" stroke-width="2.2" stroke-linecap="round"/><path d="M4 20l3-3" stroke="#c8a070" stroke-width="3.4" stroke-linecap="round"/><circle cx="8.5" cy="15.5" r="2.2" fill="#9aa0a6" stroke="#6d7278"/><path d="M19 4c1.5 4 1 9-1 12" stroke="#e8e2d4" stroke-width="1" fill="none"/><circle cx="18" cy="16.5" r="1.5" fill="#d8443a"/>`),

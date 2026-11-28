@@ -1,5 +1,5 @@
 // Hand-written service worker: precache the app shell, cache-first for precached same-origin GETs.
-const CACHE = "driftwood-cove-v40";
+const CACHE = "driftwood-cove-v41";
 // Paths are relative to this file, so the game works at a domain root or under a sub-path (e.g. GitHub Pages).
 const PRECACHE = [
   "./",
@@ -50,7 +50,7 @@ const PRECACHE_PATHS = new Set(PRECACHE.map(p => new URL(p, location).pathname))
 const INDEX = new URL("index.html", location).pathname;
 
 self.addEventListener("install", event =>
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(PRECACHE))));
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(PRECACHE.map(path => new Request(path, { cache: "reload" }))))));
 
 self.addEventListener("activate", event =>
   event.waitUntil(caches.keys().then(keys =>

@@ -6,6 +6,8 @@
   <title>Driftwood Cove — a cozy fishing game</title>
   <meta name="description" content="A small, cozy 2.5D fishing game. Explore, fish, collect and upgrade.">
   <meta name="theme-color" content="#3f6e8c">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -272,6 +274,19 @@
       <div class="game-confirm-actions">
         <button type="submit" class="secondary" id="game-confirm-cancel" value="cancel" autofocus>Cancel</button>
         <button type="submit" class="primary game-confirm-proceed" id="game-confirm-proceed" value="proceed"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="rename-dialog" class="panel small game-menu-dialog" aria-labelledby="rename-title">
+    <header class="panel-head">
+      <h2 id="rename-title">Rename Save</h2>
+    </header>
+    <form class="panel-body game-confirm-body" method="dialog">
+      <input type="text" id="rename-input" class="rename-input" aria-labelledby="rename-title" autocomplete="off" spellcheck="false" enterkeyhint="done">
+      <div class="game-confirm-actions">
+        <button type="button" class="secondary" id="rename-cancel">Cancel</button>
+        <button type="submit" class="primary" value="save">Save Name</button>
       </div>
     </form>
   </dialog>
