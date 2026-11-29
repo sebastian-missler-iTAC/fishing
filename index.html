@@ -52,6 +52,15 @@
       <span>Collection <strong id="hud-collection">0</strong></span>
       <span class="streak-chip" id="hud-streak" hidden title="Catch streak: bonus sell value on fish caught in a row"><span id="hud-streak-ico"></span><span id="hud-streak-text"></span></span>
     </div>
+    <div id="tour-card" class="hud-card tour-card" hidden>
+      <span class="tour-ico" id="tour-ico" aria-hidden="true"></span>
+      <div class="tour-text" role="status" aria-live="polite">
+        <span class="tour-step" id="tour-step"></span>
+        <strong class="tour-title" id="tour-title"></strong>
+        <span class="tour-tip" id="tour-tip"></span>
+      </div>
+      <button type="button" class="tour-skip" id="tour-skip" title="Skip the tour"></button>
+    </div>
     <div id="hud-lake-goal" class="hud-card hud-sub" hidden></div>
     <div id="hud-rumour" class="hud-card hud-sub" hidden></div>
   </header>
@@ -169,7 +178,7 @@
       <button type="button" class="secondary small" data-notice="orders" aria-pressed="true" aria-controls="orders-body">Orders</button>
       <button type="button" class="secondary small" data-notice="rumours" aria-pressed="false" aria-controls="rumours-body">Rumours</button>
     </div>
-    <p class="board-hint" id="orders-hint">Nell collects requests from the villagers. They're optional, pay better than the market, and new ones go up every dawn.</p>
+    <p class="board-hint" id="orders-hint">Nell collects requests from the villagers. Matching catches count on their own, so sell your fish whenever you like. New ones go up every dawn.</p>
     <div id="orders-body" class="panel-body"></div>
     <div id="rumours-body" class="panel-body" hidden>
       <div id="pinned-rumour" class="pinned-rumour" hidden></div>
@@ -216,6 +225,16 @@
         <button type="button" class="primary" id="unlock-pay">Pay the builders</button>
       </div>
     </div>
+  </dialog>
+
+  <dialog id="guide-dialog" class="panel small guide-dialog" aria-labelledby="guide-title">
+    <header class="panel-head">
+      <span class="guide-portrait" id="guide-portrait" aria-hidden="true"></span>
+      <h2 id="guide-title">Wren</h2>
+      <button type="button" class="close" data-close aria-label="Close">✕</button>
+    </header>
+    <div class="panel-body guide-body" id="guide-body"></div>
+    <div class="guide-actions" id="guide-actions"></div>
   </dialog>
 
   <dialog id="sleep-dialog" class="panel small" aria-labelledby="sleep-title">

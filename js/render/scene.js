@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { WORLD, CAST_DISTANCE, NPCS, INTERACTIONS } from "../game/world.js";
 import { FISH_BY_ID, BOAT_PRICE, TRAWLER, HARPOON_GAME, NIBBLE } from "../game/content.js";
 import { dayFraction, bucketProgress } from "../game/time.js";
+import { GUIDE, guideRoute } from "../game/tutorial.js";
 import { createMaterials, TIME, WAVE_GAIN, TRENCH_GAIN, TRENCH_WAVES, G, Kit, Batch, GroupSink, waveHeight } from "./kit.js";
 import { buildTrench } from "./trench.js";
 import { buildEnvironment, buildHome, SEA_Y, RIVER_Y, LAKE_Y } from "./environment.js";
@@ -274,6 +275,122 @@ export function createRenderer(canvas) {
     return s;
   })();
   const courier = npcs.find(c => c.n.id === "courier");
+
+  // Wren, the new-game guide: walks ahead to each stop of the tour. A beacon floats over the current objective and a
+  // chevron at the player's feet points towards it.
+  const guide = {
+    rig: models.makeCharacter(models.OUTFITS[GUIDE.outfit]), pos: new THREE.Vector3(), facing: 0, route: [], stand: null,
+    state: null, walkPhase: 0, look: 0, near: false, waveUntil: 0,
+  };
+  guide.rig.root.visible = false;
+  scene.add(guide.rig.root);
+  const beacon = (() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d");
+    g.fillStyle = "#6f9a5a"; g.strokeStyle = "#3f6a34"; g.lineWidth = 8;
+    g.beginPath(); g.arc(64, 60, 48, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(52, 104); g.lineTo(64, 124); g.lineTo(76, 104); g.closePath(); g.fillStyle = "#3f6a34"; g.fill();
+    g.strokeStyle = "#fffaf0"; g.lineWidth = 13; g.lineCap = "round"; g.lineJoin = "round";
+    g.beginPath(); g.moveTo(42, 50); g.lineTo(64, 72); g.lineTo(86, 50); g.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+    s.scale.setScalar(0.85);
+    s.renderOrder = 5;
+    s.visible = false;
+    scene.add(s);
+    return s;
+  })();
+  const groundArrow = (() => {
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0.42); shape.lineTo(0.34, 0); shape.lineTo(0.17, 0); shape.lineTo(0.17, -0.3);
+    shape.lineTo(-0.17, -0.3); shape.lineTo(-0.17, 0); shape.lineTo(-0.34, 0); shape.closePath();
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: "#fff3c4", transparent: true, opacity: 0.85, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
+    m.renderOrder = 4;
+    m.visible = false;
+    scene.add(m);
+    return m;
+  })();
+  const GUIDE_SPEED = 4.2;
+
+  /** Wren walks her route to the current stand, then idles there: looks at the player and waves hello. */
+  function updateGuide(tour, state, dt, t) {
+    const { rig } = guide;
+    const p = state.player;
+    rig.root.visible = !!tour?.spot;
+    if (!tour?.spot) { guide.stand = null; return; }
+    const stand = tour.spot;
+    if (guide.state !== state || !guide.stand) { guide.pos.set(stand.x, 0, stand.z); guide.route = []; guide.facing = stand.facing; guide.state = state; }
+    else if (stand.x !== guide.stand.x || stand.z !== guide.stand.z) {
+      // Mid-walk she heads on from where she is; a stop at the same place keeps her current route.
+      guide.route = guideRoute(guide.route.length ? { x: guide.pos.x, z: guide.pos.z } : guide.stand, stand);
+    }
+    guide.stand = stand;
+    let walking = false;
+    // She hurries when the player gets to the next stop before her (talking to her uses her stop, not her body).
+    const leading = p.area !== "land" || Math.hypot(p.x - stand.x, p.z - stand.z) < Math.hypot(guide.pos.x - stand.x, guide.pos.z - stand.z);
+    const speed = leading ? GUIDE_SPEED : GUIDE_SPEED * 2.4;
+    while (guide.route.length) {
+      const [tx, tz] = guide.route[0];
+      const dx = tx - guide.pos.x, dz = tz - guide.pos.z, d = Math.hypot(dx, dz);
+      if (d < 0.05) { guide.route.shift(); continue; }
+      const step = Math.min(d, speed * dt);
+      guide.pos.x += (dx / d) * step; guide.pos.z += (dz / d) * step;
+      guide.facing = Math.atan2(dx, dz);
+      walking = true;
+      break;
+    }
+    const k = 1 - Math.exp(-dt * 8);
+    if (!walking) { let df = stand.facing - guide.facing; df = Math.atan2(Math.sin(df), Math.cos(df)); guide.facing += df * k * 0.5; }
+    rig.root.position.set(guide.pos.x, 0.02, guide.pos.z);
+    let dr = guide.facing - rig.root.rotation.y;
+    dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+    rig.root.rotation.y += dr * Math.min(1, dt * 10);
+    const dx = p.x - guide.pos.x, dz = p.z - guide.pos.z, dist = p.area === "land" ? Math.hypot(dx, dz) : Infinity;
+    const near = dist < 4.5;
+    if (near && !guide.near && !walking) guide.waveUntil = t + 2.4;
+    guide.near = near;
+    let yaw = 0;
+    if (dist < 8 && !walking) { yaw = Math.atan2(dx, dz) - rig.root.rotation.y; yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); yaw = Math.max(-1.1, Math.min(1.1, yaw)); }
+    guide.look += (yaw - guide.look) * k;
+    rig.head.rotation.y = guide.look;
+    rig.torso.rotation.y = guide.look * 0.25;
+    if (walking) guide.walkPhase += dt * 9;
+    const s = walking ? Math.sin(guide.walkPhase) : 0;
+    rig.legs[0].rotation.x += (s * 0.6 - rig.legs[0].rotation.x) * Math.min(1, dt * 16);
+    rig.legs[1].rotation.x += (-s * 0.6 - rig.legs[1].rotation.x) * Math.min(1, dt * 16);
+    rig.body.position.y = walking ? Math.abs(Math.cos(guide.walkPhase)) * 0.06 : 0;
+    rig.torso.scale.y = 1 + Math.sin(t * 2) * 0.012;
+    const waving = !walking && t < guide.waveUntil;
+    const [armL, armR] = rig.arms;
+    armR.arm.rotation.x += ((waving ? -2.8 : walking ? s * 0.5 : 0.05) - armR.arm.rotation.x) * k;
+    armR.arm.rotation.z = waving ? 0.35 + Math.sin(t * 9) * 0.3 : armR.arm.rotation.z * (1 - k) + 0.08 * k;
+    armR.fore.rotation.x = waving ? -0.3 : -0.2;
+    armL.arm.rotation.x += ((walking ? -s * 0.35 - 0.3 : -0.45) - armL.arm.rotation.x) * k; // the map stays tucked in front
+    armL.arm.rotation.z = -0.1;
+    armL.fore.rotation.x = -1.1;
+  }
+
+  /** The beacon over the objective and the chevron at the player's feet. Hidden while fishing. */
+  function updateTourMarker(tour, p, elapsed) {
+    const target = tour?.target;
+    beacon.visible = !!target;
+    groundArrow.visible = false;
+    if (!target) return;
+    const tx = target.guide ? guide.pos.x : target.x, tz = target.guide ? guide.pos.z : target.z;
+    const y = target.guide ? 3.35 : target.door ? 2.4 : 2.9;
+    beacon.position.set(tx, y + Math.abs(Math.sin(elapsed * 3)) * 0.25, tz);
+    beacon.scale.setScalar(0.85 + Math.sin(elapsed * 6) * 0.04);
+    const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+    if (d < 3) return;
+    groundArrow.visible = true;
+    const r = 1.25 + Math.sin(elapsed * 4) * 0.08;
+    groundArrow.position.set(p.x + (dx / d) * r, P.root.position.y + 0.07, p.z + (dz / d) * r);
+    groundArrow.rotation.y = Math.atan2(dx, dz);
+    groundArrow.material.opacity = 0.6 + Math.sin(elapsed * 4) * 0.2;
+  }
 
   function animateNpcs(p, dt, t, busy) {
     const k = 1 - Math.exp(-dt * 6);
@@ -753,7 +870,7 @@ export function createRenderer(canvas) {
     for (const t of [trawler, mooredTrawler]) t.userData.harpoonGun.visible = !!state.harpoonOwned;
   }
 
-  function render({ state, session, walking, dt, elapsed, result, questReady = false, weather = "clear" }) {
+  function render({ state, session, walking, dt, elapsed, result, questReady = false, weather = "clear", tour = null }) {
     TIME.value = elapsed;
     footstep = false;
     const p = state.player;
@@ -775,6 +892,8 @@ export function createRenderer(canvas) {
     animatePlayer(mode, active, dt, elapsed);
     rideBoats(p, elapsed);
     animateNpcs(p, dt, elapsed, !!session);
+    updateGuide(tour, state, dt, elapsed);
+    updateTourMarker(tour, p, elapsed);
     questMark.visible = questReady && p.area === "land";
     if (questMark.visible) {
       questMark.position.set(courier.n.x, 3.45 + Math.abs(Math.sin(elapsed * 3)) * 0.25, courier.n.z);

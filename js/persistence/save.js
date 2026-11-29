@@ -1,8 +1,6 @@
-// IndexedDB saves. Each game has its own manual and auto checkpoint; game 1 keeps the legacy keys.
+// IndexedDB saves: one per game. Game 1 keeps the legacy key.
 const DB_NAME = "cozy-fishing";
 const STORE = "saves";
-const SLOTS = ["manual", "auto"];
-const LEGACY_KEYS = { manual: "slot1", auto: "auto" };
 export const NAME_MAX = 24;
 
 let dbPromise = null;
@@ -32,23 +30,24 @@ function tx(mode, run) {
   }));
 }
 
-function slotKey(game, slot) {
-  if (!Number.isSafeInteger(game) || game < 1 || !SLOTS.includes(slot)) throw new RangeError(`Unknown save: ${game}/${slot}`);
-  return game === 1 ? LEGACY_KEYS[slot] : `game${game}-${slot}`;
-}
+// Games once had a second "auto" save under its own key. It is still read, and removed on the next write.
+const saveKey = game => {
+  if (!Number.isSafeInteger(game) || game < 1) throw new RangeError(`Unknown game: ${game}`);
+  return game === 1 ? "slot1" : `game${game}-manual`;
+};
+const oldAutoKey = game => (game === 1 ? "auto" : `game${game}-auto`);
 
-// A name has its own key, so saving a checkpoint never overwrites it.
+// A name has its own key, so saving never overwrites it.
 const nameKey = game => `game${game}-name`;
 const cleanName = name => (typeof name === "string" ? name.trim().slice(0, NAME_MAX).trim() : "");
 
 function parseKey(key) {
-  const legacy = SLOTS.find(slot => LEGACY_KEYS[slot] === key);
-  if (legacy) return { game: 1, slot: legacy };
+  if (key === "slot1" || key === "auto") return { game: 1, kind: "save" };
   const match = /^game(\d+)-(manual|auto|name)$/.exec(key);
-  return match && { game: Number(match[1]), slot: match[2] };
+  return match && { game: Number(match[1]), kind: match[2] === "name" ? "name" : "save" };
 }
 
-/** All saved games as a Map of game number to { manual, auto, name } (a missing checkpoint is null, no name is ""). */
+/** All saved games as a Map of game number to { save, name } (no name is ""). */
 export function loadGames() {
   return tx("readonly", store => {
     const keys = store.getAllKeys();
@@ -56,32 +55,34 @@ export function loadGames() {
     return () => {
       const games = new Map();
       keys.result.forEach((key, i) => {
-        const parsed = parseKey(key);
-        if (!parsed || !values.result[i]) return;
-        if (!games.has(parsed.game)) games.set(parsed.game, { manual: null, auto: null, name: "" });
-        games.get(parsed.game)[parsed.slot] = values.result[i];
+        const parsed = parseKey(key), value = values.result[i];
+        if (!parsed || !value) return;
+        const entry = games.get(parsed.game) ?? { save: null, name: "" };
+        if (parsed.kind === "name") entry.name = cleanName(value);
+        else if (!entry.save || (Number(value.savedAt) || 0) > (Number(entry.save.savedAt) || 0)) entry.save = value;
+        games.set(parsed.game, entry);
       });
-      for (const [id, entry] of games) {
-        entry.name = cleanName(entry.name);
-        if (!entry.manual && !entry.auto) games.delete(id); // a name alone is not a saved game
-      }
+      for (const [id, entry] of games) if (!entry.save) games.delete(id); // a name alone is not a saved game
       return games;
     };
   });
 }
 
-export function writeSave(data, game, slot = "manual") {
-  return tx("readwrite", store => { store.put(data, slotKey(game, slot)); });
+export function writeSave(data, game) {
+  return tx("readwrite", store => {
+    store.put(data, saveKey(game));
+    store.delete(oldAutoKey(game));
+  });
 }
 
 /** Store a new game under the next free number, in one transaction so existing games can't be overwritten. */
-export function createGame(data, slot = "auto") {
+export function createGame(data) {
   return tx("readwrite", store => {
     let game;
     const keys = store.getAllKeys();
     keys.onsuccess = () => {
       game = 1 + Math.max(0, ...keys.result.map(key => parseKey(key)?.game ?? 0));
-      store.put(data, slotKey(game, slot));
+      store.put(data, saveKey(game));
     };
     return () => game;
   });
@@ -99,7 +100,8 @@ export function renameGame(game, name) {
 
 export function deleteGame(game) {
   return tx("readwrite", store => {
-    for (const slot of SLOTS) store.delete(slotKey(game, slot));
+    store.delete(saveKey(game));
+    store.delete(oldAutoKey(game));
     store.delete(nameKey(game));
   });
 }

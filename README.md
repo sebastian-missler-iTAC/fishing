@@ -24,6 +24,8 @@ Open http://localhost:8080/. Append `?debug` to expose a `window.cozy` test hook
 
 ## Progression
 
+**New-game tour:** every New Game starts with **Wren**, the village guide in the yellow raincoat. She greets you next to the spawn, explains the journey (lake → river → sea → boat → Deep Trench, coins for gear, XP for skills) and walks ahead to each stop: Nell's notice board, your house and its collection board, a first catch at the lake, selling at Mira's shop and the river construction site. A card under the HUD shows the current objective (with keyboard or touch wording), a green beacon marks the spot and an arrow at your feet points the way. Steps count when you really do them, in any order; the tour can be skipped from the card or Wren's dialog and its progress is saved. Loaded older games never get the tour. Outside the tour Wren waits on the lake path west of the house, in every game: talk to them for tips that fit your progress or to replay the tour.
+
 Start with no coins. Catch three lake fish for **Nell** to earn 80 coins and 20 XP, then sell fish to **Mira** and fund the **river repair (350 coins)**. The lake opener targets about five minutes. The **beach and docks** open for 3,000 coins after the river. **Captain Olsen** sells the **small boat (13,500 coins)** at the sea dock. Mira also sells tackle and bag upgrades and can refund your skill points for 150 coins per level.
 
 Once you own the small boat, visit the wrecked **Ironhull Trawler** at the west pier. Survey the wreck to unlock free harpoon practice. For the sea trial, land the Abyssal King or record six different regular offshore species. Fund the remaining repairs for **45,000 coins** to sail to the Deep Trench. Trawler owners can buy the **Whaler's Harpoon (75,000 coins)** at the old pier.
@@ -36,7 +38,7 @@ The river has two spots. Fish the **Calm Eddy** for easier fights, or try the **
 
 **Coins buy equipment, XP buys technique.** Every landed fish earns XP (more at later places, for rare, legendary and big fish, and a lot for odd catches, giants, legends and myths; +40 for a species' first catch, +3 for a perfect hook); lost fish earn nothing. Levels go up to 25 (about level 10 after 1–2 hours, level ~20 when everything is bought) and each level gained gives one skill point. Press `K` for the skill tree: three branches with five skills each — **Angler** (Steady Hands, Iron Grip, Quick Reflexes, Strong Arm, Second Wind), **Naturalist** (Fish Finder, Patience, Keen Eye, Twilight Angler, Legend Seeker) and **Merchant** (Haggler, Extra Pockets, Fish Courier, Good Neighbour, Trophy Hunter); tier II opens after 3 points in that branch, the capstone after 6.
 
-**Village orders.** Find Nell at the notice board in the village square. The welcome order counts lake catches as soon as you land them and stays available across days. Every dawn she also pins up three optional requests for your **two best places**. Delivery orders pay at least 1.5× what the fish would sell for. Opening a new area replaces requests you have yet to start.
+**Village orders.** Find Nell at the notice board in the village square. The welcome order counts lake catches as soon as you land them and stays available across days. Every dawn she also pins up three optional requests for your **two best places**. Every matching fish you land counts toward each order it fits; nothing is handed over, so you can sell the catch as well and the reward is a bonus. Opening a new area replaces requests you have yet to start.
 
 **Legendary hunts:** four named giants — Old Whiskers (lake), Silver Ghost (river), Coral Queen (sea shore) and the Abyssal King (offshore) — only bite in a precise time window at their spot, and only if your rod, reel and line are good enough. Nell's notice board lists the rumours with a clue and a ✓/✗ for each piece of gear; with Fish Finder, a golden silhouette shows when one is about. Their fights are about twice as long, with an enraged burst at each third, a golden lane and a slow camera push-in.
 
@@ -54,7 +56,7 @@ Every landed species is added to the **Collection Showroom** automatically, incl
 
 The game opens on the **main menu** (the world waits behind it, time frozen): **New Game**, **Load Game** and **Settings**; the menu music (`cozy-farming-village`) starts with the first click or key press, because browsers only allow sound after a user gesture. In game, `Esc` or the menu button (top right) pauses and offers **Resume**, **Save Game**, **Settings** and **Main Menu** (it warns if progress would be lost).
 
-**Saves:** every **New Game** is its own saved game (Game 1, Game 2, ...); starting one never touches the others. Each game has two checkpoints, a **manual save** (Save Game) and an **autosave** every 10 minutes of active play. The autosave is also written when the tab or app is hidden or closed (after at least 30 seconds of play or any progress). Load Game lists all games, most recently saved first; each can be renamed (up to 24 characters, an empty name restores the default) or deleted after a confirmation.
+**Saves:** every **New Game** is its own saved game (Game 1, Game 2, ...) with exactly one save; starting one never touches the others. **Save Game** writes it, and so does the **autosave** every 10 minutes of active play and when the tab or app is hidden or closed (after at least 30 seconds of play or any progress). Load Game lists all games, most recently saved first; each can be renamed (up to 24 characters, an empty name restores the default) or deleted after a confirmation.
 
 Music is recorded MP3 in `assets/music/` (playlists in `js/audio/audio.js`): Dawn and Day alternate the two *Sunlit Turnip Path* tracks, Dusk the two *Cedar Hearth Loop* tracks, Night the two *Glowspore Cavern* tracks; tracks crossfade into the next one and when the time of day changes, and pause while the tab is hidden. Everything else is generated with the Web Audio API: nature ambience (birds, crickets, owls, gulls, river, wind, surf) follows where the player is; footsteps change with the ground surface. Audio starts on the first tap/key press (browser autoplay rules). Volumes for music, sounds and nature, plus mute, are in the settings (main menu or game menu) and stored in `localStorage`.
 
@@ -65,7 +67,7 @@ js/game/        content data, state + save validation, time, world map/collision
 js/render/      Three.js scene built from world data; reads state each frame
 js/input/       keyboard, pointer and joystick -> game actions
 js/ui/          HUD, fishing panel, shop/bag/wallboard dialogs, procedural fish SVGs
-js/persistence/ IndexedDB save checkpoints
+js/persistence/ IndexedDB saves (one per game)
 js/audio/       music player (assets/music/*.mp3 playlists), procedural ambience and sound effects
 sw.js           hand-written service worker (versioned precache, cache-first)
 tools/serve.mjs zero-dependency static dev server

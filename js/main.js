@@ -10,6 +10,7 @@ import * as economy from "./game/economy.js";
 import * as skills from "./game/skills.js";
 import * as orders from "./game/orders.js";
 import * as weather from "./game/weather.js";
+import * as tutorial from "./game/tutorial.js";
 import { doneMilestones, milestoneEffects, claimable, claimMilestone } from "./game/collection.js";
 import { createInput } from "./input/input.js";
 import { createUI } from "./ui/ui.js";
@@ -37,23 +38,23 @@ const game = {
 
 // --- Persistence -----------------------------------------------------------
 const AUTOSAVE_MS = 10 * 60 * 1000;
-let games = new Map(); // game number -> { manual, auto, name }
+let games = new Map(); // game number -> { save, name }
 let gameId = 1; // the game being played
 let saveWrites = Promise.resolve();
 let revision = 0, savedRevision = 0;
 let unsavedMs = 0; // active play since the last successful write
 const LEAVE_SAVE_MS = 30 * 1000;
 const progressChanged = () => { revision++; };
-const gameEntry = id => games.get(id) ?? { manual: null, auto: null, name: "" };
+const gameEntry = id => games.get(id) ?? { save: null, name: "" };
 const gameName = id => games.get(id)?.name || `Game ${id}`;
 
-function saveNow(slot = "manual") {
+function saveNow() {
   const id = gameId;
   const snapshot = serialize(state, rng);
   const snapshotRevision = revision;
   const write = saveWrites.then(async () => {
-    await writeSave(snapshot, id, slot);
-    games.set(id, { ...gameEntry(id), [slot]: snapshot });
+    await writeSave(snapshot, id);
+    games.set(id, { ...gameEntry(id), save: snapshot });
     savedRevision = snapshotRevision;
     unsavedMs = 0;
   });
@@ -61,16 +62,29 @@ function saveNow(slot = "manual") {
   return write;
 }
 
-/** Safety net when the tab or app goes away (phones kill background apps without warning). It writes only the
- * autosave, and only after real progress, so peeking at an older checkpoint doesn't overwrite the newer one. */
+/** Safety net when the tab or app goes away (phones kill background apps without warning). It saves only after
+ * real progress, so peeking into a game doesn't change its save. */
 function saveOnLeave() {
   if (game.menu || (revision === savedRevision && unsavedMs < LEAVE_SAVE_MS)) return;
-  saveNow("auto").catch(err => console.warn("Save on leave failed:", err));
+  saveNow().catch(err => console.warn("Save on leave failed:", err));
 }
 
 // --- Audio: starts on the first user gesture (browser autoplay rules) ----------
 const audio = createAudio();
 for (const type of ["pointerdown", "keydown"]) addEventListener(type, () => audio.init(), { capture: true });
+
+// --- Button feedback: a soft tick on hover everywhere, a wooden click in the menus (other buttons have own sounds).
+const buttonAt = e => e.target instanceof Element ? e.target.closest("button:not(:disabled)") : null;
+addEventListener("pointerover", e => {
+  const button = e.pointerType === "mouse" && buttonAt(e);
+  if (button && !button.contains(e.relatedTarget) && button.closest(".title-screen, dialog, .hud-buttons, .tour-card")) audio.play("hover");
+});
+addEventListener("click", e => {
+  if (buttonAt(e)?.closest(".title-screen, .game-menu-dialog, #settings-dialog, #guide-dialog, #btn-game-menu, .tour-skip, .close")) audio.play("click");
+}, { capture: true });
+// The focus ring is for keyboard navigation only, not for the button a dialog focuses by itself.
+addEventListener("keydown", e => { if (e.code === "Tab") document.body.classList.add("keyboard-nav"); }, { capture: true });
+addEventListener("pointerdown", () => document.body.classList.remove("keyboard-nav"), { capture: true });
 
 function buyBoat() {
   if (!economy.buyBoat(state)) return;
@@ -178,12 +192,13 @@ const ui = createUI({
   },
   sellOne(uid) {
     const v = economy.sellOne(state, uid);
-    if (v) { ui.toast(`Sold for ${v} coins`); audio.play("coin"); afterChange(); }
+    if (v) { ui.toast(`Sold for ${v} coins`); audio.play("coin"); afterChange(); tourEvent("shop"); }
   },
   sellAll() {
     const v = economy.sellAll(state);
-    if (v) { ui.toast(`Sold everything for ${v} coins`); audio.play("coin"); setTimeout(() => audio.play("coin"), 140); afterChange(); }
+    if (v) { ui.toast(`Sold everything for ${v} coins`); audio.play("coin"); setTimeout(() => audio.play("coin"), 140); afterChange(); tourEvent("shop"); }
   },
+  onTourSkip: askSkipTour,
   buyGear(slot) {
     if (economy.buyGear(state, slot)) {
       ui.toast(`Equipped ${content.GEAR[slot][state.gear[slot]].name}`);
@@ -240,6 +255,68 @@ const ui = createUI({
   sleep: goToSleep,
   onCatchContinue: closeCatchCard,
 });
+
+// --- Wren's new-game tour ------------------------------------------------------
+/** A tour step's event happened (any time, in any order). The objective card follows on the next frame. */
+function tourEvent(id) {
+  const result = tutorial.completeStep(state, id);
+  if (!result) return;
+  progressChanged();
+  if (result === "step") audio.play("chime");
+  if (id === "lake") game.tourLost = false;
+}
+
+function talkToGuide() {
+  const step = tutorial.currentStep(state);
+  const run = state;
+  if (!step) {
+    ui.guide.help(tutorial.tipsFor(state), { onReplay: () => { if (state === run && !game.menu && !state.tutorial) replayTour(); } });
+    return;
+  }
+  const live = () => state === run && !game.menu && !!state.tutorial;
+  const onSkip = () => { if (live()) skipTour(); };
+  if (step.id === "meet") ui.guide.intro({ onFinish: () => { if (live()) tourEvent("meet"); }, onSkip });
+  else if (step.id === "done") ui.guide.finish({ onFinish: () => { if (live()) finishTour(); } });
+  else ui.guide.talk(step, tourTip(step), { onSkip });
+}
+
+function askSkipTour() {
+  if (!state.tutorial || game.menu || game.travelling || game.session || ui.anyDialogOpen() || gameMenu.anyDialogOpen()) return;
+  const run = state;
+  ui.guide.confirmSkip({ onSkip: () => { if (state === run && !game.menu) skipTour(); } });
+}
+
+function skipTour() {
+  if (!tutorial.skipTutorial(state)) return;
+  progressChanged();
+  ui.toast("Tour skipped. Find Wren on the lake path for tips.");
+  saveTourChoice();
+}
+
+/** Skipping or finishing the tour is saved right away, so Wren never greets the player again after a quit. */
+function saveTourChoice() {
+  saveNow().catch(err => console.warn("Could not save the tour state:", err));
+}
+
+function finishTour() {
+  if (tutorial.completeStep(state, "done") !== "done") return;
+  progressChanged();
+  audio.play("levelup");
+  ui.toast("Tour complete! Find Wren on the lake path for tips.");
+  saveTourChoice();
+}
+
+function replayTour() {
+  tutorial.replayTutorial(state);
+  game.tourLost = false;
+  progressChanged();
+  audio.play("chime");
+}
+
+function tourTip(step) {
+  const s = game.session && !game.session.practice && game.session.phase !== "done" ? game.session : null;
+  return tutorial.stepTip(step, { touch: document.body.classList.contains("touch"), phase: s?.phase, lost: game.tourLost });
+}
 
 function closeCatchCard() {
   if (!ui.catchVisible() || !ui.catchReady()) return;
@@ -346,7 +423,7 @@ function setGameState(data) {
   revision = savedRevision = unsavedMs = 0;
   Object.assign(game, {
     session: null, sessionResult: null, moveTarget: null, walking: false, travelling: false,
-    autosaveMs: 0, ordersSeen: false, milestoneKey: undefined, weather: null,
+    autosaveMs: 0, ordersSeen: false, milestoneKey: undefined, weather: null, tourLost: false,
   });
   ui.bind(state);
   ui.hideCatchResult();
@@ -373,11 +450,13 @@ async function newGame() {
   try {
     await saveWrites;
     // Written right away under its own number, so Load Game finds it before the first autosave.
-    const snapshot = serialize(createState(), null);
+    const fresh = createState();
+    fresh.tutorial = tutorial.startTutorial(); // only a New Game gets Wren's tour
+    const snapshot = serialize(fresh, null);
     let saved = true;
     try {
       gameId = await createGame(snapshot);
-      games.set(gameId, { manual: null, auto: snapshot, name: "" });
+      games.set(gameId, { save: snapshot, name: "" });
     } catch (err) {
       console.warn("Could not save the new game:", err);
       gameId = Date.now(); // a number no existing game uses, should storage start working again
@@ -391,31 +470,25 @@ async function newGame() {
   }
 }
 
-/** Every stored checkpoint, newest first. */
-function savedCheckpoints() {
-  return [...games].flatMap(([id, entry]) => ["manual", "auto"]
-    .filter(kind => entry[kind])
-    .map(kind => ({ id, kind, data: entry[kind], savedAt: Number(entry[kind].savedAt) || 0 })))
+/** Every saved game, the most recently saved first. */
+function savedGames() {
+  return [...games].map(([id, { save }]) => ({ id, save, savedAt: Number(save.savedAt) || 0 }))
     .sort((a, b) => b.savedAt - a.savedAt);
 }
 
-/** Load Game list: the most recently saved game first. */
 function loadMenuGames() {
-  const list = new Map();
-  for (const { id, kind, data, savedAt } of savedCheckpoints()) {
-    const preview = deserialize(data);
-    if (!list.has(id)) list.set(id, { id, name: gameName(id), entries: [] });
-    list.get(id).entries.push({ kind, savedAt, level: skills.levelOf(preview.xp), location: regionName(preview.player) });
-  }
-  return [...list.values()];
+  return savedGames().map(({ id, save, savedAt }) => {
+    const preview = deserialize(save);
+    return { id, name: gameName(id), savedAt, level: skills.levelOf(preview.xp), location: regionName(preview.player) };
+  });
 }
 
 function showLoad() {
   if (game.menu && !game.menuBusy && games.size) gameMenu.openLoad(loadMenuGames());
 }
 
-function loadGame(id, slot) {
-  const data = games.get(id)?.[slot];
+function loadGame(id) {
+  const data = games.get(id)?.save;
   if (!game.menu || game.menuBusy || !data) return;
   gameId = id;
   startGame(data);
@@ -449,7 +522,7 @@ async function removeGame(id) {
   try {
     const confirmed = await gameMenu.confirm({
       title: `Delete ${gameName(id)}?`,
-      message: "Its manual save and autosave are removed for good. Other games are kept.",
+      message: "Its save is removed for good. Other games are kept.",
       confirmLabel: "Delete",
     });
     if (!confirmed) return;
@@ -596,11 +669,15 @@ function interact(it) {
       else if (it.mode === "harpoon" && !state.harpoonOwned) ui.toast(`Giants need a harpoon. The ${content.HARPOON.name} hangs on the rack at the old pier.`);
       else startFishing(it);
       break;
-    case "shop": ui.openShop(state); break;
-    case "board": ui.openBoard(); break;
+    case "shop":
+      ui.openShop(state);
+      if (!state.inventory.length) tourEvent("shop"); // nothing to sell: seeing the shop is enough
+      break;
+    case "board": ui.openBoard(); tourEvent("collection"); break;
     case "trophies": ui.openTrophies(); break;
     case "bed": ui.openSleep(state); break;
-    case "quests": orders.ensureOrders(state); ui.openOrders(); break;
+    case "quests": orders.ensureOrders(state); ui.openOrders(); tourEvent("orders"); break;
+    case "guide": talkToGuide(); break;
     case "enter": travel(TRAVEL.toHome); break;
     case "exit": travel(TRAVEL.fromHome); break;
     case "dock":
@@ -658,6 +735,7 @@ function startFishing(spot) {
   game.session.spot = spot;
   game.session.weather = wx;
   game.moveTarget = null;
+  game.tourLost = false;
   state.player.x = spot.x; state.player.z = spot.z; state.player.facing = spot.facing;
   audio.play(spot.mode === "harpoon" ? "ui" : "cast");
 }
@@ -693,13 +771,18 @@ function finishSession() {
   if (s.outcome === "caught") {
     xp = awardCatchXp(s);
     game.sessionResult = economy.addCatch(state, s.encounter);
+    const readyOrders = () => orders.activeOrders(state).filter(o => orders.canHandIn(state, o)).length;
+    const readyBefore = readyOrders();
     orders.recordCatch(state, s.encounter, s.location, s.bucket);
+    if (readyOrders() > readyBefore) setTimeout(() => ui.toast("Order complete! Claim it at the notice board."), 900);
     progressChanged();
+    tourEvent("lake");
     audio.play(content.FISH_BY_ID[s.encounter.speciesId].legendary ? "legendcatch" : "catch");
     if (game.sessionResult.discovered) audio.play("discover");
     else if (game.sessionResult.newRecord) audio.play("record");
   } else {
     game.sessionResult = null;
+    if (s.outcome !== "early") game.tourLost = true;
     if (s.outcome === "broke") audio.play("snap");
     else if (s.outcome !== "early") audio.play("lose");
   }
@@ -813,6 +896,7 @@ function frame(now) {
       if (game.ordersSeen) ui.toast("New orders on the village notice board");
     }
     game.ordersSeen = true;
+    if (!game.travelling) { const reached = tutorial.observeTutorial(state); if (reached) tourEvent(reached); }
   }
   wasActive = active;
   checkMilestones();
@@ -835,7 +919,7 @@ function frame(now) {
     const tap = actions.taps.find(t => !t.pad);
     if (tap) game.moveTarget = renderer.pickGround(tap.x, tap.y);
     updateMovement(actions, dt);
-    const it = nearestInteraction(state.player, state.unlocked);
+    const it = nearestInteraction(state.player, state.unlocked) ?? tutorial.guideInteraction(state);
     if (it) {
       const { label, locked } = actionLabelFor(it);
       ui.setAction(label, locked);
@@ -857,7 +941,11 @@ function frame(now) {
   const result = ui.catchVisible() && game.session ? (game.session.outcome === "caught" ? "caught" : "lost") : null;
   const questReady = (!state.lakeOrder.done && state.lakeOrder.progress >= content.LAKE_ORDER.count)
     || !!state.orders?.list.some(o => orders.canHandIn(state, o));
-  const view = renderer.render({ state, session: game.session?.practice ? null : game.session, walking: game.walking, dt, elapsed: game.elapsed, result, questReady, weather: wx });
+  const tourStep = game.menu ? null : tutorial.currentStep(state);
+  ui.guide.updateCard(tourStep ? { step: tourStep, tip: tourTip(tourStep) } : null);
+  // Outside the tour Wren walks home to the lake path (no marker).
+  const tour = game.menu ? null : { spot: tutorial.guideSpot(state), target: game.session || game.travelling ? null : tutorial.guideTarget(state) };
+  const view = renderer.render({ state, session: game.session?.practice ? null : game.session, walking: game.walking, dt, elapsed: game.elapsed, result, questReady, weather: wx, tour });
   if (view.lightning) audio.play("thunder");
   if (view.footstep) audio.play("step", surfaceAt(state.player.x, state.player.z, state.player.area));
   const fight = game.session?.phase === "fight" ? game.session.fight : null;
@@ -865,7 +953,7 @@ function frame(now) {
 
   if (active && game.autosaveMs >= AUTOSAVE_MS) {
     game.autosaveMs %= AUTOSAVE_MS;
-    saveNow("auto").then(() => {
+    saveNow().then(() => {
       if (!game.menu) ui.toast("Autosaved.");
     }).catch(err => {
       console.warn("Autosave failed:", err);
@@ -889,9 +977,9 @@ async function boot() {
     gameMenu.showTitle({ hasSaves: games.size > 0 });
     if (error) gameMenu.setTitleStatus(error, true);
   } else {
-    const latest = savedCheckpoints()[0]; // debug boot: continue the most recent checkpoint
+    const latest = savedGames()[0]; // debug boot: continue the most recently saved game
     if (latest) gameId = latest.id;
-    setGameState(latest?.data);
+    setGameState(latest?.save);
   }
   requestAnimationFrame(frame);
 
@@ -899,7 +987,7 @@ async function boot() {
   if (params.has("debug")) {
     window.cozy = {
       get state() { return state; }, get game() { return game; }, get rng() { return rng; },
-      content, fishing, economy, skills, orders, weather, saveNow, get gameId() { return gameId; },
+      content, fishing, economy, skills, orders, weather, tutorial, saveNow, get gameId() { return gameId; },
       setAutosaveElapsed(ms) { game.autosaveMs = Math.max(0, Number(ms) || 0); },
       /** Override the weather for tests (null = back to the forecast). */
       setWeather(id) { game.forcedWeather = id; }, deleteAllSaves, audio, camera: renderer.camera,

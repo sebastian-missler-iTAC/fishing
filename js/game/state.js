@@ -6,13 +6,15 @@ import { sanitizeLakeOrder, sanitizeOrders } from "./orders.js";
 import { milestoneDone } from "./collection.js";
 import { isBetterRecord } from "./economy.js";
 import { sanitizeRumour } from "./rumours.js";
+import { sanitizeTutorial } from "./tutorial.js";
 
 // v2: construction-barrier unlocks + per-species best-catch records. v3: bag tier. v4: xp + skills; hook & tackle removed.
 // v5: home interior (area "home"), trophy shelf, catch streak, day counter + notice-board orders. v6: weather seed.
 // v7: claimed collection milestones. v8: Ironhull Trawler, harpoon and the Deep Trench as its own area.
 // v9: the balance pass: a new skill tree (all points refunded), five gear tiers.
 // v10: automatic discovery, size-first records, Nell's lake order, trawler survey and pinned rumour.
-export const SAVE_VERSION = 10;
+// v11: new-game tutorial progress (older saves never get the tour).
+export const SAVE_VERSION = 11;
 export const TROPHY_SLOTS = 3;
 // Coins refunded for pre-v4 purchases that no longer exist (cumulative hook tier prices, tackle prices).
 const LEGACY_HOOK_REFUND = [0, 120, 420];
@@ -45,6 +47,7 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     lakeOrder: { progress: 0, done: false },
     rumour: null,
     milestonesClaimed: [], // milestone ids whose reward was claimed at the collection board
+    tutorial: null, // { done: [step ids] } while Wren's new-game tour runs (see tutorial.js); a New Game starts it
     rngSeed: seed >>> 0,
     weatherSeed: Math.imul(seed ^ 0x3c6ef372, 0x2545f491) >>> 0, // fixed per save: weather is derived from it
   };
@@ -78,6 +81,7 @@ export function serialize(state, rng) {
     rumour: state.rumour ? { ...state.rumour } : null,
     weatherSeed: state.weatherSeed,
     milestonesClaimed: [...state.milestonesClaimed],
+    tutorial: state.tutorial ? { done: [...state.tutorial.done] } : null,
     rngSeed: rng ? rng.seed : state.rngSeed,
   };
 }
@@ -160,6 +164,7 @@ export function deserialize(data) {
   s.weatherSeed = Math.floor(num(data.weatherSeed, Math.imul(s.rngSeed ^ 0x3c6ef372, 0x2545f491))) >>> 0; // pre-v6: derive once
   // Only known milestones that this save has actually reached (older saves start with nothing claimed).
   if (Array.isArray(data.milestonesClaimed)) s.milestonesClaimed = MILESTONES.filter(m => data.milestonesClaimed.includes(m.id) && milestoneDone(s, m)).map(m => m.id);
+  s.tutorial = num(data.version, 1) >= 11 ? sanitizeTutorial(data.tutorial) : null; // pre-v11 games are already under way
   return s;
 }
 

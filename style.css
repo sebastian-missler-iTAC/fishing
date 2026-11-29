@@ -35,7 +35,8 @@ html, body {
 canvas#world { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; outline: none; }
 
 button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
-button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--sea); outline-offset: 2px; }
+button:focus-visible, [tabindex]:focus-visible { outline: 3px solid #e0a63a; outline-offset: 2px; }
+body:not(.keyboard-nav) button:focus-visible { outline: none; }
 button:disabled { cursor: not-allowed; opacity: 0.5; }
 
 .key {
@@ -155,6 +156,18 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   min-height: 36px; padding: 6px 14px; border: 2px solid var(--wood); border-radius: 999px;
   background: #fff8ea; font-weight: 700;
 }
+
+/* Hover (mouse only, so nothing stays highlighted after a tap) */
+.primary, .secondary, .close, .save-entry, .save-tool { transition: transform 0.12s ease, filter 0.12s ease, background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease; }
+@media (hover: hover) {
+  .primary:not(:disabled):hover { filter: brightness(1.09); transform: translateY(-2px); box-shadow: 0 5px 0 var(--leaf-dark); }
+  .secondary:not(:disabled, [aria-pressed="true"]):hover { background: #ffedc4; border-color: var(--wood-dark); transform: translateY(-2px); box-shadow: 0 3px 0 #c9a274; }
+  .game-confirm-proceed:not(:disabled):hover { box-shadow: 0 5px 0 #84332d; }
+  .close:not(:disabled):hover { background: #fff; transform: scale(1.08); }
+  .save-entry:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 3px 0 #c9a274; }
+  .save-tool:not(:disabled):hover { transform: scale(1.1); }
+}
+.primary:not(:disabled):active, .secondary:not(:disabled):active { transform: translateY(1px); box-shadow: none; }
 
 /* Joystick (touch) ----------------------------------------------------- */
 .joystick {
@@ -756,15 +769,14 @@ body.at-title :is(.hud, .hud-buttons, .action-btn, .joystick, .toasts, .finder, 
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 68px;
   padding: 10px 14px; border: 2px solid #dcccaf; border-radius: 12px; background: #fffaf0; text-align: left;
 }
-.save-game { display: grid; gap: 8px; }
-.save-game + .save-game { padding-top: 10px; border-top: 2px solid #e2d3b4; }
-.save-game header { display: flex; align-items: center; gap: 4px; }
-.save-game h3 { flex: 1; min-width: 0; margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.save-game { display: flex; align-items: center; gap: 4px; }
+.save-game .save-entry { flex: 1; min-width: 0; }
 .save-tool { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border: none; border-radius: 50%; background: transparent; color: var(--wood-dark); }
 .save-tool:hover { background: var(--paper-2); }
 .save-tool[data-delete-game] { color: #9c3a30; }
 .save-tool[data-delete-game]:hover { background: #f6ddd6; }
 .save-tool .ico { width: 20px; height: 20px; }
+.rename-input:focus-visible { outline: 3px solid #e0a63a; outline-offset: 1px; }
 .rename-input { width: 100%; min-height: 46px; margin-bottom: 16px; padding: 8px 12px; border: 2px solid #c9a274; border-radius: 12px; background: #fffaf0; color: var(--ink); font: inherit; font-size: 16px; }
 .save-entry:hover { background: #fff2d2; border-color: #c9a274; }
 .save-entry-icon {
@@ -779,7 +791,7 @@ body.at-title :is(.hud, .hud-buttons, .action-btn, .joystick, .toasts, .finder, 
 .game-confirm-actions button { min-height: 44px; }
 .game-confirm-proceed { background: #b8473a; color: #fff; box-shadow: 0 3px 0 #84332d; }
 .game-confirm-proceed:hover { background: #a23d32; }
-@media (prefers-reduced-motion: reduce) { .title-card, .title-waves { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .title-card, .title-waves { animation: none; } .primary, .secondary, .close, .save-entry, .save-tool { transition: none; } }
 /* Special creature mechanics in the catch lane */
 .lane::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.25s; background:
   radial-gradient(circle at var(--ink-x, 50%) 50%, rgb(28 22 40 / 0.92) 0 38px, rgb(28 22 40 / 0.6) 60px, transparent 110px); }
@@ -903,3 +915,57 @@ body.at-title :is(.hud, .hud-buttons, .action-btn, .joystick, .toasts, .finder, 
 .hp-pip.hit { opacity: 1; background: #e3f0d9; box-shadow: 0 0 0 2px var(--leaf); }
 .hp-row.spare .hp-pip { opacity: 1; background: #f3e2c2; }
 .mg-phase.swell { background: #d6e6f2; color: #24506e; animation: pop 0.2s ease-out; }
+
+/* New-game tour: Wren's objective card and talk dialog ------------------------------ */
+.tour-card {
+  display: grid; grid-template-columns: 38px 1fr; grid-template-areas: "ico text" "ico skip"; align-items: center; column-gap: 10px; row-gap: 2px;
+  width: min(330px, calc(100vw - 24px)); padding: 9px 12px 8px 10px; justify-self: start; border: 3px solid #cfe0bf; font-size: 14px;
+}
+.tour-card.advance { animation: tourpop 0.5s ease-out; }
+@keyframes tourpop { 0% { transform: scale(0.94); border-color: var(--leaf); } 60% { transform: scale(1.03); } 100% { transform: none; } }
+.tour-ico { grid-area: ico; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: #e9f2df; align-self: start; }
+.tour-ico .ico { width: 26px; height: 26px; }
+.tour-text { grid-area: text; display: grid; gap: 1px; min-width: 0; }
+.tour-step { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--leaf-dark); }
+.tour-title { font-size: 15px; line-height: 1.2; color: var(--ink); }
+.tour-tip { font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--ink-soft); }
+.tour-skip {
+  grid-area: skip; justify-self: end; display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; padding: 2px 9px 2px 5px;
+  border: 2px solid #e2d3b4; border-radius: 999px; background: #fffaf0; color: var(--ink-soft); font-size: 12px; font-weight: 800; pointer-events: auto;
+  transition: transform 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+.tour-skip .ico { width: 16px; height: 16px; }
+@media (hover: hover) { .tour-skip:hover { background: #ffedc4; border-color: var(--wood); color: var(--ink); transform: translateY(-1px); } }
+body.fishing .tour-skip { display: none; }
+
+.guide-dialog .panel-head { gap: 10px; }
+.guide-portrait { display: grid; place-items: center; width: 46px; height: 46px; margin: -4px 0; flex: none; }
+.guide-portrait svg { width: 100%; height: 100%; filter: drop-shadow(0 2px 2px rgb(40 28 18 / 0.18)); }
+.guide-body p { margin: 0 0 10px; line-height: 1.45; }
+.guide-body .guide-lead { font-weight: 800; font-size: 16px; }
+.guide-rows { display: grid; gap: 6px; margin: 0 0 10px; }
+.guide-row { display: grid; grid-template-columns: 26px 1fr; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 12px; background: #fffaf0; border: 2px solid #efe3cb; font-size: 14px; line-height: 1.35; }
+.guide-row .ico { width: 24px; height: 24px; }
+.guide-row .key { font-size: 0.8em; }
+.journey { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 2px 0 12px; }
+.journey-stop { position: relative; display: grid; justify-items: center; gap: 1px; padding: 6px 2px 5px; border-radius: 12px; background: #fffaf0; border: 2px solid #efe3cb; font-size: 12px; }
+.journey-stop:not(:last-child)::after { content: "›"; position: absolute; right: -11px; top: 50%; translate: 0 -50%; font-weight: 900; font-size: 18px; color: var(--wood); }
+.journey-stop .ico { width: 28px; height: 28px; }
+.journey-stop b { font-size: 13px; white-space: nowrap; }
+.journey-stop small { color: var(--leaf-dark); font-weight: 800; }
+.journey-stop .value { font-size: 12px; }
+.journey-stop .value .coin-icon { width: 12px; height: 12px; }
+.guide-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 18px 16px; }
+.guide-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.guide-dots { display: inline-flex; gap: 6px; }
+.guide-dots i { width: 8px; height: 8px; border-radius: 50%; background: #e2d3b4; }
+.guide-dots i.on { background: var(--leaf); }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .tour-card { width: 300px; }
+  .guide-body { padding-top: 8px; padding-bottom: 8px; }
+  .guide-body p { margin-bottom: 6px; }
+  .guide-row { padding: 5px 9px; }
+  .guide-actions { padding-bottom: 10px; }
+  .guide-actions .primary, .guide-actions .secondary { min-height: 48px; }
+}

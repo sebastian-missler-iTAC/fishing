@@ -1,7 +1,5 @@
 import { ICONS } from "./icons.js";
 
-const saveLabels = { manual: "Manual Save", auto: "Autosave" };
-const saveIcons = { manual: ICONS.book, auto: ICONS.timer };
 const saveDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 /** Title and native game dialogs. Persistence and pausing are handled by the game. */
@@ -53,8 +51,8 @@ export function createGameMenu(handlers) {
   loadEntries.addEventListener("click", e => {
     const button = e.target.closest("button");
     if (!button || busy) return;
-    const { loadGame, loadKind, renameGame, deleteGame } = button.dataset;
-    if (loadKind) handlers.onLoad(Number(loadGame), loadKind);
+    const { loadGame, renameGame, deleteGame } = button.dataset;
+    if (loadGame) handlers.onLoad(Number(loadGame));
     else if (renameGame) handlers.onRename(Number(renameGame));
     else if (deleteGame) handlers.onDelete(Number(deleteGame));
   });
@@ -99,17 +97,16 @@ export function createGameMenu(handlers) {
     button.click();
   }
 
-  function saveButton(gameNumber, entry) {
+  function saveButton({ id, name, level, location, savedAt }) {
     const button = saveEntry.content.firstElementChild.cloneNode(true);
-    button.dataset.loadGame = gameNumber;
-    button.dataset.loadKind = entry.kind;
-    button.querySelector(".save-entry-name").textContent = saveLabels[entry.kind];
-    button.querySelector(".save-entry-icon").innerHTML = saveIcons[entry.kind];
-    const summary = [Number.isFinite(entry.level) ? "Level " + entry.level : "", entry.location].filter(Boolean);
+    button.dataset.loadGame = id;
+    button.querySelector(".save-entry-name").textContent = name;
+    button.querySelector(".save-entry-icon").innerHTML = ICONS.book;
+    const summary = [Number.isFinite(level) ? "Level " + level : "", location].filter(Boolean);
     button.querySelector(".save-entry-progress").textContent = summary.join(" · ");
-    const date = new Date(entry.savedAt);
+    const date = new Date(savedAt);
     const time = button.querySelector("time");
-    if (Number.isFinite(entry.savedAt) && Number.isFinite(date.getTime())) {
+    if (Number.isFinite(savedAt) && Number.isFinite(date.getTime())) {
       time.dateTime = date.toISOString();
       time.textContent = saveDate.format(date);
     } else time.hidden = true;
@@ -127,22 +124,18 @@ export function createGameMenu(handlers) {
     return button;
   }
 
-  function gameSection({ id, name, entries }) {
-    const section = document.createElement("section");
-    section.className = "save-game";
-    const head = document.createElement("header");
-    const heading = document.createElement("h3");
-    heading.textContent = name;
-    head.append(heading,
-      toolButton("renameGame", id, `Rename ${name}`, ICONS.pencil),
-      toolButton("deleteGame", id, `Delete ${name}`, ICONS.trash));
-    section.append(head, ...entries.map(entry => saveButton(id, entry)));
-    return section;
+  function gameRow(saved) {
+    const row = document.createElement("div");
+    row.className = "save-game";
+    row.append(saveButton(saved),
+      toolButton("renameGame", saved.id, `Rename ${saved.name}`, ICONS.pencil),
+      toolButton("deleteGame", saved.id, `Delete ${saved.name}`, ICONS.trash));
+    return row;
   }
 
   function openLoad(games, renamed) {
     setStatus(loadStatus, "", false);
-    loadEntries.replaceChildren(...games.map(gameSection));
+    loadEntries.replaceChildren(...games.map(gameRow));
     updateControls();
     if (!load.open) load.showModal();
     (loadEntries.querySelector(`[data-rename-game="${renamed}"]`) ?? firstSave() ?? loadClose).focus();

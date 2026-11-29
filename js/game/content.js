@@ -33,7 +33,7 @@ export const CHEAT_COINS = 10000; // press X three times quickly
 // Catch streak: each fish landed in a row adds sell value to the fish caught during the streak.
 export const STREAK = { perFish: 0.02, maxFish: 5 };
 // Notice-board orders: new ones every in-game dawn; rewards beat the market price.
-export const ORDERS = { perDay: 3, rewardMult: 1.6, xpBase: 10, xpPerCoin: 0.25 };
+export const ORDERS = { perDay: 3, rewardMult: 0.6, xpBase: 10, xpPerCoin: 0.65 };
 export const LAKE_ORDER = { id: "lake-welcome", count: 3, coins: 80, xp: 20 };
 // Moon phase from the day counter: phase = day % cycle; full and new moons are what some mythics wait for.
 export const MOON = { cycle: 6, full: 3, new: 0, names: ["New moon", "Waxing crescent", "First quarter", "Full moon", "Last quarter", "Waning crescent"] };

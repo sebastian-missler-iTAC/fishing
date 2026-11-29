@@ -5,7 +5,7 @@ import {
   LOCATIONS, COLLECTION, KINDS, KIND_LABELS, kindOf, MOON, MILESTONES, LAKE_ORDER, REGIONS,
 } from "../game/content.js";
 import { priceOf, inventoryWorth, bagCapacity, bagFull, streakBonus } from "../game/economy.js";
-import { activeOrders, orderText, matchingFish, canHandIn, orderReward } from "../game/orders.js";
+import { activeOrders, orderText, canHandIn, orderReward } from "../game/orders.js";
 import { milestoneProgress, claimable } from "../game/collection.js";
 import { moonPhase } from "../game/fishing.js";
 import { availableRumours, pinnedSpecies, rumourChecks, rumourForecast, rumourLimit, rumourSleepMs } from "../game/rumours.js";
@@ -13,6 +13,7 @@ import { sleepMs } from "../game/time.js";
 import { levelInfo, pointsFree, pointsSpent, rankOf, tierOpen, canLearn, respecCost, skillEffects, branchOf } from "../game/skills.js";
 import { fishSvg, rarityIcon } from "./fishArt.js";
 import { ICONS } from "./icons.js";
+import { createGuide } from "./guide.js";
 
 const pct = v => `${Math.round(v * 100)}%`;
 const mult = v => `${+v.toFixed(2)}×`;
@@ -90,6 +91,12 @@ export function createUI(handlers) {
   let purchase = null;
   const last = {};
   let state = null;
+  // Wren's new-game tour: HUD objective card + her talk dialog.
+  const guide = createGuide({
+    onOpened: () => { last.dialogOpenedAt = performance.now(); handlers.onDialogOpened?.(); },
+    onClosed: () => handlers.onDialogClosed?.(),
+    onSkipRequest: () => handlers.onTourSkip?.(),
+  });
 
   // --- Dialog wiring ------------------------------------------------------
   for (const d of [el.shop, el.bag, el.board, el.unlock, el.settings, el.skills, el.trophy, el.orders, el.sleep]) {
@@ -424,16 +431,15 @@ export function createUI(handlers) {
   function renderOrders() {
     el.ordersDay.textContent = `Day ${state.day + 1}`;
     el.ordersBody.innerHTML = `<div class="orders-list">${activeOrders(state).map(o => {
-      const fish = o.kind === "deliver" && !o.done ? matchingFish(state, o) : null;
       const starter = o.id === LAKE_ORDER.id;
       const status = o.done ? `<span class="order-done">${ICONS.check} Done</span>`
-        : `<button type="button" class="primary small" data-hand-in="${o.id}" ${canHandIn(state, o) ? "" : "disabled"}>${o.kind === "catch" ? "Claim" : "Hand in"}</button>`;
-      const hint = o.done ? "Thank you!" : o.kind === "catch" ? `${o.progress} / ${o.count} caught` : fish ? `Uses ${fish.map(f => `${rarityHtml(f.rarity, 16)} ${FISH_BY_ID[f.speciesId].name} ${f.sizeCm.toFixed(0)} cm`).join(", ")}` : "Not in your bag yet";
+        : `<button type="button" class="primary small" data-hand-in="${o.id}" ${canHandIn(state, o) ? "" : "disabled"}>Claim</button>`;
+      const hint = o.done ? "Thank you!" : `${o.progress} / ${o.count} caught`;
       return `<article class="order-card ${o.done ? "done" : ""} ${canHandIn(state, o) ? "ready" : ""}">
         <div class="order-art">${orderArt(o)}</div>
         <div class="order-main"><strong>${orderText(o)}</strong>
-          ${starter ? '<span class="meta">Nell’s welcome order · keep your catch</span>' : ""}
-          ${o.kind === "catch" ? `<div class="order-progress"><i style="width:${Math.min(100, (o.progress / o.count) * 100)}%"></i></div>` : ""}
+          ${starter ? '<span class="meta">Nell’s welcome order</span>' : ""}
+          <div class="order-progress"><i style="width:${Math.min(100, (o.progress / o.count) * 100)}%"></i></div>
           <span class="meta">${hint}</span></div>
         <div class="order-reward">${coinHtml(orderReward(state, o).coins)}<span class="order-xp">+${orderReward(state, o).xp} XP</span></div>
         ${status}</article>`;
@@ -621,7 +627,8 @@ export function createUI(handlers) {
 
   return {
     bind(s) { state = s; },
-    anyDialogOpen: () => el.shop.open || el.bag.open || el.board.open || el.unlock.open || el.settings.open || el.skills.open || el.trophy.open || el.orders.open || el.sleep.open,
+    anyDialogOpen: () => el.shop.open || el.bag.open || el.board.open || el.unlock.open || el.settings.open || el.skills.open || el.trophy.open || el.orders.open || el.sleep.open || guide.dialogOpen(),
+    guide,
     openShop, openBag, openBoard, openSkills, openTrophies, openOrders, openPurchase, openSettings, openSleep, toast, refreshOpenPanels,
 
     updateHud(s, bucket, bucketProgress, region) {
@@ -842,6 +849,7 @@ export function createUI(handlers) {
     catchReady: () => !el.catchOk.disabled,
     /** E inside a dialog: confirm a purchase (after a short guard), otherwise close the dialog. */
     dialogPrimary() {
+      if (guide.dialogOpen()) { guide.primary(); return; }
       const open = [el.unlock, el.shop, el.bag, el.board, el.settings, el.skills, el.trophy, el.orders, el.sleep].find(d => d.open);
       if (!open) return;
       if (performance.now() - (last.dialogOpenedAt ?? 0) < 350) return;
