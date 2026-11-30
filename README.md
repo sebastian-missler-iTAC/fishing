@@ -84,3 +84,11 @@ Production hosting must use HTTPS (service workers require a secure context; `lo
 ## Deploy (GitHub Pages)
 
 Every push to `main` runs `.github/workflows/deploy.yml`: it checks the JavaScript syntax and the offline file list (`node tools/check-precache.mjs`), copies the game into `_site`, gives `sw.js` a fresh `CACHE` name per commit (so installed copies update), and publishes to GitHub Pages at `https://<user>.github.io/<repo>/`. All URLs in the game are relative, so it runs under that sub-path as well as at a domain root. One-time setup: repo Settings → Pages → Source: **GitHub Actions** (Pages on a private repo needs a paid GitHub plan).
+
+## Android (Google Play)
+
+The Play build is a Trusted Web Activity around the deployed PWA; packaging lives only in `android/` (Bubblewrap config, assetlinks template, step-by-step `android/README.md`). Digital Asset Links must be served from the domain root, which a `/fishing/` project Pages site cannot do. Read the hosting options in `android/README.md` before building.
+
+## Desktop (Steam) build
+
+A thin Electron shell lives in `desktop/` (it assembles the same files the web deploy ships; game code is untouched). `cd desktop && npm install && npm start` to run, `npm run build` to package. See `desktop/README.md` for details and the Steam upload steps.

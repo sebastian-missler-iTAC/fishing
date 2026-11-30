@@ -9,3 +9,17 @@ playwright/.cache/
 .playwright-mcp/
 *.log
 .claude/worktrees/
+
+# Android (Bubblewrap / Play) outputs and signing material
+android/*.keystore
+android/*.jks
+android/app/
+android/build/
+android/.gradle/
+android/gradle/
+android/gradlew*
+android/*.gradle
+android/local.properties
+*.aab
+*.apk
+*.idsig

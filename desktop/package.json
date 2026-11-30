@@ -1,0 +1,30 @@
+{
+  "name": "driftwood-cove-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Thin Electron shell for the Driftwood Cove Steam build",
+  "main": "main.js",
+  "author": "Driftwood Cove",
+  "scripts": {
+    "assemble": "node assemble.mjs",
+    "start": "node assemble.mjs && electron .",
+    "build": "node assemble.mjs && electron-builder --dir",
+    "build:win": "node assemble.mjs && electron-builder --dir --win",
+    "build:linux": "node assemble.mjs && electron-builder --dir --linux",
+    "build:mac": "node assemble.mjs && electron-builder --dir --mac"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.driftwoodcove.game",
+    "productName": "Driftwood Cove",
+    "directories": { "output": "out" },
+    "files": ["main.js", "steam.js", "selftest.js", "package.json", "app/**/*"],
+    "asar": true,
+    "win": { "target": "dir", "icon": "app/icons/icon-512.png" },
+    "linux": { "target": "dir", "icon": "app/icons/icon-512.png" },
+    "mac": { "target": "dir", "icon": "app/icons/icon-512.png" }
+  }
+}

@@ -1,7 +1,11 @@
 {
+  "id": "./",
   "name": "Driftwood Cove — Cozy Fishing",
   "short_name": "Driftwood Cove",
   "description": "A small, cozy 2.5D fishing game.",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["games"],
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
