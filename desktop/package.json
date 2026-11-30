@@ -23,7 +23,7 @@
     "directories": { "output": "out" },
     "files": ["main.js", "steam.js", "selftest.js", "package.json", "app/**/*"],
     "asar": true,
-    "win": { "target": "dir", "icon": "app/icons/icon-512.png" },
+    "win": { "target": "dir", "icon": "icon.ico" },
     "linux": { "target": "dir", "icon": "app/icons/icon-512.png" },
     "mac": { "target": "dir", "icon": "app/icons/icon-512.png" }
   }
