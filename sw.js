@@ -1,5 +1,5 @@
 // Hand-written service worker: precache the app shell, cache-first for precached same-origin GETs.
-const CACHE = "driftwood-cove-v49";
+const CACHE = "driftwood-cove-v50";
 // Paths are relative to this file, so the game works at a domain root or under a sub-path (e.g. GitHub Pages).
 const PRECACHE = [
   "./",
@@ -45,6 +45,7 @@ const PRECACHE = [
   "js/render/trench.js",
   "js/render/kit.js",
   "js/render/models.js",
+  "js/render/models/wildlife.js",
   "js/render/environment.js",
   "js/render/textures.js",
   "js/persistence/save.js",
@@ -52,6 +53,7 @@ const PRECACHE = [
 
 const PRECACHE_PATHS = new Set(PRECACHE.map(p => new URL(p, location).pathname));
 const INDEX = new URL("index.html", location).pathname;
+const LIFE_VIEWER = new URL("tools/life.html", location).pathname;
 
 self.addEventListener("install", event =>
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(PRECACHE.map(path => new Request(path, { cache: "reload" }))))));
@@ -64,6 +66,8 @@ self.addEventListener("fetch", event => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== location.origin) return;
+  // The standalone model viewer uses the dev server even when the game worker controls this origin.
+  if (url.pathname === LIFE_VIEWER) return;
   // Navigations (e.g. "/?debug") are answered with the cached shell.
   if (request.mode === "navigate") {
     event.respondWith(caches.match(INDEX).then(cached => cached ?? fetch(request)));
