@@ -1,16 +1,26 @@
 # Balance
 
-**Pacing goal:** each place takes a little longer than the one before.
+**Pacing goal:** each place takes a little longer than the one before (about +30–50% per step).
 
-| Place | Fishing time for the next place | Upgrades bought here (fishing time) |
-|---|---|---|
-| Lake | ~5 min → river gate | — |
-| River | ~15 min → sea gate | tier-1 set (~3 min) |
-| Sea | ~30 min → boat | tier-2 set + basket (~10 min) |
-| Offshore | Survey the wreck, complete the sea trial, then fund repairs | tier-3 set + Big Creel |
-| Trench | — | harpoon, then tier-4 set |
+Simulated timeline (`node tools/progression-sim.mjs`, minutes of play when the item is bought; before = the first open-world draft with the old gate prices and a flat sell trip per place):
 
-The gear bought at a place makes that place comfortable and gets the player through the next one. Nell's fixed three-catch order pays 80 coins and 20 XP on the way to the 350-coin river gate. Across 96 simulated starts using individual catches, sales and orders, the median was 4:58 to the gate and 1:04 to claim the welcome order.
+| Step | Price now | Before | Now | Gap now |
+|---|---|---|---|---|
+| Forest Lake permit | 300 | 6 min | 6 min | 6 min |
+| Mountain River permit | 500 | 21 min | 14 min | 8 min |
+| Forest River permit | 1,000 | 34 min | 23 min | 9 min |
+| Mountain Lake permit | 1,500 | 56 min | 39 min | 16 min |
+| Bike | 700 | — | 44 min | — |
+| Sea Shore permit | 3,500 | 1 h 18 | 57 min | 18 min |
+| Boat | 12,000 | 1 h 46 | 1 h 30 | 33 min |
+| Truck | 12,000 | — | 1 h 40 | — |
+| Trawler | 45,000 | 2 h 31 | 2 h 21 | 41 min after the truck |
+| Harpoon | 75,000 | 2 h 59 | 2 h 47 | 26 min |
+| Last tier-4 part | 50,000 | 3 h 53 | 3 h 35 | 48 min |
+
+Purchase order in the sim: Forest Lake, Mountain River and Forest River permits, then the tier-1 set (rod, reel, line), the Mountain Lake permit, the bike, the Sea permit, the tier-2 set and the Big Creel, the boat, the truck, the tier-3 set, the trawler, the harpoon and the tier-4 set. The rivers and the lakes are done at tier 0–1 (win rates 97–100%); tier 2 arrives at the sea because the boat and offshore need it.
+
+The gear bought at a place makes that place comfortable and gets the player through the next one. Nell's fixed three-catch order pays 80 coins and 20 XP on the way to the first permit.
 
 Every number lives in `js/game/content.js`.
 
@@ -19,7 +29,19 @@ Every number lives in `js/game/content.js`.
 - `node tools/balance-sim.mjs [fights]` plays the real catch minigame with a human-like bot (220 ms reaction delay, slight aim noise, lets go near the tension limit). It prints win rates per place and gear tier, for odd catches, and with a few Angler skills. Before the balance pass, the bot won 99–100% everywhere except the trench, which matched the player's experience.
 - `node tools/progression-sim.mjs` estimates purchase timing from average catch income. It includes Nell's lake order and assumes the sea trial and survey are complete when you can afford repairs.
 
-  The budget model reaches the river at roughly 6 minutes, the sea at 26, the boat at 63, the trawler at 1 h 50 min and the harpoon at 2 h 19 min. It buys the last tier-4 upgrade at about 3 h 14 min. Hunt scheduling, exploration and collection completion vary by player and save.
+  The budget model reaches the Forest Lake permit at roughly 6 minutes, the sea at 57, the boat at 1 h 30, the trawler at 2 h 21 and the harpoon at 2 h 47. It buys the last tier-4 upgrade at about 3 h 35 min. Hunt scheduling, exploration and collection completion vary by player and save.
+
+  **Open-world assumptions** (all in the sim, so they can be changed in one place):
+
+  - Walking is 6.5 units per second; every place has a distance to Mira's store taken from the travel table in `docs/open-world.md` (plus about 25 units to the store door) and a share of road for the truck.
+  - A sale takes 15 s at the counter plus the walk; a purchase visit takes 20 s. Several purchases at the same moment share one visit.
+  - **Kiosks** (Forest Lodge, River Camp, Mountain Hut, Beach) pay 75%. The sim sells at the local kiosk when the round trip to the village is over 40 s with the transport owned, otherwise it walks to Mira and gets the full price. On foot that means kiosks at the Forest Lake, Mountain River, Forest River, Mountain Lake and offshore; Sea Shore (about 38 s) and the pond use Mira. Offshore and the trench add the boat trip (15 s and 20 s each way).
+  - **Bike** (700 coins, bought after the Forest Lake permit): everything at ×2.2 speed. A round trip from Forest Lake, the river and the Forest River drops under 40 s, so those sell at full price again; the Mountain Lake stays a kiosk place.
+  - **Truck** (12,000 coins, after the Sea permit): ×3.5 on roads, ×1.6 on trails, +20 cooler slots. The Mountain Lake hut is about 19 s away, so it sells at full price with fewer trips.
+  - The **depth bonus** assumes an average cast depth of 0.5 plus 0.1 per rod tier (longer rods reach farther from the shore), which gives rare and legendary weights up to +15% × depth.
+  - **Bag size** comes from `bagCapacity` (8, 14, 20 and Extra Pockets), plus the truck cooler.
+  - Bait-only fish (Burbot, Oilfish, Barreleye) are left out of income: casts have no bait yet.
+  - Vehicle prices and speeds are constants in the sim until `VEHICLES` lands in `content.js`.
 
 Run both after changing fish values, prices, `LOCATION_FIGHT`, `MINIGAME`, gear stats or the skills. Prices were derived as *target minutes × coins per minute* at the gear the player has then.
 
@@ -43,8 +65,9 @@ Bot win rates:
 | Place | Gear the player arrives with | Win rate | After the place's upgrade | Win rate |
 |---|---|---|---|---|
 | Lake | tier 0 | ~100% | — | — |
-| River | tier 0 | ~99% | tier 1 | ~100% |
-| Sea | tier 1 | ~98% | tier 2 | ~100% |
+| Forest Lake, Mountain River, Forest River | tier 0 | 99% / 97% / 99% | tier 1 | ~100% |
+| Mountain Lake | tier 1 | ~100% | tier 2 | ~100% |
+| Sea | tier 1 | ~99% | tier 2 | ~100% |
 | Offshore | tier 2 | ~97% | tier 3 | ~100% |
 | Trench | tier 3 | ~96% | tier 4 | ~100% |
 
@@ -52,15 +75,20 @@ The bot plays better than a person on a phone, so expect about 80–90% for a pl
 
 ## Money
 
-Average coins per landed fish, including rarity and odd catches, and the bot's income:
+Average coins per landed fish at the village price (rarity, odd catches and the depth bonus included) and the bot's income at the reference gear, clear weather, no skills or streak. `k` = the sim sells at the kiosk for 75%.
 
-| Place | Coins per fish | Coins/min with arriving gear | Coins/min after the upgrade |
-|---|---|---|---|
-| Lake | ~13 | ~69 | — |
-| River | ~45 | ~198 | ~239 |
-| Sea | ~105 | ~375 | ~454 |
-| Offshore | ~307 | ~1,094 | ~1,300 |
-| Trench | ~550 | ~1,920 | ~2,399 |
+| Place | Reference gear | Coins per fish | Coins/min on foot | With bike | With bike and truck |
+|---|---|---|---|---|---|
+| Village Pond | T0 | ~13 | 50 | 52 | 62 |
+| Forest Lake | T0 | ~26 | 72k | 87 | 111 |
+| Mountain River | T0 | ~46 | 120k | 145 | 183 |
+| Forest River | T1 | ~66 | 159k | 212 | 274 |
+| Mountain Lake | T1 | ~87 | 218k | 218k | 322 |
+| Sea Shore | T1 | ~107 | 281 | 306 | 370 |
+| Offshore | T2 | ~315 | 582k | 728 | 969 |
+| Deep Trench | T3 | ~568 | 997k | 1,189 | 1,700 |
+
+Travel is a real cost in the open world: on foot the far waters earn 25–45% less per minute than with a bike and truck, which is what the vehicles and the Big Creel are for.
 
 Odd catches are worth about 5 times their place's regular fish. Legends and myths have set prices from 700 (Old Whiskers) to 25,000 (Moby Dick).
 
@@ -68,15 +96,22 @@ Prices:
 
 | Item | Price |
 |---|---|
-| River gate | 350 |
-| Sea gate | 3,000 |
-| Boat | 13,500 |
+| Forest Lake permit | 300 |
+| Mountain River permit | 500 |
+| Forest River permit | 1,000 |
+| Mountain Lake permit | 1,500 |
+| Sea Shore permit | 3,500 |
+| Bike (buyable after the Forest Lake permit) | 700 (draft, constant in the sim) |
+| Truck (buyable after the Sea permit) | 12,000 (draft, constant in the sim) |
+| Boat | 12,000 |
 | Trawler | 45,000 (after the survey and the sea trial) |
 | Harpoon | 75,000 (needs the trawler) |
 | Bags | 900 (14 slots), 5,000 (20 slots) |
 | Rods, tier 1–4 | 160 · 1,000 · 6,000 · 54,000 |
 | Reels, tier 1–4 | 145 · 900 · 5,500 · 52,000 |
 | Lines, tier 1–4 | 145 · 900 · 5,500 · 50,000 |
+
+The permit prices are what the sim needed to hit the pacing goal (the gear prices are unchanged); the gaps lengthen because the later permits cost far more coins and the income at the previous place grows only gradually. Legend prices follow the places: Old Whiskers 700, Cedar Crown 800 (Forest Lake), Silver Ghost 900, Willow Warden 1,250 (Forest River), Bell of the Tarn 1,450 (Mountain Lake), Coral Queen 1,600. The new legends keep a hunt window of about a third of a time of day and need a tier-1/2 piece of gear; with the gear they ask for the bot lands them 14–27% of the time (Silver Ghost 24%, Old Whiskers 30%).
 
 The trench gate is tier 3 in every slot. The Kraken, Moby Dick, the Giant Squid and the Starfin Shark want tier 4.
 
@@ -86,7 +121,7 @@ Village orders are about the two best reachable places, so their rewards grow wi
 
 - **XP per catch:** `LOCATION_XP` (lake 5, river 8, sea 12, offshore 18, trench 25) × rarity × `KIND_XP` (odd ×3, giant ×5, legend ×12, myth ×20) × up to +50% for size.
 - **Bonuses:** a first catch adds 40, a perfect hook 3.
-- **Level curve:** `xpToNext(L) = 150 + 80(L−1) + 6(L−1)²`, cap 25. In the simulation that gives level 5 at the sea gate, level 10 at about 1.3 h, and level ~20 when everything is bought; levels 21–25 come from the collection.
+- **Level curve:** `xpToNext(L) = 150 + 80(L−1) + 6(L−1)²`, cap 25. In the simulation that gives level 5 at the Mountain Lake permit, level 6 at the sea permit, level 10 at about 1.5 h, and level ~19 when everything is bought; levels 21–25 come from the collection.
 
 ## Skills
 
@@ -110,18 +145,18 @@ Saves from before v9 get every skill point refunded.
 
 ## Open-world fish
 
-The catalog has 125 species across eight waters. The commands below benchmark all eight locations. The purchase simulation still follows the current gates while the map and permits are in development.
+The catalog has 125 species across eight waters. The commands below benchmark all eight locations. The purchase simulation follows the open-world permits and travel times (see above).
 
 | Location | Reference gear tier | Win rate at reference tier | Tier 0 | Tier 1 | Tier 2 | Tier 3 | Tier 4 | Coins / landed fish |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Village Pond | 0 | 100% | 100% | 100% | 100% | 100% | 100% | 13.07 |
-| Forest Lake | 0 | 99% | 99% | 100% | 100% | 100% | 100% | 25.28 |
-| Mountain River | 0 | 97% | 97% | 100% | 100% | 100% | 100% | 44.89 |
-| Forest River | 1 | 100% | 99% | 100% | 100% | 100% | 100% | 65.17 |
-| Mountain Lake | 1 | 100% | 96% | 100% | 100% | 100% | 100% | 84.93 |
-| Sea Shore | 1 | 99% | 88% | 99% | 100% | 100% | 100% | 105.25 |
-| Offshore | 2 | 98% | 25% | 87% | 98% | 100% | 100% | 307.20 |
-| Deep Trench | 3 | 96% | 1% | 40% | 80% | 96% | 100% | 550.82 |
+| Village Pond | 0 | 100% | 100% | 100% | 100% | 100% | 100% | 13.22 |
+| Forest Lake | 0 | 99% | 99% | 100% | 100% | 100% | 100% | 25.58 |
+| Mountain River | 0 | 97% | 97% | 100% | 100% | 100% | 100% | 45.51 |
+| Forest River | 1 | 100% | 99% | 100% | 100% | 100% | 100% | 66.28 |
+| Mountain Lake | 1 | 100% | 96% | 100% | 100% | 100% | 100% | 86.54 |
+| Sea Shore | 1 | 99% | 88% | 99% | 100% | 100% | 100% | 107.21 |
+| Offshore | 2 | 98% | 25% | 87% | 98% | 100% | 100% | 314.89 |
+| Deep Trench | 3 | 96% | 1% | 40% | 80% | 96% | 100% | 567.70 |
 
 - `node tools/balance-sim.mjs` ran 300 hooked fights per location and tier, on the ordinary clear-weather species pool with no skills. At one tier above the reference gear, Rare odd catches landed at 100% in the five freshwater locations, 97% at the shore, 98% offshore and 96% in the trench.
-- `node tools/progression-sim.mjs` estimated coins per landed fish from the clear-weather rod tables across all four time buckets, including odd catches. It used the reference gear and omitted skills, streaks and named hunts for the income comparison. The existing purchase plan finished at 3.25 hours and level 19.
+- `node tools/progression-sim.mjs` estimated coins per landed fish from the clear-weather rod tables across all four time buckets, including odd catches. It used the reference gear, the depth bonus and the village price, and omitted skills, streaks and named hunts for the income comparison. The purchase plan finishes at about 3.6 hours and level 19.

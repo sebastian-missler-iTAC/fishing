@@ -43,7 +43,7 @@ export const ORDERS = { perDay: 3, rewardMult: 0.6, xpBase: 10, xpPerCoin: 0.65 
 export const LAKE_ORDER = { id: "lake-welcome", count: 3, coins: 80, xp: 20 };
 // Moon phase from the day counter: phase = day % cycle; full and new moons are what some mythics wait for.
 export const MOON = { cycle: 6, full: 3, new: 0, names: ["New moon", "Waxing crescent", "First quarter", "Full moon", "Last quarter", "Waning crescent"] };
-export const BOAT_PRICE = 13500;
+export const BOAT_PRICE = 12000;
 // Survey the wreck and prove yourself offshore before financing the storm-proof hull.
 export const TRAWLER = { name: "Ironhull Trawler", price: 45000, hunt: "legend_abyssal_king", speciesGoal: 6 };
 export const HARPOON = { name: "Whaler's Harpoon", price: 75000 };
@@ -60,10 +60,10 @@ export const HARPOON_GAME = {
 // Deep Trench the trawler. `icon` is the water's picture in the permit dialog.
 export const PERMITS = [
   { id: "forestLake", name: "Forest Lake", price: 300, requires: null, icon: "pine" },
-  { id: "river", name: "Mountain River", price: 1000, requires: "forestLake", icon: "river" },
-  { id: "forestRiver", name: "Forest River", price: 2200, requires: "river", icon: "creek" },
-  { id: "mountainLake", name: "Mountain Lake", price: 4000, requires: "forestRiver", icon: "peak" },
-  { id: "sea", name: "Sea Shore", price: 7000, requires: "mountainLake", icon: "wave" },
+  { id: "river", name: "Mountain River", price: 500, requires: "forestLake", icon: "river" },
+  { id: "forestRiver", name: "Forest River", price: 1000, requires: "river", icon: "creek" },
+  { id: "mountainLake", name: "Mountain Lake", price: 1500, requires: "forestRiver", icon: "peak" },
+  { id: "sea", name: "Sea Shore", price: 3500, requires: "mountainLake", icon: "wave" },
 ];
 export const PERMIT_BY_ID = Object.fromEntries(PERMITS.map(p => [p.id, p]));
 export const FREE_WATER = "lake";
@@ -134,7 +134,7 @@ export const FISH = [
   { id: "forest_lake_cisco", name: "Cisco", location: "forestLake", times: ["dawn", "day", "night"], baseValue: 20, sizeCm: [18, 38], behavior: "darting", assetId: "fish_lake_cisco", flavor: "A little silver arrow that always travels with friends.", art: { color: "#a3bacc", back: "#435777", belly: "#e8eaf0", fin: "#7f9db6", shape: "slim", pattern: "none", patternColor: "#546e91", len: 0.87, h: 0.23 } },
   { id: "forest_lake_mudpuppy", name: "Mudpuppy", location: "forestLake", times: ["dusk", "night"], baseValue: 100, sizeCm: [19, 37], behavior: "calm", special: true, weight: 0.07, assetId: "odd_lake_mudpuppy", flavor: "Wears feathery gills like the ends of a winter scarf.", art: { portrait: "mudpuppy", color: "#896f6c", back: "#50454e", belly: "#e1bda3", fin: "#b97c83", shape: "eel", pattern: "dots", patternColor: "#493c47" } },
   { id: "forest_lake_mist_smelt", name: "Mist Smelt", location: "forestLake", times: ["dawn", "day"], weather: ["fog"], baseValue: 31, sizeCm: [13, 25], behavior: "darting", assetId: "fish_lake_mist_smelt", flavor: "Pale as a breath on cold glass.", art: { color: "#a8b8ba", back: "#68798a", belly: "#f4f8e9", fin: "#b2c6c7", shape: "slim", pattern: "glow", patternColor: "#f5f4dd", len: 0.84, h: 0.18 } },
-  { id: "legend_cedar_crown", name: "Cedar Crown", location: "forestLake", times: ["dawn"], baseValue: 1200, sizeCm: [62, 98], behavior: "boss", legendary: true, assetId: "fish_cedar_crown", flavor: "A fan of cedar fronds sways above its eyes.",
+  { id: "legend_cedar_crown", name: "Cedar Crown", location: "forestLake", times: ["dawn"], baseValue: 800, sizeCm: [62, 98], behavior: "boss", legendary: true, assetId: "fish_cedar_crown", flavor: "A fan of cedar fronds sways above its eyes.",
     hunt: { bucket: "dawn", window: [0.1, 0.46], gear: { rod: 1 }, chance: 0.25, clue: "Watch Forest Lake early at dawn with a Fiberglass Rod. Look for a crown the colour of autumn leaves." },
     art: { color: "#b99352", back: "#546749", belly: "#f4dea0", fin: "#c86f44", shape: "carp", pattern: "crystal", patternColor: "#e8d898", len: 0.92, h: 0.47, shine: true } },
 
@@ -163,7 +163,7 @@ export const FISH = [
   { id: "forest_river_pike", name: "Chain Pickerel", location: "forestRiver", times: ["dusk", "night"], baseValue: 54, sizeCm: [37, 70], behavior: "frenzy", assetId: "fish_river_pike", flavor: "Its linked markings look like a bracelet in the weeds.", art: { color: "#869652", back: "#465636", belly: "#e6df9e", fin: "#a9a858", shape: "pike", pattern: "lightspots", patternColor: "#e6d598", len: 0.96, h: 0.21 } },
   { id: "forest_river_mussel", name: "Pearl Mussel", location: "forestRiver", times: ["day", "dusk", "night"], baseValue: 236, sizeCm: [5, 13], behavior: "heavy", special: true, weight: 0.065, assetId: "odd_river_mussel", flavor: "Keeps a shy gleam tucked inside its shell.", art: { portrait: "pearlMussel", color: "#7c8281", back: "#494956", belly: "#eadbcf", fin: "#88868f", shape: "turtle", pattern: "none", patternColor: "#e2ceba" } },
   { id: "forest_river_rain_chub", name: "Rain Chub", location: "forestRiver", times: ["day", "dusk"], weather: ["rain"], baseValue: 57, sizeCm: [17, 35], behavior: "calm", assetId: "fish_river_rain_chub", flavor: "Comes to the surface to watch the raindrops race.", art: { color: "#678b7d", back: "#385e58", belly: "#d9e8c1", fin: "#91af85", shape: "bass", pattern: "lightspots", patternColor: "#c9e9c2", len: 0.72, h: 0.39 } },
-  { id: "legend_willow_warden", name: "Willow Warden", location: "forestRiver", times: ["dusk"], baseValue: 2300, sizeCm: [74, 128], behavior: "boss", legendary: true, assetId: "fish_willow_warden", flavor: "Its fins flow like willow leaves in a slow current.",
+  { id: "legend_willow_warden", name: "Willow Warden", location: "forestRiver", times: ["dusk"], baseValue: 1250, sizeCm: [74, 128], behavior: "boss", legendary: true, assetId: "fish_willow_warden", flavor: "Its fins flow like willow leaves in a slow current.",
     hunt: { bucket: "dusk", window: [0.5, 0.85], gear: { reel: 2 }, chance: 0.23, clue: "In the second half of dusk at Forest River bring a Quick Reel. The long leaves that swim upstream belong to the Warden." },
     art: { color: "#96b081", back: "#3e6154", belly: "#eddfae", fin: "#73a88a", shape: "pike", pattern: "stars", patternColor: "#f3e2a2", len: 0.98, h: 0.25, shine: true } },
 
@@ -175,7 +175,7 @@ export const FISH = [
   { id: "mountain_lake_minnow", name: "Alpine Minnow", location: "mountainLake", times: ["dawn", "day", "night"], baseValue: 54, sizeCm: [6, 15], behavior: "darting", assetId: "fish_lake_minnow", flavor: "The first fish to leave its hiding place after a cold night.", art: { color: "#729a96", back: "#416466", belly: "#f1e1b5", fin: "#d89d59", shape: "slim", pattern: "vbars", patternColor: "#e2cf86", len: 0.63, h: 0.26 } },
   { id: "mountain_lake_fairy_shrimp", name: "Fairy Shrimp", location: "mountainLake", times: ["dawn", "dusk"], baseValue: 305, sizeCm: [2, 7], behavior: "darting", special: true, weight: 0.055, assetId: "odd_lake_fairy_shrimp", flavor: "Rows upside down with more paddles than it needs.", art: { portrait: "fairyShrimp", color: "#d39f9d", back: "#875870", belly: "#f3ddc2", fin: "#dda7ae", shape: "lobster", pattern: "lightspots", patternColor: "#faf2d4" } },
   { id: "mountain_lake_cloud_char", name: "Cloud Char", location: "mountainLake", times: ["dawn", "dusk"], weather: ["fog"], baseValue: 72, sizeCm: [30, 53], behavior: "calm", assetId: "fish_lake_cloud_char", flavor: "White patches drift along its back like low clouds.", art: { color: "#a6babf", back: "#657d8a", belly: "#f4eeeb", fin: "#bdaed0", shape: "salmon", pattern: "mottle", patternColor: "#e8eaf6", len: 0.87, h: 0.35 } },
-  { id: "legend_bell_of_the_tarn", name: "Bell of the Tarn", location: "mountainLake", times: ["night"], baseValue: 3100, sizeCm: [77, 128], behavior: "boss", legendary: true, assetId: "fish_bell_of_the_tarn", flavor: "The ice-blue lake rings softly when its fins meet the surface.",
+  { id: "legend_bell_of_the_tarn", name: "Bell of the Tarn", location: "mountainLake", times: ["night"], baseValue: 1450, sizeCm: [77, 128], behavior: "boss", legendary: true, assetId: "fish_bell_of_the_tarn", flavor: "The ice-blue lake rings softly when its fins meet the surface.",
     hunt: { bucket: "night", window: [0.18, 0.5], gear: { line: 2 }, chance: 0.22, clue: "Early on a Mountain Lake night listen for a bell over the water. A Braided Line can reach it." },
     art: { color: "#9b90be", back: "#514a77", belly: "#f5ddb1", fin: "#cead74", shape: "deep", pattern: "moon", patternColor: "#fff0b8", len: 0.83, h: 0.55, shine: true } },
 
