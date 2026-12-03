@@ -21,8 +21,8 @@ const CARD_S = 3;
 
 // Vehicles. Mirror VEHICLES in content.js once merged (prices and speeds are defined here only for now).
 export const WALK_SPEED = 6.5; // units per second
-export const BIKE = { price: 700, speedMult: 2.2 }; // everywhere; buyable after the Forest Lake permit
-export const TRUCK = { price: 12000, roadMult: 3.5, trailMult: 1.6, coolerSlots: 20 }; // buyable after the Sea permit
+export const BIKE = { price: 700, speedMult: 1.6 }; // everywhere; buyable after the Forest Lake permit
+export const TRUCK = { price: 12000, roadMult: 2.25, trailMult: 2.25, coolerSlots: 20 }; // buyable after the Sea permit
 import { KIOSK_RATE } from "../js/game/content.js"; // kiosks pay 90% of the price, Mira (any village shop) 100%
 export { KIOSK_RATE };
 export const KIOSK_MAX_WALK_S = 40; // village round trip longer than this (with the transport owned) -> sell at the local kiosk

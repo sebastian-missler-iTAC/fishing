@@ -36,8 +36,8 @@ Every number lives in `js/game/content.js`.
   - Walking is 6.5 units per second; every place has a distance to Mira's store taken from the travel table in `docs/open-world.md` (plus about 25 units to the store door) and a share of road for the truck.
   - A sale takes 15 s at the counter plus the walk; a purchase visit takes 20 s. Several purchases at the same moment share one visit.
   - **Kiosks** (Forest Lodge, River Camp, Mountain Hut, Beach) pay 90% (`KIOSK_RATE`). The sim sells at the local kiosk when the round trip to the village is over 40 s with the transport owned, otherwise it walks to Mira and gets the full price. On foot that means kiosks at the Forest Lake, Mountain River, Forest River, Mountain Lake and offshore; Sea Shore (about 38 s) and the pond use Mira. Offshore and the trench add the boat trip (15 s and 20 s each way).
-  - **Bike** (700 coins, bought after the Forest Lake permit): everything at ×2.2 speed. A round trip from Forest Lake, the river and the Forest River drops under 40 s, so those sell at full price again; the Mountain Lake stays a kiosk place.
-  - **Truck** (12,000 coins, after the Sea permit): ×3.5 on roads, ×1.6 on trails, +20 cooler slots. The Mountain Lake hut is about 19 s away, so it sells at full price with fewer trips.
+  - **Bike** (700 coins, bought after the Forest Lake permit): everything at ×1.6 speed (halved boost after play-testing).
+  - **Truck** (12,000 coins, after the Sea permit): ×2.25 on and off roads, +20 cooler slots.
   - The **depth bonus** assumes an average cast depth of 0.5 plus 0.1 per rod tier (longer rods reach farther from the shore), which gives rare and legendary weights up to +15% × depth.
   - **Bag size** comes from `bagCapacity` (8, 14, 20 and Extra Pockets), plus the truck cooler.
   - Bait-only fish (Burbot, Oilfish, Barreleye) are left out of income: casts have no bait yet.

@@ -60,7 +60,7 @@ Truck roads (5 wide): `road_plaza` (ring, 72), `road_mountain` (plaza N → cree
 
 Trails (2.5): forest lake loop (208), woods trail lake → stone circle → spring (143), spring trail to the mine (74), creek trail (94), river west bank north to the falls (202) and south to the mouth (95), east bank (107), mountain lake shores (112 + 63), cove trail (50). Village footpaths (1.8) reach every door.
 
-Travel times along the network (shortest path; walk 6.5 u/s, bike ×2.2 everywhere, truck ×3.5 on roads and ×1.6 on trails). Players may also cut across open ground.
+Travel times along the network (shortest path; walk 6.5 u/s, bike ×2.2 everywhere, truck ×3.5 on roads and ×1.6 on trails; after play-testing the game uses bike ×1.6 and truck ×2.25 everywhere, so the bike and truck columns below are optimistic). Players may also cut across open ground.
 
 | Route | Length | Walk | Bike | Truck |
 |---|---|---|---|---|

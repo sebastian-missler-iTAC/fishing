@@ -337,7 +337,7 @@ export function createUI(handlers) {
   function vehicleDetails(id) {
     const vehicle = VEHICLES[id];
     return id === "bike" ? `Ride at ${mult(vehicle.speed)} walking speed.`
-      : `${mult(vehicle.speed)} walking speed on roads and ${mult(vehicle.offRoadSpeed)} off-road. The cooler holds ${vehicle.coolerSlots} fish.`;
+      : `Drive at ${mult(vehicle.speed)} walking speed, on and off the road. The cooler holds ${vehicle.coolerSlots} fish.`;
   }
 
   function renderGarage() {

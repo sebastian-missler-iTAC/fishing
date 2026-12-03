@@ -37,7 +37,7 @@ Once you own the small boat, visit the wrecked **Ironhull Trawler** at the west 
 
 Fishing permits (bought from Agnes at the Permit Office) open the waters in order: Forest Lake, Mountain River, Forest River, Mountain Lake and the sea shore; the Village Pond is free. Cast anywhere along a bank or pier. On the river, cast into the calm pools (**Calm Eddy**) for easier fights or the rapids (**Fast Bend**) for more odd catches and a current that pushes your catch zone. Casts that land far from the shore slightly improve your chance of rare fish.
 
-**Garage.** Rosa sells the **bike for 700 coins** after the Forest Lake permit and the **truck for 12,000 coins** after the Sea Shore permit. Pick up either vehicle in the garage yard. The bike travels at 2.2× walking speed. The truck travels at 3.5× on roads and 1.6× off them. Park and dismount to fish or go inside. The truck cooler holds 20 fish. Transfer catches from your bag with `C`, then park within 15 units of Mira to sell the cooler at full price. Both vehicles show on the map and minimap.
+**Garage.** Rosa sells the **bike for 700 coins** after the Forest Lake permit and the **truck for 12,000 coins** after the Sea Shore permit. Pick up either vehicle in the garage yard. The bike travels at 1.6× walking speed and the truck at 2.25×, on and off the road. Park and dismount to fish or go inside. The truck cooler holds 20 fish. Transfer catches from your bag with `C`, then park within 15 units of Mira to sell the cooler at full price. Both vehicles show on the map and minimap.
 
 **Day and night:** a day lasts 24 real minutes (6 per time of day). The **bed** at home lets you sleep until the start of any time of day: later today, or tomorrow.
 

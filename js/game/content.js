@@ -85,8 +85,8 @@ export const PERMIT_BY_ID = Object.fromEntries(PERMITS.map(p => [p.id, p]));
 export const FREE_WATER = "lake";
 
 export const VEHICLES = {
-  bike: { name: "Bike", price: 700, requires: "forestLake", speed: 2.2 },
-  truck: { name: "Truck", price: 12000, requires: "sea", speed: 3.5, offRoadSpeed: 1.6, coolerSlots: 20 },
+  bike: { name: "Bike", price: 700, requires: "forestLake", speed: 1.6 },
+  truck: { name: "Truck", price: 12000, requires: "sea", speed: 2.25, coolerSlots: 20 },
 };
 
 // Free casting: hold to charge, release to cast. The distance goes from `min` to `max[rod tier]`. A cast that lands far
