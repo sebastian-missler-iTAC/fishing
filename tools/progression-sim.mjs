@@ -11,7 +11,7 @@ import * as C from "../js/game/content.js";
 import { createState } from "../js/game/state.js";
 import * as fishing from "../js/game/fishing.js";
 import * as skills from "../js/game/skills.js";
-import { bagCapacity, priceOf } from "../js/game/economy.js";
+import { bagCapacity, buyVehicle, priceOf } from "../js/game/economy.js";
 import { handIn, reachableLocations } from "../js/game/orders.js";
 import { gearAt, REFERENCE_TIER, winRate } from "./balance-sim.mjs";
 

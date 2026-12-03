@@ -15,7 +15,9 @@ Open http://localhost:8080/. Append `?debug` to expose a `window.cozy` test hook
 | Action | Desktop | Touch |
 |---|---|---|
 | Move | WASD / arrow keys, or click the ground | Virtual joystick (bottom left) |
-| Interact: talk, reel in, Continue, confirm/close dialogs | `E` (or `Enter`), or the action button | Action button |
+| Interact: talk, mount/dismount, Continue, confirm/close dialogs | `E` (or `Enter`), or the action button | Action button |
+| Truck cooler (near or aboard the truck) | `C` | Cooler button (top right) |
+| Bike bell / truck horn | `H` while riding | — |
 | Cast: hold to charge, release to throw (turn with the movement keys) | Hold `Space` | Hold the cast button |
 | Hook on a bite | `Space` or mouse click | Tap |
 | Reel (minigame) | Hold `Space` or hold the mouse button | Press & hold |
@@ -25,7 +27,7 @@ Open http://localhost:8080/. Append `?debug` to expose a `window.cozy` test hook
 
 ## Progression
 
-**New-game tour:** every New Game starts with **Wren**, the village guide in the yellow raincoat. She greets you next to the spawn, explains the journey (lake → river → sea → boat → Deep Trench, coins for gear, XP for skills) and walks ahead to each stop: Nell's notice board, your house and its collection board, a first catch at the lake, selling at Mira's shop and the river construction site. A card under the HUD shows the current objective (with keyboard or touch wording), a green beacon marks the spot and an arrow at your feet points the way. Steps count when you really do them, in any order; the tour can be skipped from the card or Wren's dialog and its progress is saved. Loaded older games never get the tour. Outside the tour Wren waits on the lake path west of the house, in every game: talk to them for tips that fit your progress or to replay the tour.
+**New-game tour:** every New Game starts with **Wren**, the village guide in the yellow raincoat. She greets you next to the spawn, explains the journey (lake → river → sea → boat → Deep Trench, coins for gear, XP for skills) and walks ahead to each stop: Nell's notice board, your house and its collection board, a first catch at the Village Pond, selling at Mira's shop and buying a Forest Lake permit. A card under the HUD shows the current objective (with keyboard or touch wording), a green beacon marks the spot and an arrow at your feet points the way. Steps count when you really do them, in any order; the tour can be skipped from the card or Wren's dialog and its progress is saved. Loaded older games never get the tour. Outside the tour Wren waits on the lake path west of the house, in every game: talk to them for tips that fit your progress or to replay the tour.
 
 Start with no coins. Catch three lake fish for **Nell** to earn 80 coins and 20 XP, then sell fish to **Mira** and buy the first fishing permit (**Forest Lake, 300 coins**). The lake opener targets about five minutes. Permits then open the waters in order: **Mountain River 500, Forest River 1,000, Mountain Lake 1,500, Sea Shore 3,500**. Kiosks at the Forest Lodge, River Camp, Mountain Hut and the beach buy fish at 75% of the price; Mira pays in full. **Rosa's garage** sells a bike (700 coins) and later a truck (12,000 coins, with a bigger cooler). **Captain Olsen** sells the **small boat (12,000 coins)** at the sea dock. Mira also sells tackle and bag upgrades and can refund your skill points for 150 coins per level.
 
@@ -34,6 +36,8 @@ Once you own the small boat, visit the wrecked **Ironhull Trawler** at the west 
 **Difficulty and pay grow with every place** (see `docs/balance.md`). Later waters have faster fish, shorter hook windows, and more fake nibbles. Out at sea, swells can shove the catch zone. New tackle and Angler skills help keep fights short. Each new area pays enough to make its gear and the next unlock attainable there.
 
 Fishing permits (bought from Agnes at the Permit Office) open the waters in order: Forest Lake, Mountain River, Forest River, Mountain Lake and the sea shore; the Village Pond is free. Cast anywhere along a bank or pier. On the river, cast into the calm pools (**Calm Eddy**) for easier fights or the rapids (**Fast Bend**) for more odd catches and a current that pushes your catch zone. Casts that land far from the shore slightly improve your chance of rare fish.
+
+**Garage.** Rosa sells the **bike for 700 coins** after the Forest Lake permit and the **truck for 12,000 coins** after the Sea Shore permit. Pick up either vehicle in the garage yard. The bike travels at 2.2× walking speed. The truck travels at 3.5× on roads and 1.6× off them. Park and dismount to fish or go inside. The truck cooler holds 20 fish. Transfer catches from your bag with `C`, then park within 15 units of Mira to sell the cooler at full price. Both vehicles show on the map and minimap.
 
 **Day and night:** a day lasts 24 real minutes (6 per time of day). The **bed** at home lets you sleep until the start of any time of day: later today, or tomorrow.
 

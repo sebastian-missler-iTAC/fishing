@@ -464,6 +464,9 @@ dialog.panel.small { width: min(420px, calc(100vw - 24px)); }
 .bag-slots.full i.on { background: var(--danger); }
 .bag-note { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 13px; color: var(--ink-soft); }
 .bag-note .ico { width: 18px; height: 18px; flex: none; }
+.cooler-sale { padding: 8px 10px; background: var(--paper-2); border-radius: 12px; }
+.cooler-sale button { flex: none; }
+#cooler-body section:first-child .section-title { margin-top: 0; }
 .catch-note.warn { color: var(--danger); }
 .catch-extra .ico { width: 18px; height: 18px; vertical-align: -3px; }
 @media (max-width: 640px) { .fish-row > svg { width: 48px; } }

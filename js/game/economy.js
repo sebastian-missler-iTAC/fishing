@@ -1,6 +1,7 @@
 // Inventory, collection, selling, shop and boat rules on plain state.
-import { GEAR, BOAT_PRICE, TRAWLER, HARPOON, PERMIT_BY_ID, FREE_WATER, RARITY_RANK, BAGS, STREAK, regularAt } from "./content.js";
+import { GEAR, BOAT_PRICE, TRAWLER, HARPOON, PERMIT_BY_ID, FREE_WATER, RARITY_RANK, BAGS, STREAK, VEHICLES, regularAt } from "./content.js";
 import { skillEffects } from "./skills.js";
+import { defaultParking } from "./vehicles.js";
 
 export const bagCapacity = state => BAGS[state.bag].slots + skillEffects(state).bagBonus;
 export const bagFull = state => state.inventory.length >= bagCapacity(state);
@@ -64,6 +65,9 @@ export function priceOf(state, fish) {
 }
 export const inventoryWorth = state => state.inventory.reduce((sum, f) => sum + priceOf(state, f), 0);
 
+const coolerPriceOf = (state, fish, rate) => Math.max(1, Math.round(priceOf(state, fish) * rate));
+export const coolerWorth = (state, rate = 1) => state.cooler.reduce((sum, fish) => sum + coolerPriceOf(state, fish, rate), 0);
+
 function markSold(state, fish, price) {
   const rec = state.records[fish.speciesId];
   if (rec && rec.uid === fish.uid) { rec.sold = true; rec.soldFor = price; }
@@ -89,6 +93,31 @@ export function sellAll(state) {
   state.inventory = [];
   state.coins += total;
   return total;
+}
+
+export function sellCooler(state, rate = 1) {
+  if (!state.vehicles.truck) return 0;
+  let total = 0;
+  for (const fish of state.cooler) {
+    const price = coolerPriceOf(state, fish, rate);
+    markSold(state, fish, price);
+    total += price;
+  }
+  state.cooler = [];
+  state.coins += total;
+  return total;
+}
+
+export function moveCoolerFish(state, uid, toCooler) {
+  if (!state.vehicles.truck) return false;
+  const from = toCooler ? state.inventory : state.cooler;
+  const to = toCooler ? state.cooler : state.inventory;
+  const capacity = toCooler ? VEHICLES.truck.coolerSlots : bagCapacity(state);
+  const index = from.findIndex(f => f.uid === uid);
+  if (index < 0 || to.length >= capacity) return false;
+  const [fish] = from.splice(index, 1);
+  to.push(fish);
+  return true;
 }
 
 /** Put a bag fish on the trophy shelf; a trophy already in that spot goes back into the bag (needs no extra room). */
@@ -152,6 +181,18 @@ export function buyBoat(state) {
   if (state.boatOwned || !state.permits.includes("sea") || state.coins < BOAT_PRICE) return false;
   state.coins -= BOAT_PRICE;
   state.boatOwned = true;
+  return true;
+}
+
+export function buyVehicle(state, id) {
+  if (!Object.hasOwn(VEHICLES, id)) return false;
+  const vehicle = VEHICLES[id];
+  if (state.vehicles[id] || !state.permits.includes(vehicle.requires) || state.coins < vehicle.price) return false;
+  const parked = defaultParking(state, id);
+  if (!parked) return false;
+  state.coins -= vehicle.price;
+  state.vehicles[id] = true;
+  state.parked[id] = parked;
   return true;
 }
 
