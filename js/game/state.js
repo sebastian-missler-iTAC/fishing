@@ -6,6 +6,7 @@ import { sanitizeLakeOrder, sanitizeOrders } from "./orders.js";
 import { milestoneDone } from "./collection.js";
 import { sanitizeRumour } from "./rumours.js";
 import { sanitizeTutorial } from "./tutorial.js";
+import { MAP } from "./map.js";
 
 // v2: construction-barrier unlocks + per-species best-catch records. v3: bag tier. v4: xp + skills; hook & tackle removed.
 // v5: home interior (area "home"), trophy shelf, catch streak, day counter + notice-board orders. v6: weather seed.
@@ -45,6 +46,7 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     lakeOrder: { progress: 0, done: false },
     rumour: null,
     milestonesClaimed: [], // milestone ids whose reward was claimed at the collection board
+    waypoint: null, // { x, z } map pin that drives the ground arrow and beacon, or null
     tutorial: null, // { done: [step ids] } while Wren's new-game tour runs (see tutorial.js); a New Game starts it
     rngSeed: seed >>> 0,
     weatherSeed: Math.imul(seed ^ 0x3c6ef372, 0x2545f491) >>> 0, // fixed per save: weather is derived from it
@@ -80,6 +82,7 @@ export function serialize(state, rng) {
     weatherSeed: state.weatherSeed,
     milestonesClaimed: [...state.milestonesClaimed],
     tutorial: state.tutorial ? { done: [...state.tutorial.done] } : null,
+    waypoint: state.waypoint ? { x: state.waypoint.x, z: state.waypoint.z } : null,
     rngSeed: rng ? rng.seed : state.rngSeed,
   };
 }
@@ -161,7 +164,15 @@ export function deserialize(data) {
   // Only known milestones that this save has actually reached (older saves start with nothing claimed).
   if (Array.isArray(data.milestonesClaimed)) s.milestonesClaimed = MILESTONES.filter(m => data.milestonesClaimed.includes(m.id) && milestoneDone(s, m)).map(m => m.id);
   s.tutorial = sanitizeTutorial(data.tutorial);
+  s.waypoint = sanitizeWaypoint(data.waypoint);
   return s;
+}
+
+function sanitizeWaypoint(w) {
+  const { minX, maxX, minZ, maxZ } = MAP.bounds;
+  const ok = w && typeof w === "object" && Number.isFinite(w.x) && Number.isFinite(w.z) &&
+    w.x >= minX && w.x <= maxX && w.z >= minZ && w.z <= maxZ;
+  return ok ? { x: w.x, z: w.z } : null;
 }
 
 function cleanFish(f) {

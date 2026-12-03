@@ -15,6 +15,8 @@ import * as tutorial from "./game/tutorial.js";
 import { doneMilestones, milestoneEffects, claimable, claimMilestone } from "./game/collection.js";
 import { createInput } from "./input/input.js";
 import { createUI } from "./ui/ui.js";
+import { createMapView, createMinimap } from "./ui/mapView.js";
+import { ICONS } from "./ui/icons.js";
 import { createGameMenu } from "./ui/gameMenu.js";
 import { createRenderer } from "./render/scene.js";
 import { loadGames, writeSave, createGame, renameGame, deleteGame, deleteAllSaves, NAME_MAX } from "./persistence/save.js";
@@ -429,6 +431,43 @@ const gameMenu = createGameMenu({
   onMainMenu: returnToTitle,
 });
 
+// --- Map and minimap -------------------------------------------------------
+// Phase 2 swaps this for the real permit system. Until then fishing rights stand in for permits.
+const WATER_PERMITS = ["river", "sea"];
+const permitsFor = s => ["lake", ...WATER_PERMITS.filter(id => s.unlocked.includes(id))];
+
+const WAYPOINT_REACHED = 4;
+const mapView = createMapView(document.getElementById("map-dialog"), {
+  onSetWaypoint: ({ x, z }) => { state.waypoint = { x, z }; progressChanged(); mapView.render(mapViewData()); },
+  onClearWaypoint: () => { state.waypoint = null; progressChanged(); mapView.render(mapViewData()); },
+});
+const minimapEl = document.getElementById("minimap");
+const minimap = createMinimap(minimapEl);
+document.getElementById("btn-map").insertAdjacentHTML("afterbegin", ICONS.map);
+document.getElementById("btn-map").addEventListener("click", () => { if (canOpenMap()) openMap(); });
+const canOpenMap = () => !game.menu && !game.travelling && !game.session && !gameMenu.anyDialogOpen() && !ui.anyDialogOpen();
+function mapViewData() {
+  const p = state.player;
+  return { player: { x: p.x, z: p.z, facing: p.facing }, vehicles: [], waypoint: state.waypoint, permits: permitsFor(state), secretsFound: [] };
+}
+function openMap() { input.releaseAll(); mapView.render(mapViewData()); mapView.open(); }
+let minimapAt = 0;
+function updateMinimap(now) {
+  const show = !game.menu && !game.session && state.player.area === "land";
+  if (minimapEl.hidden === show) minimap.setVisible(show);
+  if (!show || now - minimapAt < 100) return;
+  minimapAt = now;
+  minimap.render(mapViewData());
+}
+/** Clears the pin once the player walks up to it. */
+function checkWaypoint() {
+  const w = state.waypoint, p = state.player;
+  if (!w || p.area !== "land" || Math.hypot(w.x - p.x, w.z - p.z) > WAYPOINT_REACHED) return;
+  state.waypoint = null;
+  progressChanged();
+  audio.play("chime");
+}
+
 function setGameState(data) {
   state = data ? deserialize(data) : createState();
   rng = createRng(state.rngSeed);
@@ -607,6 +646,8 @@ async function returnToTitle() {
 addEventListener("keydown", e => {
   const consume = () => { e.stopImmediatePropagation(); e.preventDefault(); input.cancelInteract(); };
   if (e.target instanceof HTMLInputElement && e.target.type === "text") return; // typing a save name
+  if (!e.repeat && mapView.handleKey(e)) { consume(); return; }
+  if (mapView.isOpen()) return; // the map owns the keyboard while open (arrows pan it)
   if (gameMenu.anyDialogOpen() && !ui.anyDialogOpen()) {
     if (e.code === "KeyE" && !e.repeat) { consume(); gameMenu.activateDialog(); }
     return;
@@ -630,7 +671,8 @@ addEventListener("keydown", e => {
 }, { capture: true });
 
 addEventListener("keydown", e => {
-  if (e.repeat || game.menu || gameMenu.anyDialogOpen() || ui.anyDialogOpen() || game.session) return;
+  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || mapView.isOpen() || game.menu || gameMenu.anyDialogOpen() || ui.anyDialogOpen() || game.session) return;
+  if (e.code === "KeyM" && canOpenMap()) openMap();
   if (e.code === "KeyI") ui.openBag();
   if (e.code === "KeyK") ui.openSkills();
 });
@@ -892,7 +934,7 @@ function frame(now) {
 
   const actions = input.poll();
   const active = !game.menu && !gameMenu.pauseOpen() && !document.hidden;
-  const dialogOpen = ui.anyDialogOpen() || gameMenu.anyDialogOpen() || !active;
+  const dialogOpen = ui.anyDialogOpen() || gameMenu.anyDialogOpen() || mapView.isOpen() || !active;
   if (active) {
     advanceTime(state, dt * 1000);
     if (wasActive) { game.autosaveMs += elapsedMs; unsavedMs += elapsedMs; }
@@ -938,6 +980,9 @@ function frame(now) {
     } else ui.setAction(null);
   }
   ui.setFinder(game.session ? null : finder, state.discovered, finderHunt);
+  if (active && !game.travelling) checkWaypoint();
+  updateMinimap(now);
+  if (mapView.isOpen()) mapView.render(mapViewData());
 
   ui.updateHud(state, bucket, bucketProgress(state.timeMs), regionName(state.player));
   ui.setWeather(wx, weather.nextWeather(state));
@@ -949,7 +994,8 @@ function frame(now) {
   const tourStep = game.menu ? null : tutorial.currentStep(state);
   ui.guide.updateCard(tourStep ? { step: tourStep, tip: tourTip(tourStep) } : null);
   // Outside the tour Wren walks home to the lake path (no marker).
-  const tour = game.menu ? null : { spot: tutorial.guideSpot(state), target: game.session || game.travelling ? null : tutorial.guideTarget(state) };
+  const waypointTarget = state.waypoint && state.player.area === "land" ? state.waypoint : null;
+  const tour = game.menu ? null : { spot: tutorial.guideSpot(state), target: game.session || game.travelling ? null : tutorial.guideTarget(state) ?? waypointTarget };
   const view = renderer.render({ state, session: game.session?.practice ? null : game.session, walking: game.walking, dt, elapsed: game.elapsed, result, questReady, weather: wx, tour });
   if (view.lightning) audio.play("thunder");
   if (view.footstep) audio.play("step", surfaceAt(state.player.x, state.player.z, state.player.area));
