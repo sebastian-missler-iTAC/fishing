@@ -1,5 +1,5 @@
 // A standalone procedural mix. The caller owns the AudioContext and destination.
-const BIOMES = ["village", "forest", "mountain", "river", "beach", "sea", "pond"];
+const BIOMES = ["village", "forest", "mountain", "river", "beach", "sea", "pond", "meadow", "home"];
 const SURFACES = {
   gravel: { frequency: 1150, roll: 0.075 },
   grass: { frequency: 520, roll: 0.045 },
@@ -16,7 +16,7 @@ const proximity = (distance, reach) => Number.isFinite(distance) ? (1 - unit(dis
  * remembered when the name changes. Use "pond" at a pond shore for village
  * ambience with local frogs. Distances use world units; Infinity means absent.
  */
-export function createWorldAudio(ctx, destination, { ambience = true } = {}) {
+export function createWorldAudio(ctx, destination, { ambience = true, effectsDestination = destination } = {}) {
   function gain(level, to) {
     const node = ctx.createGain();
     node.gain.value = level;
@@ -34,12 +34,13 @@ export function createWorldAudio(ctx, destination, { ambience = true } = {}) {
   }
 
   let output = gain(0.75, destination);
+  const effects = gain(0.75, effectsDestination);
   let biomeBuses = ambience ? Object.fromEntries(BIOMES.map(name => [name, gain(0, output)])) : {};
   const voices = new Set();
   const beds = [];
-  let disposed = false;
+  let disposed = false, active = true;
   let biome, previousBiome, blend = 1;
-  let bucket = "day", wind = 0, waterfallNear = 0, riverNear = 0, rapids = 0;
+  let bucket = "day", weather = "clear", wind = 0, waterfallNear = 0, riverNear = 0, rapids = 0;
   let windGust = 0.65, wave = 0, wash = 0, nextGust = 0, nextWave = 0;
 
   // One buffer serves every noise layer and transient, with independent offsets.
@@ -72,6 +73,7 @@ export function createWorldAudio(ctx, destination, { ambience = true } = {}) {
     falls: bed("lowpass", 850),
     swell: bed("lowpass", 380),
     foam: bed("bandpass", 1550),
+    rain: bed("bandpass", 2600, 0.45),
   } : null;
 
   const targets = new WeakMap();
@@ -89,13 +91,13 @@ export function createWorldAudio(ctx, destination, { ambience = true } = {}) {
   }
 
   function mixBeds() {
-    const { leaves, village, air, stream, falls, swell, foam } = layers;
+    const { leaves, village, air, stream, falls, swell, foam, rain } = layers;
     const mountain = weight("mountain");
     const coast = weight("beach") * 0.75 + weight("sea");
     const river = Math.max(weight("river") * 0.55, riverNear);
     smooth(leaves.level, weight("forest") * (0.024 + wind * 0.022) * windGust, 0.35);
     smooth(village.level, (weight("village") + weight("pond")) * (bucket === "night" ? 0.004 : 0.018), 0.4);
-    smooth(air.level, (0.009 + mountain * 0.043 + wind * (0.06 + mountain * 0.047)) * windGust, 0.55);
+    smooth(air.level, (1 - weight("home")) * (0.009 + mountain * 0.043 + wind * (0.06 + mountain * 0.047)) * windGust, 0.55);
     smooth(air.frequency, 330 + mountain * 350 + wind * 220, 0.55);
     smooth(stream.level, river * (0.038 + rapids * 0.088), 0.3);
     smooth(stream.frequency, 720 + rapids * 1150, 0.3);
@@ -103,6 +105,9 @@ export function createWorldAudio(ctx, destination, { ambience = true } = {}) {
     smooth(falls.frequency, 650 + waterfallNear * 770, 0.4);
     smooth(swell.level, coast * (0.028 + wave * 0.19), 0.25);
     smooth(foam.level, coast * wash * (0.021 + weight("beach") * 0.02), 0.28);
+    const wet = weather === "storm" ? 0.068 : weather === "rain" ? 0.043 : 0;
+    smooth(rain.level, wet * (1 - weight("home") * 0.7), 1.2);
+    smooth(rain.frequency, 2600 - weight("home") * 1800, 0.5);
   }
 
   function releaseVoice(voice, stop = false) {
@@ -115,7 +120,7 @@ export function createWorldAudio(ctx, destination, { ambience = true } = {}) {
   function play(to, {
     frequency, end = frequency, level, attack = 0.012, decay = 0.18, delay = 0,
     shape = "sine", noise = false, filterType = "bandpass", q = 0.8, ambient = false,
-    owner = null, pan = 0,
+    owner = null, pan = 0, strength = 1,
   }) {
     // Reserve room for player cues during wildlife and vehicle chatter.
     if (disposed || ctx.state === "closed" || voices.size >= (ambient ? MAX_VOICES - 8 : MAX_VOICES)) return;
@@ -128,7 +133,7 @@ export function createWorldAudio(ctx, destination, { ambience = true } = {}) {
     }
     const envelope = gain(0, panner || to);
     envelope.gain.setValueAtTime(0.0001, time);
-    envelope.gain.exponentialRampToValueAtTime(level, time + attack);
+    envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, level * strength), time + attack);
     envelope.gain.exponentialRampToValueAtTime(0.0001, endTime);
 
     let source, color, pitch;
@@ -159,6 +164,12 @@ export function createWorldAudio(ctx, destination, { ambience = true } = {}) {
 
   function rustle(to, frequency, end, level, options) {
     play(to, { frequency, end, level, ...options, noise: true });
+  }
+
+  function splashJump(to, options) {
+    rustle(to, 2550, 490, 0.22, { ...options, filterType: "lowpass", attack: 0.034, decay: 0.55 });
+    tone(to, 255, 75, 0.12, { ...options, attack: 0.03, decay: 0.24 });
+    rustle(to, 1740, 820, 0.064, { ...options, delay: 0.18, attack: 0.045, decay: 0.39 });
   }
 
   const wildlife = {
@@ -246,7 +257,8 @@ export function createWorldAudio(ctx, destination, { ambience = true } = {}) {
 
   function scheduleCalls(now) {
     for (const call of calls) {
-      if (!call.times.includes(bucket) || !call.places.some(name => weight(name) > 0.04)) {
+      const storm = weather === "storm" && ["songbird", "gull", "eagle", "woodpecker"].includes(call.name);
+      if (storm || !call.times.includes(bucket) || !call.places.some(name => weight(name) > 0.04)) {
         call.next = undefined;
         continue;
       }
@@ -268,34 +280,60 @@ export function createWorldAudio(ctx, destination, { ambience = true } = {}) {
       biome = name;
     }
     blend = previousBiome ? unit(amount) : 1;
-    for (const place of BIOMES) smooth(biomeBuses[place].gain, weight(place), 0.35);
-    mixBeds();
+    if (ambience) {
+      for (const place of BIOMES) smooth(biomeBuses[place].gain, weight(place), 0.35);
+      mixBeds();
+    }
     if (bikeMachine.graph) tuneBike(bikeMachine);
   }
 
   function setWaterfall(distance) {
-    if (disposed) return;
+    if (disposed || !ambience) return;
     waterfallNear = proximity(distance, 105);
     mixBeds();
   }
 
   function setRiverFlow(distance, intensity = 0) {
-    if (disposed) return;
+    if (disposed || !ambience) return;
     riverNear = proximity(distance, 68);
     rapids = unit(intensity);
     mixBeds();
   }
 
   function setWind(strength) {
-    if (disposed) return;
+    if (disposed || !ambience) return;
     wind = unit(strength);
     mixBeds();
   }
 
   function setTimeOfDay(time) {
-    if (disposed || !["dawn", "day", "dusk", "night"].includes(time) || time === bucket) return;
+    if (disposed || !ambience || !["dawn", "day", "dusk", "night"].includes(time) || time === bucket) return;
     bucket = time;
     mixBeds();
+  }
+
+  function setWeather(value) {
+    if (disposed || !ambience || weather === value) return;
+    weather = value;
+    mixBeds();
+  }
+
+  function setActive(value) {
+    if (disposed || !ambience || active === value) return;
+    active = value;
+    smooth(output.gain, active ? 0.75 : 0, 0.32);
+    if (!active) for (const call of calls) call.next = undefined;
+  }
+
+  function wildlifeCue(name, { distance = 0, pan = 0 } = {}) {
+    if (disposed || !ambience || !active) return;
+    const strength = proximity(distance, 32);
+    if (!strength) return;
+    const options = { ambient: true, strength, pan: unit((pan + 1) / 2) * 2 - 1 };
+    if (name === "marmot") {
+      wildlife.marmot(output, options);
+      calls.find(call => call.name === "marmot").next = ctx.currentTime + 12;
+    } else if (name === "splashJump") splashJump(output, options);
   }
 
   // Vehicle loops have their own buses. A stop fades and then releases the entire
@@ -304,7 +342,7 @@ export function createWorldAudio(ctx, destination, { ambience = true } = {}) {
   const truckMachine = { speed: 0, next: 0 };
 
   function vehicleGraph() {
-    const bus = gain(0, output);
+    const bus = gain(0, effects);
     const roll = gain(0, bus);
     const color = filter("bandpass", 700, 0.8, roll);
     const tyres = noiseSource(color, ctx.currentTime, true);
@@ -416,8 +454,8 @@ export function createWorldAudio(ctx, destination, { ambience = true } = {}) {
     },
     bell() {
       const options = { owner: bikeMachine, decay: 0.48 };
-      tone(output, 1210, 1195, 0.085, options);
-      tone(output, 2480, 2450, 0.021, { ...options, decay: 0.29 });
+      tone(effects, 1210, 1195, 0.085, options);
+      tone(effects, 2480, 2450, 0.021, { ...options, decay: 0.29 });
     },
     stop() { stopVehicle(bikeMachine); },
   };
@@ -436,14 +474,14 @@ export function createWorldAudio(ctx, destination, { ambience = true } = {}) {
     },
     horn() {
       const options = { owner: truckMachine, attack: 0.056, decay: 0.29, shape: "triangle" };
-      tone(output, 247, 232, 0.095, options);
-      tone(output, 330, 311, 0.051, options);
+      tone(effects, 247, 232, 0.095, options);
+      tone(effects, 330, 311, 0.051, options);
     },
     door() {
       const options = { owner: truckMachine };
-      tone(output, 144, 106, 0.032, { ...options, shape: "triangle", attack: 0.055, decay: 0.14 });
-      rustle(output, 480, 200, 0.15, { ...options, delay: 0.18, filterType: "lowpass", decay: 0.12 });
-      tone(output, 240, 91, 0.11, { ...options, delay: 0.18, decay: 0.13 });
+      tone(effects, 144, 106, 0.032, { ...options, shape: "triangle", attack: 0.055, decay: 0.14 });
+      rustle(effects, 480, 200, 0.15, { ...options, delay: 0.18, filterType: "lowpass", decay: 0.12 });
+      tone(effects, 240, 91, 0.11, { ...options, delay: 0.18, decay: 0.13 });
     },
     stop() { stopVehicle(truckMachine); },
   };
@@ -451,51 +489,47 @@ export function createWorldAudio(ctx, destination, { ambience = true } = {}) {
   const sfx = {
     castWhoosh(power) {
       const strength = unit(power);
-      rustle(output, 460 + strength * 520, 1350 + strength * 2450, 0.05 + strength * 0.12,
+      rustle(effects, 460 + strength * 520, 1350 + strength * 2450, 0.05 + strength * 0.12,
         { attack: 0.055 + strength * 0.035, decay: 0.17 + strength * 0.16 });
     },
     plop() {
-      tone(output, 460, 135, 0.145, { decay: 0.14 });
-      rustle(output, 1060, 630, 0.055, { filterType: "lowpass", decay: 0.18 });
+      tone(effects, 460, 135, 0.145, { decay: 0.14 });
+      rustle(effects, 1060, 630, 0.055, { filterType: "lowpass", decay: 0.18 });
     },
     landThud() {
-      tone(output, 216, 79, 0.14, { shape: "triangle", decay: 0.13 });
-      rustle(output, 550, 265, 0.11, { filterType: "lowpass", decay: 0.16 });
+      tone(effects, 216, 79, 0.14, { shape: "triangle", decay: 0.13 });
+      rustle(effects, 550, 265, 0.11, { filterType: "lowpass", decay: 0.16 });
     },
     permitStamp() {
-      tone(output, 390, 172, 0.14, { shape: "triangle", attack: 0.005, decay: 0.083 });
-      rustle(output, 1400, 590, 0.089, { attack: 0.006, decay: 0.077 });
+      tone(effects, 390, 172, 0.14, { shape: "triangle", attack: 0.005, decay: 0.083 });
+      rustle(effects, 1400, 590, 0.089, { attack: 0.006, decay: 0.077 });
     },
     coinsKiosk() {
       [988, 1480, 1760, 1319].forEach((pitch, i) => {
-        tone(output, pitch, pitch * 0.99, 0.067 - i * 0.008,
+        tone(effects, pitch, pitch * 0.99, 0.067 - i * 0.008,
           { delay: i * 0.055, attack: 0.006, decay: 0.23, shape: "triangle" });
       });
     },
     secretChime() {
       [523, 659, 784, 1047].forEach((pitch, i) => {
-        tone(output, pitch, pitch, 0.075 - i * 0.007, { delay: i * 0.09, attack: 0.026, decay: 0.73 });
+        tone(effects, pitch, pitch, 0.075 - i * 0.007, { delay: i * 0.09, attack: 0.026, decay: 0.73 });
       });
     },
     chestOpen() {
-      tone(output, 240, 128, 0.082, { shape: "triangle", decay: 0.095 });
-      rustle(output, 690, 380, 0.077, { delay: 0.13, attack: 0.08, decay: 0.32, q: 2 });
-      tone(output, 171, 210, 0.055, { delay: 0.19, attack: 0.07, decay: 0.27, shape: "triangle" });
+      tone(effects, 240, 128, 0.082, { shape: "triangle", decay: 0.095 });
+      rustle(effects, 690, 380, 0.077, { delay: 0.13, attack: 0.08, decay: 0.32, q: 2 });
+      tone(effects, 171, 210, 0.055, { delay: 0.19, attack: 0.07, decay: 0.27, shape: "triangle" });
     },
     bottleUncork() {
-      tone(output, 290, 760, 0.055, { shape: "triangle", attack: 0.035, decay: 0.12 });
-      tone(output, 530, 210, 0.105, { delay: 0.14, attack: 0.005, decay: 0.11 });
-      rustle(output, 1700, 770, 0.07, { delay: 0.14, decay: 0.14 });
+      tone(effects, 290, 760, 0.055, { shape: "triangle", attack: 0.035, decay: 0.12 });
+      tone(effects, 530, 210, 0.105, { delay: 0.14, attack: 0.005, decay: 0.11 });
+      rustle(effects, 1700, 770, 0.07, { delay: 0.14, decay: 0.14 });
     },
     paperUnfold() {
-      [0, 0.1, 0.23].forEach((delay, i) => rustle(output, 1350 + i * 320, 490, 0.087 - i * 0.013,
+      [0, 0.1, 0.23].forEach((delay, i) => rustle(effects, 1350 + i * 320, 490, 0.087 - i * 0.013,
         { delay, attack: 0.03, decay: 0.16, q: 0.7 }));
     },
-    splashJump() {
-      rustle(output, 2550, 490, 0.22, { filterType: "lowpass", attack: 0.034, decay: 0.55 });
-      tone(output, 255, 75, 0.12, { attack: 0.03, decay: 0.24 });
-      rustle(output, 1740, 820, 0.064, { delay: 0.18, attack: 0.045, decay: 0.39 });
-    },
+    splashJump() { splashJump(effects); },
   };
 
   let waveStart = ctx.currentTime;
@@ -503,7 +537,7 @@ export function createWorldAudio(ctx, destination, { ambience = true } = {}) {
     if (ctx.state !== "running") return;
     const now = ctx.currentTime;
     scheduleVehicles(now);
-    if (!ambience) return;
+    if (!ambience || !active) return;
     if (now >= nextGust) {
       windGust = rand(0.42, 1);
       nextGust = now + rand(1.7, 4.9);
@@ -536,9 +570,10 @@ export function createWorldAudio(ctx, destination, { ambience = true } = {}) {
     }
     for (const bus of Object.values(biomeBuses)) bus.disconnect();
     output.disconnect();
+    effects.disconnect();
     beds.length = 0;
     layers = biomeBuses = output = noiseBuffer = null;
   }
 
-  return { setBiome, setWaterfall, setRiverFlow, setWind, setTimeOfDay, bike, truck, sfx, dispose };
+  return { setBiome, setWaterfall, setRiverFlow, setWind, setTimeOfDay, setWeather, setActive, wildlifeCue, bike, truck, sfx, dispose };
 }

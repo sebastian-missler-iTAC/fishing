@@ -13,6 +13,7 @@ import { heightAt, standHeight, waterAt } from "../game/terrain.js";
 import * as models from "./models.js";
 import { createBoardTexture, createSignTexture } from "./textures.js";
 import { createVehicleView } from "./vehicles.js";
+import { createLifeView } from "./life.js";
 
 const CAMERA_OFFSET = new THREE.Vector3(9, 26, 22);
 const LINE_POINTS = 14;
@@ -243,6 +244,7 @@ export function createRenderer(canvas) {
   const P = models.makePlayer();
   const vehicles = createVehicleView(scene, M, P);
   scene.add(P.root);
+  const lifeView = createLifeView(scene); // villagers on their rounds, wildlife, wind, leaves and chimney smoke
   const heldHarpoon = models.makeHarpoon(M);
   heldHarpoon.visible = false;
 
@@ -992,7 +994,7 @@ export function createRenderer(canvas) {
     for (const t of [trawler, mooredTrawler]) t.userData.harpoonGun.visible = !!state.harpoonOwned;
   }
 
-  function render({ state, session, walking, dt, elapsed, result, questReady = false, weather = "clear", tour = null, aim = null, ride = null }) {
+  function render({ state, session, walking, dt, elapsed, result, questReady = false, weather = "clear", tour = null, aim = null, ride = null, life = null }) {
     TIME.value = elapsed;
     footstep = false;
     const p = state.player;
@@ -1017,6 +1019,7 @@ export function createRenderer(canvas) {
     if (plopFx) { plopFx.age += dt; if (plopFx.age >= PLOP_S) plopFx = null; }
     rideBoats(p, elapsed);
     vehicles.update(state, ride, dt);
+    lifeView.update({ frame: life, player: p, dt, elapsed, focus: camLook });
     npcs.forEach(n => { n.rig.root.visible = overworld; });
     animateNpcs(p, dt, elapsed, !!session);
     updateGuide(tour, state, dt, elapsed);
@@ -1214,14 +1217,14 @@ export function createRenderer(canvas) {
       trench.floodlight.position.set(0, bow ? 5 : 4.3, bow ? 9.5 : -2.6);
     }
     if (!inTrench) trench.beacon.intensity = trench.floodlight.intensity = 0; // lights stay in the scene: no shader recompiles
-    env.update({ p, area: p.area, dt, elapsed, daylight: 1 - lamps, wind: 1 + wx.storm * 2.5 + wx.rain * 0.6 });
+    env.update({ p, area: p.area, dt, elapsed, daylight: 1 - lamps, wind: (1 + wx.storm * 2.5 + wx.rain * 0.6) * (0.7 + 0.9 * (life?.wind ?? 0.3)) });
     camera.updateMatrixWorld();
     env.farSea.visible = !inTrench && (p.area === "offshore" || (p.area === "land" && p.z > 88));
     env.farSea.position.set(p.x, SEA_Y - 0.9, p.z);
     renderer.render(scene, camera);
-    return { footstep, lightning };
+    return { footstep, lightning, lifeEvents: lifeView.events };
   }
 
   resize();
-  return { render, resize, plop, pickGround, screenAxes, setWallboard, setTrophies, setMilestones, setOwned, renderer, camera, scene, env };
+  return { render, resize, plop, pickGround, screenAxes, setWallboard, setTrophies, setMilestones, setOwned, renderer, camera, scene, env, lifeView };
 }
