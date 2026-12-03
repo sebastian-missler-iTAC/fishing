@@ -11,6 +11,7 @@ import { MAP } from "../game/map.js";
 import { heightAt, standHeight, waterAt } from "../game/terrain.js";
 import * as models from "./models.js";
 import { createBoardTexture, createSignTexture } from "./textures.js";
+import { createVehicleView } from "./vehicles.js";
 
 const CAMERA_OFFSET = new THREE.Vector3(9, 26, 22);
 const LINE_POINTS = 14;
@@ -239,6 +240,7 @@ export function createRenderer(canvas) {
 
   // Player, rod line, bobber, splash
   const P = models.makePlayer();
+  const vehicles = createVehicleView(scene, M, P);
   scene.add(P.root);
   const heldHarpoon = models.makeHarpoon(M);
   heldHarpoon.visible = false;
@@ -973,7 +975,7 @@ export function createRenderer(canvas) {
     for (const t of [trawler, mooredTrawler]) t.userData.harpoonGun.visible = !!state.harpoonOwned;
   }
 
-  function render({ state, session, walking, dt, elapsed, result, questReady = false, weather = "clear", tour = null, aim = null }) {
+  function render({ state, session, walking, dt, elapsed, result, questReady = false, weather = "clear", tour = null, aim = null, ride = null }) {
     TIME.value = elapsed;
     footstep = false;
     const p = state.player;
@@ -993,10 +995,11 @@ export function createRenderer(canvas) {
     if (Math.abs(camera.zoom - zoom) > 0.001) { camera.zoom += (zoom - camera.zoom) * Math.min(1, dt * 2.5); camera.updateProjectionMatrix(); }
     splash.material.color.set(boss ? "#ffd36a" : "#ffffff");
     splash2.material.color.copy(splash.material.color);
-    const mode = result === "caught" ? "celebrate" : result ? "sad" : active ? (active.phase === "harpoon" ? "harpoon" : active.phase === "cast" ? (harpoonMode ? "wait" : "cast") : active.phase === "fight" ? "fight" : active.phase === "bite" ? "bite" : "wait") : aim ? "charge" : plopFx ? "cast" : walking ? "walk" : "idle";
+    const mode = result === "caught" ? "celebrate" : result ? "sad" : active ? (active.phase === "harpoon" ? "harpoon" : active.phase === "cast" ? (harpoonMode ? "wait" : "cast") : active.phase === "fight" ? "fight" : active.phase === "bite" ? "bite" : "wait") : aim ? "charge" : plopFx ? "cast" : walking && !state.riding ? "walk" : "idle";
     animatePlayer(mode, active ?? (mode === "charge" ? aim : plopFx ? Object.assign(plopSession, { t: plopFx.age * 1000 }) : null), dt, elapsed);
     if (plopFx) { plopFx.age += dt; if (plopFx.age >= PLOP_S) plopFx = null; }
     rideBoats(p, elapsed);
+    vehicles.update(state, ride, dt);
     npcs.forEach(n => { n.rig.root.visible = overworld; });
     animateNpcs(p, dt, elapsed, !!session);
     updateGuide(tour, state, dt, elapsed);
@@ -1159,7 +1162,7 @@ export function createRenderer(canvas) {
     glints.instanceMatrix.needsUpdate = true;
 
     // Camera follows the player with gentle easing (snaps when changing areas); height eases more slowly than the ground plane.
-    camTarget.set(p.x, p.area === "land" ? P.root.position.y : 0, p.z).add(CAMERA_OFFSET);
+    vehicles.leadCamera(camTarget.set(p.x, p.area === "land" ? P.root.position.y : 0, p.z).add(CAMERA_OFFSET));
     if (session?.mode === "harpoon" && session.phase !== "done") camTarget.add(hv.c.set(Math.sin(session.spot.facing) * 6.5, 0, Math.cos(session.spot.facing) * 6.5));
     if (!camInit || camera.position.distanceTo(camTarget) > 40) { camera.position.copy(camTarget); camInit = true; }
     else {

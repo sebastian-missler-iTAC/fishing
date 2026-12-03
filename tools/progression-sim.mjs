@@ -6,7 +6,7 @@ import * as C from "../js/game/content.js";
 import { createState } from "../js/game/state.js";
 import * as fishing from "../js/game/fishing.js";
 import * as skills from "../js/game/skills.js";
-import { bagCapacity, priceOf } from "../js/game/economy.js";
+import { bagCapacity, buyVehicle, priceOf } from "../js/game/economy.js";
 import { handIn, reachableLocations } from "../js/game/orders.js";
 import { gearAt, REFERENCE_TIER, winRate } from "./balance-sim.mjs";
 
@@ -56,11 +56,11 @@ for (const loc of C.LOCATIONS) {
 }
 console.log();
 
-// Purchase order: the fishing permits in their fixed order (each needs the one before it), with the tier-1/2 tackle in
-// between. This is a first draft that is not rebalanced yet (see docs/open-world.md).
+// Purchase order: fixed permit order, vehicles after their permits and tackle between unlocks.
+// The estimated sell trips still use the same timings for every traveler.
 const PLAN = [
-  ["permit", "forestLake"], ["gear", "rod"], ["gear", "reel"], ["permit", "river"], ["gear", "line"], ["permit", "forestRiver"],
-  ["gear", "rod"], ["gear", "reel"], ["permit", "mountainLake"], ["gear", "line"], ["permit", "sea"],
+  ["permit", "forestLake"], ["vehicle", "bike"], ["gear", "rod"], ["gear", "reel"], ["permit", "river"], ["gear", "line"], ["permit", "forestRiver"],
+  ["gear", "rod"], ["gear", "reel"], ["permit", "mountainLake"], ["gear", "line"], ["permit", "sea"], ["vehicle", "truck"],
   ["bag"], ["boat"],
   ["gear", "rod"], ["gear", "reel"], ["gear", "line"], ["bag"], ["trawler"],
   ["harpoon"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"],
@@ -71,12 +71,18 @@ const SKILL_ORDER = ["steady_hands", "strong_arm", "haggler", "iron_grip", "extr
 function priceOfStep([kind, what]) {
   if (kind === "gear") return C.GEAR[what][state.gear[what] + 1]?.price;
   if (kind === "permit") return state.permits.includes(what) ? undefined : C.PERMIT_BY_ID[what].price;
+  if (kind === "vehicle") return state.vehicles[what] ? undefined : C.VEHICLES[what].price;
   if (kind === "bag") return C.BAGS[state.bag + 1]?.price;
   if (kind === "boat") return state.boatOwned ? undefined : C.BOAT_PRICE;
   if (kind === "trawler") return state.trawlerOwned ? undefined : C.TRAWLER.price;
   if (kind === "harpoon") return state.harpoonOwned ? undefined : C.HARPOON.price;
 }
-function buy([kind, what]) {
+function buy([kind, what], price) {
+  if (kind === "vehicle") {
+    if (!buyVehicle(state, what)) throw new Error(`Could not buy ${what} at its progression step`);
+    return;
+  }
+  state.coins -= price;
   if (kind === "gear") state.gear[what]++;
   if (kind === "permit") state.permits.push(what);
   if (kind === "bag") state.bag++;
@@ -92,7 +98,7 @@ while (step < PLAN.length && t < 40 * 3600) {
   if (step >= PLAN.length) break;
   const price = priceOfStep(PLAN[step]);
   if (state.coins >= price) {
-    state.coins -= price; buy(PLAN[step]);
+    buy(PLAN[step], price);
     const label = PLAN[step][0] === "gear" ? C.GEAR[PLAN[step][1]][state.gear[PLAN[step][1]]].name : PLAN[step].join(" ");
     log(`bought ${label} (${price})`);
     step++; continue;

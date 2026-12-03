@@ -17,6 +17,7 @@ Project skills live in `.claude/skills/`:
 - fishing permits instead of construction barriers: bought from Agnes at the Permit Office (`PERMITS` in `content.js`, `state.permits`; Forest Lake 300, Mountain River 1,000, Forest River 2,200, Mountain Lake 4,000, Sea Shore 7,000, each needing the previous; the Village Pond is free). Nell's three-catch welcome order leads to the Forest Lake permit, and Captain Olsen's boat needs the sea permit;
 - free casting instead of fixed fishing spots: hold `Space` (or the cast button on touch) to charge, release to cast in the facing direction (`js/game/casting.js`, `CAST` in `content.js`); the landing point decides the water (`waterAt`), river `zone` eddy/bend picks the old spot variant, and far-from-shore casts raise the rare weights a little. Off the deck of the boat or trawler any landing point counts as that area's water. The only fixed spot left is the trench harpoon (`mode: "harpoon"`);
 - the boat is sold by an NPC at the sea dock;
+- Rosa sells bikes (700 coins after the Forest Lake permit) and trucks (12,000 coins after the Sea Shore permit) at the Garage. Vehicles park in the garage yard on purchase, appear on the map, and keep their positions in v12 saves. The truck has a 20-fish cooler, and Mira buys its contents at full price when it is parked nearby;
 - shopkeeper, boat-seller and notice-board (Nell) NPCs;
 - leveling + skill tree (coins buy gear, XP buys technique), no hooks or tackle;
 - an enterable house with the collection board and a 3-spot trophy shelf;
@@ -59,7 +60,7 @@ Don't "fix" these back to the spec.
   - Static scenery is batched by material.
   - Custom shaders need a unique `customProgramCacheKey`.
 - **Controls the user asked for:**
-  - `E` interacts everywhere (shops, doors, Agnes, the harpoon spot), including Continue and confirming or closing dialogs. `E` no longer casts.
+  - `E` interacts everywhere (shops, doors, Agnes, the harpoon spot), including Continue and confirming or closing dialogs. `E` mounts a nearby bike or truck and dismounts while riding. `C` or the cooler button opens the truck cooler, and `H` sounds the bell or horn. Dismount before fishing or entering a building.
   - Hold `Space` (or the touch cast button) to charge a cast and release to throw; movement input only turns you while charging.
   - `Space` or mouse click hooks and reels. Catching inputs must never close the catch card.
   - `I` opens the bag, `K` the skill tree, and `Esc` closes. There is no collection hotkey: the collection board and trophy shelf only open inside the house.

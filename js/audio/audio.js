@@ -2,6 +2,8 @@
 // procedural nature ambience that follows the player's surroundings and the time of day, and synthesized sound
 // effects. Volumes are tiny preferences in localStorage.
 
+import { createWorldAudio } from "./worldAudio.js";
+
 const PREFS_KEY = "driftwood-cove-audio";
 // Slider 100% = VOLUME_RANGE of full output: the comfortable mix sits mid-slider (the default 50%).
 const VOLUME_RANGE = 0.25;
@@ -41,6 +43,7 @@ function savePrefs(p) {
 export function createAudio() {
   const prefs = loadPrefs();
   let ctx = null;
+  let driveAudio, soundingVehicle;
   const bus = {};
   let white, brown, reverb;
   const amb = {};
@@ -99,6 +102,7 @@ export function createAudio() {
       bus[name] = gain(0, master);
       if (send) bus[name].connect(gain(send, reverb)); // recorded music already has its own room
     }
+    driveAudio = createWorldAudio(ctx, bus.sfx, { ambience: false });
     white = noiseBuffer(2, false);
     brown = noiseBuffer(4, true);
 
@@ -297,12 +301,21 @@ export function createAudio() {
       if (!ctx || ctx.state !== "running" || prefs.muted || !prefs.sfx) return;
       try { SFX[name]?.(...args); } catch (err) { console.warn("sfx failed", name, err); }
     },
+    vehicleCue(id, cue) {
+      if (ctx?.state === "running" && !prefs.muted && prefs.sfx) driveAudio[id]?.[cue]?.();
+    },
     /**
      * Per-frame update. env: { menu, bucket, weather, area, biome, x, z, fightHeld, tension (0..1) }
      */
     update(env) {
       if (!ctx || ctx.state !== "running") return;
       const now = ctx.currentTime;
+      if (soundingVehicle !== env.vehicle) {
+        driveAudio[soundingVehicle]?.stop();
+        soundingVehicle = env.vehicle;
+        driveAudio[soundingVehicle]?.start();
+      }
+      if (soundingVehicle) driveAudio[soundingVehicle].setSpeed(env.vehicleSpeed, env.vehicleSurface);
       updateMusic(env.menu ? "menu" : env.bucket);
       // Ambience mix from surroundings
       const trench = env.area === "trench", offshore = env.area === "offshore" || trench, indoors = env.area === "home";

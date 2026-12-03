@@ -16,7 +16,7 @@ const proximity = (distance, reach) => Number.isFinite(distance) ? (1 - unit(dis
  * remembered when the name changes. Use "pond" at a pond shore for village
  * ambience with local frogs. Distances use world units; Infinity means absent.
  */
-export function createWorldAudio(ctx, destination) {
+export function createWorldAudio(ctx, destination, { ambience = true } = {}) {
   function gain(level, to) {
     const node = ctx.createGain();
     node.gain.value = level;
@@ -34,7 +34,7 @@ export function createWorldAudio(ctx, destination) {
   }
 
   let output = gain(0.75, destination);
-  let biomeBuses = Object.fromEntries(BIOMES.map(name => [name, gain(0, output)]));
+  let biomeBuses = ambience ? Object.fromEntries(BIOMES.map(name => [name, gain(0, output)])) : {};
   const voices = new Set();
   const beds = [];
   let disposed = false;
@@ -64,7 +64,7 @@ export function createWorldAudio(ctx, destination) {
     return { level: volume.gain, frequency: color.frequency };
   }
 
-  let layers = {
+  let layers = ambience ? {
     leaves: bed("bandpass", 1400),
     village: bed("bandpass", 380, 0.5),
     air: bed("lowpass", 440),
@@ -72,7 +72,7 @@ export function createWorldAudio(ctx, destination) {
     falls: bed("lowpass", 850),
     swell: bed("lowpass", 380),
     foam: bed("bandpass", 1550),
-  };
+  } : null;
 
   const targets = new WeakMap();
   function smooth(param, value, seconds) {
@@ -502,6 +502,8 @@ export function createWorldAudio(ctx, destination) {
   const timer = setInterval(() => {
     if (ctx.state !== "running") return;
     const now = ctx.currentTime;
+    scheduleVehicles(now);
+    if (!ambience) return;
     if (now >= nextGust) {
       windGust = rand(0.42, 1);
       nextGust = now + rand(1.7, 4.9);
@@ -515,10 +517,9 @@ export function createWorldAudio(ctx, destination) {
     wash = Math.max(0, Math.sin(Math.PI * (phase - 0.22))) ** 5;
     mixBeds();
     scheduleCalls(now);
-    scheduleVehicles(now);
   }, 50);
 
-  setBiome("village");
+  if (ambience) setBiome("village");
 
   function dispose() {
     if (disposed) return;

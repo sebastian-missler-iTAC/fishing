@@ -68,6 +68,7 @@
   <nav class="hud-buttons" aria-label="Menus">
     <button type="button" id="btn-bag" class="pill"><span class="key">I</span> Bag <span class="badge" id="bag-count">0</span></button>
     <button type="button" id="btn-skills" class="pill"><span class="key">K</span> Skills <span class="badge points" id="skill-points" hidden>0</span></button>
+    <button type="button" id="btn-cooler" class="pill icon-only" aria-label="Truck cooler" aria-haspopup="dialog" title="Truck cooler (C)" hidden></button>
     <button type="button" id="btn-map" class="pill icon-only" aria-label="Map" aria-haspopup="dialog" aria-controls="map-dialog" title="Map (M)"></button>
     <button type="button" id="btn-game-menu" class="pill icon-only" aria-label="Menu" aria-haspopup="dialog" aria-controls="pause-dialog" aria-expanded="false" title="Menu (Esc)"><span class="menu-lines" aria-hidden="true"></span></button>
   </nav>
@@ -174,6 +175,23 @@
       <button type="button" class="close" data-close aria-label="Close">✕</button>
     </header>
     <div id="bag-body" class="panel-body"></div>
+  </dialog>
+
+  <dialog id="garage-dialog" class="panel" aria-labelledby="garage-title">
+    <header class="panel-head">
+      <h2 id="garage-title">Rosa’s Garage</h2>
+      <span class="coins"><span class="coin-icon" aria-hidden="true"></span><span id="garage-coins">0</span></span>
+      <button type="button" class="close" data-close aria-label="Close">✕</button>
+    </header>
+    <div id="garage-body" class="panel-body gear-list"></div>
+  </dialog>
+
+  <dialog id="cooler-dialog" class="panel" aria-labelledby="cooler-title">
+    <header class="panel-head">
+      <h2 id="cooler-title">Truck cooler</h2>
+      <button type="button" class="close" data-close aria-label="Close">✕</button>
+    </header>
+    <div id="cooler-body" class="panel-body"></div>
   </dialog>
 
   <dialog id="board-dialog" class="panel wide" aria-labelledby="board-title">

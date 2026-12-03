@@ -1,5 +1,5 @@
 // Plain-data game state, plus (de)serialization with defensive validation for saves.
-import { STARTING_COINS, DAY_LENGTH_MS, FISH_BY_ID, GEAR, GEAR_SLOTS, RARITIES, FISH, PERMITS, BAGS, STREAK, MILESTONES } from "./content.js";
+import { STARTING_COINS, DAY_LENGTH_MS, FISH_BY_ID, GEAR, GEAR_SLOTS, RARITIES, FISH, PERMITS, BAGS, STREAK, MILESTONES, VEHICLES } from "./content.js";
 import { WORLD, isWalkable } from "./world.js";
 import { sanitizeSkills } from "./skills.js";
 import { sanitizeLakeOrder, sanitizeOrders } from "./orders.js";
@@ -7,6 +7,7 @@ import { milestoneDone } from "./collection.js";
 import { sanitizeRumour } from "./rumours.js";
 import { sanitizeTutorial } from "./tutorial.js";
 import { MAP } from "./map.js";
+import { defaultParking, isVehicleWalkable } from "./vehicles.js";
 
 // v2: construction-barrier unlocks + per-species best-catch records. v3: bag tier. v4: xp + skills; hook & tackle removed.
 // v5: home interior (area "home"), trophy shelf, catch streak, day counter + notice-board orders. v6: weather seed.
@@ -32,6 +33,10 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     trawlerOwned: false, // Ironhull Trawler: sails to the Deep Trench
     harpoonOwned: false, // harpoon for giants at the trawler's bow
     permits: [], // location ids of the fishing permits bought at the Permit Office (the Village Pond is always free)
+    vehicles: { bike: false, truck: false },
+    parked: { bike: null, truck: null },
+    riding: null,
+    cooler: [], // truck cargo, same fish data as inventory
     discovered: [], // species ids
     // Longest specimen per species, with rarity breaking size ties.
     records: {},
@@ -67,6 +72,13 @@ export function serialize(state, rng) {
     trawlerOwned: state.trawlerOwned,
     harpoonOwned: state.harpoonOwned,
     permits: [...state.permits],
+    vehicles: { ...state.vehicles },
+    parked: {
+      bike: state.parked.bike ? { ...state.parked.bike } : null,
+      truck: state.parked.truck ? { ...state.parked.truck } : null,
+    },
+    riding: state.riding,
+    cooler: state.cooler.map(f => ({ ...f })),
     discovered: [...state.discovered],
     records: structuredClone(state.records),
     inventory: state.inventory.map(f => ({ ...f })),
@@ -123,6 +135,7 @@ export function deserialize(data) {
   }
   // The boat is sold only to holders of the sea permit; a save claiming otherwise is corrupt.
   if (!s.permits.includes("sea")) s.boatOwned = s.trawlerSurveyed = s.trawlerOwned = s.harpoonOwned = false;
+  for (const id of Object.keys(VEHICLES)) s.vehicles[id] = data.vehicles?.[id] === true;
   if (data.records && typeof data.records === "object") {
     for (const id of Object.keys(data.records)) {
       const r = data.records[id];
@@ -140,8 +153,8 @@ export function deserialize(data) {
     }
   }
   if (Array.isArray(data.inventory)) s.inventory = data.inventory.map(cleanFish).filter(Boolean);
+  const seen = new Set(s.inventory.map(f => f.uid));
   if (Array.isArray(data.trophies)) {
-    const seen = new Set(s.inventory.map(f => f.uid));
     s.trophies = s.trophies.map((_, i) => {
       const f = cleanFish(data.trophies[i]);
       if (!f || seen.has(f.uid)) return null;
@@ -149,9 +162,18 @@ export function deserialize(data) {
       return f;
     });
   }
+  if (s.vehicles.truck && Array.isArray(data.cooler)) {
+    for (const item of data.cooler) {
+      const fish = cleanFish(item);
+      if (!fish || seen.has(fish.uid)) continue;
+      s.cooler.push(fish);
+      seen.add(fish.uid);
+      if (s.cooler.length === VEHICLES.truck.coolerSlots) break;
+    }
+  }
   s.streak = Math.max(0, Math.floor(num(data.streak, 0)));
-  const kept = [...s.inventory, ...s.trophies.filter(Boolean)];
-  s.nextFishUid = Math.max(num(data.nextFishUid, 1), ...kept.map(f => f.uid + 1), 1);
+  s.nextFishUid = Math.max(1, Math.floor(num(data.nextFishUid, 1)));
+  for (const uid of seen) s.nextFishUid = Math.max(s.nextFishUid, uid + 1);
   const p = data.player;
   if (p && typeof p === "object") {
     const area = p.area === "offshore" && s.boatOwned ? "offshore" : p.area === "trench" && s.trawlerOwned ? "trench" : p.area === "home" ? "home" : "land";
@@ -159,6 +181,7 @@ export function deserialize(data) {
     const z = num(p.z, s.player.z);
     if (isWalkable(x, z, area) && (!["offshore", "trench"].includes(area) || s.permits.includes("sea"))) s.player = { x, z, facing: num(p.facing, Math.PI), area };
   }
+  restoreVehicles(s, data);
   s.xp = Math.max(0, Math.floor(num(data.xp, 0)));
   s.skills = sanitizeSkills(data.skills, s.xp);
   s.timeMs = ((num(data.timeMs, s.timeMs) % DAY_LENGTH_MS) + DAY_LENGTH_MS) % DAY_LENGTH_MS;
@@ -174,6 +197,28 @@ export function deserialize(data) {
   s.tutorial = sanitizeTutorial(data.tutorial);
   s.waypoint = sanitizeWaypoint(data.waypoint);
   return s;
+}
+
+function restoreVehicles(state, data) {
+  const { player, vehicles, parked } = state;
+  const ridden = Object.keys(VEHICLES).find(id => id === data.riding && vehicles[id]);
+  // Restore the other vehicle first so malformed poses can't leave vehicles sharing a position.
+  for (const id of Object.keys(VEHICLES)) {
+    if (!vehicles[id] || id === ridden) continue;
+    parked[id] = cleanParking(id, data.parked?.[id], parked) ?? defaultParking(state, id);
+  }
+  if (!ridden) return;
+  if (player.area === "land" && player.x === data.player?.x && player.z === data.player?.z &&
+      isVehicleWalkable(ridden, player.x, player.z, parked)) {
+    state.riding = ridden;
+  } else {
+    parked[ridden] = cleanParking(ridden, data.parked?.[ridden], parked) ?? defaultParking(state, ridden);
+  }
+}
+
+function cleanParking(id, pose, parked) {
+  if (!pose || !isVehicleWalkable(id, pose.x, pose.z, parked)) return null;
+  return { x: pose.x, z: pose.z, facing: num(pose.facing, 0) };
 }
 
 function sanitizeWaypoint(w) {

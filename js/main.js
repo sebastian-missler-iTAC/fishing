@@ -4,6 +4,7 @@ import { createRng } from "./game/rng.js";
 import { createState, serialize, deserialize, isCurrentSave } from "./game/state.js";
 import { advanceTime, timeBucket, bucketProgress, sleepUntil } from "./game/time.js";
 import { PLAYER_SPEED, isWalkable, nearestInteraction, regionName, biomeAt, surfaceAt, TRAVEL } from "./game/world.js";
+import { driveVehicle, findDismount } from "./game/vehicles.js";
 import * as terrain from "./game/terrain.js";
 import * as fishing from "./game/fishing.js";
 import * as casting from "./game/casting.js";
@@ -33,6 +34,7 @@ const game = {
   sessionResult: null,
   moveTarget: null,
   walking: false,
+  ride: { speed: 0, steer: 0 },
   travelling: false,
   elapsed: 0,
   menu: !params.has("debug") || params.has("title"),
@@ -202,6 +204,22 @@ const ui = createUI({
   sellAll() {
     const v = economy.sellAll(state);
     if (v) { ui.toast(`Sold everything for ${v} coins`); audio.play("coin"); setTimeout(() => audio.play("coin"), 140); afterChange(); tourEvent("shop"); }
+  },
+  buyVehicle(id) {
+    if (!economy.buyVehicle(state, id)) { audio.play("denied"); return; }
+    ui.toast(`${content.VEHICLES[id].name} ready in the garage yard`);
+    audio.play("buy");
+    afterChange();
+  },
+  moveCoolerFish(uid, destination) {
+    if (!truckWithin(2.8) || !economy.moveCoolerFish(state, uid, destination === "cooler")) return;
+    audio.play("ui");
+    afterChange();
+  },
+  sellCooler() {
+    if (!truckCanSell()) return;
+    const value = economy.sellCooler(state);
+    if (value) { ui.toast(`Cooler sold for ${value} coins`); audio.play("coin"); afterChange(); tourEvent("shop"); }
   },
   onTourSkip: askSkipTour,
   buyGear(slot) {
@@ -445,7 +463,11 @@ document.getElementById("btn-map").addEventListener("click", () => { if (canOpen
 const canOpenMap = () => !game.menu && !game.travelling && !game.session && !gameMenu.anyDialogOpen() && !ui.anyDialogOpen();
 function mapViewData() {
   const p = state.player;
-  return { player: { x: p.x, z: p.z, facing: p.facing }, vehicles: [], waypoint: state.waypoint, permits: permitsFor(state), secretsFound: [] };
+  const vehicles = Object.keys(content.VEHICLES).flatMap(kind => {
+    const pose = state.riding === kind ? p : state.parked[kind];
+    return pose ? [{ kind, x: pose.x, z: pose.z, facing: pose.facing }] : [];
+  });
+  return { player: { x: p.x, z: p.z, facing: p.facing }, vehicles, waypoint: state.waypoint, permits: permitsFor(state), secretsFound: [] };
 }
 function openMap() { input.releaseAll(); mapView.render(mapViewData()); mapView.open(); }
 let minimapAt = 0;
@@ -471,7 +493,7 @@ function setGameState(data) {
   revision = savedRevision = unsavedMs = 0;
   Object.assign(game, {
     session: null, sessionResult: null, moveTarget: null, walking: false, travelling: false, charge: null,
-    autosaveMs: 0, ordersSeen: false, milestoneKey: undefined, weather: null, tourLost: false,
+    ride: { speed: 0, steer: 0 }, autosaveMs: 0, ordersSeen: false, milestoneKey: undefined, weather: null, tourLost: false,
   });
   ui.bind(state);
   ui.hideCatchResult();
@@ -672,6 +694,10 @@ addEventListener("keydown", e => {
   if (e.code === "KeyM" && canOpenMap()) openMap();
   if (e.code === "KeyI") ui.openBag();
   if (e.code === "KeyK") ui.openSkills();
+  if (e.code === "KeyC") openCooler();
+  if (e.code === "KeyH" && state.riding && !game.travelling) {
+    audio.vehicleCue(state.riding, state.riding === "bike" ? "bell" : "horn");
+  }
 });
 
 // Cheat: press X three times within a second for coins.
@@ -700,7 +726,69 @@ const WEATHER_NEWS = {
 function announceWeather(wx) { ui.toast(WEATHER_NEWS[wx]); }
 
 // --- Interactions ------------------------------------------------------------
+const coolerButton = document.getElementById("btn-cooler");
+coolerButton.innerHTML = ICONS.fish;
+coolerButton.addEventListener("click", openCooler);
+
+function truckWithin(radius) {
+  const { player, parked, riding } = state;
+  if (player.area !== "land") return false;
+  if (riding === "truck") return true;
+  return !!parked.truck && Math.hypot(player.x - parked.truck.x, player.z - parked.truck.z) <= radius;
+}
+
+function truckCanSell() {
+  return state.riding === null && truckWithin(15);
+}
+
+function openCooler() {
+  if (game.menu || game.travelling || game.session || gameMenu.anyDialogOpen() || ui.anyDialogOpen() || mapView.isOpen() || !truckWithin(2.8)) return;
+  game.moveTarget = null;
+  game.charge = null;
+  input.releaseAll();
+  ui.openCooler(state);
+}
+
+function nearbyVehicle() {
+  const { player, parked } = state;
+  if (player.area !== "land") return null;
+  let nearest = null, reach = 2.2;
+  for (const [id, pose] of Object.entries(parked)) {
+    if (!pose) continue;
+    const distance = Math.hypot(player.x - pose.x, player.z - pose.z);
+    if (distance <= reach) { nearest = id; reach = distance; }
+  }
+  return nearest;
+}
+
+function mountVehicle(id) {
+  Object.assign(state.player, state.parked[id]);
+  state.parked[id] = null;
+  state.riding = id;
+  game.walking = false;
+  game.moveTarget = null;
+  game.charge = null;
+  if (id === "truck") audio.vehicleCue(id, "door");
+  else audio.play("ui");
+  progressChanged();
+}
+
+function dismountVehicle() {
+  const { player, riding } = state;
+  const spot = findDismount(state);
+  if (!spot) { ui.toast("Move to open ground to get off"); return; }
+  state.parked[riding] = { x: player.x, z: player.z, facing: player.facing };
+  Object.assign(player, spot);
+  state.riding = null;
+  game.moveTarget = null;
+  game.ride = { speed: 0, steer: 0 };
+  if (riding === "truck") audio.vehicleCue(riding, "door");
+  else audio.play("ui");
+  progressChanged();
+}
+
 function travel(to) {
+  if (state.riding) { ui.toast("Get off first"); return; }
   game.travelling = true;
   audio.play(to.area === "home" || state.player.area === "home" ? "door" : "boat");
   ui.fade(true);
@@ -721,9 +809,10 @@ function interact(it) {
       else if (!state.harpoonOwned) ui.toast(`Giants need a harpoon. The ${content.HARPOON.name} hangs on the rack at the old pier.`);
       else startHarpoon(it);
       break;
+    case "garage": ui.openGarage(state); break;
     case "permits": openPermitOffice(); break;
     case "shop":
-      ui.openShop(state);
+      ui.openShop(state, { coolerNearby: truckCanSell() });
       if (!state.inventory.length) tourEvent("shop"); // nothing to sell: seeing the shop is enough
       break;
     case "board": ui.openBoard(); tourEvent("collection"); break;
@@ -927,7 +1016,7 @@ const SLIDE_ANGLES = [0, 0.6, -0.6, 1.2, -1.2];
 
 function updateMovement(actions, dt) {
   const p = state.player;
-  let mx = 0, mz = 0;
+  let mx = 0, mz = 0, targetDistance = Infinity;
   if (actions.move.x || actions.move.y) {
     const ax = renderer.screenAxes();
     mx = ax.right.x * actions.move.x + ax.up.x * actions.move.y;
@@ -935,12 +1024,16 @@ function updateMovement(actions, dt) {
     game.moveTarget = null;
   } else if (game.moveTarget) {
     const dx = game.moveTarget.x - p.x, dz = game.moveTarget.z - p.z;
-    const d = Math.hypot(dx, dz);
-    if (d < 0.2) game.moveTarget = null;
-    else { mx = dx / d; mz = dz / d; }
+    targetDistance = Math.hypot(dx, dz);
+    if (targetDistance < 0.2) game.moveTarget = null;
+    else { mx = dx / targetDistance; mz = dz / targetDistance; }
+  }
+  game.walking = false;
+  if (state.riding) {
+    if (driveVehicle(state, game.ride, mx, mz, dt, targetDistance)) game.moveTarget = null;
+    return;
   }
   const len = Math.hypot(mx, mz);
-  game.walking = false;
   if (len < 0.01) return;
   const step = PLAYER_SPEED * Math.min(1, len) * dt;
   const ux = mx / len, uz = mz / len;
@@ -998,6 +1091,7 @@ function frame(now) {
   if (game.travelling || dialogOpen) {
     game.walking = false;
     game.charge = null;
+    game.ride.speed = game.ride.steer = 0;
     ui.setAction(null);
   } else if (game.session) {
     game.walking = false;
@@ -1005,7 +1099,10 @@ function frame(now) {
     ui.setAction(null);
     updateSession(actions, dt * 1000);
   } else {
-    if (actions.cast.cancel) game.charge = null;
+    if (state.riding) {
+      game.charge = null;
+      if (actions.cast.down) ui.toast("Get off first");
+    } else if (actions.cast.cancel) game.charge = null;
     else if (!game.charge && actions.cast.down) { game.charge = { value: 0 }; game.moveTarget = null; }
     if (game.charge) {
       game.walking = false;
@@ -1026,21 +1123,34 @@ function frame(now) {
       const tap = actions.taps.find(t => !t.pad);
       if (tap) game.moveTarget = renderer.pickGround(tap.x, tap.y);
       updateMovement(actions, dt);
-      const it = nearestInteraction(state.player) ?? tutorial.guideInteraction(state);
-      if (it) {
-        const { label, locked } = actionLabelFor(it);
-        ui.setAction(label, locked);
-        if (it.type === "fish" && skills.skillEffects(state).fishFinder) {
-          finder = fishing.fishTable(it.location, bucket, wx, state.gear, it.mode);
-          const progress = bucketProgress(state.timeMs);
-          const target = rumours.rumourAt(state, it.location, bucket, progress, wx, it.mode);
-          finderHunt = target?.legendary ? target : fishing.huntAt(state, it.location, bucket, progress, wx, it.mode);
-        }
-        if (actions.interact) interact(it);
-      } else ui.setAction(null);
+      const worldInteraction = nearestInteraction(state.player);
+      if (state.riding) {
+        const needsDismount = worldInteraction && ["enter", "dock", "trawler", "harpoon"].includes(worldInteraction.type);
+        ui.setAction(needsDismount ? "Get off first" : `Get off the ${state.riding}`);
+        if (actions.interact) dismountVehicle();
+      } else {
+        const vehicle = nearbyVehicle();
+        const it = worldInteraction ?? (vehicle ? null : tutorial.guideInteraction(state));
+        if (it) {
+          const { label, locked } = actionLabelFor(it);
+          ui.setAction(label, locked);
+          if (it.type === "fish" && skills.skillEffects(state).fishFinder) {
+            finder = fishing.fishTable(it.location, bucket, wx, state.gear, it.mode);
+            const progress = bucketProgress(state.timeMs);
+            const target = rumours.rumourAt(state, it.location, bucket, progress, wx, it.mode);
+            finderHunt = target?.legendary ? target : fishing.huntAt(state, it.location, bucket, progress, wx, it.mode);
+          }
+          if (actions.interact) interact(it);
+        } else if (vehicle) {
+          ui.setAction(`Ride the ${vehicle}`);
+          if (actions.interact) mountVehicle(vehicle);
+        } else ui.setAction(null);
+      }
     }
   }
-  ui.setCastButton(!game.menu && !game.travelling && !game.session && !dialogOpen);
+  const free = !game.travelling && !game.session && !dialogOpen;
+  coolerButton.hidden = !free || !truckWithin(2.8);
+  ui.setCastButton(free && !state.riding);
   ui.setCharge(game.charge ? { value: game.charge.value, distance: aim.distance, kind: aim.kind } : null);
   ui.setFinder(game.session ? null : finder, state.discovered, finderHunt);
   if (active && !game.travelling) checkWaypoint();
@@ -1059,11 +1169,18 @@ function frame(now) {
   // Outside the tour Wren walks home to the lake path (no marker).
   const waypointTarget = state.waypoint && state.player.area === "land" ? state.waypoint : null;
   const tour = game.menu ? null : { spot: tutorial.guideSpot(state), target: game.session || game.travelling ? null : tutorial.guideTarget(state) ?? waypointTarget };
-  const view = renderer.render({ state, session: game.session?.practice ? null : game.session, walking: game.walking, dt, elapsed: game.elapsed, result, questReady, weather: wx, tour, aim: game.charge ? { ...aim, charge: game.charge.value } : null });
+  const view = renderer.render({ state, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result, questReady, weather: wx, tour, aim: game.charge ? { ...aim, charge: game.charge.value } : null });
   if (view.lightning) audio.play("thunder");
   if (view.footstep) audio.play("step", surfaceAt(state.player.x, state.player.z, state.player.area));
   const fight = game.session?.phase === "fight" ? game.session.fight : null;
-  audio.update({ menu: game.menu, bucket, weather: wx, area: state.player.area, biome: biomeAt(state.player), x: state.player.x, z: state.player.z, fightHeld: !!(active && fight && game.session.reelHeld), tension: fight ? fight.tension / fight.tensionLimit : 0 });
+  const vehicle = free ? state.riding : null;
+  const vehicleSpeed = vehicle ? game.ride.speed / (PLAYER_SPEED * content.VEHICLES[vehicle].speed) : 0;
+  const ground = vehicle === "bike" ? surfaceAt(state.player.x, state.player.z, "land") : null;
+  audio.update({
+    menu: game.menu, bucket, weather: wx, area: state.player.area, biome: biomeAt(state.player), x: state.player.x, z: state.player.z,
+    fightHeld: !!(active && fight && game.session.reelHeld), tension: fight ? fight.tension / fight.tensionLimit : 0,
+    vehicle, vehicleSpeed, vehicleSurface: ground === "wood" || ground === "grass" ? ground : "gravel",
+  });
 
   if (active && game.autosaveMs >= AUTOSAVE_MS) {
     game.autosaveMs %= AUTOSAVE_MS;

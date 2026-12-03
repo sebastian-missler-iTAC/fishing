@@ -2,9 +2,9 @@
 import {
   FISH, FISH_BY_ID, TIME_LABELS, DAY_LENGTH_MS, WEATHER, LOCATION_LABELS, RARITY_LABELS, GEAR, GEAR_SLOTS, GEAR_LABELS,
   BAGS, SKILLS, SKILLS_BY_ID, SKILL_BRANCHES, TIER_POINTS, STREAK, RUMOURS,
-  LOCATIONS, COLLECTION, KINDS, KIND_LABELS, kindOf, MOON, MILESTONES, LAKE_ORDER, PERMITS, PERMIT_BY_ID, FREE_WATER,
+  LOCATIONS, COLLECTION, KINDS, KIND_LABELS, kindOf, MOON, MILESTONES, LAKE_ORDER, PERMITS, PERMIT_BY_ID, FREE_WATER, VEHICLES,
 } from "../game/content.js";
-import { priceOf, inventoryWorth, bagCapacity, bagFull, streakBonus, permitStatus } from "../game/economy.js";
+import { priceOf, inventoryWorth, bagCapacity, bagFull, streakBonus, permitStatus, coolerWorth } from "../game/economy.js";
 import { activeOrders, orderText, canHandIn, orderReward } from "../game/orders.js";
 import { milestoneProgress, claimable } from "../game/collection.js";
 import { moonPhase } from "../game/fishing.js";
@@ -70,6 +70,8 @@ export function createUI(handlers) {
     toasts: $("toasts"), fade: $("fade"),
     shop: $("shop-dialog"), shopCoins: $("shop-coins"), market: $("shop-market"), gear: $("shop-gear"),
     bag: $("bag-dialog"), bagBody: $("bag-body"),
+    garage: $("garage-dialog"), garageBody: $("garage-body"), garageCoins: $("garage-coins"),
+    cooler: $("cooler-dialog"), coolerBody: $("cooler-body"),
     board: $("board-dialog"), boardBody: $("board-body"), boardTabs: $("board-tabs"), boardCount: $("board-count"), boardTip: $("board-tip"),
     unlock: $("unlock-dialog"), unlockTitle: $("unlock-title"), unlockText: $("unlock-text"), unlockPrice: $("unlock-price"), unlockHave: $("unlock-have"), unlockPay: $("unlock-pay"),
     unlockJobs: $("unlock-jobs"), unlockCost: $("unlock-cost"), unlockExtra: $("unlock-extra"),
@@ -92,6 +94,7 @@ export function createUI(handlers) {
   let trophyPick = null; // shelf slot whose bag-fish picker is open
   let permitFresh = null; // permit id just stamped (its card plays the stamp animation once)
   let purchase = null;
+  let coolerNearby = false;
   const last = {};
   let state = null;
   // Wren's new-game tour: HUD objective card + her talk dialog.
@@ -102,7 +105,8 @@ export function createUI(handlers) {
   });
 
   // --- Dialog wiring ------------------------------------------------------
-  for (const d of [el.shop, el.bag, el.board, el.unlock, el.settings, el.skills, el.trophy, el.orders, el.sleep, el.permit]) {
+  const dialogs = [el.unlock, el.shop, el.bag, el.cooler, el.garage, el.board, el.settings, el.skills, el.trophy, el.orders, el.sleep, el.permit];
+  for (const d of dialogs) {
     d.addEventListener("click", e => {
       if (e.target === d || e.target.closest("[data-close]")) d.close();
     });
@@ -113,6 +117,7 @@ export function createUI(handlers) {
   $("tab-gear").insertAdjacentHTML("afterbegin", ICONS.rod);
   $("btn-bag").insertAdjacentHTML("afterbegin", ICONS.bag);
   $("btn-skills").insertAdjacentHTML("afterbegin", ICONS.sprout);
+  $("cooler-title").insertAdjacentHTML("afterbegin", ICONS.crate);
   $("hud-streak-ico").innerHTML = ICONS.flame;
   function selectTab(name) {
     document.querySelectorAll(".tabs [data-tab]").forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === name)));
@@ -125,6 +130,7 @@ export function createUI(handlers) {
     if (!b) return;
     if (b.dataset.sell) handlers.sellOne(Number(b.dataset.sell));
     if (b.dataset.sellAll !== undefined) handlers.sellAll();
+    if (b.hasAttribute("data-sell-cooler")) handlers.sellCooler();
   });
   el.bagBody.addEventListener("click", e => {
     const b = e.target.closest("button");
@@ -138,6 +144,28 @@ export function createUI(handlers) {
     if (b.dataset.buyGear) handlers.buyGear(b.dataset.buyGear);
     if (b.dataset.buyBag !== undefined) handlers.buyBag();
     if (b.dataset.respec !== undefined) handlers.respec();
+  });
+  el.garageBody.addEventListener("click", e => {
+    const b = e.target.closest("button[data-vehicle]");
+    if (!b) return;
+    const id = b.dataset.vehicle, vehicle = VEHICLES[id];
+    openPurchase(state, {
+      title: vehicle.name, art: id, text: vehicleDetails(id), price: vehicle.price,
+      blocked: state.permits.includes(vehicle.requires) ? null : permitRequirement(vehicle),
+      confirmLabel: `Buy ${vehicle.name.toLowerCase()}`, onConfirm: () => handlers.buyVehicle(id),
+    });
+  });
+  el.coolerBody.addEventListener("click", e => {
+    const b = e.target.closest("button[data-transfer]");
+    if (!b) return;
+    const { transfer, destination } = b.dataset;
+    const actions = `[data-destination="${destination}"]:enabled`;
+    const index = [...el.coolerBody.querySelectorAll(actions)].indexOf(b);
+    handlers.moveCoolerFish(Number(transfer), destination);
+    if (!b.isConnected) {
+      const remaining = el.coolerBody.querySelectorAll(actions);
+      (remaining[Math.min(index, remaining.length - 1)] ?? el.cooler.querySelector("[data-close]")).focus();
+    }
   });
   el.unlockPay.addEventListener("click", () => { purchase?.onConfirm(); el.unlock.close(); });
   el.unlockExtra.addEventListener("click", () => { purchase?.extraAction?.run(); el.unlock.close(); });
@@ -265,22 +293,67 @@ export function createUI(handlers) {
   }
 
   // --- Rendering helpers -----------------------------------------------
-  function fishRow(f, { sellable }) {
+  function fishRow(f, { sellable = false, action = "" }) {
     const s = FISH_BY_ID[f.speciesId];
     return `<li class="fish-row">${fishSvg(s, { size: 64 })}
       <div><div class="name">${rarityHtml(f.rarity, 20)} ${s.name}</div><div class="meta">${f.sizeCm.toFixed(1)} cm · ${LOCATION_LABELS[s.location]}</div></div>
       ${coinHtml(priceOf(state, f))}
-      ${sellable ? `<button type="button" class="secondary" data-sell="${f.uid}">Sell</button>` : ""}</li>`;
+      ${sellable ? `<button type="button" class="secondary" data-sell="${f.uid}">Sell</button>` : action}</li>`;
   }
 
   function renderMarket() {
     const inv = state.inventory;
     const total = inventoryWorth(state);
+    const n = state.cooler.length;
     el.market.innerHTML = inv.length
       ? `<div class="list-head"><span>${inv.length} sellable fish · total ${coinHtml(total)}</span>
           <button type="button" class="primary" data-sell-all>Sell all</button></div>
         <ul class="fish-list">${inv.map(f => fishRow(f, { sellable: true })).join("")}</ul>`
-      : `<p class="empty">No fish to sell yet. Go fishing!</p>`;
+      : `<p class="empty">${coolerNearby ? "Your fish bag is empty." : "No fish to sell yet. Go fishing!"}</p>`;
+    if (coolerNearby) {
+      el.market.insertAdjacentHTML("afterbegin", `<div class="list-head cooler-sale">
+          <span>${ICONS.truck} ${n} fish in the cooler · ${coinHtml(coolerWorth(state))}</span>
+          <button type="button" class="primary" data-sell-cooler ${n ? "" : "disabled"}>Sell cooler</button></div>`);
+    }
+  }
+
+  const permitRequirement = vehicle => `Needs the ${PERMIT_BY_ID[vehicle.requires].name} permit`;
+
+  function vehicleDetails(id) {
+    const vehicle = VEHICLES[id];
+    return id === "bike" ? `Ride at ${mult(vehicle.speed)} walking speed.`
+      : `${mult(vehicle.speed)} walking speed on roads and ${mult(vehicle.offRoadSpeed)} off-road. The cooler holds ${vehicle.coolerSlots} fish.`;
+  }
+
+  function renderGarage() {
+    el.garageCoins.textContent = state.coins;
+    el.garageBody.innerHTML = Object.entries(VEHICLES).map(([id, vehicle]) => {
+      const owned = state.vehicles[id];
+      return `<article class="gear-card">
+        <div class="gear-art">${ICONS[id]}</div>
+        <div class="gear-main"><strong class="gear-title">${vehicle.name}</strong>
+          <span class="next-name">${state.permits.includes(vehicle.requires) ? vehicleDetails(id) : permitRequirement(vehicle)}</span></div>
+        ${owned ? `<span class="max-badge">Owned</span>`
+          : `<button type="button" class="secondary" data-vehicle="${id}" aria-label="View ${vehicle.name} for ${vehicle.price} coins">${coinHtml(vehicle.price)}</button>`}
+      </article>`;
+    }).join("");
+  }
+
+  function renderCooler() {
+    const bag = { label: "Fish bag", icon: "bag", fish: state.inventory, limit: bagCapacity(state), id: "bag" };
+    const cooler = { label: "Cooler", icon: "crate", fish: state.cooler, limit: VEHICLES.truck.coolerSlots, id: "cooler" };
+    function section({ label, icon, fish, limit, id }, destination, actionLabel) {
+      const full = destination.fish.length >= destination.limit;
+      return `<section>
+        <h3 class="section-title"><span class="bag-count">${ICONS[icon]} ${label} · ${fish.length} / ${limit}</span></h3>
+        ${full && fish.length ? `<p class="bag-note">The ${destination.id} is full.</p>` : ""}
+        ${fish.length ? `<ul class="fish-list">${fish.map(f => fishRow(f, {
+          action: `<button type="button" class="secondary" data-transfer="${f.uid}" data-destination="${destination.id}"
+            aria-label="${actionLabel} ${FISH_BY_ID[f.speciesId].name}" ${full ? "disabled" : ""}>${ICONS[destination.icon]} ${actionLabel}</button>`,
+        })).join("")}</ul>` : `<p class="empty">No fish in the ${id}.</p>`}
+      </section>`;
+    }
+    el.coolerBody.innerHTML = section(cooler, bag, "Take") + section(bag, cooler, "Store");
   }
 
   function statHtml(def, cur, next) {
@@ -423,6 +496,8 @@ export function createUI(handlers) {
   function refreshOpenPanels() {
     if (el.shop.open) { el.shopCoins.textContent = state.coins; renderMarket(); renderGear(); }
     if (el.bag.open) renderBag();
+    if (el.garage.open) renderGarage();
+    if (el.cooler.open) renderCooler();
     if (el.board.open) renderBoard();
     if (el.skills.open) renderSkills();
     if (el.trophy.open) renderTrophies();
@@ -591,8 +666,18 @@ export function createUI(handlers) {
       <span class="node-ico">${ICONS[s.icon]}</span><span class="node-name">${s.name}</span><span class="node-pips" aria-hidden="true">${pips}</span></button>`;
   }
 
-  function openShop(s) { state = s; el.shopCoins.textContent = s.coins; renderMarket(); renderGear(); selectTab("market"); showModal(el.shop); }
+  function openShop(s, options = {}) {
+    state = s;
+    coolerNearby = options.coolerNearby ?? false;
+    el.shopCoins.textContent = s.coins;
+    renderMarket();
+    renderGear();
+    selectTab("market");
+    showModal(el.shop);
+  }
   function openBag() { renderBag(); showModal(el.bag); }
+  function openGarage(s) { state = s; renderGarage(); showModal(el.garage); }
+  function openCooler(s) { state = s; renderCooler(); showModal(el.cooler); }
   function openBoard() { renderBoard(); showModal(el.board); }
   function openOrders(which = "orders") { renderOrders(); selectNotice(which); showModal(el.orders); }
   function openTrophies() { trophyPick = null; renderTrophies(); showModal(el.trophy); }
@@ -659,9 +744,9 @@ export function createUI(handlers) {
 
   return {
     bind(s) { state = s; },
-    anyDialogOpen: () => el.shop.open || el.bag.open || el.board.open || el.unlock.open || el.settings.open || el.skills.open || el.trophy.open || el.orders.open || el.sleep.open || el.permit.open || guide.dialogOpen(),
+    anyDialogOpen: () => dialogs.some(dialog => dialog.open) || guide.dialogOpen(),
     guide,
-    openShop, openBag, openBoard, openSkills, openTrophies, openOrders, openPurchase, openSettings, openSleep, openPermits, toast, refreshOpenPanels,
+    openShop, openBag, openGarage, openCooler, openBoard, openSkills, openTrophies, openOrders, openPurchase, openSettings, openSleep, openPermits, toast, refreshOpenPanels,
     /** The permit just bought gets its "Approved" stamp animation. */
     permitStamped(id) { permitFresh = id; if (el.permit.open) renderPermits(); },
 
@@ -898,7 +983,7 @@ export function createUI(handlers) {
     /** E inside a dialog: confirm a purchase (after a short guard), otherwise close the dialog. */
     dialogPrimary() {
       if (guide.dialogOpen()) { guide.primary(); return; }
-      const open = [el.unlock, el.shop, el.bag, el.board, el.settings, el.skills, el.trophy, el.orders, el.sleep, el.permit].find(d => d.open);
+      const open = dialogs.find(d => d.open);
       if (!open) return;
       if (performance.now() - (last.dialogOpenedAt ?? 0) < 350) return;
       if (open === el.unlock && !el.unlockPay.disabled) el.unlockPay.click();
