@@ -51,11 +51,11 @@ const meetsGear = (need, gear) => !need || Object.entries(need).every(([slot, ti
 /**
  * Species that can bite at a location now: weather-only species join while their weather lasts, and odd catches
  * with a minimum gear tier only join when gear is given and meets it. mode "harpoon" (the trawler's bow) has only
- * the giants; every other spot never has them.
+ * the giants; every other spot never has them. Bait-only fish require the matching bait id.
  */
-export function fishTable(location, bucket, weather = "clear", gear = null, mode = "rod") {
+export function fishTable(location, bucket, weather = "clear", gear = null, mode = "rod", bait = null) {
   return FISH.filter(f => f.location === location && f.times.includes(bucket) && !f.legendary && !!f.harpoon === (mode === "harpoon")
-    && (!f.weather || f.weather.includes(weather)) && (!f.gear || meetsGear(f.gear, gear)));
+    && (!f.weather || f.weather.includes(weather)) && (!f.gear || meetsGear(f.gear, gear)) && (!f.bait || f.bait === bait));
 }
 
 /** Can the player fish this location at all with their gear? (The trench tears weak tackle apart.) */

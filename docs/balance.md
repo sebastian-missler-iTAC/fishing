@@ -107,3 +107,21 @@ New:
 - **Good Neighbour:** village orders pay more.
 
 Saves from before v9 get every skill point refunded.
+
+## Open-world fish
+
+The catalog has 125 species across eight waters. The commands below benchmark all eight locations. The purchase simulation still follows the current gates while the map and permits are in development.
+
+| Location | Reference gear tier | Win rate at reference tier | Tier 0 | Tier 1 | Tier 2 | Tier 3 | Tier 4 | Coins / landed fish |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Village Pond | 0 | 100% | 100% | 100% | 100% | 100% | 100% | 13.07 |
+| Forest Lake | 0 | 99% | 99% | 100% | 100% | 100% | 100% | 25.28 |
+| Mountain River | 0 | 97% | 97% | 100% | 100% | 100% | 100% | 44.89 |
+| Forest River | 1 | 100% | 99% | 100% | 100% | 100% | 100% | 65.17 |
+| Mountain Lake | 1 | 100% | 96% | 100% | 100% | 100% | 100% | 84.93 |
+| Sea Shore | 1 | 99% | 88% | 99% | 100% | 100% | 100% | 105.25 |
+| Offshore | 2 | 98% | 25% | 87% | 98% | 100% | 100% | 307.20 |
+| Deep Trench | 3 | 96% | 1% | 40% | 80% | 96% | 100% | 550.82 |
+
+- `node tools/balance-sim.mjs` ran 300 hooked fights per location and tier, on the ordinary clear-weather species pool with no skills. At one tier above the reference gear, Rare odd catches landed at 100% in the five freshwater locations, 97% at the shore, 98% offshore and 96% in the trench.
+- `node tools/progression-sim.mjs` estimated coins per landed fish from the clear-weather rod tables across all four time buckets, including odd catches. It used the reference gear and omitted skills, streaks and named hunts for the income comparison. The existing purchase plan finished at 3.25 hours and level 19.

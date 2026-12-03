@@ -150,7 +150,8 @@ export function createUI(handlers) {
     if (!found) {
       html = `<strong>Undiscovered</strong><span>${LOCATION_LABELS[f.location]} · ${f.times.map(t => TIME_LABELS[t]).join(", ")}</span>`
         + (f.weather ? `<span class="tip-weather">${f.weather.map(w => `${ICONS[`wx_${w}`]} ${WEATHER[w].label}`).join(" ")} only</span>` : "")
-        + (f.harpoon ? `<span class="tip-weather">${ICONS.harpoon} Harpoon it at the trawler's bow</span>` : "");
+        + (f.harpoon ? `<span class="tip-weather">${ICONS.harpoon} Harpoon it at the trawler's bow</span>` : "")
+        + (f.bait ? `<span>Bait fishing required</span>` : "");
     } else if (!rec) {
       html = `<strong>${f.name}</strong><span>Catch another one to record its length.</span>`;
     } else {

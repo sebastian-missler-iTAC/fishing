@@ -3,7 +3,6 @@ import { STARTING_COINS, DAY_LENGTH_MS, FISH_BY_ID, GEAR, GEAR_SLOTS, RARITIES, 
 import { WORLD, isWalkable } from "./world.js";
 import { catchXp, sanitizeSkills } from "./skills.js";
 import { sanitizeLakeOrder, sanitizeOrders } from "./orders.js";
-import { milestoneDone } from "./collection.js";
 import { isBetterRecord } from "./economy.js";
 import { sanitizeRumour } from "./rumours.js";
 import { sanitizeTutorial } from "./tutorial.js";
@@ -162,8 +161,8 @@ export function deserialize(data) {
   s.rumour = sanitizeRumour(data.rumour);
   if (s.rumour && s.discovered.includes(s.rumour.speciesId)) s.rumour = null;
   s.weatherSeed = Math.floor(num(data.weatherSeed, Math.imul(s.rngSeed ^ 0x3c6ef372, 0x2545f491))) >>> 0; // pre-v6: derive once
-  // Only known milestones that this save has actually reached (older saves start with nothing claimed).
-  if (Array.isArray(data.milestonesClaimed)) s.milestonesClaimed = MILESTONES.filter(m => data.milestonesClaimed.includes(m.id) && milestoneDone(s, m)).map(m => m.id);
+  // A cosmetic already claimed stays earned when the species required for it expand.
+  if (Array.isArray(data.milestonesClaimed)) s.milestonesClaimed = MILESTONES.filter(m => data.milestonesClaimed.includes(m.id)).map(m => m.id);
   s.tutorial = num(data.version, 1) >= 11 ? sanitizeTutorial(data.tutorial) : null; // pre-v11 games are already under way
   return s;
 }
