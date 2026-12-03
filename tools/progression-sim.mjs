@@ -7,25 +7,22 @@ import { createState } from "../js/game/state.js";
 import * as fishing from "../js/game/fishing.js";
 import * as skills from "../js/game/skills.js";
 import { bagCapacity, priceOf } from "../js/game/economy.js";
-import { handIn } from "../js/game/orders.js";
-import { winRate } from "./balance-sim.mjs";
+import { handIn, reachableLocations } from "../js/game/orders.js";
+import { gearAt, REFERENCE_TIER, winRate } from "./balance-sim.mjs";
 
-const HOOK_RATE = { lake: 0.95, river: 0.9, sea: 0.86, offshore: 0.82, trench: 0.78 }; // bites hooked (nibbles, reaction)
-const CARD_S = 3, SELL_TRIP_S = { lake: 40, river: 45, sea: 45, offshore: 70, trench: 90 };
+const HOOK_RATE = { lake: 0.95, forestLake: 0.93, river: 0.9, forestRiver: 0.89, mountainLake: 0.87, sea: 0.86, offshore: 0.82, trench: 0.78 }; // bites hooked (nibbles, reaction)
+const CARD_S = 3, SELL_TRIP_S = { lake: 40, forestLake: 45, river: 45, forestRiver: 50, mountainLake: 55, sea: 45, offshore: 70, trench: 90 };
 const state = createState(7);
 state.unlocked = [];
 const cache = new Map();
 const tierKey = s => `${s.gear.rod}${s.gear.reel}${s.gear.line}|${JSON.stringify(s.skills)}`;
-function fight(loc) {
+function fight(state, loc) {
   const k = `${loc}|${tierKey(state)}`;
   if (!cache.has(k)) cache.set(k, winRate(state, loc, { n: 150 }));
   return cache.get(k);
 }
-const reachable = loc => loc === "lake" || (loc === "river" && state.unlocked.includes("river")) || (loc === "sea" && state.unlocked.includes("sea"))
-  || (loc === "offshore" && state.boatOwned) || (loc === "trench" && state.trawlerOwned && fishing.locationOpen(state, "trench"));
-
 /** Expected coins, XP and seconds per cast at a place (averaged over times of day, clear weather). */
-function perCast(loc) {
+function perCast(state, loc) {
   const stats = fishing.getStats(state, "day", "clear");
   let value = 0, xp = 0, n = 0;
   for (const bucket of C.TIME_BUCKETS) {
@@ -41,12 +38,26 @@ function perCast(loc) {
     }
     n++;
   }
-  const fr = fight(loc), land = HOOK_RATE[loc] * fr.win;
+  const fr = fight(state, loc), land = HOOK_RATE[loc] * fr.win;
   const secs = 0.6 + 3.5 * stats.biteWaitMult + 0.4 + HOOK_RATE[loc] * fr.time + CARD_S;
-  return { value: (value / n) * land, xp: (xp / n) * land, secs, land };
+  const coinsPerFish = value / n;
+  return { value: coinsPerFish * land, xp: (xp / n) * land, secs, land, coinsPerFish };
 }
 
-// Purchases in the order a sensible player makes them (skipping what's already owned).
+console.log("Open-world income in clear weather at reference tackle (no skills or streak):");
+for (const loc of C.LOCATIONS) {
+  const reference = createState(7);
+  const tier = REFERENCE_TIER[loc];
+  reference.gear = gearAt(tier);
+  const income = perCast(reference, loc);
+  const bag = bagCapacity(reference);
+  const secs = income.secs + income.land / bag * SELL_TRIP_S[loc];
+  console.log(`${C.LOCATION_LABELS[loc].padEnd(15)} T${tier}  ${income.coinsPerFish.toFixed(2)} coins/fish  ${(income.value / secs * 60).toFixed(0)} coins/min`);
+}
+console.log();
+
+// TODO: Replace the purchase order with the permit progression when the new map lands.
+// Until then, simulate the current gates and omit waters without fishing spots.
 const PLAN = [
   ["region", "river"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"], ["region", "sea"],
   ["gear", "rod"], ["gear", "reel"], ["gear", "line"], ["bag"], ["boat"],
@@ -86,7 +97,7 @@ while (step < PLAN.length && t < 40 * 3600) {
     step++; continue;
   }
   // Fish at the place with the best coins per second (among places the player wins at least half its fights).
-  const opts = C.LOCATIONS.filter(reachable).map(loc => ({ loc, ...perCast(loc) })).filter(o => o.land / HOOK_RATE[o.loc] >= 0.5 || o.loc === "lake");
+  const opts = reachableLocations(state).map(loc => ({ loc, ...perCast(state, loc) })).filter(o => o.land / HOOK_RATE[o.loc] >= 0.5 || o.loc === "lake");
   const best = opts.sort((a, b) => b.value / b.secs - a.value / a.secs)[0];
   if (best.loc !== state.where) { state.where = best.loc; log(`fishing at ${best.loc} (${(best.value / best.secs * 60).toFixed(0)} coins/min, ${(best.land * 100).toFixed(0)}% landed)`); }
   // One minute of fishing.
@@ -114,4 +125,4 @@ while (step < PLAN.length && t < 40 * 3600) {
     if (levelSeen % 5 === 0) log(`level ${levelSeen}`);
   }
 }
-log(`done: every place and all gear (level ${skills.levelOf(state.xp)}, ${state.xp} XP)`);
+log(`done: current purchase plan complete (level ${skills.levelOf(state.xp)}, ${state.xp} XP)`);

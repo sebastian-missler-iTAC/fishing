@@ -549,8 +549,58 @@ export function makeHeldFish(art) {
   const eyeMat = new THREE.MeshStandardMaterial({ color: "#1d1a18" });
   const eye = (x, y, z = 0.08, r = 0.035) => { g.add(mesh(G.sphere(r, 6, 4), eyeMat, x, y, z)); g.add(mesh(G.sphere(r, 6, 4), eyeMat, x, y, -z)); };
   const add = (...a) => g.add(mesh(...a));
-  switch (art.shape) {
-    case "eel": case "serpent": {
+  switch (art.portrait ?? art.shape) {
+    case "ramshorn": {
+      add(G.sphere(0.23, 10, 7), body, -0.07, 0.13, 0, 0, 0, 0, [1, 0.95, 0.58]);
+      add(G.torus(0.12, 0.018, 4, 10), fin, -0.07, 0.14, 0.117);
+      add(G.sphere(0.22, 8, 5), fin, 0.03, -0.075, 0, 0, 0, 0, [1.75, 0.23, 0.5]);
+      for (const z of [-0.05, 0.05]) add(G.cyl(0.014, 0.016, 0.18, 5), fin, 0.27, 0.03, z, 0, 0, -0.45);
+      eye(0.31, 0.105, 0.05, 0.018);
+      break;
+    }
+    case "pearlMussel": {
+      add(G.sphere(0.24, 10, 7), body, 0, 0.025, 0, 0, 0, -0.12, [1.55, 0.6, 0.65]);
+      add(G.sphere(0.22, 10, 6), fin, 0, -0.04, 0, 0, 0, -0.12, [1.57, 0.36, 0.68]);
+      break;
+    }
+    case "seahorse": {
+      add(G.sphere(0.18, 8, 7), body, 0, 0.04, 0, 0, 0, -0.24, [0.58, 1.26, 0.48]);
+      add(G.sphere(0.12, 8, 6), body, 0.07, 0.23, 0);
+      add(G.cyl(0.027, 0.05, 0.18, 6), fin, 0.19, 0.21, 0, 0, 0, -PI / 2);
+      add(G.sphere(0.11, 6, 5), fin, -0.095, 0.08, 0, 0, 0, 0.25, [1.2, 0.65, 0.26]);
+      for (let i = 0; i < 7; i++) {
+        const a = i * 0.58;
+        add(G.sphere(0.044 - i * 0.003, 6, 5), body, -0.037 - Math.sin(a) * 0.09, -0.25 + 0.10 * Math.cos(a), 0);
+      }
+      eye(0.12, 0.25, 0.07, 0.024);
+      break;
+    }
+    case "sole": {
+      add(G.sphere(0.23, 10, 7), body, 0, 0, 0, 0, 0, 0, [1.55, 0.75, 0.27]);
+      add(G.sphere(0.24, 10, 7), fin, -0.02, 0, -0.015, 0, 0, 0, [1.54, 0.83, 0.09]);
+      add(G.cone(0.10, 0.17, 5), fin, -0.37, 0, 0, 0, 0, PI / 2, [1, 1, 0.25]);
+      add(G.sphere(0.023, 6, 4), eyeMat, 0.22, 0.06, 0.047);
+      add(G.sphere(0.021, 6, 4), eyeMat, 0.15, 0.10, 0.044);
+      break;
+    }
+    case "stonefly": case "fairyShrimp": {
+      const shrimp = art.portrait === "fairyShrimp";
+      const segments = 7;
+      for (let i = 0; i < segments; i++) {
+        const x = 0.22 - i * 0.085;
+        const y = shrimp ? -i * i * 0.004 : 0;
+        add(G.sphere(0.096 - i * 0.008, 7, 5), body, x, y, 0, 0, 0, 0, [1.2, 0.64, 0.83]);
+        if (shrimp || i < 3) for (const s of [-1, 1]) {
+          add(G.cyl(0.009, 0.015, 0.14, 4), fin, x - 0.02, y - 0.07, s * 0.058, s * 0.97, 0, -0.45);
+        }
+      }
+      for (const s of [-1, 1]) {
+        add(G.cyl(0.005, 0.011, 0.22, 5), fin, 0.33, 0.07, s * 0.055, s * 0.45, 0, -1.02);
+      }
+      eye(0.26, 0.035, 0.055, 0.024);
+      break;
+    }
+    case "eel": case "serpent": case "burbot": case "cuskEel": case "grenadier": case "mudpuppy": {
       // Segmented tube along a gentle wave; the serpent gets a frill.
       const n = 9, r = art.shape === "serpent" ? 0.085 : 0.065;
       for (let i = 0; i < n; i++) {
@@ -560,6 +610,10 @@ export function makeHeldFish(art) {
         if (art.shape === "serpent" && i > 1 && i < n - 1) add(G.cone(0.05, 0.12, 3), fin, x, y + r * k + 0.04, 0, 0, 0, -0.3, [1, 1, 0.3]);
       }
       add(G.cone(0.07, 0.16, 4), fin, -0.62, 0, 0, 0, 0, PI / 2, [1, 1, 0.3]);
+      if (art.portrait === "mudpuppy") for (const s of [-1, 1]) {
+        for (const x of [0.39, 0.32, 0.25]) add(G.cone(0.029, 0.13, 4), fin, x, 0.06, s * 0.085, s * 0.68, 0, 0.35);
+        for (const x of [0.26, -0.06]) add(G.box(0.065, 0.028, 0.14), fin, x, -0.035, s * 0.1, 0, s * 0.5, 0);
+      }
       eye(0.47, 0.03, 0.05, 0.028);
       break;
     }
@@ -571,13 +625,20 @@ export function makeHeldFish(art) {
       eye(0.12, 0.03, 0.09, 0.04);
       break;
     }
-    case "octopus": case "kraken": {
+    case "octopus": case "kraken": case "dumbo": case "paperNautilus": {
       const k = art.shape === "kraken" ? 1.25 : 1;
       add(G.sphere(0.17 * k, 10, 8), body, 0, 0.12 * k, 0, 0, 0, 0.35, [1, 1.15, 1]);
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * PI * 2, cx = Math.cos(a) * 0.1 * k, cz = Math.sin(a) * 0.1 * k;
         add(G.cyl(0.035 * k, 0.02 * k, 0.22 * k, 5), limb, cx * 1.3, -0.05 * k, cz * 1.3, cz * 3, 0, -cx * 3);
         add(G.cyl(0.02 * k, 0.01 * k, 0.16 * k, 5), limb, cx * 2.4, -0.19 * k, cz * 2.4, cz * 1.5, 0, -cx * 1.5);
+      }
+      if (art.portrait === "dumbo") for (const s of [-1, 1]) {
+        add(G.sphere(0.10, 7, 5), fin, -0.03, 0.18, s * 0.15, s * 0.65, 0, 0, [0.72, 0.92, 0.3]);
+      }
+      if (art.portrait === "paperNautilus") {
+        add(G.sphere(0.245, 10, 7), fin, -0.125, 0.20, 0, 0, 0, 0, [0.88, 1, 0.66]);
+        add(G.torus(0.13, 0.017, 4, 10), body, -0.125, 0.20, 0.14);
       }
       eye(0.13 * k, 0.1 * k, 0.07 * k, 0.035 * k);
       break;

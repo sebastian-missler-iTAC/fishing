@@ -3,7 +3,8 @@ import { huntChecks, inHuntWindow, missingGear, moonPhase } from "./fishing.js";
 import { reachableLocations } from "./orders.js";
 import { currentWeather, weatherAt } from "./weather.js";
 
-const RUMOUR_SPECIES = FISH.filter(f => f.legendary || f.special || f.weather || f.giant);
+// Bait-only species cannot use the rumour guarantee until bait is playable.
+const RUMOUR_SPECIES = FISH.filter(f => !f.bait && (f.legendary || f.special || f.weather || f.giant));
 const byId = new Map(RUMOUR_SPECIES.map(f => [f.id, f]));
 
 const availableAt = (state, species, locations = reachableLocations(state)) =>

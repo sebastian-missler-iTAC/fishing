@@ -1,6 +1,6 @@
 // Village orders on the notice board: 3 optional requests per in-game day. Landing a matching fish counts toward
 // every order it fits; the fish stays in the bag, so the reward is a bonus on top of selling it.
-import { FISH, FISH_BY_ID, LOCATIONS, LOCATION_GATES, LOCATION_LABELS, RARITIES, RARITY_LABELS, RARITY_RANK, TIME_BUCKETS, TIME_LABELS, ORDERS, LAKE_ORDER } from "./content.js";
+import { FISH_BY_ID, LOCATIONS, LOCATION_GATES, LOCATION_LABELS, RARITIES, RARITY_LABELS, RARITY_RANK, TIME_BUCKETS, TIME_LABELS, ORDERS, LAKE_ORDER, regularAt } from "./content.js";
 import { createRng } from "./rng.js";
 import { addXp, skillEffects } from "./skills.js";
 
@@ -24,7 +24,7 @@ export function sanitizeLakeOrder(raw, caughtSpecies, alreadyOpenedRiver) {
   return { progress: Math.max(0, Math.min(progress, LAKE_ORDER.count)), done };
 }
 
-/** Locations the player can fish at right now. */
+/** Locations with playable fishing spots the player can reach. The three open-world waters have no spots yet. */
 export function reachableLocations(state) {
   return LOCATIONS.filter(l => l === "lake" || (l === "river" && state.unlocked.includes("river"))
     || (l === "sea" && state.unlocked.includes("sea")) || (l === "offshore" && state.boatOwned)
@@ -34,8 +34,8 @@ export function reachableLocations(state) {
 /** The places the village asks about: the two best ones the player can reach (nobody wants to go back to the lake). */
 export const orderLocations = state => reachableLocations(state).slice(-2);
 
-// Order templates only ask for regular fish (weather-only fish, odd catches, giants and legends are too random to request).
-const orderFish = loc => FISH.filter(f => f.location === loc && !f.legendary && !f.weather && !f.special && !f.giant);
+// Orders only ask for regular fish available without special weather or bait.
+const orderFish = loc => regularAt(loc).filter(f => !f.weather);
 
 // Each template builds one order from a seeded rng. Rewards are ORDERS.rewardMult x the plain market price.
 const TEMPLATES = {
@@ -65,8 +65,9 @@ const TEMPLATES = {
 
 const orderIsReachable = (order, locations) => {
   const { location, speciesId } = order.need;
+  const species = FISH_BY_ID[speciesId];
   return (!location || locations.includes(location))
-    && (!speciesId || locations.includes(FISH_BY_ID[speciesId]?.location));
+    && (!speciesId || (species && locations.includes(species.location) && !species.bait));
 };
 
 /** The day's 3 orders, deterministic for (save seed, day, reachable places), about the best places reached. */

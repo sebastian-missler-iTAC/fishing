@@ -53,7 +53,7 @@ export function createBoardTexture() {
       g.font = `700 ${size}px ${FONT}`;
       while (size > 14 && g.measureText(name).width > cw - 12) g.font = `700 ${--size}px ${FONT}`;
       g.fillStyle = found ? "#3b3129" : "#8a7f70";
-      g.fillText(name, x + cw / 2, y + ch - 20);
+      g.fillText(name, x + cw / 2, y + ch - 20, cw - 12);
     });
     texture.needsUpdate = true;
   }
