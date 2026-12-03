@@ -254,9 +254,9 @@ export const MAP = {
     { id: "tackler", name: "Finn", role: "Hook & Reel: rods, reels, lines, bait", home: [32, 41], work: [22, 9] },
     { id: "mechanic", name: "Rosa", role: "Garage: bike and truck", home: [58, 6], work: [46, -16] },
     // Kiosk keepers
-    { id: "lodgeKeeper", name: "Birch", role: "Forest Lodge kiosk", home: [-66, -90], work: [-61, -86] },
+    { id: "lodgeKeeper", name: "Birch", role: "Forest Lodge kiosk", home: [-66, -90], work: [-72.9, -90] },
     { id: "campKeeper", name: "Tomas", role: "River Camp kiosk", home: [140, -30], work: [140, -26] },
-    { id: "hutKeeper", name: "Ingrid", role: "Mountain Hut kiosk", home: [30, -216], work: [30, -219] },
+    { id: "hutKeeper", name: "Ingrid", role: "Mountain Hut kiosk", home: [30, -216], work: [30, -212.3] },
     { id: "beachKeeper", name: "Kai", role: "Beach Kiosk", home: [15, 52], work: [-28, 85.5] },
     // Villagers
     { id: "baker", name: "Pip", role: "Baker", home: [-16, 8], work: [-16, 3] },
