@@ -4,9 +4,10 @@ import { WORLD, CAST_DISTANCE, NPCS, INTERACTIONS } from "../game/world.js";
 import { FISH_BY_ID, BOAT_PRICE, TRAWLER, HARPOON_GAME, NIBBLE } from "../game/content.js";
 import { dayFraction, bucketProgress } from "../game/time.js";
 import { GUIDE, guideRoute } from "../game/tutorial.js";
-import { createMaterials, TIME, WAVE_GAIN, TRENCH_GAIN, TRENCH_WAVES, G, Kit, Batch, GroupSink, waveHeight } from "./kit.js";
+import { createMaterials, TIME, SEE, WAVE_GAIN, TRENCH_GAIN, TRENCH_WAVES, G, Kit, Batch, GroupSink, waveHeight, bakeMeshes } from "./kit.js";
 import { buildTrench } from "./trench.js";
 import { buildEnvironment, buildHome, SEA_Y, LAKE_Y } from "./environment.js";
+import { MAP } from "../game/map.js";
 import { heightAt, standHeight, waterAt } from "../game/terrain.js";
 import * as models from "./models.js";
 import { createBoardTexture, createSignTexture } from "./textures.js";
@@ -72,7 +73,7 @@ export function createRenderer(canvas) {
   rain.visible = false;
   scene.add(rain);
   const greyTmp = new THREE.Color(), WHITE = new THREE.Color("#ffffff");
-  const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 200);
+  const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 320);
 
   const hemi = new THREE.HemisphereLight("#dcecf6", "#7e8c58", 1);
   const sun = new THREE.DirectionalLight("#fff6e6", 2.5);
@@ -85,7 +86,7 @@ export function createRenderer(canvas) {
 
   const M = createMaterials();
   const env = buildEnvironment(M);
-  scene.add(env.root);
+  scene.add(env.root, env.farSea, env.offshoreSea);
 
   // Home interior: collection board with real portraits and the trophy shelf.
   const home = buildHome(M);
@@ -133,8 +134,10 @@ export function createRenderer(canvas) {
   }
   scene.add(forSale);
 
+  bakeMeshes(mooredBoat, new Set(), { see: true });
   const off = WORLD.offshore;
   const bigBoat = models.makeBoat(M, 1.55);
+  bakeMeshes(bigBoat);
   bigBoat.position.set(off.cx, SEA_Y - 0.12, off.cz - 0.3);
   scene.add(bigBoat);
 
@@ -147,7 +150,9 @@ export function createRenderer(canvas) {
   scene.add(trawler);
   trench.floodlight.position.set(0, 4.3, -2.6);
   trawler.add(trench.floodlight);
+  bakeMeshes(trawler, new Set([trawler.userData.harpoonGun]));
   const mooredTrawler = models.makeTrawler(M, 0.8);
+  bakeMeshes(mooredTrawler, new Set([mooredTrawler.userData.harpoonGun]), { see: true });
   mooredTrawler.position.set(WORLD.trawlerMooring.x, SEA_Y - 0.25, WORLD.trawlerMooring.z);
   scene.add(mooredTrawler);
   // Until it's repaired, the trawler lies run aground at the old pier: listing, low in the water, with a sign.
@@ -307,7 +312,7 @@ export function createRenderer(canvas) {
   function updateGuide(tour, state, dt, t) {
     const { rig } = guide;
     const p = state.player;
-    rig.root.visible = !!tour?.spot;
+    rig.root.visible = !!tour?.spot && state.player.area === "land";
     if (!tour?.spot) { guide.stand = null; return; }
     const stand = tour.spot;
     if (guide.state !== state || !guide.stand) { guide.pos.set(stand.x, 0, stand.z); guide.route = []; guide.facing = stand.facing; guide.state = state; }
@@ -422,8 +427,14 @@ export function createRenderer(canvas) {
   scene.add(splash, splash2);
 
   // Ambient life
-  const ducks = [0, 1].map(() => { const d = models.makeDuck(); scene.add(d); return d; });
-  const gulls = [[-4, 106, 9, 6.5], [6, 112, 6, 7.5], [off.cx, off.cz, 7, 6], [off.cx + 3, off.cz - 4, 10, 7]].map(([cx, cz, r, h], i) => {
+  // Ducks paddle on the Village Pond and the Forest Lake (centre + a radius that stays inside the water).
+  const duckLakes = ["villagePond", "forestLake"].map(id => {
+    const w = MAP.water.find(b => b.id === id), x = w.poly.reduce((t, q) => t + q[0], 0) / w.poly.length, z = w.poly.reduce((t, q) => t + q[1], 0) / w.poly.length;
+    return { x, z, y: w.surfaceY + 0.02, r: Math.min(...w.poly.map(q => Math.hypot(q[0] - x, q[1] - z))) };
+  });
+  const ducks = [0, 1, 2, 3].map(() => { const d = models.makeDuck(); scene.add(d); return d; });
+  // Gulls circle the beach and the docks (z ~ 96..115), the old pier, the river mouth and the offshore boat.
+  const gulls = [[-4, 106, 9, 6.5], [6, 112, 6, 7.5], [-70, 104, 8, 7], [112, 92, 9, 6.5], [off.cx, off.cz, 7, 6], [off.cx + 3, off.cz - 4, 10, 7]].map(([cx, cz, r, h], i) => {
     const g = models.makeGull(); g.userData.orbit = { cx, cz, r, h, phase: i * 1.7 }; scene.add(g); return g;
   });
   const butterflies = ["#f2cf5b", "#e8a0b4", "#ffffff", "#9fc3ea", "#f29b5b"].map((c, i) => {
@@ -443,26 +454,37 @@ export function createRenderer(canvas) {
   flies.frustumCulled = false;
   scene.add(flies);
 
-  // Water glints (on the pond, the river by the camp and the sea off the beach)
-  const lk = WORLD.pond;
-  const glintSpots = Array.from({ length: 80 }, (_, i) => {
-    const kind = i % 3;
-    if (kind === 0) { const a = i * 2.39, rr = ((i % 7) / 7) * (lk.r - 1); return { x: lk.x + Math.cos(a) * rr, y: LAKE_Y + 0.08, z: lk.z + Math.sin(a) * rr, phase: i * 0.77 }; }
-    if (kind === 1) return { x: 114 + ((i * 1.37) % 4) - 2, y: -0.2 + 0.08, z: -50 + ((i * 3.1) % 40), phase: i * 0.77 };
-    return { x: -150 + ((i * 7.3) % 300), y: SEA_Y + 0.14, z: 98 + ((i * 5.9) % 40), phase: i * 0.77 };
-  });
-  const glints = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.5, 0.08), M.glint, glintSpots.length);
+  // Water glints: a pool of sparkles placed on whatever water is near the camera (4-unit cells, kept stable while you move).
+  const GLINTS = 80, GLINT_CELL = 4;
+  const glints = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.5, 0.08), M.glint, GLINTS);
   glints.frustumCulled = false;
   scene.add(glints);
+  const glintCells = new Map(), glintList = [];
+  let glintClock = 1e9;
+  const cellHash = (a, b, salt) => { let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(salt, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  function glintCell(cx, cz) {
+    const key = cx * 100000 + cz;
+    if (!glintCells.has(key)) {
+      const x = (cx + 0.15 + cellHash(cx, cz, 1) * 0.7) * GLINT_CELL, z = (cz + 0.15 + cellHash(cx, cz, 2) * 0.7) * GLINT_CELL, w = cellHash(cx, cz, 3) < 0.8 ? waterAt(x, z) : null;
+      glintCells.set(key, w ? { x, z, y: w.surfaceY + 0.08, sea: w.kind === "sea", phase: cellHash(cx, cz, 4) * 6.28 } : null);
+    }
+    return glintCells.get(key);
+  }
+  function refreshGlints(fx, fz) {
+    glintList.length = 0;
+    const c0 = Math.floor((fx - 22) / GLINT_CELL), c1 = Math.floor((fx + 22) / GLINT_CELL), r0 = Math.floor((fz - 18) / GLINT_CELL), r1 = Math.floor((fz + 18) / GLINT_CELL);
+    for (let r = r0; r <= r1 && glintList.length < GLINTS; r++) for (let c = c0; c <= c1 && glintList.length < GLINTS; c++) { const g = glintCell(c, r); if (g) glintList.push(g); }
+    if (glintCells.size > 4000) glintCells.clear();
+  }
 
   // --- Frame state ----------------------------------------------------------------
   const tmp = { m: new THREE.Matrix4(), p: new THREE.Vector3(), s: new THREE.Vector3(), q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2) };
-  const tipWorld = new THREE.Vector3();
+  const tipWorld = new THREE.Vector3(), seeTmp = new THREE.Vector3();
   const camTarget = new THREE.Vector3(), camLook = new THREE.Vector3(), sunDir = SUN_DIRS[1].clone();
   const lightBasis = { dir: new THREE.Vector3(), right: new THREE.Vector3(), up: new THREE.Vector3() }, shadowFocus = new THREE.Vector3();
   const raycaster = new THREE.Raycaster();
   const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  let camInit = false, shownFacing = Math.PI, walkPhase = 0, heldSpecies = null, footstep = false;
+  let areaNow = "land", vaneOn = false, camInit = false, shownFacing = Math.PI, walkPhase = 0, heldSpecies = null, footstep = false;
   const pose = { legL: 0, legR: 0, armLx: 0, armLz: 0, armRx: 0, armRz: 0, foreL: 0, foreR: 0, torsoX: 0, headX: 0, headY: 0, bodyY: 0 };
 
   function resize() {
@@ -567,19 +589,29 @@ export function createRenderer(canvas) {
   function setMilestones(fx) {
     pennants.children.filter(f => !f.userData.isString).forEach((f, i) => { f.visible = i < fx.pennants.length; if (f.visible) f.userData.mat.color.set(fx.pennants[i]); });
     pennants.children[0].visible = fx.pennants.length > 0;
-    vane.visible = fx.weathervane;
+    vaneOn = fx.weathervane;
     carvedWhale.visible = fx.carvedWhale;
     bobber.children[0].material = fx.goldenBobber ? gold : bobberRed;
     P.materials.band.color.set(fx.goldenBand ? "#f2c24a" : "#b8433a");
   }
 
+  /** Where a screen point meets the ground: the ray is marched down to the terrain (and bridge decks), then refined. */
   function pickGround(clientX, clientY) {
     const r = canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
-    groundPlane.constant = -P.root.position.y; // flat approximation at the player's height (the terrain pass replaces this)
-    const hit = new THREE.Vector3();
-    return raycaster.ray.intersectPlane(groundPlane, hit) ? { x: hit.x, z: hit.z } : null;
+    if (areaNow !== "land") { // the rooms are flat: a plane at the player's height
+      groundPlane.constant = -P.root.position.y;
+      const hit = new THREE.Vector3();
+      return raycaster.ray.intersectPlane(groundPlane, hit) ? { x: hit.x, z: hit.z } : null;
+    }
+    const o = raycaster.ray.origin, d = raycaster.ray.direction;
+    const above = t => o.y + d.y * t - standHeight(o.x + d.x * t, o.z + d.z * t);
+    let lo = 0, hi = -1;
+    for (let t = 0; t < 400; t += 0.5) if (above(t) <= 0) { hi = t; break; } else lo = t;
+    if (hi < 0) return null;
+    for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (above(m) > 0) lo = m; else hi = m; }
+    return { x: o.x + d.x * hi, z: o.z + d.z * hi };
   }
 
   function screenAxes() {
@@ -712,7 +744,7 @@ export function createRenderer(canvas) {
         rainPos[o + 3] = x + slant * len; rainPos[o + 4] = y + len; rainPos[o + 5] = z;
       }
       rainGeo.attributes.position.needsUpdate = true;
-      rain.position.set(camLook.x, 0, camLook.z);
+      rain.position.set(camLook.x, camLook.y - 2, camLook.z);
     }
     return lightning;
   }
@@ -860,6 +892,8 @@ export function createRenderer(canvas) {
     TIME.value = elapsed;
     footstep = false;
     const p = state.player;
+    areaNow = p.area;
+    const overworld = p.area === "land";
     P.root.position.set(p.x, p.area === "offshore" ? 0.12 : p.area === "home" ? 0.07 : standHeight(p.x, p.z) + 0.02, p.z);
     let dFacing = p.facing - shownFacing;
     dFacing = Math.atan2(Math.sin(dFacing), Math.cos(dFacing));
@@ -877,6 +911,7 @@ export function createRenderer(canvas) {
     const mode = result === "caught" ? "celebrate" : result ? "sad" : active ? (active.phase === "harpoon" ? "harpoon" : active.phase === "cast" ? (harpoonMode ? "wait" : "cast") : active.phase === "fight" ? "fight" : active.phase === "bite" ? "bite" : "wait") : walking ? "walk" : "idle";
     animatePlayer(mode, active, dt, elapsed);
     rideBoats(p, elapsed);
+    npcs.forEach(n => { n.rig.root.visible = overworld; });
     animateNpcs(p, dt, elapsed, !!session);
     updateGuide(tour, state, dt, elapsed);
     updateTourMarker(tour, p, elapsed);
@@ -926,6 +961,7 @@ export function createRenderer(canvas) {
     }
     forSale.visible = !state.boatOwned;
     for (const m of env.markers) m.material.opacity = 0.3 + Math.sin(elapsed * 2) * 0.15;
+    vane.visible = vaneOn && overworld;
     if (vane.visible) vane.userData.fish.rotation.y = Math.sin(elapsed * 0.4) * 0.8;
     if (carvedWhale.visible) carvedWhale.rotation.set(0, 0.5 + Math.sin(elapsed * 0.5) * 0.12, Math.sin(elapsed * 0.8) * 0.03);
     env.buoys.forEach((b, i) => { b.position.y = SEA_Y + waveHeight(b.position.x, b.position.z, elapsed); b.rotation.z = Math.sin(elapsed * 1.3 + i) * 0.18; });
@@ -933,12 +969,14 @@ export function createRenderer(canvas) {
 
     // Ducks paddle around the lake; gulls circle the shore and the offshore boat.
     ducks.forEach((d, i) => {
-      const a = elapsed * (i ? -0.12 : 0.09) + i * 2.5, r = i ? 3.2 : 4.6;
-      d.position.set(lk.x + Math.cos(a) * r, LAKE_Y - 0.02 + Math.sin(elapsed * 2 + i) * 0.02, lk.z + Math.sin(a) * r);
-      d.rotation.y = -a + (i ? Math.PI : 0); // clockwise vs counter-clockwise swimmer
+      const lake = duckLakes[i >> 1], a = elapsed * (i % 2 ? -0.12 : 0.09) + i * 2.5, r = lake.r * (i % 2 ? 0.45 : 0.72);
+      d.visible = overworld;
+      d.position.set(lake.x + Math.cos(a) * r, lake.y - 0.04 + Math.sin(elapsed * 2 + i) * 0.02, lake.z + Math.sin(a) * r);
+      d.rotation.y = -a + (i % 2 ? Math.PI : 0); // clockwise vs counter-clockwise swimmer
     });
     for (const g of gulls) {
       const o = g.userData.orbit, a = elapsed * 0.35 + o.phase;
+      g.visible = o.cx > 1000 ? p.area === "offshore" : overworld;
       g.position.set(o.cx + Math.cos(a) * o.r, o.h + Math.sin(elapsed * 0.8 + o.phase) * 0.4, o.cz + Math.sin(a) * o.r);
       g.rotation.y = -a;
       g.rotation.z = 0.25;
@@ -968,7 +1006,7 @@ export function createRenderer(canvas) {
     trophyGroups.forEach((g, i) => { g.rotation.z = Math.sin(elapsed * 0.8 + i) * 0.03; });
     butterflies.forEach((b, i) => {
       const h = b.userData.home;
-      b.visible = lamps < 0.3;
+      b.visible = lamps < 0.3 && overworld;
       if (!b.visible) return;
       const a = elapsed * 0.6 + h.phase;
       b.position.set(h.x + Math.sin(a) * 1.4, 0.8 + Math.sin(elapsed * 3 + i) * 0.25, h.z + Math.sin(a * 1.7) * 0.9);
@@ -978,6 +1016,7 @@ export function createRenderer(canvas) {
       b.userData.wings[1].rotation.z = -flap;
     });
     smoke.forEach(s => {
+      s.visible = overworld;
       const u = (elapsed * 0.18 + s.userData.phase) % 1;
       s.position.set(env.chimney.x + u * 1.2 + Math.sin(u * 6) * 0.2, env.chimney.y + u * 3.2, env.chimney.z - u * 0.4);
       s.scale.setScalar(0.4 + u * 1.2);
@@ -993,19 +1032,28 @@ export function createRenderer(canvas) {
       }
       flyGeo.attributes.position.needsUpdate = true;
     }
-    glintSpots.forEach((g, i) => {
-      const s = Math.max(0, Math.sin(elapsed * 1.3 + g.phase));
-      tmp.p.set(g.x, g.y, g.z);
+    glintClock += dt;
+    if (glintClock > 0.3) { glintClock = 0; refreshGlints(camLook.x, camLook.z); }
+    glints.visible = overworld;
+    glints.count = overworld ? glintList.length : 0;
+    for (let i = 0; i < glints.count; i++) {
+      const g = glintList[i], s = Math.max(0, Math.sin(elapsed * 1.3 + g.phase));
+      tmp.p.set(g.x, g.y + (g.sea ? waveHeight(g.x, g.z, elapsed) + 0.05 : 0), g.z);
       tmp.s.set(0.2 + s, 1, 1);
       glints.setMatrixAt(i, tmp.m.compose(tmp.p, tmp.q, tmp.s));
-    });
+    }
     glints.instanceMatrix.needsUpdate = true;
 
-    // Camera follows the player with gentle easing (snaps when changing areas).
+    // Camera follows the player with gentle easing (snaps when changing areas); height eases more slowly than the ground plane.
     camTarget.set(p.x, p.area === "land" ? P.root.position.y : 0, p.z).add(CAMERA_OFFSET);
     if (session?.mode === "harpoon" && session.phase !== "done") camTarget.add(hv.c.set(Math.sin(session.spot.facing) * 6.5, 0, Math.cos(session.spot.facing) * 6.5));
-    if (!camInit || camera.position.distanceTo(camTarget) > 30) { camera.position.copy(camTarget); camInit = true; }
-    else camera.position.lerp(camTarget, 1 - Math.exp(-dt * 6));
+    if (!camInit || camera.position.distanceTo(camTarget) > 40) { camera.position.copy(camTarget); camInit = true; }
+    else {
+      const kx = 1 - Math.exp(-dt * 6), ky = 1 - Math.exp(-dt * 2.6);
+      camera.position.x += (camTarget.x - camera.position.x) * kx;
+      camera.position.z += (camTarget.z - camera.position.z) * kx;
+      camera.position.y += (camTarget.y - camera.position.y) * ky;
+    }
     camLook.copy(camera.position).sub(CAMERA_OFFSET);
     camera.lookAt(camLook);
     {
@@ -1030,6 +1078,10 @@ export function createRenderer(canvas) {
       trench.floodlight.position.set(0, bow ? 5 : 4.3, bow ? 9.5 : -2.6);
     }
     if (!inTrench) trench.beacon.intensity = trench.floodlight.intensity = 0; // lights stay in the scene: no shader recompiles
+    env.update({ p, area: p.area, dt, elapsed, daylight: 1 - lamps, wind: 1 + wx.storm * 2.5 + wx.rain * 0.6 });
+    camera.updateMatrixWorld();
+    seeTmp.set(p.x, P.root.position.y + 0.95, p.z).applyMatrix4(camera.matrixWorldInverse);
+    SEE.value.set(seeTmp.x, seeTmp.y, seeTmp.z, overworld ? 1.9 : 0);
     env.farSea.visible = !inTrench && (p.area === "offshore" || (p.area === "land" && p.z > 88));
     env.farSea.position.set(p.x, SEA_Y - 0.9, p.z);
     renderer.render(scene, camera);
@@ -1037,5 +1089,5 @@ export function createRenderer(canvas) {
   }
 
   resize();
-  return { render, resize, pickGround, screenAxes, setWallboard, setTrophies, setMilestones, setOwned, renderer, camera };
+  return { render, resize, pickGround, screenAxes, setWallboard, setTrophies, setMilestones, setOwned, renderer, camera, scene, env };
 }

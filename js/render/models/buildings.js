@@ -179,7 +179,7 @@ function home(k, M, { w, d }) {
   const f = d / 2;
   const eaves = 3.80;
   shell(k, M, w, d, eaves, M.plaster);
-  crossRoof(k, M, w, d, eaves, 2.23, M.roofRed, M.roofRedDark, M.cream);
+  crossRoof(k, M, w, d, eaves, 2.23, M.roofHome, M.roofHomeDark, M.cream);
   chimney(k, M, -w * 0.32, -d * 0.17, eaves + 0.65, 1.98);
   porch(k, M, f, 3.18, 0.93);
   door(k, M, f, 0.29, M.roofGreen, { glass: true });
@@ -189,6 +189,16 @@ function home(k, M, { w, d }) {
   windowUnit(k, M, { x: w / 2, y: 2, z: 0.28, ry: PI / 2, shutter: M.roofGreen });
   lantern(k, M, -1.02, 2.27, f);
   placeProp(k, M, "mailbox", 0, w / 2 - 0.49, f + 0.92, -0.18, 1.03);
+  // flower arch over the front path
+  const az = f + 2.5;
+  for (const x of [-1.05, 1.05]) {
+    box(k, M.woodLight, 0.14, 2.3, 0.14, x, 1.15, az);
+    for (let i = 0; i < 4; i++) k.part(G.ico(0.13), i % 2 ? M.pink : M.petalWhite, [x * 1.04, 0.5 + i * 0.5, az + 0.08]);
+  }
+  box(k, M.woodLight, 2.3, 0.14, 0.14, 0, 2.3, az);
+  for (let i = 0; i < 7; i++) {
+    k.part(G.ico(0.14), i % 3 === 0 ? M.petalYellow : i % 3 === 1 ? M.pink : M.lilac, [-0.96 + i * 0.32, 2.36, az + 0.04]);
+  }
   for (const x of [-0.24, 0.24]) {
     placeProp(k, M, "log", 0, w / 2 + 0.5 + x, -d * 0.26, PI / 2, 0.63);
   }

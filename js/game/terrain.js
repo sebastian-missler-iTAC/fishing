@@ -7,7 +7,7 @@
 // - regionAt / surfaceAt: region polygon (first match wins) and the footstep surface.
 // - trees() / rocks(): the one deterministic scatter used by both collision and rendering.
 // - isLandWalkable: a 0.5-unit walk grid (water, steep slopes, buildings, trunks, rocks, lamps, the notice board).
-// - deckAt / standHeight: piers and bridges are walkable decks above the water.
+// - deckAt / standHeight: piers and bridges are walkable decks above the water (bridge decks arch from bank to bank).
 import { MAP } from "./map.js";
 
 const B = MAP.bounds;
@@ -387,17 +387,25 @@ const toLocal = (b, x, z) => {
   return [dx * c - dz * s, dx * s + dz * c];
 };
 
-const bridgeDeck = {};
-function bridgeY(b) {
-  if (bridgeDeck[b.id] === undefined) {
+// Bridge decks follow the ground: they start at the terrain height at each end and arch up in the middle just
+// enough to clear the water (no step where the planks meet the bank).
+const bridgeShapes = {};
+function bridgeShape(b) {
+  if (!bridgeShapes[b.id]) {
     const dx = Math.sin(b.ry) * b.length / 2, dz = Math.cos(b.ry) * b.length / 2;
+    const hA = heightAt(b.x - dx, b.z - dz), hB = heightAt(b.x + dx, b.z + dz); // A at local -z, B at local +z
     const surface = waterAt(b.x, b.z)?.surfaceY ?? -Infinity;
-    bridgeDeck[b.id] = Math.max(heightAt(b.x + dx, b.z + dz), heightAt(b.x - dx, b.z - dz), surface + 0.7);
+    bridgeShapes[b.id] = { hA, hB, arch: Math.max(0, surface + 0.7 - (hA + hB) / 2) };
   }
-  return bridgeDeck[b.id];
+  return bridgeShapes[b.id];
 }
-/** Deck height of a bridge (flat; computed from its two ends and the water under it). */
-export const bridgeDeckY = b => bridgeY(b);
+/** Deck height of a bridge at local position `lz` along its length (-length/2 .. length/2). */
+export function bridgeHeightAt(b, lz = 0) {
+  const { hA, hB, arch } = bridgeShape(b), u = clamp(lz / b.length + 0.5, 0, 1), t = u * 2 - 1;
+  return lerp(hA, hB, u) + arch * (1 - t * t);
+}
+/** Deck height at the middle of a bridge (the highest point). */
+export const bridgeDeckY = b => bridgeHeightAt(b, 0);
 
 /** The pier or bridge deck at a point: { kind, id, y } or null. `inset` shrinks the deck (walking margin). */
 export function deckAt(x, z, inset = 0) {
@@ -408,7 +416,7 @@ export function deckAt(x, z, inset = 0) {
   }
   for (const b of MAP.bridges) {
     const [lx, lz] = toLocal(b, x, z);
-    if (Math.abs(lx) <= b.width / 2 - inset && Math.abs(lz) <= b.length / 2 - inset) return { kind: "bridge", id: b.id, y: bridgeY(b) };
+    if (Math.abs(lx) <= b.width / 2 - inset && Math.abs(lz) <= b.length / 2 - inset) return { kind: "bridge", id: b.id, y: bridgeHeightAt(b, lz) };
   }
   return null;
 }

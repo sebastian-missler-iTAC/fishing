@@ -1,188 +1,292 @@
-// Builds the static world. PLACEHOLDER (open-world phase 1a): a simple terrain mesh from heightAt, flat water, road
-// ribbons, the building placeholders and the shared tree/rock scatter. The rendering phase replaces all of this.
+// Builds the static world of the open map: chunked terrain (js/render/terrainChunks.js), water (waterBodies.js) and
+// every tree, rock, building, bridge and prop merged per 32 x 32 chunk. Chunks are built when the player gets near,
+// cull individually, and only the nearby ones cast shadows. Pure view code: it reads MAP and terrain.js, never state.
 import * as THREE from "three";
 import { MAP } from "../game/map.js";
 import { WORLD, INTERACTIONS } from "../game/world.js";
-import { heightAt, regionAt, standHeight, waterAt, deckAt, trees, rocks, bridgeDeckY, PIER_DECK_Y } from "../game/terrain.js";
-import { G, Kit, Batch } from "./kit.js";
+import { heightAt, standHeight, waterAt, trees, rocks, roadEdgeAt, bridgeHeightAt, regionAt, slopeAt } from "../game/terrain.js";
+import { G, Kit, Batch, ChunkedBatch, bakeMeshes } from "./kit.js";
 import * as models from "./models.js";
+import { buildBuilding } from "./models/buildings.js";
+import { NXC, NZC, chunkOf, chunkBox, terrainChunk, roadChunk } from "./terrainChunks.js";
+import { buildWater, SEA_Y } from "./waterBodies.js";
+import { createCobbleTexture } from "./textures.js";
 
-const OCEAN = MAP.water.find(w => w.kind === "sea");
+export { SEA_Y };
 const POND = MAP.water.find(w => w.id === "villagePond");
-export const SEA_Y = OCEAN.surfaceY;
 export const LAKE_Y = POND.surfaceY + 0.02; // the Village Pond (other lakes and rivers take their height from waterAt)
 
-function waterMesh(geo, mat, x, y, z) {
-  const m = new THREE.Mesh(geo, mat);
-  m.rotation.x = -Math.PI / 2;
-  m.position.set(x, y, z);
-  m.receiveShadow = true;
-  return m;
-}
+const LOAD_NOW = 38; // chunks this close are built before the frame is drawn
+const LOAD_SOON = 78; // chunks this close are built one per frame
+const UNLOAD = 190; // farther chunks are freed again (mobile memory)
+const SHADOW_RANGE = 34; // only chunks this close to the player cast shadows
 
-const COLORS = {
-  grass: new THREE.Color("#8fb56a"), grassDark: new THREE.Color("#7aa35c"), sand: new THREE.Color("#e8d3a2"), wet: new THREE.Color("#b9a578"),
-  stone: new THREE.Color("#a9a59b"), snow: new THREE.Color("#eef2f5"),
-};
-const hashColor = (ix, iz) => (Math.imul(ix, 73856093) ^ Math.imul(iz, 19349663)) >>> 0;
-
-/** One 1-unit terrain mesh from heightAt, coloured by biome, slope and height. */
-function terrainMesh() {
-  const B = MAP.bounds, nx = B.maxX - B.minX + 1, nz = B.maxZ - B.minZ + 1;
-  const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3);
-  const biomeGrid = new Map(); // 4-unit blocks of regionAt, so colouring stays cheap
-  const biome = (x, z) => {
-    const key = (Math.floor(x / 4) + 100) * 1000 + Math.floor(z / 4) + 100;
-    if (!biomeGrid.has(key)) biomeGrid.set(key, regionAt(Math.floor(x / 4) * 4 + 2, Math.floor(z / 4) * 4 + 2).biome);
-    return biomeGrid.get(key);
+function mulberry(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const c = new THREE.Color();
-  for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
-    const x = B.minX + ix, z = B.minZ + iz, y = heightAt(x, z), i = (iz * nx + ix) * 3;
-    pos[i] = x; pos[i + 1] = y; pos[i + 2] = z;
-    const slope = Math.hypot(heightAt(x + 1, z) - y, heightAt(x, z + 1) - y);
-    const b = biome(x, z);
-    c.copy(hashColor(ix >> 1, iz >> 1) % 3 === 0 ? COLORS.grassDark : COLORS.grass);
-    if (b === "beach" || b === "sea") c.copy(COLORS.sand);
-    if (y < SEA_Y + 0.1 && z > 60) c.copy(COLORS.wet);
-    if (b === "mountain" && y > 8) c.copy(COLORS.stone);
-    if (slope > 0.8) c.copy(COLORS.stone);
-    if (y > 26) c.copy(COLORS.snow);
-    col[i] = c.r; col[i + 1] = c.g; col[i + 2] = c.b;
+}
+
+/** Lowest and highest ground under a building's footprint (plus a small margin). */
+function groundUnder(b) {
+  const c = Math.cos(b.ry ?? 0), s = Math.sin(b.ry ?? 0), nu = Math.max(2, Math.ceil(b.w / 1.5)), nv = Math.max(2, Math.ceil(b.d / 1.5));
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
+    const u = (i / nu - 0.5) * (b.w + 1), v = (j / nv - 0.5) * (b.d + 1);
+    const h = heightAt(b.x + u * c + v * s, b.z - u * s + v * c);
+    if (h < lo) lo = h;
+    if (h > hi) hi = h;
   }
-  const index = new Uint32Array((nx - 1) * (nz - 1) * 6);
-  let k = 0;
-  for (let iz = 0; iz < nz - 1; iz++) for (let ix = 0; ix < nx - 1; ix++) {
-    const a = iz * nx + ix, b = a + 1, d = a + nx, e = d + 1;
-    index.set([a, d, b, b, d, e], k); k += 6;
+  return { lo, hi };
+}
+const baseHeight = b => { const { lo, hi } = groundUnder(b); return hi - (hi - lo < 0.2 ? 0.06 : 0); };
+
+/** A bridge whose deck follows bridgeHeightAt (ground at both ends, arched over the water). */
+function bridgeModel(k, M, b) {
+  const L = b.length, W = b.width, stone = b.id === "bridge_river", hAt = lz => bridgeHeightAt(b, lz);
+  const n = Math.max(4, Math.round(L / 0.44)), pitch = L / n, tilt = lz => -Math.atan((hAt(lz + 0.25) - hAt(lz - 0.25)) / 0.5);
+  k.push(b.x, 0, b.z, b.ry);
+  for (let j = 0; j < n; j++) {
+    const lz = -L / 2 + (j + 0.5) * pitch;
+    k.part(G.box(W, 0.12, pitch * 0.95), stone ? (j % 2 ? M.stoneLight : M.stone) : (j % 3 ? M.plank : M.plankDark), [0, hAt(lz) - 0.07, lz], [tilt(lz), 0, 0]);
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  geo.setIndex(new THREE.BufferAttribute(index, 1));
+  const segs = Math.max(3, Math.round(L / 1.5)), sl = L / segs;
+  for (let j = 0; j < segs; j++) {
+    const lz = -L / 2 + (j + 0.5) * sl, y = hAt(lz);
+    if (stone) {
+      k.part(G.box(W + 0.1, 0.9, sl * 1.04), M.stoneDark, [0, y - 0.58, lz], [tilt(lz), 0, 0]); // the arch body under the deck
+      for (const side of [-1, 1]) {
+        k.part(G.box(0.34, 0.78, sl * 1.04), j % 2 ? M.stone : M.stoneLight, [side * (W / 2 - 0.12), y + 0.34, lz], [tilt(lz), 0, 0]);
+        k.part(G.box(0.46, 0.1, sl * 1.04), M.stoneLight, [side * (W / 2 - 0.12), y + 0.77, lz], [tilt(lz), 0, 0]);
+      }
+    } else for (const side of [-1, 1]) k.part(G.box(0.2, 0.24, sl * 1.04), M.woodDark, [side * (W / 2 - 0.15), y - 0.25, lz], [tilt(lz), 0, 0]);
+  }
+  if (!stone) {
+    const posts = Math.max(2, Math.round(L / 2.2) + 1), z0 = -L / 2 + 0.2, step = (L - 0.4) / (posts - 1);
+    for (const side of [-1, 1]) for (let j = 0; j < posts; j++) {
+      const lz = z0 + j * step, x = side * (W / 2 + 0.03), y = hAt(lz);
+      k.part(G.cyl(0.11, 0.13, 2.5, 7), M.woodDark, [x, y - 0.2, lz]);
+      if (j < posts - 1) {
+        const lz2 = lz + step, y1 = hAt(lz) + 0.95, y2 = hAt(lz2) + 0.95, len = Math.hypot(step, y2 - y1);
+        k.part(G.cyl(0.025, 0.025, len, 4), M.rope, [x, (y1 + y2) / 2, (lz + lz2) / 2], [Math.PI / 2 - Math.atan2(y2 - y1, step), 0, 0]);
+      }
+    }
+  }
+  for (const end of [-1, 1]) k.part(G.box(W + 0.4, 0.7, 0.9), M.stone, [0, hAt(end * L / 2) - 0.5, end * (L / 2 - 0.1)]);
+  k.pop();
+}
+
+/** The cobbled plaza: a 18 x 18 square that follows the ground. */
+function plazaMesh() {
+  const geo = new THREE.PlaneGeometry(18, 18, 18, 18).rotateX(-Math.PI / 2);
+  const p = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < p.count; i++) { p.setY(i, heightAt(p.getX(i), p.getZ(i)) + 0.1); uv.setXY(i, uv.getX(i) * 3, 1 - uv.getY(i) * 3 + 2); }
   geo.computeVertexNormals();
-  geo.computeBoundingSphere();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 }));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: createCobbleTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
   mesh.receiveShadow = true;
   return mesh;
 }
 
-/** Flat ribbons over every road, trail and path (broken where a bridge deck or water takes over). */
-function roadMesh(M) {
-  const pos = [], index = [];
-  for (const road of MAP.roads) {
-    const half = road.width / 2;
-    let prev = null;
-    for (let i = 0; i < road.points.length - 1; i++) {
-      const [ax, az] = road.points[i], [bx, bz] = road.points[i + 1], len = Math.hypot(bx - ax, bz - az);
-      const n = Math.max(1, Math.ceil(len / 1.5)), nxv = -(bz - az) / len, nzv = (bx - ax) / len;
-      for (let j = (i === 0 ? 0 : 1); j <= n; j++) {
-        const x = ax + ((bx - ax) * j) / n, z = az + ((bz - az) * j) / n;
-        if (deckAt(x, z) || waterAt(x, z)) { prev = null; continue; }
-        const l = [x + nxv * half, z + nzv * half], r = [x - nxv * half, z - nzv * half];
-        const v = pos.length / 3;
-        pos.push(l[0], heightAt(...l) + 0.07, l[1], r[0], heightAt(...r) + 0.07, r[1]);
-        if (prev !== null) index.push(prev, prev + 1, v, prev + 1, v + 1, v);
-        prev = v;
-      }
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  geo.setIndex(index);
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, M.path);
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
-/** Flat water: polygons as shapes, rivers as ribbons following their falling surface. */
-function addWater(root, M) {
-  const river = new THREE.MeshStandardMaterial({ color: "#62afbc", roughness: 0.25, metalness: 0.05, transparent: true, opacity: 0.92, side: THREE.DoubleSide });
-  for (const w of MAP.water) {
-    if (w.poly) {
-      if (w.kind === "sea") {
-        root.add(waterMesh(new THREE.PlaneGeometry(330, 60, 165, 30), M.sea, 0, SEA_Y, 112)); // the open sea off the beach (z 82..142)
-        continue;
-      }
-      const shape = new THREE.Shape(w.poly.map(([x, z]) => new THREE.Vector2(x, -z)));
-      root.add(waterMesh(new THREE.ShapeGeometry(shape), M.lake, 0, w.surfaceY + 0.02, 0));
-      continue;
-    }
-    const pos = [], index = [], half = w.width / 2 + 0.3, pts = w.path;
-    pts.forEach(([x, z], i) => {
-      const [px, pz] = pts[Math.max(0, i - 1)], [qx, qz] = pts[Math.min(pts.length - 1, i + 1)];
-      const len = Math.hypot(qx - px, qz - pz), nxv = -(qz - pz) / len, nzv = (qx - px) / len, y = w.surfaceAt[i] + 0.02;
-      pos.push(x + nxv * half, y, z + nzv * half, x - nxv * half, y, z - nzv * half);
-      if (i) index.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i);
+/** Queue the flowers, reeds, bushes, benches and beach props. Deterministic. */
+function queueDecor(queue, M) {
+  const rng = mulberry(0xf10e5);
+  const put = (x, z, ry, scale, fn, yOffset = 0, sinks = 0) => queue.place(x, z, (k, batch) => {
+    const y = Math.max(heightAt(x, z), sinks) + yOffset;
+    batch.ground = y;
+    k.push(x, y, z, ry, scale);
+    fn(k);
+    k.pop();
+  });
+  const freeSpot = (x, z, margin = 2) => !waterAt(x, z) && roadEdgeAt(x, z) > 1.2 && slopeAt(x, z) < 0.35
+    && !waterAt(x + 1.2, z) && !waterAt(x - 1.2, z) && !waterAt(x, z + 1.2) && !waterAt(x, z - 1.2)
+    && !MAP.buildings.some(b => Math.hypot(x - b.x, z - b.z) < Math.hypot(b.w, b.d) / 2 + margin);
+  // Plaza: flowerbeds in the corners and benches facing the notice board.
+  [[-3.6, -7.4, 0], [3.6, -7.4, 0], [-3.6, 7.4, Math.PI], [3.6, 7.4, Math.PI]].forEach(([x, z, ry], i) => put(x, z, ry, 1, k => models.prop(k, M, "flowerbed", i), 0.1));
+  [[-7.6, 2.5, Math.PI / 2], [7.6, -2.5, -Math.PI / 2]].forEach(([x, z, ry], i) => put(x, z, ry, 1, k => models.prop(k, M, "bench", i), 0.1));
+  put(-27.8, 15.4, Math.PI * 0.85, 1, k => models.prop(k, M, "bench", 1)); // by the pond
+  // Reeds around the ponds and lakes, lily pads on the open water.
+  for (const w of MAP.water.filter(w => w.poly && w.kind !== "sea")) {
+    const cx = w.poly.reduce((s, p) => s + p[0], 0) / w.poly.length, cz = w.poly.reduce((s, p) => s + p[1], 0) / w.poly.length;
+    w.poly.forEach(([x, z], i) => {
+      if (i % 2) return;
+      const d = Math.hypot(x - cx, z - cz) || 1, rx = x + ((x - cx) / d) * 0.5, rz = z + ((z - cz) / d) * 0.5;
+      put(rx, rz, i, 1, k => models.reeds(k, M, i), 0, w.surfaceY - 0.18);
     });
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    geo.setIndex(index);
-    geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, river);
-    mesh.receiveShadow = true;
-    root.add(mesh);
+    const pads = w.kind === "pond" ? 5 : w.kind === "lake" ? 6 : 0;
+    for (let i = 0; i < pads; i++) {
+      const a = i * 2.4, r = 0.35 + (i % 3) * 0.1, x = cx + Math.cos(a) * r * 8, z = cz + Math.sin(a) * r * 6;
+      if (waterAt(x, z)?.id !== w.id) continue;
+      queue.place(x, z, k => { k.push(x, w.surfaceY - 0.03, z); models.lilyPad(k, M, i); k.pop(); });
+    }
+  }
+  // Wildflowers and tufts of grass in the meadows and the village; bushes at the edge of the woods.
+  const flowers = [M.pink, M.petalYellow, M.lilac, M.petalWhite, M.red];
+  for (let n = 0, made = 0; n < 4000 && made < 130; n++) {
+    const x = -110 + rng() * 270, z = -60 + rng() * 160, biome = regionAt(x, z).biome;
+    if ((biome !== "village" && biome !== "meadow") || !freeSpot(x, z, 2.5)) continue;
+    made++;
+    put(x, z, 0, 1, k => { for (let j = 0; j < 5; j++) models.flower(k, M, Math.cos(j * 1.9) * 0.45, Math.sin(j * 1.9) * 0.45, flowers[(made + j) % 5], 0.3 + (j % 3) * 0.06); });
+  }
+  for (let n = 0, made = 0; n < 6000 && made < 320; n++) {
+    const x = -150 + rng() * 300, z = -240 + rng() * 330, biome = regionAt(x, z).biome;
+    if (!["village", "meadow", "forest", "beach"].includes(biome) || (biome === "beach" && rng() < 0.6) || !freeSpot(x, z, 1.5)) continue;
+    made++;
+    put(x, z, 0, 1, k => models.grassTuft(k, M, 0, 0, made));
+  }
+  trees().forEach(([x, z, s, kind], i) => {
+    if (i % 12 !== 0 || kind === "pine") return;
+    const bx = x + Math.cos(i) * 1.7, bz = z + Math.sin(i) * 1.7;
+    if (freeSpot(bx, bz, 1)) put(bx, bz, i, 0.9 + (i % 3) * 0.12, k => models.bush(k, M, 1, i));
+  });
+  // The beach: umbrellas by the kiosk, driftwood logs and shells on the sand.
+  [[-33, 84.4], [-23.5, 83.6], [-19, 86.2]].forEach(([x, z], i) => put(x, z, i * 1.3, 1, k => models.prop(k, M, "umbrella", i)));
+  for (let n = 0, made = 0; n < 800 && made < 14; n++) {
+    const x = -150 + rng() * 300, z = 66 + rng() * 22;
+    if (regionAt(x, z).biome !== "beach" || !freeSpot(x, z, 3) || heightAt(x, z) < 0.2) continue;
+    made++;
+    put(x, z, rng() * 6, 0.8 + rng() * 0.4, k => models.prop(k, M, made % 3 ? "log" : "shell", made));
   }
 }
 
-const WALLS = { home: "#e9dcc3", cottage: "#f0e3cf", hut: "#d9c3a0", lodge: "#d9bd94", kiosk: "#efe2c8" };
-
+/**
+ * The static world. Returns { root, farSea, offshoreSea, markers, buoys, chimney, vane, update(frame), info() }.
+ * `update({ p, area, dt, elapsed, daylight, wind })` streams chunks around the player, toggles shadows and spins the windmill.
+ */
 export function buildEnvironment(M) {
   const root = new THREE.Group();
-  const batch = new Batch();
-  const k = new Kit(batch);
+  const world = new THREE.Group();
+  root.add(world);
+  const water = buildWater(M);
+  world.add(water.root);
 
-  root.add(terrainMesh());
-  root.add(roadMesh(M));
-  addWater(root, M);
-  // The open sea around the offshore boat (a separate room far from the map) and a far sea that follows the player.
-  const off = WORLD.offshore;
-  root.add(waterMesh(new THREE.PlaneGeometry(220, 160, 110, 80), M.sea, off.cx, SEA_Y, off.cz));
-  const farSea = waterMesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ color: "#4a9ab4", roughness: 0.4 }), 0, SEA_Y - 0.9, 200);
-  root.add(farSea);
-
-  // --- Structures ----------------------------------------------------------------------------
-  for (const b of MAP.buildings) {
-    if (b.kind === "pier") {
-      k.push(b.x, PIER_DECK_Y - 0.19, b.z, b.ry);
-      const rect = { minX: -b.w / 2, maxX: b.w / 2, minZ: -b.d / 2, maxZ: b.d / 2 };
-      if (b.broken) models.brokenPier(k, M, rect); else models.walkway(k, M, rect, true);
+  // --- Queue everything that stands in the world, per chunk -----------------------------------------
+  const queue = new ChunkedBatch(chunkOf);
+  trees().forEach(([x, z, s, kind], i) => queue.place(x, z, (k, batch) => {
+    const y = heightAt(x, z) - 0.05;
+    batch.ground = y;
+    k.push(x, y, z, i * 1.7);
+    models.tree(k, M, kind, s);
+    k.pop();
+  }));
+  rocks().forEach(([x, z, s], i) => queue.place(x, z, (k, batch) => {
+    const y = heightAt(x, z) - 0.1;
+    batch.ground = y;
+    k.push(x, y, z);
+    models.rock(k, M, s, i);
+    k.pop();
+  }));
+  for (const b of MAP.buildings) queue.place(b.x, b.z, (k, batch, ctx) => {
+    if (b.kind === "pier") { buildBuilding(k, M, b); return; }
+    const { lo, hi } = groundUnder(b), y = baseHeight(b);
+    batch.ground = y;
+    if (hi - lo >= 0.2) { // a stone foundation where the ground slopes away
+      k.push(b.x, 0, b.z, b.ry ?? 0);
+      const bottom = lo - 0.7, top = y + 0.06;
+      k.part(G.box(b.w + 0.5, 1, b.d + 0.5), M.stone, [0, (bottom + top) / 2, 0], [0, 0, 0], [1, top - bottom, 1]);
       k.pop();
-      continue;
     }
-    const half = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => heightAt(b.x + (sx * b.w) / 2, b.z + (sz * b.d) / 2));
-    k.push(b.x, Math.max(...half), b.z, b.ry);
-    models.building(k, M, { id: b.kind === "home" ? "home" : "shop", x: 0, z: 0, w: b.w, d: b.d, h: 3, wall: WALLS[b.kind] ?? "#efe2c8" });
+    k.push(0, y, 0);
+    const built = buildBuilding(k, M, b);
     k.pop();
-  }
-  for (const b of MAP.bridges) {
-    k.push(b.x, bridgeDeckY(b) - 0.19, b.z, b.ry);
-    models.walkway(k, M, { minX: -b.width / 2, maxX: b.width / 2, minZ: -b.length / 2, maxZ: b.length / 2 }, true);
-    k.pop();
-  }
-  models.wallboardFrame(k, M, WORLD.noticeboard);
-  for (const [x, z] of WORLD.lamps) { k.push(x, heightAt(x, z), z); models.lampPost(k, M); k.pop(); }
+    if (built.dynamic) ctx.dynamic.push(bakeMeshes(built.dynamic, new Set(), { see: true }));
+  });
+  for (const b of MAP.bridges) queue.place(b.x, b.z, k => bridgeModel(k, M, b));
+  for (const [x, z] of WORLD.lamps) queue.place(x, z, (k, batch) => { const y = heightAt(x, z); batch.ground = y; k.push(x, y, z); models.lampPost(k, M); k.pop(); });
+  queue.place(WORLD.noticeboard.x, WORLD.noticeboard.z, (k, batch) => { const y = heightAt(WORLD.noticeboard.x, WORLD.noticeboard.z); batch.ground = y; k.push(0, y, 0); models.wallboardFrame(k, M, WORLD.noticeboard); k.pop(); });
+  queue.place(0, 0, (k, batch, ctx) => ctx.group.add(plazaMesh()));
+  queueDecor(queue, M);
 
-  // --- Vegetation: the one deterministic scatter that the walk grid also uses ------------------------
-  trees().forEach(([x, z, s, kind], i) => { k.push(x, heightAt(x, z), z, i * 1.7); models.tree(k, M, kind, s); k.pop(); });
-  rocks().forEach(([x, z, s], i) => { k.push(x, heightAt(x, z), z); models.rock(k, M, s, i); k.pop(); });
-  root.add(batch.build({ noShadow: [M.path] }));
+  // --- Chunk streaming ----------------------------------------------------------------------------------
+  const chunks = new Map(); // key -> { group, merged, dynamic, box, built }
+  const dynamics = []; // { object, chunk } windmill sails and the like
+  const boxDistance = (box, x, z) => Math.hypot(Math.max(box.x0 - x, 0, x - box.x1), Math.max(box.z0 - z, 0, z - box.z1));
+  for (let key = 0; key < NXC * NZC; key++) chunks.set(key, { key, group: null, merged: null, dynamic: [], box: chunkBox(key), built: false, dist: 0, shadows: null });
 
-  // Fishing-spot / dock markers
+  function buildChunk(c) {
+    const group = new THREE.Group();
+    const ground = terrainChunk(c.key), roads = roadChunk(c.key);
+    group.add(ground);
+    if (roads) group.add(roads);
+    let scenery = null;
+    if (queue.has(c.key)) {
+      scenery = queue.build(c.key, batch => new Kit(batch));
+      for (const m of scenery.merged.children) m.castShadow = false; // the shadow toggle turns it on near the player
+      group.add(scenery.group);
+      for (const object of scenery.dynamic) { group.add(object); dynamics.push({ object, chunk: c }); }
+    }
+    c.group = group; c.merged = scenery?.merged ?? null; c.built = true; c.shadows = false;
+    world.add(group);
+  }
+  function freeChunk(c) {
+    world.remove(c.group);
+    c.group.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+    for (let i = dynamics.length - 1; i >= 0; i--) if (dynamics[i].chunk === c) dynamics.splice(i, 1);
+    c.group = c.merged = null; c.built = false;
+  }
+  let shadowClock = 1e9;
+
+  // --- Fishing-spot markers ------------------------------------------------------------------------
   // (Spots on the boats ride with their deck: scene.js adds those.)
   const markers = INTERACTIONS.filter(i => ["fish", "dock", "trawler", "harpoon", "return", "exit"].includes(i.type) && ["land", "home"].includes(i.area)).map(it => {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 24).rotateX(-Math.PI / 2), M.spot);
     m.position.set(it.x, it.area === "land" ? standHeight(it.x, it.z) + 0.12 : 0.22, it.z);
-    root.add(m);
+    if (it.area === "land") world.add(m); else root.add(m);
     return m;
   });
 
-  const home = MAP.buildings.find(b => b.id === "home");
+  // The open sea of the offshore room (far outside the map) lives apart from the overworld so rooms can hide it.
+  const off = WORLD.offshore;
+  const offshoreSea = new THREE.Mesh(new THREE.PlaneGeometry(220, 160, 110, 80), M.sea);
+  offshoreSea.rotation.x = -Math.PI / 2;
+  offshoreSea.position.set(off.cx, SEA_Y, off.cz);
+  offshoreSea.receiveShadow = true;
+
+  const home = MAP.buildings.find(b => b.id === "home"), homeY = baseHeight(home);
+  const frameInfo = { built: 0, visible: 0 };
+
+  function update({ p, area, dt, elapsed, daylight, wind = 1 }) {
+    const overworld = area === "land";
+    root.visible = overworld;
+    offshoreSea.visible = area === "offshore";
+    if (!overworld) return;
+    shadowClock += dt;
+    const refreshShadows = shadowClock > 0.5;
+    if (refreshShadows) shadowClock = 0;
+    let loadedThisFrame = 0, builtNow = 0;
+    for (const c of chunks.values()) {
+      c.dist = boxDistance(c.box, p.x, p.z);
+      if (!c.built && c.dist < LOAD_NOW) { buildChunk(c); builtNow++; }
+    }
+    if (!builtNow) for (const c of chunks.values()) if (!c.built && c.dist < LOAD_SOON && !loadedThisFrame++) buildChunk(c);
+    let visible = 0;
+    for (const c of chunks.values()) {
+      if (!c.built) continue;
+      if (c.dist > UNLOAD) { freeChunk(c); continue; }
+      c.group.visible = c.dist < LOAD_SOON + 16;
+      if (c.group.visible) visible++;
+      if (c.merged && (refreshShadows || c.shadows === false)) {
+        const near = c.dist < SHADOW_RANGE;
+        if (near !== c.shadows) { c.shadows = near; for (const m of c.merged.children) m.castShadow = near; }
+      }
+    }
+    frameInfo.visible = visible;
+    water.update(elapsed, daylight, p);
+    for (const d of dynamics) d.object.rotateZ(dt * 0.45 * wind); // windmill sails
+  }
+
   return {
-    root, farSea, markers, buoys: [],
-    chimney: new THREE.Vector3(home.x - home.w / 4, 0.4 + 3 + 2.3, home.z - 0.7), // smoke rises from the home's chimney
-    vane: new THREE.Vector3(home.x + 2, 5.9, home.z),
+    root, offshoreSea, farSea: water.farSea, markers, buoys: [],
+    chimney: new THREE.Vector3(home.x - 2.56, homeY + 6.55, home.z - 1.02), // smoke rises from the home's chimney
+    vane: new THREE.Vector3(home.x, homeY + 6.1, home.z),
+    update,
+    /** Chunk stats for tests. */
+    info: () => ({ built: [...chunks.values()].filter(c => c.built).length, visible: frameInfo.visible }),
+    chunks,
   };
 }
 

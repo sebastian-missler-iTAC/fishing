@@ -9,26 +9,66 @@ function std(color, extra = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.92, metalness: 0, flatShading: true, ...extra });
 }
 
-/** Adds gentle wind sway to vertices above `base` height (world space, for merged static meshes). */
-function withSway(mat, amount, base = 0.4) {
-  // Programs are cached by onBeforeCompile source; each variant needs its own key.
-  mat.customProgramCacheKey = () => `sway:${amount}:${base}`;
+// View-space position of the player's chest + a radius (xyz = position, w = radius; w 0 = off). Static scenery that
+// comes between the camera and the player is dithered away inside that circle, so trees and roofs never hide them.
+export const SEE = { value: new THREE.Vector4(0, 0, 0, 0) };
+
+/**
+ * Shader patches shared by the scenery materials: wind sway (`fx.sway`) and the see-through hole around the player
+ * (`fx.see`). Programs are cached by onBeforeCompile source, so every variant needs its own cache key.
+ */
+function applyFx(mat) {
+  const fx = mat.userData.fx;
+  mat.customProgramCacheKey = () => `fx:${fx.sway ? fx.sway.join(":") : "-"}:${fx.see ? "see" : "-"}`;
   mat.onBeforeCompile = shader => {
-    shader.uniforms.uTime = TIME;
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform float uTime;")
-      .replace("#include <begin_vertex>", `#include <begin_vertex>
-        float swayH = max(0.0, transformed.y - ${base.toFixed(2)});
-        float swayP = uTime * 1.6 + transformed.x * 0.35 + transformed.z * 0.27;
-        transformed.x += sin(swayP) * ${amount.toFixed(3)} * swayH;
-        transformed.z += cos(swayP * 0.8) * ${(amount * 0.6).toFixed(3)} * swayH;`);
+    if (fx.sway) {
+      const [amount, base] = fx.sway;
+      shader.uniforms.uTime = TIME;
+      // aGround is the ground height under the object (merged batches write it), so sway grows with height above the ground.
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform float uTime;\nattribute float aGround;")
+        .replace("#include <begin_vertex>", `#include <begin_vertex>
+          float swayH = max(0.0, transformed.y - aGround - ${base.toFixed(2)});
+          float swayP = uTime * 1.6 + transformed.x * 0.35 + transformed.z * 0.27;
+          transformed.x += sin(swayP) * ${amount.toFixed(3)} * swayH;
+          transformed.z += cos(swayP * 0.8) * ${(amount * 0.6).toFixed(3)} * swayH;`);
+    }
+    if (fx.see) {
+      shader.uniforms.uSee = SEE;
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform vec4 uSee;")
+        .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+          if (uSee.w > 0.0) {
+            vec3 sv = -vViewPosition;
+            float inFront = sv.z - uSee.z;
+            if (inFront > 0.5) {
+              float hole = (1.0 - smoothstep(uSee.w * 0.5, uSee.w, length(sv.xy - uSee.xy))) * smoothstep(0.5, 1.5, inFront);
+              float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+              if (dither < hole) discard;
+            }
+          }`);
+    }
   };
+  mat.needsUpdate = true;
   return mat;
+}
+const fxOf = mat => (mat.userData.fx ??= { sway: null, see: false });
+
+/** Adds gentle wind sway to vertices above `base` height over the ground (see applyFx). */
+function withSway(mat, amount, base = 0.4) {
+  fxOf(mat).sway = [amount, base];
+  return applyFx(mat);
+}
+/** Dithers the material away where it hides the player (see SEE). */
+export function seeThrough(mat) {
+  fxOf(mat).see = true;
+  return applyFx(mat);
 }
 
 // Wave model shared by the water shader and JS (boats/bobbers ride the same surface).
-// Height ramps from `near` at the shore (z <= z0) to `far` out at sea (z >= z1).
-export const SEA_WAVES = { freq: 0.42, near: 0.1, far: 0.55, z0: 92, z1: 130 };
+// Height ramps from `near` at the shore (z <= z0) to `far` out at sea (z >= z1). The coast runs along z ~ 94..97:
+// a gentle surf on the beach, bigger swells beyond the docks.
+export const SEA_WAVES = { freq: 0.42, near: 0.07, far: 0.55, z0: 95, z1: 126 };
 // Weather multiplier on the sea swell (storms roughen it); shared by the shader and waveHeight().
 export const WAVE_GAIN = { value: 1 };
 // Deep Trench: its own rough sea with big, slower swells (its gain rises in storms).
@@ -72,6 +112,95 @@ function water(color, { freq, near, far = near, z0 = 0, z1 = 1, crest = 0, gain 
   return mat;
 }
 
+/**
+ * Flowing river water: streaks scroll downstream (uv.y = metres along the path, uv.x = -1..1 across), a gentle ripple
+ * pattern and foam. Per-vertex `aFlow` = (speed, foam amount, opacity).
+ */
+function flowWater(color) {
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.3, metalness: 0.05, transparent: true, opacity: 0.92, depthWrite: false });
+  mat.customProgramCacheKey = () => "flowWater";
+  mat.onBeforeCompile = shader => {
+    shader.uniforms.uTime = TIME;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec3 aFlow;\nvarying vec3 vFlow;\nvarying vec2 vRiverUV;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\n vFlow = aFlow; vRiverUV = uv;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float uTime;\nvarying vec3 vFlow;\nvarying vec2 vRiverUV;")
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        float fv = vRiverUV.y, fu = vRiverUV.x, ft = uTime * vFlow.x;
+        float s1 = sin(fv * 1.9 - ft * 2.0 + sin(fu * 4.0 + fv * 0.35) * 1.6) * 0.5 + 0.5;
+        float s2 = sin(fv * 3.4 - ft * 2.9 + fu * 6.0) * 0.5 + 0.5;
+        float ripple = s1 * s2;
+        float bank = smoothstep(0.62, 1.0, abs(fu));
+        float foamAmt = clamp(vFlow.y * (0.25 + 0.75 * smoothstep(0.35, 0.8, ripple + sin(fu * 9.0 - fv * 1.3) * 0.18)) + bank * (0.22 + 0.5 * ripple) * (0.4 + vFlow.y), 0.0, 1.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb * (0.9 + 0.2 * ripple), vec3(0.95, 0.98, 1.0), foamAmt);
+        diffuseColor.a = mix(diffuseColor.a, 1.0, foamAmt * 0.7) * vFlow.z * (1.0 - smoothstep(0.82, 1.0, abs(fu)) * 0.55);`);
+  };
+  return mat;
+}
+
+/** The waterfall sheet: white streaks falling down the sheet (uv.x across 0..1, uv.y 0 at the lip .. 1 at the pool). */
+function fallsWater() {
+  const mat = new THREE.MeshStandardMaterial({ color: "#8fd0e0", roughness: 0.35, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
+  mat.customProgramCacheKey = () => "fallsWater";
+  mat.onBeforeCompile = shader => {
+    shader.uniforms.uTime = TIME;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vFallUV;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\n vFallUV = uv;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float uTime;\nvarying vec2 vFallUV;")
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        float col = floor(vFallUV.x * 16.0);
+        float h = fract(sin(col * 12.9898) * 43758.5453);
+        float band = fract(vFallUV.y * 2.2 - uTime * (0.9 + h * 0.8) + h * 5.0);
+        float streak = smoothstep(0.0, 0.25, band) * smoothstep(1.0, 0.45, band);
+        float edge = smoothstep(0.0, 0.12, vFallUV.x) * smoothstep(1.0, 0.88, vFallUV.x);
+        float splash = smoothstep(0.78, 1.0, vFallUV.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.96, 0.99, 1.0), 0.28 + 0.55 * streak + splash * 0.45);
+        diffuseColor.a *= edge * (0.78 + 0.22 * streak);`);
+  };
+  return mat;
+}
+
+/**
+ * Soft foam along a shore (vertex colour alpha already carries the fade; uv.x = 0 at the waterline .. 1 outwards).
+ * `surf` > 0 adds bands rolling in from the sea; `surf` 0 is a quiet lapping ring.
+ */
+function shoreFoam(surf) {
+  const mat = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  mat.customProgramCacheKey = () => `shoreFoam:${surf}`;
+  mat.onBeforeCompile = shader => {
+    shader.uniforms.uTime = TIME;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vFoamW;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\n vFoamW = (modelMatrix * vec4(position, 1.0)).xyz;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float uTime;\nvarying vec3 vFoamW;")
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        float edgeV = 1.0 - vColor.a;
+        float lap = 0.55 + 0.45 * sin(uTime * 1.1 + vFoamW.x * 0.35 + vFoamW.z * 0.2);
+        ${surf > 0 ? `float roll = fract(edgeV * 1.6 - uTime * 0.16 + sin(vFoamW.x * 0.11) * 0.3);
+        float band = smoothstep(0.0, 0.15, roll) * smoothstep(0.7, 0.2, roll);
+        lap = mix(lap, band, 0.7);` : ""}
+        float lace = 0.6 + 0.4 * sin(vFoamW.x * 2.3 + vFoamW.z * 1.7 + uTime * 0.8) * sin(vFoamW.z * 3.1 - vFoamW.x * 1.1);
+        diffuseColor.a *= lap * lace;`);
+  };
+  return mat;
+}
+
+/** Spray at the foot of the waterfall: soft white discs (round sprite texture). */
+function mistTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d"), grad = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+  grad.addColorStop(0, "rgba(255,255,255,0.9)"); grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function stripeTexture(a, b, n = 6) {
   const c = document.createElement("canvas");
   c.width = 128; c.height = 32;
@@ -88,6 +217,7 @@ function stripeTexture(a, b, n = 6) {
   return t;
 }
 
+export const mistSprite = mistTexture;
 export function createMaterials() {
   const M = {
     grass: std("#8fb56a"), grassDark: std("#7aa35c"), grassLight: std("#a3c476"), sand: std("#e8d3a2"), sandWet: std("#d6bd88"),
@@ -95,7 +225,7 @@ export function createMaterials() {
     wood: std("#a8784e"), woodDark: std("#7a5638"), woodLight: std("#c9a274"), plank: std("#c49a68"), plankDark: std("#a98252"),
     stone: std("#a9a59b"), stoneDark: std("#8a867d"), stoneLight: std("#c2beb3"), moss: std("#7f9b55"),
     cream: std("#f2e6cc"), plaster: std("#ece0c6"), terracotta: std("#c8704f"), roofRed: std("#b8664a"), roofRedDark: std("#9c5038"),
-    roofGreen: std("#5f7f5a"), roofGreenDark: std("#4c6a48"), trunk: std("#8a6242"), birch: std("#ece7dc"), birchMark: std("#3f3a35"),
+    roofGreen: std("#5f7f5a"), roofHome: std("#4f7fa6"), roofHomeDark: std("#3d6586"), roofGreenDark: std("#4c6a48"), trunk: std("#8a6242"), birch: std("#ece7dc"), birchMark: std("#3f3a35"),
     leaf: [std("#6f9d58"), std("#88ad5c"), std("#5f8c55"), std("#98b865")],
     leafStill: std("#6f9d58"), // for greenery on buildings: must not sway
     pine: [std("#4f7d52"), std("#5c8a58")],
@@ -107,7 +237,7 @@ export function createMaterials() {
     lampGlass: new THREE.MeshStandardMaterial({ color: "#fff1c9", emissive: "#ffcf7a", emissiveIntensity: 0.2, roughness: 0.4 }),
     boatHull: std("#e9e1cf"), boatTrim: std("#3f6e8c"), sail: std("#f5ecd8", { side: THREE.DoubleSide }),
     lake: water("#5aa7b3", { freq: 0.9, near: 0.035 }), lakeDeep: water("#428ea0", { freq: 0.9, near: 0.03 }),
-    river: water("#62afbc", { freq: 0.7, near: 0.05 }), sea: water("#4a9ab4", { ...SEA_WAVES, crest: 0.85 }),
+    river: flowWater("#62afbc"), falls: fallsWater(), shoreFoam: shoreFoam(0), surfFoam: shoreFoam(1), sea: water("#4a9ab4", { ...SEA_WAVES, crest: 0.85 }),
     trenchSea: water("#1b3a50", { ...TRENCH_WAVES, crest: 1, deep: 1 }),
     trenchRock: std("#34383f"), trenchRockLight: std("#4c525a"), trenchRockWet: std("#262a30", { roughness: 0.5 }),
     steel: std("#8a3a30", { roughness: 0.6, metalness: 0.2 }), steelDark: std("#2a2c30", { roughness: 0.6, metalness: 0.3 }), steelLight: std("#d8d2c4", { roughness: 0.7 }),
@@ -125,6 +255,12 @@ export function createMaterials() {
   withSway(M.reed, 0.09, 0.1);
   withSway(M.reedTop, 0.09, 0.1);
   withSway(M.grassLight, 0.12, 0.02);
+  // Scenery dithers away where it would hide the player (water, foam and sprites keep out of it).
+  const keepVisible = new Set(["lake", "lakeDeep", "river", "falls", "sea", "trenchSea", "foam", "glint", "spot", "smoke", "shoreFoam", "surfFoam"]);
+  for (const [key, m] of Object.entries(M)) {
+    if (keepVisible.has(key)) continue;
+    for (const mm of Array.isArray(m) ? m : [m]) if (mm.isMeshStandardMaterial) seeThrough(mm);
+  }
   return M;
 }
 
@@ -168,27 +304,126 @@ export class Kit {
   }
 }
 
-/** Collects static parts and merges them per material. */
+// Baked materials: plain flat-shaded palette materials are merged into one material per (roughness, metalness, sway)
+// with the colour written into the vertices, so a chunk of scenery needs a handful of draw calls instead of ~40.
+const bakedCache = new Map();
+function bakeKey(mat) {
+  if (!mat.isMeshStandardMaterial || mat.map || mat.transparent || mat.side !== THREE.FrontSide || !mat.flatShading || mat.emissive.getHex() !== 0 || mat.userData.noBake) return null;
+  const sway = mat.userData.fx?.sway;
+  return `${mat.roughness}:${mat.metalness}:${sway ? sway.join(":") : "-"}`;
+}
+function bakedMaterial(key, mat, see = true) {
+  const cacheKey = key + (see ? "|see" : "");
+  let m = bakedCache.get(cacheKey);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: mat.roughness, metalness: mat.metalness, flatShading: true });
+    const sway = mat.userData.fx?.sway;
+    if (sway) withSway(m, sway[0], sway[1]);
+    if (see) seeThrough(m);
+    bakedCache.set(cacheKey, m);
+  }
+  return m;
+}
+
+/**
+ * Merges the meshes of a hand-built object (character rigs, boats, animated building parts) so it needs a few draw
+ * calls instead of one per part. Meshes are merged per owner group and (baked or real) material; groups in `keep`
+ * (the animated joints, referenced from outside) stay, everything else inside them is flattened into the nearest kept
+ * ancestor. `skip` lists materials that must stay real (their colour is changed later). `see`: let the baked materials
+ * dither away over the player (scenery) or not (the characters themselves).
+ */
+export function bakeMeshes(root, keep = new Set(), { skip = [], see = false } = {}) {
+  keep.add(root);
+  const owners = new Map();
+  const entryFor = (owner, mat, cast, recv) => {
+    let map = owners.get(owner);
+    if (!map) owners.set(owner, (map = new Map()));
+    const bk = skip.includes(mat) ? null : bakeKey(mat), key = `${bk ?? "m" + mat.uuid}|${cast}${recv}`;
+    let e = map.get(key);
+    if (!e) map.set(key, (e = { mat, out: bk ? bakedMaterial(bk, mat, see) : mat, baked: !!bk, cast, recv, parts: [] }));
+    return e;
+  };
+  const visit = (node, owner, m) => {
+    for (const child of [...node.children]) {
+      child.updateMatrix();
+      if (child.isMesh && !child.isInstancedMesh && !Array.isArray(child.material) && child.visible) {
+        entryFor(owner, child.material, child.castShadow, child.receiveShadow).parts.push([child.geometry, m.clone().multiply(child.matrix)]);
+        node.remove(child);
+      } else if (keep.has(child)) visit(child, child, new THREE.Matrix4());
+      else if (child.isGroup && child.visible) {
+        visit(child, owner, m.clone().multiply(child.matrix));
+        node.remove(child);
+      }
+    }
+  };
+  visit(root, root, new THREE.Matrix4());
+  const normalMatrix = new THREE.Matrix3(), v = new THREE.Vector3();
+  for (const [owner, entries] of owners) for (const e of entries.values()) {
+    const flat = e.parts.map(([geo, m]) => [geo.index ? geo.toNonIndexed() : geo, m]);
+    const count = flat.reduce((n, [g]) => n + g.attributes.position.count, 0);
+    const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
+    const col = e.baked ? new Float32Array(count * 3) : null, uv = e.baked ? null : new Float32Array(count * 2);
+    let o = 0;
+    for (const [g, m] of flat) {
+      normalMatrix.getNormalMatrix(m);
+      const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+      for (let i = 0; i < P.count; i++, o++) {
+        v.fromBufferAttribute(P, i).applyMatrix4(m);
+        pos[o * 3] = v.x; pos[o * 3 + 1] = v.y; pos[o * 3 + 2] = v.z;
+        if (N) v.fromBufferAttribute(N, i).applyMatrix3(normalMatrix).normalize(); else v.set(0, 1, 0);
+        nor[o * 3] = v.x; nor[o * 3 + 1] = v.y; nor[o * 3 + 2] = v.z;
+        if (col) { col[o * 3] = e.mat.color.r; col[o * 3 + 1] = e.mat.color.g; col[o * 3 + 2] = e.mat.color.b; }
+        if (uv && U) { uv[o * 2] = U.getX(i); uv[o * 2 + 1] = U.getY(i); }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+    if (col) geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    if (uv) geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    geo.computeBoundingSphere();
+    const mesh = new THREE.Mesh(geo, e.out);
+    mesh.castShadow = e.cast;
+    mesh.receiveShadow = e.recv;
+    owner.add(mesh);
+  }
+  return root;
+}
+
+/** Collects static parts and merges them per material. `ground` is the ground height under the object being added. */
 export class Batch {
-  constructor() { this.byMat = new Map(); }
+  constructor() { this.byMat = new Map(); this.ground = 0; }
   add(geo, mat, matrix) {
     if (!this.byMat.has(mat)) this.byMat.set(mat, []);
-    this.byMat.get(mat).push([geo, matrix]);
+    this.byMat.get(mat).push([geo, matrix, this.ground]);
   }
-  build({ castShadow = true, receiveShadow = true, noShadow = [] } = {}) {
+  /** Merged meshes. `bake`: collapse plain palette materials (see bakeKey). Returns a Group of meshes. */
+  build({ castShadow = true, receiveShadow = true, noShadow = [], bake = false } = {}) {
     const group = new THREE.Group();
     const normalMatrix = new THREE.Matrix3();
     const v = new THREE.Vector3();
+    const groups = new Map(); // output material -> [[mat, parts], ...]
     for (const [mat, parts] of this.byMat) {
+      const key = bake ? bakeKey(mat) : null;
+      const out = key ? bakedMaterial(key, mat) : mat;
+      if (!groups.has(out)) groups.set(out, []);
+      groups.get(out).push([mat, parts, !!key]);
+    }
+    for (const [out, sources] of groups) {
       let count = 0;
-      const flat = parts.map(([geo, m]) => {
-        const g = geo.index ? cached(geo.uuid + "ni", () => geo.toNonIndexed()) : geo;
-        count += g.attributes.position.count;
-        return [g, m];
-      });
-      const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), uv = new Float32Array(count * 2);
+      const flat = [];
+      for (const [mat, parts, baked] of sources) {
+        for (const [geo, m, ground] of parts) {
+          const g = geo.index ? cached(geo.uuid + "ni", () => geo.toNonIndexed()) : geo;
+          count += g.attributes.position.count;
+          flat.push([g, m, ground, baked ? mat.color : null]);
+        }
+      }
+      const baked = sources[0][2], sways = !!out.userData.fx?.sway;
+      const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
+      const uv = baked ? null : new Float32Array(count * 2), col = baked ? new Float32Array(count * 3) : null, gnd = sways ? new Float32Array(count) : null;
       let o = 0;
-      for (const [g, m] of flat) {
+      for (const [g, m, ground, color] of flat) {
         normalMatrix.getNormalMatrix(m);
         const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
         for (let i = 0; i < P.count; i++, o++) {
@@ -196,20 +431,50 @@ export class Batch {
           pos[o * 3] = v.x; pos[o * 3 + 1] = v.y; pos[o * 3 + 2] = v.z;
           v.fromBufferAttribute(N, i).applyMatrix3(normalMatrix).normalize();
           nor[o * 3] = v.x; nor[o * 3 + 1] = v.y; nor[o * 3 + 2] = v.z;
-          if (U) { uv[o * 2] = U.getX(i); uv[o * 2 + 1] = U.getY(i); }
+          if (uv && U) { uv[o * 2] = U.getX(i); uv[o * 2 + 1] = U.getY(i); }
+          if (col) { col[o * 3] = color.r; col[o * 3 + 1] = color.g; col[o * 3 + 2] = color.b; }
+          if (gnd) gnd[o] = ground;
         }
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
       geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
-      geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+      if (uv) geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+      if (col) geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+      if (gnd) geo.setAttribute("aGround", new THREE.BufferAttribute(gnd, 1));
       geo.computeBoundingSphere();
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.castShadow = castShadow && !noShadow.includes(mat);
+      const mesh = new THREE.Mesh(geo, out);
+      mesh.castShadow = castShadow && !sources.some(([mat]) => noShadow.includes(mat));
       mesh.receiveShadow = receiveShadow;
       group.add(mesh);
     }
     return group;
+  }
+}
+
+/**
+ * Static scenery merged per chunk: `place(x, z, fn)` queues a build closure on the chunk under (x, z); `build(key)`
+ * runs a chunk's closures into its own Batch (one merged mesh per baked material) when the chunk is needed.
+ * Chunks cull individually and only nearby ones cast shadows (the caller toggles `castShadow`).
+ */
+export class ChunkedBatch {
+  constructor(chunkOf) { this.chunkOf = chunkOf; this.queued = new Map(); }
+  place(x, z, fn) {
+    const key = this.chunkOf(x, z);
+    if (!this.queued.has(key)) this.queued.set(key, []);
+    this.queued.get(key).push(fn);
+  }
+  has(key) { return this.queued.has(key); }
+  /**
+   * Runs the chunk's closures as fn(kit, batch, ctx) and merges the result. `ctx.group` takes loose meshes and `ctx.dynamic`
+   * animated objects. Returns { group, merged, dynamic }: group holds the merged meshes, `merged` (a Group) is inside it.
+   */
+  build(key, makeKit, options = {}) {
+    const batch = new Batch(), kit = makeKit(batch), ctx = { group: new THREE.Group(), dynamic: [] };
+    for (const fn of this.queued.get(key) ?? []) { kit.stack.length = 1; batch.ground = 0; fn(kit, batch, ctx); }
+    const merged = batch.build({ bake: true, ...options });
+    ctx.group.add(merged);
+    return { group: ctx.group, merged, dynamic: ctx.dynamic };
   }
 }
 

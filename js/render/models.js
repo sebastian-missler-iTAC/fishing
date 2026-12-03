@@ -1,6 +1,6 @@
 // Low-poly model kit. Static builders write into a Kit (merged later); dynamic builders return Groups.
 import * as THREE from "three";
-import { G, Kit, GroupSink } from "./kit.js";
+import { G, Kit, GroupSink, bakeMeshes } from "./kit.js";
 
 const PI = Math.PI;
 
@@ -920,6 +920,8 @@ export function makeCharacter(opts) {
     arms[0].hand.add(mesh(G.cyl(0.06, 0.06, 0.05, 8), M.scarf, 0.02, -0.02, 0.08, PI / 2, 0, 0));
   }
 
+  // One draw call per joint and material instead of one per part (the rig's joints stay separate groups).
+  bakeMeshes(root, new Set([body, torso, head, hat, ...legs, ...arms.flatMap(a => [a.arm, a.fore, a.hand]), rod, tip, handSocket, backSocket, heldFish]), { skip: [M.band] });
   return { root, body, torso, head, hat, legs, arms, rod, tip, handSocket, backSocket, heldFish, materials: M };
 }
 

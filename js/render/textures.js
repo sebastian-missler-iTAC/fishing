@@ -76,3 +76,26 @@ export function createSignTexture(lines, { width = 512, height = 256, bg = "#f4d
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
+
+/** Tileable cobblestones for the village plaza (8 x 8 warm grey stones with dark mortar). */
+export function createCobbleTexture() {
+  const S = 512, N = 8, cell = S / N;
+  const c = document.createElement("canvas");
+  c.width = c.height = S;
+  const g = c.getContext("2d");
+  g.fillStyle = "#8f8470";
+  g.fillRect(0, 0, S, S);
+  let seed = 12345;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const tones = ["#d2c7ae", "#c4b99f", "#bdb199", "#cfc2a4", "#b6ab93", "#d8cdb4"];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const ox = (j % 2) * cell * 0.5, w = cell * (0.86 + rnd() * 0.08), h = cell * (0.8 + rnd() * 0.1);
+    g.fillStyle = tones[Math.floor(rnd() * tones.length)];
+    for (const dx of [-S, 0, S]) { roundRect(g, i * cell + ox + dx + (cell - w) / 2, j * cell + (cell - h) / 2, w, h, 12); g.fill(); }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
