@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="../icons/icon-192.png" type="image/png">
+  <title>Village life · Driftwood Cove</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f3ead7;
+      --ink: #3d392b;
+      --muted: #665c49;
+      --line: #cbbd9e;
+      --field: #ece5cf;
+      --card: #f5eedb;
+      --accent: #456048;
+      --button: #fbf3e1;
+      --highlight: #b98550;
+      font-family: "Segoe UI", system-ui, sans-serif;
+    }
+    :root[data-light="night"] {
+      color-scheme: dark;
+      --paper: #202b39;
+      --ink: #f2e7cf;
+      --muted: #c3bbac;
+      --line: #4a5766;
+      --field: #283747;
+      --card: #263341;
+      --accent: #cfdbb0;
+      --button: #344356;
+      --highlight: #e2b87e;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; color: var(--ink); background: var(--paper); }
+    main { width: min(100% - 48px, 1900px); margin: 0 auto; padding: 28px 0 36px; }
+    header, .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
+    header { border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+    header p { color: var(--accent); margin: 0 0 2px; font-size: 13px; font-weight: 700; }
+    h1, h2 { font-family: Georgia, serif; font-weight: 600; margin: 0; }
+    h1 { font-size: clamp(29px, 4vw, 48px); line-height: 1.05; letter-spacing: -0.035em; }
+    h2 { font-size: 27px; letter-spacing: -0.035em; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      font: 600 13px/1.2 "Segoe UI", system-ui, sans-serif; color: var(--ink);
+      background: var(--button); padding: 9px 12px; min-height: 38px; border: 1px solid var(--line);
+      border-radius: 6px; cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+    button:focus-visible, .lineup:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    section { margin-top: 21px; }
+    .section-heading { align-items: baseline; margin-bottom: 10px; }
+    .section-heading p { color: var(--muted); margin: 0; font-size: 12px; }
+    figure { margin: 0; }
+    .lineup {
+      display: grid; grid-auto-flow: column; grid-auto-columns: minmax(96px, 1fr);
+      overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+      background: var(--field); border: 1px solid var(--line); border-radius: 9px;
+      padding: 0 6px 6px; scrollbar-color: var(--highlight) var(--field);
+    }
+    .villager + .villager { border-left: 1px solid color-mix(in srgb, var(--line), transparent 49%); }
+    .stage { position: relative; }
+    .villager .stage { height: 141px; }
+    .villager figcaption { min-height: 59px; text-align: center; padding: 0 3px 4px; }
+    .name { font-family: Georgia, serif; font-weight: 600; font-size: 16px; line-height: 1.1; }
+    .role { display: block; margin-top: 4px; font-size: 11px; line-height: 1.2; color: var(--muted); }
+    .animals { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 9px; }
+    .animal { background: var(--card); border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+    .animal .stage { height: 150px; background: var(--field); }
+    .animal figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 11px; justify-content: space-between; padding: 8px 11px 9px; }
+    .animal .name { font-size: 15px; }
+    .motion { color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .art { position: fixed; inset: 0; z-index: 1; pointer-events: none; width: 100vw; height: 100vh; }
+    #viewer-error { color: var(--ink); margin-top: 16px; }
+    @media (min-width: 1030px) { .animals { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+    @media (max-width: 680px) {
+      main { width: calc(100% - 24px); padding-top: 16px; }
+      header { align-items: start; flex-direction: column; }
+      .section-heading { align-items: start; flex-direction: column; gap: 3px; }
+      .animals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .animal .stage { height: 126px; }
+    }
+  </style>
+  <script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js" } }</script>
+</head>
+<body>
+  <main>
+    <header>
+      <div><p>Driftwood Cove</p><h1>Village life</h1></div>
+      <div class="controls">
+        <button id="light" type="button" aria-pressed="false">Night lighting</button>
+        <button id="pause" type="button" aria-pressed="false">Pause motion</button>
+      </div>
+    </header>
+    <p id="viewer-error" role="alert" hidden>WebGL could not start.</p>
+    <section aria-labelledby="villager-title">
+      <div class="section-heading"><h2 id="villager-title">Villagers</h2><p id="villager-motion" class="motion">Idle</p></div>
+      <div id="lineup" class="lineup" tabindex="0" role="group" aria-labelledby="villager-title"></div>
+    </section>
+    <section aria-labelledby="wildlife-title">
+      <div class="section-heading"><h2 id="wildlife-title">Wildlife</h2></div>
+      <div id="animals" class="animals"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { G } from "../js/render/kit.js";
+    import { OUTFITS, makeCharacter, animateCharacter, makeEasel } from "../js/render/models.js";
+    import {
+      makeDeer, makeRabbit, makeFox, makeHeron, makeMarmot, makeMountainGoat,
+      makeEagle, makeSongbirdFlock, makeFrog, makeDragonfly, makeFishJumpSplash,
+    } from "../js/render/models/wildlife.js";
+
+    const villagers = [
+      ["agnes", "Agnes", "Permit clerk"], ["finn", "Finn", "Tackle shop"], ["rosa", "Rosa", "Mechanic"],
+      ["birch", "Birch", "Forest lodge"], ["tomas", "Tomas", "River camp"], ["ingrid", "Ingrid", "Mountain hut"],
+      ["kai", "Kai", "Beach kiosk"], ["pip", "Pip", "Baker"], ["martha", "Martha", "Innkeeper"],
+      ["otto", "Otto", "Miller"], ["grandpaAbe", "Grandpa Abe", "Fisherman"], ["juniper", "Juniper", "Gardener"],
+      ["toby", "Toby", "Bug catcher"], ["elsie", "Elsie", "Painter"], ["rowan", "Rowan", "Birdwatcher"],
+      ["gus", "Gus", "Sailor"], ["hazel", "Hazel", "Forest ranger"],
+    ];
+    const animals = [
+      { name: "Deer", make: makeDeer, actions: [["idle", "Graze"], ["walk", "Walk"], ["flee", "Bound"]], view: [3.0, 0.93] },
+      { name: "Rabbit", make: makeRabbit, actions: [["idle", "Idle"], ["walk", "Hop"], ["run", "Quick hop"]], view: [1.6, 0.36] },
+      { name: "Fox", make: makeFox, actions: [["idle", "Sit"], ["walk", "Trot"], ["run", "Run"]], view: [2.05, 0.55] },
+      { name: "Heron", make: makeHeron, actions: [["idle", "Stand"], ["walk", "Wade"], ["fly", "Fly"]], view: [3.2, 1.04], ground: "water" },
+      { name: "Marmot", make: makeMarmot, actions: [["idle", "Stand and whistle"], ["run", "Run"]], view: [1.9, 0.51], ground: "stone" },
+      { name: "Mountain goat", make: makeMountainGoat, actions: [["idle", "Idle"], ["walk", "Walk"], ["run", "Clamber"]], view: [2.55, 0.76], ground: "stone" },
+      { name: "Eagle", make: makeEagle, actions: [["idle", "Perch"], ["fly", "Circle and glide"]], view: [4.35, 1.12], ground: "stone" },
+      { name: "Songbird flock", make: makeSongbirdFlock, actions: [["idle", "Perch"], ["fly", "Flutter"]], view: [2.95, 0.75] },
+      { name: "Frog", make: makeFrog, actions: [["idle", "Idle"], ["walk", "Hop"]], view: [1.55, 0.34], ground: "water" },
+      { name: "Dragonfly", make: makeDragonfly, actions: [["idle", "Rest"], ["fly", "Hover"]], view: [2.2, 0.59], ground: "water" },
+      { name: "Fish jump", make: makeFishJumpSplash, actions: [], view: [2.65, 0.48], ground: "water" },
+    ];
+    const offset = new THREE.Vector3(9, 26, 22);
+    const lights = {
+      day: { sky: "#fff2dc", ground: "#969b6e", ambient: 1.65, key: "#fff0d6", power: 2.45, fill: "#f0e2c7", rim: 0.68 },
+      night: { sky: "#a9c5e8", ground: "#646486", ambient: 1.14, key: "#bdceef", power: 1.48, fill: "#f7c997", rim: 0.8 },
+    };
+    const groundColors = {
+      path: { day: "#d2bf90", night: "#5c5b63" },
+      grass: { day: "#acb680", night: "#4b6261" },
+      stone: { day: "#bfb7a4", night: "#555f71" },
+      water: { day: "#86b2ac", night: "#405f71" },
+    };
+    const groundMaterials = Object.fromEntries(Object.entries(groundColors).map(([name, colors]) => [
+      name, new THREE.MeshStandardMaterial({ color: colors.day, roughness: 1, flatShading: true }),
+    ]));
+    const shade = new THREE.MeshBasicMaterial({ color: "#32271b", transparent: true, opacity: 0.14, depthWrite: false });
+    const lineup = document.getElementById("lineup");
+    const gallery = document.getElementById("animals");
+    const villagerMotion = document.getElementById("villager-motion");
+    const lightButton = document.getElementById("light");
+    const pauseButton = document.getElementById("pause");
+    const stages = [];
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+    } catch (error) {
+      document.getElementById("viewer-error").hidden = false;
+      throw error;
+    }
+    renderer.domElement.className = "art";
+    renderer.domElement.setAttribute("aria-hidden", "true");
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setClearColor(0, 0);
+    renderer.autoClear = false;
+    document.body.append(renderer.domElement);
+
+    function addStage(parent, name, label, view, ground, radius) {
+      const card = document.createElement("figure");
+      card.className = parent === lineup ? "villager" : "animal";
+      card.innerHTML = '<div class="stage"></div><figcaption><span class="name"></span><span class="detail"></span></figcaption>';
+      card.querySelector(".name").textContent = name;
+      const detail = card.querySelector(".detail");
+      detail.className = parent === lineup ? "role" : "motion";
+      detail.textContent = label;
+      parent.append(card);
+      const element = card.querySelector(".stage");
+      const scene = new THREE.Scene();
+      const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+      const target = new THREE.Vector3(0, view[1], 0);
+      camera.position.copy(offset).add(target);
+      camera.lookAt(target);
+      const ambient = new THREE.HemisphereLight();
+      const key = new THREE.DirectionalLight();
+      key.position.set(-3, 5, 4);
+      const rim = new THREE.DirectionalLight();
+      rim.position.set(3, 2, -4);
+      scene.add(ambient, key, rim);
+      const surface = new THREE.Mesh(G.circle(radius, 21), groundMaterials[ground]);
+      const shadow = new THREE.Mesh(G.circle(0.52, 14), shade);
+      shadow.position.set(-radius * 0.06, 0.012, -0.055);
+      shadow.scale.setScalar(Math.min(radius, 1.5));
+      surface.position.y = -0.015;
+      scene.add(surface, shadow);
+      const stage = { scene, camera, ambient, key, rim, element, detail, height: view[0], parent };
+      stages.push(stage);
+      return stage;
+    }
+    villagers.forEach(([key, name, role], index) => {
+      const stage = addStage(lineup, name, role, [key === "elsie" ? 3.65 : 3.42, 1.12], "path", 1.03);
+      const rig = makeCharacter(OUTFITS[key]);
+      rig.root.rotation.y = -0.11;
+      stage.scene.add(rig.root);
+      if (key === "elsie") {
+        const easel = makeEasel();
+        rig.root.position.x = -0.44;
+        easel.position.set(0.57, 0, -0.08);
+        stage.scene.add(easel);
+      }
+      stage.tick = (_dt, t) => animateCharacter(rig, t + index * 0.27, t % 8.6 < 5.4 ? "idle" : "walk");
+    });
+    animals.forEach(({ name, make, actions, view, ground = "grass" }, index) => {
+      const stage = addStage(gallery, name, "", view, ground, view[0] * 0.36);
+      const model = make();
+      model.rotation.y = name === "Frog" ? -0.20 : -0.86;
+      stage.scene.add(model);
+      let restartAt = Infinity;
+      stage.tick = (dt, t) => {
+        if (!actions.length) {
+          if (model.done && !Number.isFinite(restartAt)) restartAt = t + 1.15;
+          if (model.done && t >= restartAt) {
+            model.reset();
+            restartAt = Infinity;
+          }
+          model.update(dt, t, "idle");
+          stage.detail.textContent = model.done ? "Ripple settles" : "Leap and splash";
+          return;
+        }
+        const offsetTime = t + (index % 4) * 1.65;
+        const [state, label] = actions[Math.floor(offsetTime / 3.6) % actions.length];
+        model.update(dt, t, state);
+        if (stage.detail.textContent !== label) stage.detail.textContent = label;
+        stage.element.dataset.state = state;
+      };
+    });
+
+    function applyLight(name) {
+      document.documentElement.dataset.light = name;
+      lightButton.setAttribute("aria-pressed", String(name === "night"));
+      const light = lights[name];
+      for (const [ground, material] of Object.entries(groundMaterials)) material.color.set(groundColors[ground][name]);
+      for (const { ambient, key, rim } of stages) {
+        ambient.color.set(light.sky);
+        ambient.groundColor.set(light.ground);
+        ambient.intensity = light.ambient;
+        key.color.set(light.key);
+        key.intensity = light.power;
+        rim.color.set(light.fill);
+        rim.intensity = light.rim;
+      }
+    }
+    applyLight("day");
+    lightButton.addEventListener("click", () => applyLight(document.documentElement.dataset.light === "day" ? "night" : "day"));
+    let paused = false;
+    pauseButton.addEventListener("click", () => {
+      paused = !paused;
+      pauseButton.setAttribute("aria-pressed", String(paused));
+      pauseButton.textContent = paused ? "Resume motion" : "Pause motion";
+    });
+
+    let previous = null, elapsed = 0, renderWidth = 0, renderHeight = 0;
+    function frame(stamp) {
+      requestAnimationFrame(frame);
+      if (previous !== null && stamp - previous < 30) return;
+      const dt = paused || previous === null ? 0 : Math.min((stamp - previous) / 1000, 0.1);
+      previous = stamp;
+      elapsed += dt;
+      if (renderWidth !== innerWidth || renderHeight !== innerHeight) {
+        renderWidth = innerWidth;
+        renderHeight = innerHeight;
+        renderer.setSize(renderWidth, renderHeight, false);
+      }
+      const scroll = lineup.getBoundingClientRect();
+      const motion = elapsed % 8.6 < 5.4 ? "Idle" : "Walk";
+      if (villagerMotion.textContent !== motion) villagerMotion.textContent = motion;
+      renderer.setScissorTest(false);
+      renderer.clear();
+      renderer.setScissorTest(true);
+      for (const { element, parent, camera, scene, height, tick } of stages) {
+        tick(dt, elapsed);
+        const box = element.getBoundingClientRect();
+        const left = Math.max(box.left, 0, parent === lineup ? scroll.left + 1 : 0);
+        const right = Math.min(box.right, renderWidth, parent === lineup ? scroll.right - 1 : renderWidth);
+        const top = Math.max(box.top, 0);
+        const bottom = Math.min(box.bottom, renderHeight);
+        if (right <= left || bottom <= top || box.height <= 0) continue;
+        const half = height / 2;
+        camera.left = -half * box.width / box.height;
+        camera.right = -camera.left;
+        camera.top = half;
+        camera.bottom = -half;
+        camera.updateProjectionMatrix();
+        renderer.setViewport(box.left, renderHeight - box.bottom, box.width, box.height);
+        renderer.setScissor(left, renderHeight - bottom, right - left, bottom - top);
+        renderer.render(scene, camera);
+      }
+      document.body.dataset.ready = "true";
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
