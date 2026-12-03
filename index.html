@@ -124,6 +124,15 @@
     <button type="button" id="catch-ok" class="primary">Continue <span class="key">E</span></button>
   </section>
 
+  <dialog id="letter-dialog" class="letter-dialog" aria-labelledby="letter-title">
+    <div class="letter-scroll" tabindex="-1" autofocus>
+      <div class="letter-sheet"></div>
+      <form class="letter-actions" method="dialog">
+        <button type="submit" class="secondary">Close letter <span class="key" aria-hidden="true">E</span></button>
+      </form>
+    </div>
+  </dialog>
+
   <div id="joystick" class="joystick" aria-hidden="true"><div id="joystick-knob" class="knob"></div></div>
   <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
   <div id="fade" class="fade" aria-hidden="true"></div>

@@ -972,3 +972,143 @@ body.fishing .tour-skip { display: none; }
   .guide-actions { padding-bottom: 10px; }
   .guide-actions .primary, .guide-actions .secondary { min-height: 48px; }
 }
+
+/* Found correspondence and the house letters tab */
+.letter-dialog {
+  width: min(660px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1px solid #a87b50;
+  border-radius: 17px;
+  background: #e8cfa1;
+  color: var(--ink);
+  box-shadow: 0 18px 56px rgb(34 24 16 / 0.48);
+  overflow: hidden;
+}
+.letter-dialog::backdrop { background: rgb(36 28 20 / 0.62); }
+.letter-dialog[open] { display: flex; }
+.letter-scroll { width: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; outline: none; }
+.letter-sheet { padding: clamp(8px, 2.2vw, 16px); }
+.letter-actions { display: flex; justify-content: flex-end; padding: 0 16px 14px; }
+.letter-actions button { min-height: 44px; }
+
+.letter-paper {
+  --letter-ink: #4a2f21;
+  --letter-edge: #d3a66f;
+  --letter-stock: #fbedd1;
+  --letter-hand: "Segoe Print", "Bradley Hand", "Noteworthy", Georgia, serif;
+  position: relative;
+  min-width: 0;
+  padding: clamp(18px, 4vw, 36px);
+  color: var(--letter-ink);
+  border: 1px solid var(--letter-edge);
+  border-radius: 5px 13px 6px 9px / 11px 6px 12px 5px;
+  background:
+    linear-gradient(90deg, transparent 51%, #81543c10 51.3%, #fff7e070 52%, transparent 52.3%),
+    linear-gradient(0deg, transparent 34%, #81543c12 34.2%, #fff7e080 35%, transparent 35.3%),
+    radial-gradient(ellipse at 42% 34%, #fff8e666 32%, transparent 67%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='fiber'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' seed='8' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23fiber)' opacity='.16'/%3E%3C/svg%3E"),
+    var(--letter-stock);
+  box-shadow: inset 0 0 34px #9b613134, 0 3px 6px #69391824;
+}
+.letter-ancient {
+  --letter-ink: #5e4d35;
+  --letter-edge: #987b50;
+  --letter-stock: #e3c696;
+  padding-block: clamp(29px, 4vw, 39px);
+  box-shadow: inset 0 0 42px #85532470, 0 3px 6px #69391824;
+}
+.letter-ancient::before, .letter-ancient::after {
+  content: "";
+  position: absolute;
+  inset-inline: 12px;
+  height: 12px;
+  opacity: 0.66;
+  background: center repeat-x url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='52' height='12' viewBox='0 0 52 12'%3E%3Cpath d='M1 6h3m6 5V1l6 4-6 3m11 3V1l6 8V1m6 10V1m-4 3 4 3 4-3m4 7 3-10 3 10m2-5h2' fill='none' stroke='%23715332' stroke-width='1.1'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+.letter-ancient::before { top: 10px; }
+.letter-ancient::after { bottom: 10px; }
+.letter-head { position: relative; padding-right: 64px; }
+.letter-origin { margin: 0 0 4px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.075em; text-transform: uppercase; }
+.letter-title { margin: 0; font: bold clamp(1.45rem, 3.2vw, 2rem)/1.13 Georgia, serif; text-wrap: balance; }
+.letter-seal {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  aspect-ratio: 1;
+  border-radius: 45% 54% 46% 52%;
+  background: radial-gradient(circle, #a84c36 45%, #783224 48%, #b6583d 57%, #8f3c28 76%);
+  box-shadow: inset 0 1px 3px #ffd0a67d, 1px 3px 4px #62331d45;
+  transform: rotate(12deg);
+}
+.letter-seal svg { width: 31px; fill: none; stroke: #f0ad84; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.letter-ancient .letter-seal { filter: sepia(0.7); }
+.letter-body { margin-top: 20px; font: 1rem/1.65 var(--letter-hand); user-select: text; }
+.letter-body p { margin: 0 0 0.8em; }
+.letter-body .letter-signature { margin-bottom: 0; font-weight: bold; font-style: italic; }
+.letter-treasure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px dashed #986e4c70;
+}
+.letter-treasure h3 { margin: 0 0 4px; font-size: 0.88rem; }
+.letter-treasure p { margin: 0; font: italic 0.92rem/1.55 var(--letter-hand); }
+.letter-map { margin: 0; }
+.letter-map-sketch { display: block; width: 100%; border: 1px solid #af8857; border-radius: 3px; background: #ead4a6; }
+.letter-map figcaption { margin-top: 4px; font: italic 0.75rem/1.3 Georgia, serif; }
+.letter-map-water { fill: #b6c1a7; stroke: #718574; stroke-width: 1.2; }
+.letter-map-river { fill: none; stroke: #a4baa2; stroke-linejoin: round; stroke-linecap: round; }
+.letter-map-road { fill: none; stroke: #896643; stroke-width: 1.6; stroke-dasharray: 4 3; }
+.letter-map-reference { fill: #513e2a; stroke: #fbedd1; stroke-width: 1.5; }
+.letter-map-compass { fill: #513e2a; stroke: #513e2a; stroke-width: 1; font: 10px Georgia, serif; }
+.letter-map-compass text { stroke: none; }
+.letter-map-x circle { fill: #eed9ac; stroke: #92372c; stroke-dasharray: 2 2; }
+.letter-map-x path { fill: none; stroke: #92372c; stroke-width: 3; stroke-linecap: round; }
+
+.letters-tab-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.letters-tab-head h3 { margin: 0; font-size: 1.05rem; }
+.letters-tab-head span { font-size: 0.82rem; font-weight: 700; color: var(--ink-soft); }
+.letters-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.letter-tile {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 5px;
+  width: 100%;
+  height: 100%;
+  min-height: 100px;
+  padding: 11px;
+  text-align: left;
+  border: 1px solid #dcc49d;
+  border-radius: 10px;
+  background: #fff6e2;
+  font-size: 0.92rem;
+}
+button.letter-tile:is(:hover, :focus-visible) { background: #fffaf0; border-color: var(--wood); outline: 2px solid #af7946; outline-offset: -2px; }
+.letter-tile-missing { background: #e8dfce; border-style: dashed; }
+.letter-tile-meta { color: var(--ink-soft); font-size: 0.76rem; line-height: 1.35; }
+.letter-envelope {
+  position: relative;
+  width: 33px;
+  height: 22px;
+  border: 1px solid #ad794c;
+  border-radius: 3px;
+  background: #e9c68a;
+  overflow: hidden;
+}
+.letter-envelope::before { content: ""; position: absolute; inset: -1px 0 6px; background: #f8deb4; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.letter-envelope::after { content: ""; position: absolute; top: 9px; left: 12px; width: 7px; height: 7px; border-radius: 48%; background: #9e4f3b; }
+.letter-tile-missing .letter-envelope { filter: grayscale(1); opacity: 0.7; }
+
+@media (max-width: 480px) {
+  .letter-treasure { grid-template-columns: 1fr; }
+  .letter-map { max-width: 240px; }
+}

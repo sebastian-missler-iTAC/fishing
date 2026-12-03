@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en" class="letters-preview">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Letters and secrets · Driftwood Cove</title>
+  <link rel="icon" href="../icons/icon-192.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    html.letters-preview, .letters-preview body { height: auto; overflow: auto; background: #e9ddc7; touch-action: auto; }
+    .preview { width: min(1120px, calc(100% - 32px)); margin: 0 auto; padding: 32px 0 64px; }
+    .preview-header { border-bottom: 1px solid #c0a789; padding-bottom: 16px; }
+    .preview-header p { margin: 0 0 3px; color: #5e6f4f; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.13em; text-transform: uppercase; }
+    .preview-header h1 { margin: 0; font: bold clamp(2rem, 5vw, 3.4rem)/1.07 Georgia, serif; }
+    .preview-section { margin-top: 20px; }
+    .preview-section > h2, .preview-model-top h2 { margin: 0 0 10px; font: bold 1.4rem Georgia, serif; }
+    .preview-board { padding: 14px; border: 1px solid #c4a688; border-radius: 12px; background: #f3e8d1; }
+    .preview-model-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .preview-model-top button { font-size: 0.85rem; }
+    .preview-models { margin: 0; overflow-x: auto; border: 1px solid #83947c; border-radius: 12px; background: #d6e0cb; }
+    .preview-models canvas { display: block; width: 100%; }
+    .preview-models figcaption { display: grid; grid-template-columns: repeat(5, 1fr); padding: 8px 0 12px; text-align: center; color: #3e533d; font-size: 0.86rem; font-weight: 700; }
+    .preview-models canvas, .preview-models figcaption { min-width: 640px; }
+    .preview-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+    @media (max-width: 760px) { .preview-gallery { grid-template-columns: 1fr; } }
+  </style>
+  <script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js" } }</script>
+</head>
+<body class="keyboard-nav">
+  <main class="preview">
+    <header class="preview-header">
+      <p>Driftwood Cove</p>
+      <h1>Letters and secrets</h1>
+    </header>
+    <section class="preview-section" aria-labelledby="preview-model-title">
+      <header class="preview-model-top">
+        <h2 id="preview-model-title">Treasure models</h2>
+        <button id="preview-chest" class="secondary" type="button">Close chest</button>
+      </header>
+      <figure class="preview-models">
+        <canvas aria-label="Three-dimensional treasure models" role="img"></canvas>
+        <figcaption>
+          <span>Message bottle</span><span>Ancient tube</span><span>Treasure chest</span><span>Dig mound</span><span>Secret glint</span>
+        </figcaption>
+      </figure>
+    </section>
+    <section id="preview-letters-tab" class="preview-section preview-board" aria-label="House collection preview"></section>
+    <section class="preview-section" aria-labelledby="preview-gallery-title">
+      <h2 id="preview-gallery-title">Every letter</h2>
+      <div class="preview-gallery"></div>
+    </section>
+  </main>
+  <dialog id="letter-dialog" class="letter-dialog" aria-labelledby="letter-title">
+    <div class="letter-scroll" tabindex="-1" autofocus>
+      <div class="letter-sheet"></div>
+      <form class="letter-actions" method="dialog">
+        <button type="submit" class="secondary">Close letter <span class="key" aria-hidden="true">E</span></button>
+      </form>
+    </div>
+  </dialog>
+  <script type="module">
+    import * as THREE from "three";
+    import { LETTERS } from "../js/game/letters.js";
+    import { handleLetterKey, renderLetterPaper, renderLettersTab } from "../js/ui/letterCard.js";
+    import { makeAncientTablet, makeBottle, makeChest, makeDigMound, makeSparkle } from "../js/render/models/treasure.js";
+
+    renderLettersTab(document.querySelector("#preview-letters-tab"), [
+      "wish_for_a_light", "robin_rowboat_chart", "lark_falls_mark",
+      "robin_dune_chart", "iven_deep_reply", "journal_at_skyfall",
+    ]);
+    document.querySelector(".preview-gallery").append(...LETTERS.map(letter => renderLetterPaper(letter)));
+    document.addEventListener("keydown", handleLetterKey);
+
+    const canvas = document.querySelector(".preview-models canvas");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#d6e0cb");
+    const camera = new THREE.OrthographicCamera(-5, 5, 1.05, -1.05, 0.1, 25);
+    camera.position.set(0, 3.6, 6);
+    camera.lookAt(0, 0.36, 0);
+
+    const ambient = new THREE.HemisphereLight("#fff5db", "#a09271", 2.0);
+    const sun = new THREE.DirectionalLight("#fff2d6", 2.2);
+    sun.position.set(-4, 6, 4);
+    scene.add(ambient, sun);
+
+    const bottle = makeBottle();
+    const tablet = makeAncientTablet();
+    const chest = makeChest();
+    const mound = makeDigMound();
+    const sparkle = makeSparkle();
+    const arranged = [
+      [bottle, 0.37, -0.3], [tablet, 0.16, -0.35], [chest, 0, 0.3],
+      [mound, 0, -0.2], [sparkle, 0.38, 0],
+    ];
+    const plinthGeometry = new THREE.CylinderGeometry(0.73, 0.78, 0.12, 12);
+    const plinthMaterial = new THREE.MeshStandardMaterial({ color: "#bfa584", roughness: 0.9, flatShading: true });
+    const glintPlinth = new THREE.MeshStandardMaterial({ color: "#64766a", roughness: 0.9, flatShading: true });
+    for (const [index, [prop, height, rotation]] of arranged.entries()) {
+      const x = (index - 2) * 2;
+      const plinth = new THREE.Mesh(plinthGeometry, prop === sparkle ? glintPlinth : plinthMaterial);
+      plinth.position.set(x, -0.06, 0);
+      prop.position.set(x, height, 0);
+      prop.rotation.y = rotation;
+      scene.add(plinth, prop);
+    }
+    sparkle.scale.setScalar(2.4);
+    bottle.rotation.z = -0.12;
+
+    let targetAngle = 1.26;
+    let lidAngle = targetAngle;
+    const chestButton = document.querySelector("#preview-chest");
+    chestButton.addEventListener("click", () => {
+      targetAngle = targetAngle ? 0 : 1.26;
+      chestButton.textContent = targetAngle ? "Close chest" : "Open chest";
+    });
+
+    new ResizeObserver(() => {
+      const width = canvas.clientWidth;
+      renderer.setSize(width, Math.round(width * 0.21), false);
+      canvas.style.height = `${Math.round(width * 0.21)}px`;
+    }).observe(canvas.parentElement);
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    renderer.setAnimationLoop(time => {
+      const seconds = reducedMotion.matches ? 0 : time / 1000;
+      lidAngle = reducedMotion.matches ? targetAngle : THREE.MathUtils.lerp(lidAngle, targetAngle, 0.14);
+      chest.open(lidAngle);
+      mound.pulse(seconds);
+      sparkle.pulse(seconds);
+      renderer.render(scene, camera);
+      document.body.dataset.ready = "1";
+    });
+  </script>
+</body>
+</html>
