@@ -1,5 +1,5 @@
 // Hand-written service worker: precache the app shell, cache-first for precached same-origin GETs.
-const CACHE = "driftwood-cove-v48";
+const CACHE = "driftwood-cove-v51";
 // Paths are relative to this file, so the game works at a domain root or under a sub-path (e.g. GitHub Pages).
 const PRECACHE = [
   "./",
@@ -44,12 +44,14 @@ const PRECACHE = [
   "js/render/trench.js",
   "js/render/kit.js",
   "js/render/models.js",
+  "js/render/models/buildings.js",
   "js/render/environment.js",
   "js/render/textures.js",
   "js/persistence/save.js",
 ];
 
 const PRECACHE_PATHS = new Set(PRECACHE.map(p => new URL(p, location).pathname));
+const ROOT = new URL("./", location).pathname;
 const INDEX = new URL("index.html", location).pathname;
 
 self.addEventListener("install", event =>
@@ -63,8 +65,8 @@ self.addEventListener("fetch", event => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== location.origin) return;
-  // Navigations (e.g. "/?debug") are answered with the cached shell.
-  if (request.mode === "navigate") {
+  // Serve the cached shell at game entry points. Dev tools load their own pages.
+  if (request.mode === "navigate" && (url.pathname === ROOT || url.pathname === INDEX)) {
     event.respondWith(caches.match(INDEX).then(cached => cached ?? fetch(request)));
     return;
   }
