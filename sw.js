@@ -1,5 +1,5 @@
 // Hand-written service worker: precache the app shell, cache-first for precached same-origin GETs.
-const CACHE = "driftwood-cove-v60";
+const CACHE = "driftwood-cove-v61";
 // Paths are relative to this file, so the game works at a domain root or under a sub-path (e.g. GitHub Pages).
 const PRECACHE = [
   "./",
@@ -23,6 +23,7 @@ const PRECACHE = [
   "js/game/terrain.js",
   "js/game/decor.js",
   "js/game/fishing.js",
+  "js/game/bait.js",
   "js/game/weather.js",
   "js/game/economy.js",
   "js/game/skills.js",
@@ -38,6 +39,7 @@ const PRECACHE = [
   "js/ui/fishArt.js",
   "js/ui/letterCard.js",
   "js/ui/icons.js",
+  "js/ui/baitIcons.js",
   "js/ui/mapView.js",
   "js/audio/audio.js",
   "js/audio/worldAudio.js",
@@ -54,6 +56,7 @@ const PRECACHE = [
   "js/render/kit.js",
   "js/render/models.js",
   "js/render/models/buildings.js",
+  "js/render/models/bait.js",
   "js/render/models/wildlife.js",
   "js/render/models/treasure.js",
   "js/render/models/vehicles.js",

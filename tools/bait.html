@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bait kit · Driftwood Cove</title>
+<link rel="icon" href="../icons/icon-192.png">
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js" } }</script>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f0e9d8;
+    --card: #fff8e9;
+    --ink: #354139;
+    --muted: #536254;
+    --edge: #c9c4aa;
+    --water: #b7d0bc;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.4 system-ui, sans-serif; }
+  main { width: min(1110px, 100%); margin: auto; padding: 26px clamp(14px, 4vw, 40px); }
+  header { display: flex; justify-content: space-between; align-items: end; gap: 12px; margin-bottom: 20px; }
+  h1, h2 { font-family: Georgia, serif; }
+  h1 { margin: 2px 0 0; font-size: clamp(2.1rem, 5vw, 3.4rem); line-height: 1.06; }
+  p, figure { margin: 0; }
+  .cove { color: var(--muted); font-weight: 650; }
+  .lighting { display: flex; border: 1px solid var(--edge); padding: 3px; border-radius: 9px; }
+  button { border: 0; border-radius: 6px; background: transparent; padding: 7px 12px; color: inherit; font: inherit; cursor: pointer; }
+  button[aria-pressed="true"] { background: #405949; color: #fff8e9; }
+  button:focus-visible { outline: 2px solid #91452f; outline-offset: 3px; }
+  .samples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  article { overflow: hidden; border: 1px solid var(--edge); border-radius: 12px; background: var(--card); }
+  .art { display: grid; grid-template-columns: 2fr 3fr; min-height: 132px; border-bottom: 1px solid var(--edge); }
+  .art figure { position: relative; display: grid; place-items: center; padding-bottom: 19px; }
+  .icon { width: 61px; height: 61px; position: relative; }
+  .icon > svg { display: block; width: 100%; height: 100%; }
+  .bait-stack-badge {
+    position: absolute; right: -9px; bottom: -3px; min-width: 24px; padding: 1px 5px;
+    text-align: center; border: 1px solid #ad8d65; border-radius: 8px; background: #fff8e9;
+    color: #544031; font-size: 11px; font-weight: 700;
+  }
+  .model { background: radial-gradient(ellipse at 50% 62%, #e0ead1 0%, var(--water) 75%); }
+  .model canvas { display: block; width: 128px; height: 106px; max-width: 100%; object-fit: contain; }
+  figcaption { position: absolute; inset: auto 0 5px; text-align: center; color: var(--muted); font-size: 11px; font-weight: 650; }
+  body[data-light="night"] .model { background: radial-gradient(ellipse at 50% 62%, #365360, #192e43 86%); }
+  body[data-light="night"] .model figcaption { color: #d3e2e8; }
+  .details { padding: 10px 12px 12px; }
+  .name { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  h2 { margin: 0; font-size: 1.24rem; }
+  .cost { color: #795629; font-size: 12px; white-space: nowrap; }
+  .unlock { margin-top: 5px; color: var(--muted); font-size: 12px; font-weight: 600; }
+  @media (max-width: 760px) { .samples { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 440px) { .samples { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><p class="cove">Driftwood Cove</p><h1>Bait kit</h1></div>
+    <div class="lighting" role="group" aria-label="Model lighting">
+      <button type="button" data-light="day" aria-pressed="true">Day</button>
+      <button type="button" data-light="night" aria-pressed="false">Night</button>
+    </div>
+  </header>
+  <section class="samples" aria-label="Bait samples"></section>
+</main>
+<script type="module">
+  import * as THREE from "three";
+  import { BAITS } from "../js/game/bait.js";
+  import { FISH_BY_ID } from "../js/game/content.js";
+  import { makeBait } from "../js/render/models/bait.js";
+  import { baitIcon, baitStackBadge } from "../js/ui/baitIcons.js";
+
+  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+  renderer.setSize(256, 212, false);
+  const camera = new THREE.OrthographicCamera(-0.31, 0.31, 0.257, -0.257, 0.01, 10);
+  camera.position.set(0.31, 0.05, 0.98);
+  camera.lookAt(0, -0.13, 0);
+
+  const scene = new THREE.Scene();
+  const fill = new THREE.HemisphereLight();
+  const key = new THREE.DirectionalLight();
+  key.position.set(-2, 4, 3);
+  scene.add(fill, key);
+  const line = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.18, 0), new THREE.Vector3(0, -0.015, 0)]),
+    new THREE.LineBasicMaterial({ color: 0x677a6c, transparent: true, opacity: 0.75 }),
+  );
+  scene.add(line);
+
+  const samples = BAITS.map(bait => {
+    const article = document.createElement("article");
+    const cost = bait.price ? `${bait.price} coins / stack` : "Free";
+    const unlocks = bait.unlocks.map(id => FISH_BY_ID[id].name).join(", ");
+    article.innerHTML = `
+      <div class="art">
+        <figure><div class="icon">${baitIcon(bait.id)}${baitStackBadge(bait.stack)}</div><figcaption>Inventory icon</figcaption></figure>
+        <figure class="model"><canvas width="256" height="212" role="img" aria-label="${bait.name} hanging from the line"></canvas><figcaption>Hook model</figcaption></figure>
+      </div>
+      <div class="details">
+        <div class="name"><h2>${bait.name}</h2><span class="cost">${cost}</span></div>
+        <p>${bait.description}</p>
+        ${unlocks ? `<p class="unlock">Attracts ${unlocks}</p>` : ""}
+      </div>`;
+    document.querySelector(".samples").append(article);
+    return { model: makeBait(bait.id), ctx: article.querySelector("canvas").getContext("2d") };
+  });
+
+  function showLighting(mode) {
+    const night = mode === "night";
+    document.body.dataset.light = mode;
+    fill.color.setHex(night ? 0x819bc8 : 0xfff2d5);
+    fill.groundColor.setHex(night ? 0x304360 : 0x8c7865);
+    fill.intensity = night ? 0.88 : 1.75;
+    key.color.setHex(night ? 0xadc2ff : 0xffe6bf);
+    key.intensity = night ? 1.1 : 2.45;
+    line.material.color.setHex(night ? 0x9bb7c8 : 0x677a6c);
+    document.querySelectorAll("button[data-light]").forEach(button => {
+      button.setAttribute("aria-pressed", String(button.dataset.light === mode));
+    });
+    for (const { model, ctx } of samples) {
+      scene.add(model);
+      renderer.render(scene, camera);
+      ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+      ctx.drawImage(renderer.domElement, 0, 0);
+      scene.remove(model);
+    }
+  }
+
+  document.querySelector(".lighting").addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (button) showLighting(button.dataset.light);
+  });
+  showLighting("day");
+</script>
+</body>
+</html>
