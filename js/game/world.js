@@ -64,9 +64,23 @@ const mira = MAP.npcs.find(n => n.id === "shopkeeper"), nell = MAP.npcs.find(n =
 const agnes = MAP.npcs.find(n => n.id === "clerk");
 const rosa = MAP.npcs.find(n => n.id === "mechanic"), garage = poi("garageShop");
 
+// Shop and kiosk keepers beside Mira: they stand at their counters (the MAP work point) facing the customers.
+// facing = the side the customers come from (a shop's door side is its ry), `label` is the interaction prompt.
+const KEEPERS = [
+  { npc: "tackler", outfit: "finn", shop: "tackle", facing: Math.PI, label: "Talk to Finn (Hook & Reel)" },
+  { npc: "lodgeKeeper", outfit: "birch", shop: "lodgeKiosk", facing: -Math.PI / 2, label: "Talk to Birch (Forest Lodge kiosk)" },
+  { npc: "campKeeper", outfit: "tomas", shop: "campKiosk", facing: 0, label: "Talk to Tomas (River Camp kiosk)" },
+  { npc: "hutKeeper", outfit: "ingrid", shop: "hutKiosk", facing: 0, label: "Talk to Ingrid (Mountain Hut kiosk)" },
+  { npc: "beachKeeper", outfit: "kai", shop: "beachKiosk", facing: Math.PI, label: "Talk to Kai (Beach Kiosk)" },
+].map(k => {
+  const n = MAP.npcs.find(m => m.id === k.npc);
+  return { ...k, name: n.name, x: n.work[0], z: n.work[1] };
+});
+
 export const INTERACTIONS = [
   { id: "spot_harpoon", type: "fish", location: "trench", mode: "harpoon", area: "trench", x: TRENCH.cx, z: TRENCH.cz + 4.4, r: 1.3, facing: 0, label: "Harpoon at the bow" },
-  { id: "shop", type: "shop", area: "land", x: mira.work[0], z: mira.work[1] + 2, r: 2.1, label: "Talk to Mira (shop)" },
+  { id: "shop", type: "shop", shop: "store", area: "land", x: mira.work[0], z: mira.work[1] + 2, r: 2.1, label: "Talk to Mira (shop)" },
+  ...KEEPERS.map(k => ({ id: `shop_${k.shop}`, type: "shop", shop: k.shop, area: "land", x: k.x + Math.sin(k.facing) * 2, z: k.z + Math.cos(k.facing) * 2, r: 2.1, label: k.label })),
   { id: "garage", type: "garage", area: "land", x: garage.x, z: garage.z, r: 2.8, label: "Garage" },
   { id: "permits", type: "permits", area: "land", x: agnes.work[0], z: agnes.work[1] + 2, r: 2.1, label: "Talk to Agnes (fishing permits)" },
   { id: "notices", type: "quests", area: "land", x: NOTICEBOARD.x - 0.8, z: NOTICEBOARD.z + 1.8, r: 1.9, label: "Talk to Nell (orders)" },
@@ -89,6 +103,7 @@ export const NPCS = [
   { id: "mechanic", name: "Rosa", outfit: "rosa", x: rosa.work[0], z: rosa.work[1], facing: 0 },
   { id: "clerk", name: "Agnes", outfit: "agnes", x: agnes.work[0], z: agnes.work[1], facing: 0 },
   { id: "courier", name: "Nell", outfit: "courier", x: nell.work[0], z: nell.work[1], facing: 0.4 },
+  ...KEEPERS.map(k => ({ id: k.npc, name: k.name, outfit: k.outfit, x: k.x, z: k.z, facing: k.facing })),
 ];
 const NPC_RADIUS = 0.4;
 

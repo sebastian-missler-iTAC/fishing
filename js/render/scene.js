@@ -4,6 +4,7 @@ import { WORLD, NPCS, INTERACTIONS } from "../game/world.js";
 import { FISH_BY_ID, BOAT_PRICE, TRAWLER, HARPOON_GAME, NIBBLE } from "../game/content.js";
 import { dayFraction, bucketProgress } from "../game/time.js";
 import { GUIDE, guideRoute } from "../game/tutorial.js";
+import { makeBait } from "./models/bait.js";
 import { createMaterials, TIME, WAVE_GAIN, TRENCH_GAIN, TRENCH_WAVES, G, Kit, Batch, GroupSink, waveHeight, bakeMeshes } from "./kit.js";
 import { buildTrench } from "./trench.js";
 import { buildEnvironment, buildHome, SEA_Y, LAKE_Y } from "./environment.js";
@@ -421,6 +422,22 @@ export function createRenderer(canvas) {
   bk.part(G.cyl(0.02, 0.02, 0.25, 4), M.black, [0, 0.25, 0]);
   bobber.visible = false;
   scene.add(bobber);
+  // The bait on the hook, hanging just under the float (one model per bait, built on first use).
+  const hookBaits = {};
+  let hookBaitId = null;
+  function setHookBait(id) {
+    if (id === hookBaitId) return;
+    if (hookBaitId) hookBaits[hookBaitId].visible = false;
+    hookBaitId = id;
+    if (!id) return;
+    if (!hookBaits[id]) {
+      hookBaits[id] = makeBait(id);
+      hookBaits[id].position.set(0, -0.14, 0);
+      hookBaits[id].scale.setScalar(1.7);
+      bobber.add(hookBaits[id]);
+    }
+    hookBaits[id].visible = true;
+  }
   const lineGeo = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(LINE_POINTS * 3), 3));
   const fishingLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: "#f5f0e6", transparent: true, opacity: 0.9 }));
   fishingLine.frustumCulled = false;
@@ -1029,6 +1046,7 @@ export function createRenderer(canvas) {
         by = waterY - 0.06 + Math.sin(elapsed * 18) * 0.05;
       }
       bobber.visible = true;
+      setHookBait(active.bait ?? "worm");
       bobber.position.set(cast.ox + (bx + ox - cast.ox) * castT, by, cast.oz + (bz + oz - cast.oz) * castT);
       P.root.updateMatrixWorld(true);
       updateLine(active, elapsed);
@@ -1043,6 +1061,7 @@ export function createRenderer(canvas) {
       });
     } else if (!harpoonMode) {
       bobber.visible = false;
+      setHookBait(null);
       fishingLine.visible = false;
       splash.material.opacity = splash2.material.opacity = 0;
     }

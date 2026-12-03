@@ -7,16 +7,16 @@ Simulated timeline (`node tools/progression-sim.mjs`, minutes of play when the i
 | Step | Price now | Before | Now | Gap now |
 |---|---|---|---|---|
 | Forest Lake permit | 300 | 6 min | 6 min | 6 min |
-| Mountain River permit | 500 | 21 min | 14 min | 8 min |
-| Forest River permit | 1,000 | 34 min | 23 min | 9 min |
-| Mountain Lake permit | 1,500 | 56 min | 39 min | 16 min |
-| Bike | 700 | — | 44 min | — |
-| Sea Shore permit | 3,500 | 1 h 18 | 57 min | 18 min |
-| Boat | 12,000 | 1 h 46 | 1 h 30 | 33 min |
-| Truck | 12,000 | — | 1 h 40 | — |
-| Trawler | 45,000 | 2 h 31 | 2 h 21 | 41 min after the truck |
-| Harpoon | 75,000 | 2 h 59 | 2 h 47 | 26 min |
-| Last tier-4 part | 50,000 | 3 h 53 | 3 h 35 | 48 min |
+| Mountain River permit | 500 | 21 min | 13 min | 7 min |
+| Forest River permit | 1,150 | 34 min | 22 min | 9 min |
+| Mountain Lake permit | 2,000 | 56 min | 37 min | 15 min |
+| Bike | 700 | — | 42 min | — |
+| Sea Shore permit | 4,800 | 1 h 18 | 57 min | 20 min |
+| Boat | 14,000 | 1 h 46 | 1 h 33 | 36 min |
+| Truck | 12,000 | — | 1 h 43 | — |
+| Trawler | 45,000 | 2 h 31 | 2 h 23 | 40 min after the truck |
+| Harpoon | 75,000 | 2 h 59 | 2 h 49 | 26 min |
+| Last tier-4 part | 50,000 | 3 h 53 | 3 h 37 | 48 min |
 
 Purchase order in the sim: Forest Lake, Mountain River and Forest River permits, then the tier-1 set (rod, reel, line), the Mountain Lake permit, the bike, the Sea permit, the tier-2 set and the Big Creel, the boat, the truck, the tier-3 set, the trawler, the harpoon and the tier-4 set. The rivers and the lakes are done at tier 0–1 (win rates 97–100%); tier 2 arrives at the sea because the boat and offshore need it.
 
@@ -35,7 +35,7 @@ Every number lives in `js/game/content.js`.
 
   - Walking is 6.5 units per second; every place has a distance to Mira's store taken from the travel table in `docs/open-world.md` (plus about 25 units to the store door) and a share of road for the truck.
   - A sale takes 15 s at the counter plus the walk; a purchase visit takes 20 s. Several purchases at the same moment share one visit.
-  - **Kiosks** (Forest Lodge, River Camp, Mountain Hut, Beach) pay 75%. The sim sells at the local kiosk when the round trip to the village is over 40 s with the transport owned, otherwise it walks to Mira and gets the full price. On foot that means kiosks at the Forest Lake, Mountain River, Forest River, Mountain Lake and offshore; Sea Shore (about 38 s) and the pond use Mira. Offshore and the trench add the boat trip (15 s and 20 s each way).
+  - **Kiosks** (Forest Lodge, River Camp, Mountain Hut, Beach) pay 90% (`KIOSK_RATE`). The sim sells at the local kiosk when the round trip to the village is over 40 s with the transport owned, otherwise it walks to Mira and gets the full price. On foot that means kiosks at the Forest Lake, Mountain River, Forest River, Mountain Lake and offshore; Sea Shore (about 38 s) and the pond use Mira. Offshore and the trench add the boat trip (15 s and 20 s each way).
   - **Bike** (700 coins, bought after the Forest Lake permit): everything at ×2.2 speed. A round trip from Forest Lake, the river and the Forest River drops under 40 s, so those sell at full price again; the Mountain Lake stays a kiosk place.
   - **Truck** (12,000 coins, after the Sea permit): ×3.5 on roads, ×1.6 on trails, +20 cooler slots. The Mountain Lake hut is about 19 s away, so it sells at full price with fewer trips.
   - The **depth bonus** assumes an average cast depth of 0.5 plus 0.1 per rod tier (longer rods reach farther from the shore), which gives rare and legendary weights up to +15% × depth.
@@ -98,12 +98,12 @@ Prices:
 |---|---|
 | Forest Lake permit | 300 |
 | Mountain River permit | 500 |
-| Forest River permit | 1,000 |
-| Mountain Lake permit | 1,500 |
-| Sea Shore permit | 3,500 |
+| Forest River permit | 1,150 |
+| Mountain Lake permit | 2,000 |
+| Sea Shore permit | 4,800 |
 | Bike (buyable after the Forest Lake permit) | 700 (draft, constant in the sim) |
 | Truck (buyable after the Sea permit) | 12,000 (draft, constant in the sim) |
-| Boat | 12,000 |
+| Boat | 14,000 |
 | Trawler | 45,000 (after the survey and the sea trial) |
 | Harpoon | 75,000 (needs the trawler) |
 | Bags | 900 (14 slots), 5,000 (20 slots) |
@@ -160,3 +160,9 @@ The catalog has 125 species across eight waters. The commands below benchmark al
 
 - `node tools/balance-sim.mjs` ran 300 hooked fights per location and tier, on the ordinary clear-weather species pool with no skills. At one tier above the reference gear, Rare odd catches landed at 100% in the five freshwater locations, 97% at the shore, 98% offshore and 96% in the trench.
 - `node tools/progression-sim.mjs` estimated coins per landed fish from the clear-weather rod tables across all four time buckets, including odd catches. It used the reference gear, the depth bonus and the village price, and omitted skills, streaks and named hunts for the income comparison. The purchase plan finishes at about 3.6 hours and level 19.
+
+## Shops, kiosks and bait (Phase 4)
+
+- **Kiosk rate 0.9** (was 0.75): kiosks sit at the end of long trips, so selling there is now a small convenience tax, not a punishment. With 0.9 the permit timeline ran 8-13% faster from the Forest River on, so the permits were nudged up to keep the pacing: Forest River 1,000 to 1,150, Mountain Lake 1,500 to 2,000, Sea Shore 3,500 to 4,800 and the boat 12,000 to 14,000. The Forest Lake and Mountain River permits stay as they were.
+- **Hook & Reel** (Finn) now sells the gear tiers (unchanged prices); Mira keeps bags and the skill refund.
+- **Bait is an optional, modest sink** (`node tools/progression-sim.mjs` prints the table): one bait is spent per bite, and the cheapest pack that suits each water costs about 5-12% of an average fish there (Mountain River and the Forest River 5-7%, Sea Shore 11%, the Deep Trench 5%); only the Village Pond is higher (23%), where crickets are not needed. The progression sim plays with worms only, so worm-only play stays on the timeline above. Bait pays back through its boost (faster bites, more predators or rarer fish, and the bait-only Burbot, Oilfish and Barreleye), not through a big income change (`tools/bait-check.mjs`).

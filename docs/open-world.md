@@ -104,7 +104,7 @@ Targets met: village → ocean 17 s walk; village → Mountain Lake 49 s walk / 
 - **Mira's General Store** — buys fish at full price, sells bag upgrades, snacks/consumables. Any village shop pays full price.
 - **Hook & Reel** — rods, reels, lines and bait (the gear tiers move here from Mira).
 - **Garage** — bike (cheap, 700 coins, buyable right after the Forest Lake permit) and later the truck (12,000, buyable after the Sea permit); paint colours as a coin sink.
-- **Kiosks** (lodge, camp, hut, beach) — buy fish at 75% of the price so you can sell on the spot with a full bag, sell local bait and a hot drink; each keeper gives tips about local fish. Driving the truck cooler back to the village (full price) still pays off.
+- **Kiosks** (lodge, camp, hut, beach) — buy fish at 90% of the price so you can sell on the spot with a full bag, sell the bait that fits their water; each keeper gives tips about local fish. Driving the truck cooler back to the village (full price) still pays off.
 
 ## Prices (balanced by `tools/progression-sim.mjs`, see `docs/balance.md`)
 
@@ -112,10 +112,10 @@ Targets met: village → ocean 17 s walk; village → Mountain Lake 49 s walk / 
 |---|---|---|---|---|
 | Village Pond | free | | Bike | 700 (buyable right after the Forest Lake permit; the sim buys it with the Mountain Lake) |
 | Forest Lake | 300 | | Truck | 12,000 (buyable after the Sea permit; the sim buys it right after the boat) |
-| Mountain River | 500 | | Boat (Olsen) | 12,000 |
-| Forest River | 1,000 | | | |
-| Mountain Lake | 1,500 | | | |
-| Sea Shore | 3,500 | | | |
+| Mountain River | 500 | | Boat (Olsen) | 14,000 |
+| Forest River | 1,150 | | | |
+| Mountain Lake | 2,000 | | | |
+| Sea Shore | 4,800 | | | |
 
 ## Secret spots (11)
 
@@ -147,7 +147,7 @@ Plus 5 viewpoints (Eagle Bend, top of the falls, Spray Rock, lake ridge, dune to
 ## Decisions
 
 - **Bike is cheap and early:** 700 coins, buyable right after the Forest Lake permit, so the long Forest River and Mountain Lake legs are not a slog. The balance sim buys it after the Mountain Lake permit (about 44 min in), because it cannot pay for it earlier without delaying the permits. The truck (12,000) is buyable after the Sea permit; the sim buys it right after the boat.
-- **Kiosks buy fish at 75% of the price** and sell local bait. Mira's store (and any village shop) pays full price, so driving the truck cooler back to the village pays off.
+- **Kiosks buy fish at 90% of the price** (`KIOSK_RATE`, user decision; first draft said 75%) and sell local bait. Hook & Reel buys no fish. Mira's store (and any village shop) pays full price, so driving the truck cooler back to the village pays off.
 - **No save migration:** old saves are not mapped to the new permits. A New Game is required; v11 and older saves show as incompatible.
 - **Truck time accepted:** 14 s from the village to the Mountain Hut is fine; no switchback is removed.
 

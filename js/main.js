@@ -8,6 +8,7 @@ import { driveVehicle, findDismount } from "./game/vehicles.js";
 import * as terrain from "./game/terrain.js";
 import * as fishing from "./game/fishing.js";
 import * as casting from "./game/casting.js";
+import * as baits from "./game/bait.js";
 import * as rumours from "./game/rumours.js";
 import * as economy from "./game/economy.js";
 import * as skills from "./game/skills.js";
@@ -197,12 +198,12 @@ const ui = createUI({
     const a = document.activeElement;
     if (a instanceof HTMLElement && a !== document.body && !a.closest("dialog[open]") && !a.matches(":focus-visible")) a.blur();
   },
-  sellOne(uid) {
-    const v = economy.sellOne(state, uid);
+  sellOne(uid, rate = 1) {
+    const v = economy.sellOne(state, uid, rate);
     if (v) { ui.toast(`Sold for ${v} coins`); audio.play("coin"); afterChange(); tourEvent("shop"); }
   },
-  sellAll() {
-    const v = economy.sellAll(state);
+  sellAll(rate = 1) {
+    const v = economy.sellAll(state, rate);
     if (v) { ui.toast(`Sold everything for ${v} coins`); audio.play("coin"); setTimeout(() => audio.play("coin"), 140); afterChange(); tourEvent("shop"); }
   },
   buyVehicle(id) {
@@ -216,12 +217,23 @@ const ui = createUI({
     audio.play("ui");
     afterChange();
   },
-  sellCooler() {
+  sellCooler(rate = 1) {
     if (!truckCanSell()) return;
-    const value = economy.sellCooler(state);
+    const value = economy.sellCooler(state, rate);
     if (value) { ui.toast(`Cooler sold for ${value} coins`); audio.play("coin"); afterChange(); tourEvent("shop"); }
   },
   onTourSkip: askSkipTour,
+  buyBait(id, shopId) {
+    const bait = baits.BAITS_BY_ID[id];
+    if (!economy.buyBait(state, id, shopId)) { audio.play("denied"); return; }
+    ui.toast(`${bait.stack} ${bait.name} added${state.bait.equipped === id ? " and equipped" : ""}`);
+    audio.play("buy"); afterChange();
+  },
+  equipBait(id) {
+    if (!baits.equipBait(state.bait, id)) return;
+    ui.toast(`${baits.BAITS_BY_ID[id].name} on the hook`);
+    audio.play("ui"); afterChange();
+  },
   buyGear(slot) {
     if (economy.buyGear(state, slot)) {
       ui.toast(`Equipped ${content.GEAR[slot][state.gear[slot]].name}`);
@@ -695,6 +707,7 @@ addEventListener("keydown", e => {
   if (e.code === "KeyI") ui.openBag();
   if (e.code === "KeyK") ui.openSkills();
   if (e.code === "KeyC") openCooler();
+  if (e.code === "KeyB" && !game.travelling && !state.riding && state.player.area !== "home") cycleBait();
   if (e.code === "KeyH" && state.riding && !game.travelling) {
     audio.vehicleCue(state.riding, state.riding === "bike" ? "bell" : "horn");
   }
@@ -739,6 +752,16 @@ function truckWithin(radius) {
 
 function truckCanSell() {
   return state.riding === null && truckWithin(15);
+}
+
+/** Key B: switch to the next bait you own (the HUD button opens a picker instead). */
+function cycleBait() {
+  const owned = baits.ownedBaits(state.bait);
+  if (owned.length < 2) { ui.toast("Only worms in the tin. Buy bait at Hook & Reel or a kiosk."); return; }
+  const id = baits.cycleBait(state.bait);
+  ui.toast(`${baits.BAITS_BY_ID[id].name} on the hook`);
+  audio.play("ui");
+  afterChange();
 }
 
 function openCooler() {
@@ -812,8 +835,8 @@ function interact(it) {
     case "garage": ui.openGarage(state); break;
     case "permits": openPermitOffice(); break;
     case "shop":
-      ui.openShop(state, { coolerNearby: truckCanSell() });
-      if (!state.inventory.length) tourEvent("shop"); // nothing to sell: seeing the shop is enough
+      ui.openShop(state, { shop: it.shop, coolerNearby: truckCanSell() });
+      if (!state.inventory.length && it.shop === "store") tourEvent("shop"); // nothing to sell: seeing the shop is enough
       break;
     case "board": ui.openBoard(); tourEvent("collection"); break;
     case "trophies": ui.openTrophies(); break;
@@ -855,12 +878,14 @@ function beginSession(location, mode, options = {}) {
   if (economy.bagFull(state)) ui.toast(`Bag full (${state.inventory.length}/${economy.bagCapacity(state)}) — catches will be released. Sell fish to make room.`);
   const bucket = timeBucket(state.timeMs);
   const wx = weatherNow();
-  const stats = fishing.getStats(state, bucket, wx);
+  const bait = mode === "rod" ? state.bait.equipped : baits.DEFAULT_BAIT; // the harpoon takes no bait
+  const stats = baits.applyBait(fishing.getStats(state, bucket, wx), bait, { location, bucket });
   const progress = bucketProgress(state.timeMs);
   const target = rumours.rumourAt(state, location, bucket, progress, wx, mode);
   const hunt = target?.legendary ? target : fishing.huntAt(state, location, bucket, progress, wx, mode);
   const guaranteed = target && state.rumour.misses >= rumours.rumourLimit(target) ? target : null;
-  const session = fishing.startCast(rng, location, bucket, stats, hunt, mode, { ...options, guaranteed });
+  const session = fishing.startCast(rng, location, bucket, stats, hunt, mode, { ...options, guaranteed, bait });
+  session.bait = bait; // spent when a fish bites (see updateSession); also the model on the hook
   session.rumourTarget = target?.id;
   session.weather = wx;
   game.session = session;
@@ -1002,6 +1027,7 @@ function updateSession(actions, dtMs) {
   }
   if (ev === "harpooned") { audio.play("hook", true); ui.toast("Harpooned! Now reel it in!"); }
   if (ev === "bite") {
+    spendBait(s);
     if (rumours.recordRumourBite(state, s.rumourTarget, s.encounter.speciesId)) progressChanged();
     audio.play(content.FISH_BY_ID[s.encounter.speciesId].legendary ? "legendbite" : "bite");
     if (document.body.classList.contains("touch") && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(80);
@@ -1010,6 +1036,15 @@ function updateSession(actions, dtMs) {
     if (s.outcome === "caught" && s.encounter.speciesId === state.rumour?.speciesId) rumours.unpinRumour(state);
     finishSession();
   }
+}
+
+/** A real bite uses up one bait. A worm never runs out; an empty stack drops back to worms with a toast. */
+function spendBait(s) {
+  if (s.mode !== "rod" || s.practice || s.bait === baits.DEFAULT_BAIT) return;
+  state.bait.stock = baits.consumeOnBite(state.bait.stock, s.bait);
+  if ((state.bait.stock[s.bait] ?? 0) > 0) return;
+  if (state.bait.equipped === s.bait) state.bait.equipped = baits.DEFAULT_BAIT;
+  ui.toast(`Out of ${baits.BAITS_BY_ID[s.bait].name}: back to worms`);
 }
 
 const SLIDE_ANGLES = [0, 0.6, -0.6, 1.2, -1.2];
@@ -1114,7 +1149,7 @@ function frame(now) {
     if (game.charge) {
       ui.setAction(null);
       if (aim.kind === "water" && skills.skillEffects(state).fishFinder) {
-        finder = fishing.fishTable(aim.location, bucket, wx, state.gear);
+        finder = fishing.fishTable(aim.location, bucket, wx, state.gear, "rod", state.bait.equipped);
         const progress = bucketProgress(state.timeMs);
         const target = rumours.rumourAt(state, aim.location, bucket, progress, wx);
         finderHunt = target?.legendary ? target : fishing.huntAt(state, aim.location, bucket, progress, wx);
@@ -1135,7 +1170,7 @@ function frame(now) {
           const { label, locked } = actionLabelFor(it);
           ui.setAction(label, locked);
           if (it.type === "fish" && skills.skillEffects(state).fishFinder) {
-            finder = fishing.fishTable(it.location, bucket, wx, state.gear, it.mode);
+            finder = fishing.fishTable(it.location, bucket, wx, state.gear, it.mode, it.mode === "harpoon" ? null : state.bait.equipped);
             const progress = bucketProgress(state.timeMs);
             const target = rumours.rumourAt(state, it.location, bucket, progress, wx, it.mode);
             finderHunt = target?.legendary ? target : fishing.huntAt(state, it.location, bucket, progress, wx, it.mode);
@@ -1151,6 +1186,7 @@ function frame(now) {
   const free = !game.travelling && !game.session && !dialogOpen;
   coolerButton.hidden = !free || !truckWithin(2.8);
   ui.setCastButton(free && !state.riding);
+  ui.setBait(free && !state.riding && !game.charge);
   ui.setCharge(game.charge ? { value: game.charge.value, distance: aim.distance, kind: aim.kind } : null);
   ui.setFinder(game.session ? null : finder, state.discovered, finderHunt);
   if (active && !game.travelling) checkWaypoint();

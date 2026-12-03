@@ -7,6 +7,7 @@ import { milestoneDone } from "./collection.js";
 import { sanitizeRumour } from "./rumours.js";
 import { sanitizeTutorial } from "./tutorial.js";
 import { MAP } from "./map.js";
+import { sanitizeBait } from "./bait.js";
 import { defaultParking, isVehicleWalkable } from "./vehicles.js";
 
 // v2: construction-barrier unlocks + per-species best-catch records. v3: bag tier. v4: xp + skills; hook & tackle removed.
@@ -37,6 +38,7 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     parked: { bike: null, truck: null },
     riding: null,
     cooler: [], // truck cargo, same fish data as inventory
+    bait: { equipped: "worm", stock: {} }, // consumable bait: worms are unlimited, the rest is bought in packs (js/game/bait.js)
     discovered: [], // species ids
     // Longest specimen per species, with rarity breaking size ties.
     records: {},
@@ -79,6 +81,7 @@ export function serialize(state, rng) {
     },
     riding: state.riding,
     cooler: state.cooler.map(f => ({ ...f })),
+    bait: { equipped: state.bait.equipped, stock: { ...state.bait.stock } },
     discovered: [...state.discovered],
     records: structuredClone(state.records),
     inventory: state.inventory.map(f => ({ ...f })),
@@ -171,6 +174,7 @@ export function deserialize(data) {
       if (s.cooler.length === VEHICLES.truck.coolerSlots) break;
     }
   }
+  s.bait = sanitizeBait(data.bait);
   s.streak = Math.max(0, Math.floor(num(data.streak, 0)));
   s.nextFishUid = Math.max(1, Math.floor(num(data.nextFishUid, 1)));
   for (const uid of seen) s.nextFishUid = Math.max(s.nextFishUid, uid + 1);

@@ -43,7 +43,7 @@ export const ORDERS = { perDay: 3, rewardMult: 0.6, xpBase: 10, xpPerCoin: 0.65 
 export const LAKE_ORDER = { id: "lake-welcome", count: 3, coins: 80, xp: 20 };
 // Moon phase from the day counter: phase = day % cycle; full and new moons are what some mythics wait for.
 export const MOON = { cycle: 6, full: 3, new: 0, names: ["New moon", "Waxing crescent", "First quarter", "Full moon", "Last quarter", "Waning crescent"] };
-export const BOAT_PRICE = 12000;
+export const BOAT_PRICE = 14000;
 // Survey the wreck and prove yourself offshore before financing the storm-proof hull.
 export const TRAWLER = { name: "Ironhull Trawler", price: 45000, hunt: "legend_abyssal_king", speciesGoal: 6 };
 export const HARPOON = { name: "Whaler's Harpoon", price: 75000 };
@@ -61,10 +61,26 @@ export const HARPOON_GAME = {
 export const PERMITS = [
   { id: "forestLake", name: "Forest Lake", price: 300, requires: null, icon: "pine" },
   { id: "river", name: "Mountain River", price: 500, requires: "forestLake", icon: "river" },
-  { id: "forestRiver", name: "Forest River", price: 1000, requires: "river", icon: "creek" },
-  { id: "mountainLake", name: "Mountain Lake", price: 1500, requires: "forestRiver", icon: "peak" },
-  { id: "sea", name: "Sea Shore", price: 3500, requires: "mountainLake", icon: "wave" },
+  { id: "forestRiver", name: "Forest River", price: 1150, requires: "river", icon: "creek" },
+  { id: "mountainLake", name: "Mountain Lake", price: 2000, requires: "forestRiver", icon: "peak" },
+  { id: "sea", name: "Sea Shore", price: 4800, requires: "mountainLake", icon: "wave" },
 ];
+// Shops. The id is also the point of interest (and bait `sold` id) on the map. stock: "fish" = buys your catch, "bags" + "refund" =
+// bag upgrades and the skill refund, "gear" = rods/reels/lines, "bait" = the baits whose `sold` list names this shop (js/game/bait.js).
+// sells: what the shop pays for fish: "full" price (village shops) or KIOSK_RATE (kiosks out in the wild).
+export const KIOSK_RATE = 0.9;
+export const SHOPS = [
+  { id: "store", name: "Mira's General Store", npc: "shopkeeper", keeper: "Mira", building: "generalStore", sells: "full", stock: ["fish", "bags", "refund"] },
+  { id: "tackle", name: "Hook & Reel", npc: "tackler", keeper: "Finn", building: "tackleShop", sells: "full", stock: ["gear", "bait"] },
+  { id: "lodgeKiosk", name: "Forest Lodge", npc: "lodgeKeeper", keeper: "Birch", building: "lodge", sells: "kiosk", stock: ["fish", "bait"] },
+  { id: "campKiosk", name: "River Camp", npc: "campKeeper", keeper: "Tomas", building: "riverCamp", sells: "kiosk", stock: ["fish", "bait"] },
+  { id: "hutKiosk", name: "Mountain Hut", npc: "hutKeeper", keeper: "Ingrid", building: "mountainHut", sells: "kiosk", stock: ["fish", "bait"] },
+  { id: "beachKiosk", name: "Beach Kiosk", npc: "beachKeeper", keeper: "Kai", building: "beachKiosk", sells: "kiosk", stock: ["fish", "bait"] },
+];
+export const SHOP_BY_ID = Object.fromEntries(SHOPS.map(s => [s.id, s]));
+/** Share of the fish price a shop pays. */
+export const shopRate = shop => (shop?.sells === "kiosk" ? KIOSK_RATE : 1);
+
 export const PERMIT_BY_ID = Object.fromEntries(PERMITS.map(p => [p.id, p]));
 export const FREE_WATER = "lake";
 

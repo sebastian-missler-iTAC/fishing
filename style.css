@@ -1435,3 +1435,51 @@ body.touch .cast-meter { bottom: 132px; }
 @media (prefers-reduced-motion: reduce) { .permit-stamp.fresh { animation: none; } }
 
 body.touch .cast-btn .key { display: none; }
+
+/* Shops, kiosks and bait ---------------------------------------------------------------------------------- */
+.shop-keeper { margin-left: 10px; padding: 2px 10px; border-radius: 999px; background: var(--paper-2); color: var(--ink-soft); font-size: 13px; font-weight: 800; vertical-align: middle; }
+.rate-note { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; padding: 6px 12px; border-radius: 12px; background: #fff1c8; border: 2px solid #e2b84a; color: #8a5a10; font-size: 13px; font-weight: 700; }
+.rate-note .ico { width: 20px; height: 20px; flex: none; }
+.rate-note b { font-size: 15px; color: #6a4208; }
+.bait-note { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.bait-note .bait-ico { width: 28px; height: 28px; flex: none; }
+.bait-card .bait-art .bait-ico { width: 38px; height: 38px; }
+.bait-owned { padding: 0 8px; border-radius: 999px; background: var(--leaf); color: #fff; font-size: 12px; font-weight: 800; }
+.bait-owned:empty { display: none; }
+.bait-where { display: flex; align-items: center; gap: 4px; color: var(--leaf-dark); }
+.bait-where .ico { width: 14px; height: 14px; flex: none; }
+.buy .pack { font-size: 12px; opacity: 0.85; }
+.bait-btn {
+  position: fixed; right: 24px; bottom: 94px; z-index: 5; width: 52px; height: 52px; padding: 0; display: grid; place-items: center;
+  border: none; border-radius: 50%; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 #d8c8a4, var(--shadow);
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.bait-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #d8c8a4, var(--shadow); }
+.bait-btn .bait-ico { width: 34px; height: 34px; display: block; }
+.bait-btn .badge, .bait-picker .badge { min-width: 20px; padding: 0 6px; font-size: 12px; font-weight: 800; line-height: 18px; text-align: center; }
+.bait-btn .badge { position: absolute; right: -4px; top: -4px; }
+.bait-btn .key { position: absolute; left: -2px; bottom: -2px; }
+.bait-picker {
+  position: fixed; right: 24px; bottom: 156px; z-index: 6; display: grid; gap: 4px; padding: 6px;
+  background: var(--paper); border: 3px solid var(--wood); border-radius: 16px; box-shadow: var(--shadow);
+}
+.bait-picker button {
+  display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 8px; min-width: 190px; min-height: 44px; padding: 4px 10px 4px 6px;
+  border: 2px solid transparent; border-radius: 12px; background: transparent; color: var(--ink); font-weight: 800; text-align: left;
+}
+.bait-picker button:hover { background: var(--paper-2); }
+.bait-picker button[aria-checked="true"] { border-color: var(--leaf); background: #f1f5e4; }
+.bait-picker .bait-ico { width: 30px; height: 30px; }
+body.at-title :is(.bait-btn, .bait-picker) { visibility: hidden; }
+body.touch .bait-btn { right: 38px; bottom: 130px; }
+body.touch .bait-btn .key { display: none; }
+body.touch .bait-picker { right: 24px; bottom: 192px; }
+body.touch .finder { bottom: 190px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .bait-btn { zoom: 0.9; }
+  body.touch .bait-btn { right: calc(20px + env(safe-area-inset-right)); bottom: 90px; width: 46px; height: 46px; }
+  body.touch .bait-btn .bait-ico { width: 30px; height: 30px; }
+  .bait-picker { zoom: 0.85; }
+  body.touch .bait-picker { right: calc(14px + env(safe-area-inset-right)); bottom: 144px; }
+  body.touch .finder { bottom: 150px; }
+}

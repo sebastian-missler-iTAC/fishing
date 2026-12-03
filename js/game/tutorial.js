@@ -58,7 +58,7 @@ export const TUTORIAL_STEPS = [
   },
   {
     id: "shop", icon: "coin", title: "Sell your catch to Mira",
-    tip: "Open the shop and sell. Coins buy better rods, reels, lines and bags.",
+    tip: "Open the shop and sell. Mira sells bags; rods, reels, lines and bait are at Hook & Reel.",
     guide: { x: 22.4, z: -9.2, facing: 0.6 }, target: at("shop"),
   },
   {
@@ -149,7 +149,7 @@ export function tipsFor(state) {
   const tips = [];
   const add = (when, icon, text) => { if (when) tips.push({ icon, text }); };
   const price = n => n.toLocaleString("en");
-  add(state.inventory.length >= bagCapacity(state), "bag", "Your bag is full. Sell to Mira, or buy a bigger bag there.");
+  add(state.inventory.length >= bagCapacity(state), "bag", "Your bag is full. Sell to Mira (or any kiosk), or buy a bigger bag from Mira.");
   add(activeOrders(state).some(o => canHandIn(state, o)), "pin", "An order is complete. Claim your reward from Nell.");
   add(pointsFree(state) > 0, "sprout", "You have unspent skill points. Open your skills.");
   const next = PERMITS.find(p => !state.permits.includes(p.id));
@@ -160,6 +160,7 @@ export function tipsFor(state) {
   add(true, "rod", "Hold Space to charge a cast and let go to throw. Longer casts into deep water can bring rarer fish.");
   add(state.permits.includes("sea") && !state.boatOwned, "boat", `Captain Olsen sells a boat at the dock for ${price(BOAT_PRICE)} coins.`);
   add(state.boatOwned && !state.trawlerOwned, "trawler", "The old pier has a wreck. Fix it up to reach the Deep Trench.");
+  add(true, "rod", "Finn at Hook & Reel sells rods, reels, lines and bait. Press B to switch bait; kiosks sell it too.");
   add(true, "pin", "Every matching catch counts toward your orders, so sell fish whenever you like.");
   add(true, "fish", "Fish change with the time of day and the weather. Check the notice board rumours.");
   add(true, "house", "Sleep in your bed to skip to the time of day you need.");

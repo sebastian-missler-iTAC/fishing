@@ -4,7 +4,7 @@
 // time the trawler repair is affordable. Usage: node tools/progression-sim.mjs
 //
 // The open world matters: fish are sold at Mira's store in the village (full price) or, when the village is far away,
-// at the local kiosk (Forest Lodge, River Camp, Mountain Hut, Beach: 75% of the price). Travel times come from the
+// at the local kiosk (Forest Lodge, River Camp, Mountain Hut, Beach: 90% of the price). Travel times come from the
 // map (docs/open-world.md, walking 6.5 u/s); the bike and the truck shorten them and the truck cooler holds more fish.
 import { pathToFileURL } from "node:url";
 import * as C from "../js/game/content.js";
@@ -13,6 +13,7 @@ import * as fishing from "../js/game/fishing.js";
 import * as skills from "../js/game/skills.js";
 import { bagCapacity, buyVehicle, priceOf } from "../js/game/economy.js";
 import { handIn, reachableLocations } from "../js/game/orders.js";
+import { BAITS } from "../js/game/bait.js";
 import { gearAt, REFERENCE_TIER, winRate } from "./balance-sim.mjs";
 
 const HOOK_RATE = { lake: 0.95, forestLake: 0.93, river: 0.9, forestRiver: 0.89, mountainLake: 0.87, sea: 0.86, offshore: 0.82, trench: 0.78 }; // bites hooked (nibbles, reaction)
@@ -22,7 +23,8 @@ const CARD_S = 3;
 export const WALK_SPEED = 6.5; // units per second
 export const BIKE = { price: 700, speedMult: 2.2 }; // everywhere; buyable after the Forest Lake permit
 export const TRUCK = { price: 12000, roadMult: 3.5, trailMult: 1.6, coolerSlots: 20 }; // buyable after the Sea permit
-export const KIOSK_RATE = 0.75; // kiosks pay 75% of the price, Mira's store (any village shop) pays 100%
+import { KIOSK_RATE } from "../js/game/content.js"; // kiosks pay 90% of the price, Mira (any village shop) 100%
+export { KIOSK_RATE };
 export const KIOSK_MAX_WALK_S = 40; // village round trip longer than this (with the transport owned) -> sell at the local kiosk
 export const SELL_UI_S = 15; // stepping up to the counter, selling, confirming and finding the spot again
 export const BUY_UI_S = 20; // a purchase visit (Permit Office, Hook & Reel, Garage)
@@ -163,7 +165,7 @@ export function simulate({ log = () => {}, plan = PLAN } = {}) {
       const g = GEO[best.loc];
       t += landS(best.loc, own) + g.sail; // walk (or ride, or sail) out to the new water
       state.where = best.loc;
-      say(`fishing at ${best.loc} (${(best.value / best.secs * 60).toFixed(0)} coins/min, ${(best.land * 100).toFixed(0)}% landed, ${best.kiosk ? "kiosk 75%" : "village"})`);
+      say(`fishing at ${best.loc} (${(best.value / best.secs * 60).toFixed(0)} coins/min, ${(best.land * 100).toFixed(0)}% landed, ${best.kiosk ? "kiosk 90%" : "village"})`);
     }
     // One minute of fishing.
     const casts = 60 / best.secs;
@@ -205,6 +207,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     });
     const income = perCast(reference, loc, {});
     console.log(`${C.LOCATION_LABELS[loc].padEnd(15)} T${tier}  ${income.fullPrice.toFixed(2)} coins/fish  ${row.join(" ")} coins/min  (k = sells at the kiosk)`);
+  }
+  console.log("\nBait is optional (the sim plays with worms). Cheapest pack that suits each water, one bait per bite, against the average fish price:");
+  for (const loc of C.LOCATIONS) {
+    const options = BAITS.filter(b => b.price > 0 && b.locations.includes(loc)).sort((a, b) => a.price / a.stack - b.price / b.stack);
+    if (!options.length) continue;
+    const reference = createState(7);
+    reference.gear = gearAt(REFERENCE_TIER[loc]);
+    const fish = perCast(reference, loc, {}).fullPrice, bait = options[0];
+    console.log(`${C.LOCATION_LABELS[loc].padEnd(15)} ${bait.name.padEnd(10)} ${(bait.price / bait.stack).toFixed(1).padStart(5)} coins/bite vs ${fish.toFixed(1).padStart(6)} coins/fish  (${(100 * bait.price / bait.stack / fish).toFixed(0)}% of a fish)`);
   }
   console.log();
   const { marks } = simulate({ log: console.log });

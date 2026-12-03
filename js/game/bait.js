@@ -100,13 +100,47 @@ export function consumeOnBite(stock, baitId) {
   return next;
 }
 
+/** Baits a shop sells (BAITS in catalog order). */
+export const baitsSoldAt = shopId => BAITS.filter(bait => bait.sold.includes(shopId));
+
+export const MAX_BAIT_STOCK = 99;
+
+/** Worm first, then every bait with stock left, in catalog order. */
+export function ownedBaits(bait) {
+  return BAITS.filter(b => b.id === DEFAULT_BAIT || (bait.stock[b.id] ?? 0) > 0).map(b => b.id);
+}
+export const baitCount = (bait, id) => (id === DEFAULT_BAIT ? Infinity : bait.stock[id] ?? 0);
+
+/** Equip a bait that is owned (worm always is). */
+export function equipBait(bait, id) {
+  if (!isBait(id) || !ownedBaits(bait).includes(id)) return false;
+  bait.equipped = id;
+  return true;
+}
+
+/** Next owned bait after the equipped one (wraps around); returns the new id. */
+export function cycleBait(bait) {
+  const owned = ownedBaits(bait);
+  bait.equipped = owned[(owned.indexOf(bait.equipped) + 1) % owned.length] ?? DEFAULT_BAIT;
+  return bait.equipped;
+}
+
+/** Add one pack to the stock (capped); false when this bait is not sold here, the pack does not fit or it is the worm. */
+export function addBaitPack(bait, id) {
+  if (!isBait(id) || id === DEFAULT_BAIT) return false;
+  const have = bait.stock[id] ?? 0;
+  if (have >= MAX_BAIT_STOCK) return false;
+  bait.stock[id] = Math.min(MAX_BAIT_STOCK, have + BAITS_BY_ID[id].stack);
+  return true;
+}
+
 export function sanitizeBait(raw) {
   const stock = {};
   const savedStock = raw?.stock;
   if (savedStock && typeof savedStock === "object" && !Array.isArray(savedStock)) {
     for (const [id, value] of Object.entries(savedStock)) {
       if (!isBait(id) || id === DEFAULT_BAIT || !Number.isFinite(value)) continue;
-      const count = Math.min(999, Math.max(0, Math.trunc(value)));
+      const count = Math.min(MAX_BAIT_STOCK, Math.max(0, Math.trunc(value)));
       if (count > 0) stock[id] = count;
     }
   }

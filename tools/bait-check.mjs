@@ -47,7 +47,7 @@ assert.deepEqual(consumeOnBite(stock, "worm"), stock);
 assert.deepEqual(consumeOnBite(stock, "cricket"), { cricket: 1 });
 assert.deepEqual(consumeOnBite({ cricket: 1 }, "cricket"), {});
 assert.deepEqual(sanitizeBait({ equipped: "cricket", stock: { cricket: 1200, unknown: 10 } }),
-  { equipped: "cricket", stock: { cricket: 999 } });
+  { equipped: "cricket", stock: { cricket: 99 } });
 assert.equal(sanitizeBait({ equipped: "unknown" }).equipped, "worm");
 assert.equal(sanitizeBait({ equipped: "cricket", stock: { cricket: -2 } }).equipped, "worm");
 

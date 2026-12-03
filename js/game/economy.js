@@ -2,6 +2,7 @@
 import { GEAR, BOAT_PRICE, TRAWLER, HARPOON, PERMIT_BY_ID, FREE_WATER, RARITY_RANK, BAGS, STREAK, VEHICLES, regularAt } from "./content.js";
 import { skillEffects } from "./skills.js";
 import { defaultParking } from "./vehicles.js";
+import { BAITS_BY_ID, DEFAULT_BAIT, MAX_BAIT_STOCK, addBaitPack, baitsSoldAt, equipBait } from "./bait.js";
 
 export const bagCapacity = state => BAGS[state.bag].slots + skillEffects(state).bagBonus;
 export const bagFull = state => state.inventory.length >= bagCapacity(state);
@@ -63,30 +64,31 @@ export function priceOf(state, fish) {
   if (fx.trophyHunter) mult += fish.rarity === "legendary" ? 0.75 : fish.rarity === "rare" ? 0.35 : 0;
   return Math.max(1, Math.round(fish.value * mult));
 }
-export const inventoryWorth = state => state.inventory.reduce((sum, f) => sum + priceOf(state, f), 0);
+/** Price at a shop that pays `rate` of the full price (kiosks 0.9, village shops 1). */
+export const priceAt = (state, fish, rate = 1) => Math.max(1, Math.round(priceOf(state, fish) * rate));
+export const inventoryWorth = (state, rate = 1) => state.inventory.reduce((sum, f) => sum + priceAt(state, f, rate), 0);
 
-const coolerPriceOf = (state, fish, rate) => Math.max(1, Math.round(priceOf(state, fish) * rate));
-export const coolerWorth = (state, rate = 1) => state.cooler.reduce((sum, fish) => sum + coolerPriceOf(state, fish, rate), 0);
+export const coolerWorth = (state, rate = 1) => state.cooler.reduce((sum, fish) => sum + priceAt(state, fish, rate), 0);
 
 function markSold(state, fish, price) {
   const rec = state.records[fish.speciesId];
   if (rec && rec.uid === fish.uid) { rec.sold = true; rec.soldFor = price; }
 }
 
-export function sellOne(state, uid) {
+export function sellOne(state, uid, rate = 1) {
   const i = state.inventory.findIndex(f => f.uid === uid);
   if (i < 0) return 0;
-  const price = priceOf(state, state.inventory[i]);
+  const price = priceAt(state, state.inventory[i], rate);
   const [fish] = state.inventory.splice(i, 1);
   markSold(state, fish, price);
   state.coins += price;
   return price;
 }
 
-export function sellAll(state) {
+export function sellAll(state, rate = 1) {
   let total = 0;
   for (const fish of state.inventory) {
-    const price = priceOf(state, fish);
+    const price = priceAt(state, fish, rate);
     markSold(state, fish, price);
     total += price;
   }
@@ -99,7 +101,7 @@ export function sellCooler(state, rate = 1) {
   if (!state.vehicles.truck) return 0;
   let total = 0;
   for (const fish of state.cooler) {
-    const price = coolerPriceOf(state, fish, rate);
+    const price = priceAt(state, fish, rate);
     markSold(state, fish, price);
     total += price;
   }
@@ -174,6 +176,17 @@ export function buyGear(state, slot) {
   if (!item || state.coins < item.price) return false;
   state.coins -= item.price;
   state.gear[slot] += 1; // new tier is equipped automatically
+  return true;
+}
+
+/** Buy one pack of bait at a shop that sells it; the new bait is equipped when the worm was. */
+export function buyBait(state, id, shopId) {
+  const bait = BAITS_BY_ID[id];
+  if (!bait || id === DEFAULT_BAIT || !baitsSoldAt(shopId).includes(bait) || state.coins < bait.price) return false;
+  if ((state.bait.stock[id] ?? 0) >= MAX_BAIT_STOCK) return false;
+  addBaitPack(state.bait, id);
+  state.coins -= bait.price;
+  if (state.bait.equipped === DEFAULT_BAIT) equipBait(state.bait, id);
   return true;
 }
 

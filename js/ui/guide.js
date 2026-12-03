@@ -114,7 +114,7 @@ export function createGuide({ onOpened, onClosed, onSkipRequest }) {
       {
         title: "Grow as you go",
         html: `<div class="guide-rows">
-          ${row("coin", "Coins buy better gear at Mira's shop.")}
+          ${row("coin", "Coins buy rods, reels and lines at Hook & Reel, and bait there or at kiosks.")}
           ${row("sprout", `Fish give XP. Every level is a skill point (${touch ? "Skills button" : key("K")}).`)}
           ${row("board", `${SPECIES_COUNT} creatures to collect, some only in rain, fog or storms.`)}
           ${row("pin", "Nell's village orders pay better than the market.")}

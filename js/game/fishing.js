@@ -6,6 +6,7 @@ import {
 } from "./content.js";
 import { skillEffects, rankOf, levelOf } from "./skills.js";
 import { currentWeather } from "./weather.js";
+import { baitWeight } from "./bait.js";
 
 /** Moon phase index for a day (0 = new moon, MOON.full = full moon). */
 export const moonPhase = day => ((day % MOON.cycle) + MOON.cycle) % MOON.cycle;
@@ -66,8 +67,8 @@ export const missingGear = (state, location) => Object.entries(LOCATION_GATES[lo
   .filter(([slot, tier]) => state.gear[slot] < tier).map(([slot, tier]) => ({ slot, item: GEAR[slot][tier] }));
 
 /** Weighted pick: regular fish weigh 1, odd catches much less (species.weight). */
-function pickSpecies(rng, table, oddWeightMult = 1) {
-  const weightOf = f => (f.weight ?? 1) * (f.special ? oddWeightMult : 1);
+function pickSpecies(rng, table, oddWeightMult = 1, bait = null) {
+  const weightOf = f => (f.weight ?? 1) * (f.special ? oddWeightMult : 1) * baitWeight(f, bait);
   const total = table.reduce((a, f) => a + weightOf(f), 0);
   let r = rng.next() * total;
   for (const f of table) if ((r -= weightOf(f)) < 0) return f;
@@ -129,9 +130,9 @@ export function salePrice(species, rarity, sizeCm) {
 }
 
 /** `depth` (0..1) = how far from the shore the cast landed; deep water nudges the rare weights up a little. */
-export function rollEncounter(rng, location, bucket, stats, hunt = null, mode = "rod", { spot, guaranteed, depth = 0 } = {}) {
+export function rollEncounter(rng, location, bucket, stats, hunt = null, mode = "rod", { spot, guaranteed, depth = 0, bait = null } = {}) {
   const legend = hunt && rng.next() < Math.min(0.9, hunt.hunt.chance * (stats.huntChanceMult ?? 1));
-  const species = guaranteed ?? (legend ? hunt : pickSpecies(rng, fishTable(location, bucket, stats.weather, stats.gear, mode), riverSpot(location, spot)?.oddWeightMult));
+  const species = guaranteed ?? (legend ? hunt : pickSpecies(rng, fishTable(location, bucket, stats.weather, stats.gear, mode, bait), riverSpot(location, spot)?.oddWeightMult, bait));
   let rarity = species.legendary ? "legendary" : rollRarity(rng, location, stats.rareWeightMult * (1 + CAST.depthRare * Math.min(1, Math.max(0, depth))));
   // Odd catches and giants cap at SPECIAL_MAX_RARITY (so the Fish Whisperer preview already shows the capped rarity).
   if ((species.special || species.giant) && RARITY_RANK[rarity] > RARITY_RANK[SPECIAL_MAX_RARITY]) rarity = SPECIAL_MAX_RARITY;
