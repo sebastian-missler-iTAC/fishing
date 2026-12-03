@@ -15,7 +15,8 @@ Open http://localhost:8080/. Append `?debug` to expose a `window.cozy` test hook
 | Action | Desktop | Touch |
 |---|---|---|
 | Move | WASD / arrow keys, or click the ground | Virtual joystick (bottom left) |
-| Interact: cast, reel in, Continue, confirm/close dialogs | `E` (or `Enter`), or the action button | Action button |
+| Interact: talk, reel in, Continue, confirm/close dialogs | `E` (or `Enter`), or the action button | Action button |
+| Cast: hold to charge, release to throw (turn with the movement keys) | Hold `Space` | Hold the cast button |
 | Hook on a bite | `Space` or mouse click | Tap |
 | Reel (minigame) | Hold `Space` or hold the mouse button | Press & hold |
 | Bag / Skills / close | `I` / `K` / `Esc` | Buttons (top right) |
@@ -32,7 +33,7 @@ Once you own the small boat, visit the wrecked **Ironhull Trawler** at the west 
 
 **Difficulty and pay grow with every place** (see `docs/balance.md`). Later waters have faster fish, shorter hook windows, and more fake nibbles. Out at sea, swells can shove the catch zone. New tackle and Angler skills help keep fights short. Each new area pays enough to make its gear and the next unlock attainable there.
 
-The river has two spots. Fish the **Calm Eddy** for easier fights, or try the **Fast Bend** for more odd catches and a current that pushes your catch zone.
+Fishing permits (bought from Agnes at the Permit Office) open the waters in order: Forest Lake, Mountain River, Forest River, Mountain Lake and the sea shore; the Village Pond is free. Cast anywhere along a bank or pier. On the river, cast into the calm pools (**Calm Eddy**) for easier fights or the rapids (**Fast Bend**) for more odd catches and a current that pushes your catch zone. Casts that land far from the shore slightly improve your chance of rare fish.
 
 **Day and night:** a day lasts 24 real minutes (6 per time of day). The **bed** at home lets you sleep until the start of any time of day: later today, or tomorrow.
 

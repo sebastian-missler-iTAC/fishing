@@ -55,11 +55,24 @@ export const HARPOON_GAME = {
   practice: { hits: 2, speed: 0.17, width: 0.28 },
 };
 
-// Fishing rights: waters that must be bought with coins before fishing there (a stand-in for permits until free
-// casting). The whole open world is walkable; only the river and sea spots ask for the price.
-export const REGIONS = {
-  river: { id: "river", name: "River", price: 350, sign: "Fishing rights for the Mountain River" },
-  sea: { id: "sea", name: "Sea shore", price: 3000, sign: "Fishing rights for the sea shore", requires: "river" },
+// Fishing permits, bought at the Permit Office from Agnes: the Village Pond is free, every other open-world water asks
+// for its permit, each one needing the previous. The offshore deck needs the boat (which needs the sea permit) and the
+// Deep Trench the trawler. `icon` is the water's picture in the permit dialog.
+export const PERMITS = [
+  { id: "forestLake", name: "Forest Lake", price: 300, requires: null, icon: "pine" },
+  { id: "river", name: "Mountain River", price: 1000, requires: "forestLake", icon: "river" },
+  { id: "forestRiver", name: "Forest River", price: 2200, requires: "river", icon: "creek" },
+  { id: "mountainLake", name: "Mountain Lake", price: 4000, requires: "forestRiver", icon: "peak" },
+  { id: "sea", name: "Sea Shore", price: 7000, requires: "mountainLake", icon: "wave" },
+];
+export const PERMIT_BY_ID = Object.fromEntries(PERMITS.map(p => [p.id, p]));
+export const FREE_WATER = "lake";
+
+// Free casting: hold to charge, release to cast. The distance goes from `min` to `max[rod tier]`. A cast that lands far
+// from the shore (up to `depthFull` units out) raises the rare weights a little, by up to `depthRare`.
+export const CAST = {
+  min: 3, max: [8, 10, 12, 14, 16], chargeMs: 1100, tapCharge: 0.08,
+  depthFull: 6, depthRare: 0.15,
 };
 
 // Fish bag tiers: how many sellable fish you can carry.

@@ -75,6 +75,13 @@
 
   <div id="finder" class="finder" hidden aria-label="Fish that can bite here now"></div>
   <button type="button" id="action-btn" class="action-btn" hidden><span class="key" id="action-key">E</span> <span id="action-label">Fish</span></button>
+  <button type="button" id="cast-btn" class="cast-btn" aria-label="Hold to cast" title="Hold to charge, release to cast" hidden><span class="cast-ico" id="cast-ico" aria-hidden="true"></span><span class="key">Space</span></button>
+  <div id="cast-meter" class="cast-meter" hidden role="meter" aria-label="Cast power" aria-valuemin="0" aria-valuemax="100">
+    <span class="cast-meter-ico" id="cast-meter-ico" aria-hidden="true"></span>
+    <div class="cast-track"><div class="cast-fill" id="cast-fill"></div></div>
+    <span class="cast-dist" id="cast-dist">3 m</span>
+    <span class="cast-state" id="cast-state" aria-hidden="true"></span>
+  </div>
 
   <section id="fishing" class="fishing-panel" hidden aria-live="polite">
     <div class="legend-banner" id="legend-banner" hidden>✦ Legendary! ✦</div>
@@ -197,6 +204,17 @@
       <div id="pinned-rumour" class="pinned-rumour" hidden></div>
       <div id="rumour-list"></div>
     </div>
+  </dialog>
+
+  <dialog id="permit-dialog" class="panel wide permit-dialog" aria-labelledby="permit-title">
+    <header class="panel-head">
+      <span class="permit-head-ico" id="permit-head-ico" aria-hidden="true"></span>
+      <h2 id="permit-title">Permit Office</h2>
+      <span class="coins" title="Coins"><span class="coin-icon" aria-hidden="true"></span><span id="permit-coins">0</span></span>
+      <button type="button" class="close" data-close aria-label="Close">✕</button>
+    </header>
+    <p class="board-hint" id="permit-hint">Agnes stamps one permit per water. Each needs the one before it, and a permit is yours for good.</p>
+    <div id="permit-body" class="panel-body permit-body"></div>
   </dialog>
 
   <dialog id="trophy-dialog" class="panel" aria-labelledby="trophy-title">

@@ -6,6 +6,7 @@ import { advanceTime, timeBucket, bucketProgress, sleepUntil } from "./game/time
 import { PLAYER_SPEED, isWalkable, nearestInteraction, regionName, biomeAt, surfaceAt, TRAVEL } from "./game/world.js";
 import * as terrain from "./game/terrain.js";
 import * as fishing from "./game/fishing.js";
+import * as casting from "./game/casting.js";
 import * as rumours from "./game/rumours.js";
 import * as economy from "./game/economy.js";
 import * as skills from "./game/skills.js";
@@ -37,6 +38,7 @@ const game = {
   menu: !params.has("debug") || params.has("title"),
   menuBusy: false,
   autosaveMs: 0,
+  charge: null, // { value 0..1 } while the cast button is held
 };
 
 // --- Persistence -----------------------------------------------------------
@@ -256,6 +258,7 @@ const ui = createUI({
   setPref: (name, value) => audio.setPref(name, value),
   onDialogOpened: () => audio.play("open"),
   sleep: goToSleep,
+  buyPermit,
   onCatchContinue: closeCatchCard,
 });
 
@@ -351,23 +354,18 @@ function goToSleep(bucket) {
   }, 600);
 }
 
-function unlockRegion(id) {
-  if (!economy.unlockRegion(state, id)) return;
-  ui.toast(`Fishing rights bought: the ${content.REGIONS[id].name.toLowerCase()} is open!`);
-  audio.play("unlock");
-  afterChange();
+/** Agnes' counter: one card per water. Opening it counts for the tour's Permit Office step. */
+function openPermitOffice() {
+  ui.openPermits(state);
+  tourEvent("permits");
 }
 
-/** River and sea spots need their fishing rights first (a stand-in for permits until free casting). */
-const rightsMissing = it => it.type === "fish" && !!content.REGIONS[it.location] && !state.unlocked.includes(it.location);
-function openFishingRights(id) {
-  const region = content.REGIONS[id];
-  const needs = region.requires && !economy.regionAvailable(state, region.id) ? content.REGIONS[region.requires] : null;
-  ui.openPurchase(state, {
-    blocked: needs ? `Buy the ${needs.name.toLowerCase()} fishing rights first!` : null,
-    title: `${region.name} fishing rights`, art: "rod", price: region.price, confirmLabel: "Buy fishing rights", onConfirm: () => unlockRegion(region.id),
-    text: `${region.sign}. Pay once and every spot there is open for good.`,
-  });
+function buyPermit(id) {
+  if (!economy.buyPermit(state, id)) { audio.play("denied"); return; }
+  ui.toast(`${content.PERMIT_BY_ID[id].name} permit stamped! Cast into its waters.`);
+  audio.play("unlock");
+  ui.permitStamped(id);
+  afterChange();
 }
 
 /** Toast newly reached collection milestones and update their rewards in the world. */
@@ -398,6 +396,7 @@ const input = createInput({
   joystick: document.getElementById("joystick"),
   knob: document.getElementById("joystick-knob"),
   reelPad: document.getElementById("fishing"),
+  castButton: document.getElementById("cast-btn"),
 });
 const renderer = createRenderer(canvas);
 addEventListener("resize", () => renderer.resize());
@@ -432,9 +431,7 @@ const gameMenu = createGameMenu({
 });
 
 // --- Map and minimap -------------------------------------------------------
-// Phase 2 swaps this for the real permit system. Until then fishing rights stand in for permits.
-const WATER_PERMITS = ["river", "sea"];
-const permitsFor = s => ["lake", ...WATER_PERMITS.filter(id => s.unlocked.includes(id))];
+const permitsFor = s => [content.FREE_WATER, ...s.permits];
 
 const WAYPOINT_REACHED = 4;
 const mapView = createMapView(document.getElementById("map-dialog"), {
@@ -473,7 +470,7 @@ function setGameState(data) {
   rng = createRng(state.rngSeed);
   revision = savedRevision = unsavedMs = 0;
   Object.assign(game, {
-    session: null, sessionResult: null, moveTarget: null, walking: false, travelling: false,
+    session: null, sessionResult: null, moveTarget: null, walking: false, travelling: false, charge: null,
     autosaveMs: 0, ordersSeen: false, milestoneKey: undefined, weather: null, tourLost: false,
   });
   ui.bind(state);
@@ -719,12 +716,12 @@ function travel(to) {
 
 function interact(it) {
   switch (it.type) {
-    case "fish":
-      if (rightsMissing(it)) openFishingRights(it.location);
-      else if (!fishing.locationOpen(state, it.location)) ui.toast(content.LOCATION_GATES[it.location].hint);
-      else if (it.mode === "harpoon" && !state.harpoonOwned) ui.toast(`Giants need a harpoon. The ${content.HARPOON.name} hangs on the rack at the old pier.`);
-      else startFishing(it);
+    case "fish": // the harpoon spot at the trawler's bow (rod fishing is free casting)
+      if (!fishing.locationOpen(state, it.location)) ui.toast(content.LOCATION_GATES[it.location].hint);
+      else if (!state.harpoonOwned) ui.toast(`Giants need a harpoon. The ${content.HARPOON.name} hangs on the rack at the old pier.`);
+      else startHarpoon(it);
       break;
+    case "permits": openPermitOffice(); break;
     case "shop":
       ui.openShop(state);
       if (!state.inventory.length) tourEvent("shop"); // nothing to sell: seeing the shop is enough
@@ -739,6 +736,7 @@ function interact(it) {
     case "dock":
       if (state.boatOwned) travel(TRAVEL.toOffshore);
       else ui.openPurchase(state, {
+        blocked: state.permits.includes("sea") ? null : "Buy the Sea Shore permit at the Permit Office first.",
         title: "Small Fishing Boat", art: "boat", price: content.BOAT_PRICE, confirmLabel: "Buy the boat", onConfirm: buyBoat,
         text: "A sturdy little sailboat, moored and ready. Own it for good and sail offshore for tuna, marlin and sharks.",
       });
@@ -753,38 +751,80 @@ function interact(it) {
 }
 
 function actionLabelFor(it) {
-  if (it.type === "dock" && !state.boatOwned) return { label: `Buy the boat — ${content.BOAT_PRICE} coins`, locked: state.coins < content.BOAT_PRICE };
+  if (it.type === "dock" && !state.boatOwned) return { label: state.permits.includes("sea") ? `Buy the boat — ${content.BOAT_PRICE} coins` : "Small boat — needs the Sea Shore permit", locked: !state.permits.includes("sea") || state.coins < content.BOAT_PRICE };
   if (it.type === "trawler" && !state.trawlerOwned) return { label: `${state.trawlerSurveyed ? "View trawler repair jobs" : "Survey the trawler wreck"}${state.boatOwned ? "" : " · needs the small boat"}`, locked: !state.boatOwned };
   if (it.type === "harpoon" && state.trawlerOwned && !state.harpoonOwned) return { label: "Harpoon rack · buy or practice", locked: false };
   if (it.type === "harpoon") return { label: "Harpoon practice", locked: !economy.canPracticeHarpoon(state) };
-  if (rightsMissing(it)) {
-    const region = content.REGIONS[it.location];
-    if (!economy.regionAvailable(state, region.id)) return { label: `${region.name} — buy the ${content.REGIONS[region.requires].name.toLowerCase()} fishing rights first`, locked: true };
-    return { label: `${region.name} — fishing rights for ${region.price} coins`, locked: state.coins < region.price };
-  }
   if ((it.type === "board" || it.type === "enter") && claimable(state).length) return { label: `${it.label} · rewards to claim`, locked: false };
   if (it.type === "fish" && !fishing.locationOpen(state, it.location)) return { label: `${it.label} — needs ${fishing.missingGear(state, it.location).map(g => g.item.name).join(", ")}`, locked: true };
-  if (it.type === "fish" && it.mode === "harpoon" && !state.harpoonOwned) return { label: `${it.label} — needs the ${content.HARPOON.name}`, locked: true };
+  if (it.type === "fish" && !state.harpoonOwned) return { label: `${it.label} — needs the ${content.HARPOON.name}`, locked: true };
   return { label: it.label, locked: false };
 }
 
-function startFishing(spot) {
+/** Roll a rumour, hunt and encounter for a cast into `location`; returns the session and its rumour target. */
+function beginSession(location, mode, options = {}) {
   if (economy.bagFull(state)) ui.toast(`Bag full (${state.inventory.length}/${economy.bagCapacity(state)}) — catches will be released. Sell fish to make room.`);
   const bucket = timeBucket(state.timeMs);
   const wx = weatherNow();
   const stats = fishing.getStats(state, bucket, wx);
   const progress = bucketProgress(state.timeMs);
-  const target = rumours.rumourAt(state, spot.location, bucket, progress, wx, spot.mode);
-  const hunt = target?.legendary ? target : fishing.huntAt(state, spot.location, bucket, progress, wx, spot.mode);
+  const target = rumours.rumourAt(state, location, bucket, progress, wx, mode);
+  const hunt = target?.legendary ? target : fishing.huntAt(state, location, bucket, progress, wx, mode);
   const guaranteed = target && state.rumour.misses >= rumours.rumourLimit(target) ? target : null;
-  game.session = fishing.startCast(rng, spot.location, bucket, stats, hunt, spot.mode, { spot: spot.variant, guaranteed });
-  game.session.rumourTarget = target?.id;
-  game.session.spot = spot;
-  game.session.weather = wx;
+  const session = fishing.startCast(rng, location, bucket, stats, hunt, mode, { ...options, guaranteed });
+  session.rumourTarget = target?.id;
+  session.weather = wx;
+  game.session = session;
   game.moveTarget = null;
   game.tourLost = false;
+  game.charge = null;
+  return session;
+}
+
+/** A free cast that landed on water the player may fish: the session hangs on the landing point. */
+function startFishing(aim) {
+  const session = beginSession(aim.location, "rod", { spot: aim.zone, depth: aim.depth });
+  session.cast = { x: aim.x, z: aim.z, y: aim.y, facing: aim.facing, ox: aim.ox, oz: aim.oz };
+  state.player.facing = aim.facing;
+  audio.play("cast");
+}
+
+/** The harpoon spot at the trawler's bow: the player steps to it and the giants come to the bow. */
+function startHarpoon(spot) {
+  const session = beginSession(spot.location, "harpoon");
+  session.spot = spot;
   state.player.x = spot.x; state.player.z = spot.z; state.player.facing = spot.facing;
-  audio.play(spot.mode === "harpoon" ? "ui" : "cast");
+  audio.play("ui");
+}
+
+// --- Free casting: hold Space (or the cast button) to charge, release to cast --------------------------------
+const SAME_AREA_TOAST = { land: "Aim at the water", offshore: "Aim off the boat, at the water", trench: "Aim off the boat, at the water" };
+
+/** Released: a tap does nothing; land plops; water without a permit is a soft no; fishable water starts the session. */
+function releaseCast(charge) {
+  const p = state.player;
+  if (charge < content.CAST.tapCharge) return;
+  const aim = casting.aimAt(state, p.facing, charge);
+  if (aim.kind === "land") {
+    renderer.plop(aim);
+    audio.play("plop");
+    ui.toast(SAME_AREA_TOAST[p.area] ?? "Aim at the water");
+  } else if (aim.kind === "locked") {
+    ui.toast(`You need a fishing permit for ${aim.name} — visit the Permit Office`);
+    audio.play("denied");
+  } else if (!fishing.locationOpen(state, aim.location)) {
+    ui.toast(content.LOCATION_GATES[aim.location].hint);
+    audio.play("denied");
+  } else startFishing(aim);
+}
+
+/** Turn on the spot while charging: movement input only changes the facing. */
+function turnWhileCharging(actions) {
+  if (!actions.move.x && !actions.move.y) return;
+  const ax = renderer.screenAxes();
+  const mx = ax.right.x * actions.move.x + ax.up.x * actions.move.y;
+  const mz = ax.right.z * actions.move.x + ax.up.z * actions.move.y;
+  state.player.facing = Math.atan2(mx, mz);
 }
 
 /** XP for a landed fish; level-ups earn a skill point each. */
@@ -954,31 +994,54 @@ function frame(now) {
     if (game.weather && state.player.area !== "home") announceWeather(wx);
     game.weather = wx;
   }
-  let finder = null, finderHunt = null;
+  let finder = null, finderHunt = null, aim = null;
   if (game.travelling || dialogOpen) {
     game.walking = false;
+    game.charge = null;
     ui.setAction(null);
   } else if (game.session) {
     game.walking = false;
+    game.charge = null;
     ui.setAction(null);
     updateSession(actions, dt * 1000);
   } else {
-    const tap = actions.taps.find(t => !t.pad);
-    if (tap) game.moveTarget = renderer.pickGround(tap.x, tap.y);
-    updateMovement(actions, dt);
-    const it = nearestInteraction(state.player) ?? tutorial.guideInteraction(state);
-    if (it) {
-      const { label, locked } = actionLabelFor(it);
-      ui.setAction(label, locked);
-      if (it.type === "fish" && skills.skillEffects(state).fishFinder) {
-        finder = fishing.fishTable(it.location, bucket, wx, state.gear, it.mode);
+    if (actions.cast.cancel) game.charge = null;
+    else if (!game.charge && actions.cast.down) { game.charge = { value: 0 }; game.moveTarget = null; }
+    if (game.charge) {
+      game.walking = false;
+      game.charge.value = Math.min(1, game.charge.value + dt * 1000 / content.CAST.chargeMs);
+      turnWhileCharging(actions);
+      aim = casting.aimAt(state, state.player.facing, game.charge.value);
+      if (!actions.cast.held) { const value = game.charge.value; game.charge = null; aim = null; releaseCast(value); }
+    }
+    if (game.charge) {
+      ui.setAction(null);
+      if (aim.kind === "water" && skills.skillEffects(state).fishFinder) {
+        finder = fishing.fishTable(aim.location, bucket, wx, state.gear);
         const progress = bucketProgress(state.timeMs);
-        const target = rumours.rumourAt(state, it.location, bucket, progress, wx, it.mode);
-        finderHunt = target?.legendary ? target : fishing.huntAt(state, it.location, bucket, progress, wx, it.mode);
+        const target = rumours.rumourAt(state, aim.location, bucket, progress, wx);
+        finderHunt = target?.legendary ? target : fishing.huntAt(state, aim.location, bucket, progress, wx);
       }
-      if (actions.interact) interact(it);
-    } else ui.setAction(null);
+    } else if (!game.session) {
+      const tap = actions.taps.find(t => !t.pad);
+      if (tap) game.moveTarget = renderer.pickGround(tap.x, tap.y);
+      updateMovement(actions, dt);
+      const it = nearestInteraction(state.player) ?? tutorial.guideInteraction(state);
+      if (it) {
+        const { label, locked } = actionLabelFor(it);
+        ui.setAction(label, locked);
+        if (it.type === "fish" && skills.skillEffects(state).fishFinder) {
+          finder = fishing.fishTable(it.location, bucket, wx, state.gear, it.mode);
+          const progress = bucketProgress(state.timeMs);
+          const target = rumours.rumourAt(state, it.location, bucket, progress, wx, it.mode);
+          finderHunt = target?.legendary ? target : fishing.huntAt(state, it.location, bucket, progress, wx, it.mode);
+        }
+        if (actions.interact) interact(it);
+      } else ui.setAction(null);
+    }
   }
+  ui.setCastButton(!game.menu && !game.travelling && !game.session && !dialogOpen);
+  ui.setCharge(game.charge ? { value: game.charge.value, distance: aim.distance, kind: aim.kind } : null);
   ui.setFinder(game.session ? null : finder, state.discovered, finderHunt);
   if (active && !game.travelling) checkWaypoint();
   updateMinimap(now);
@@ -996,7 +1059,7 @@ function frame(now) {
   // Outside the tour Wren walks home to the lake path (no marker).
   const waypointTarget = state.waypoint && state.player.area === "land" ? state.waypoint : null;
   const tour = game.menu ? null : { spot: tutorial.guideSpot(state), target: game.session || game.travelling ? null : tutorial.guideTarget(state) ?? waypointTarget };
-  const view = renderer.render({ state, session: game.session?.practice ? null : game.session, walking: game.walking, dt, elapsed: game.elapsed, result, questReady, weather: wx, tour });
+  const view = renderer.render({ state, session: game.session?.practice ? null : game.session, walking: game.walking, dt, elapsed: game.elapsed, result, questReady, weather: wx, tour, aim: game.charge ? { ...aim, charge: game.charge.value } : null });
   if (view.lightning) audio.play("thunder");
   if (view.footstep) audio.play("step", surfaceAt(state.player.x, state.player.z, state.player.area));
   const fight = game.session?.phase === "fight" ? game.session.fight : null;
@@ -1039,7 +1102,7 @@ async function boot() {
   if (params.has("debug")) {
     window.cozy = {
       get state() { return state; }, get game() { return game; }, get rng() { return rng; },
-      content, fishing, economy, skills, orders, weather, tutorial, saveNow, get gameId() { return gameId; },
+      content, fishing, casting, economy, skills, orders, weather, tutorial, saveNow, get gameId() { return gameId; },
       setAutosaveElapsed(ms) { game.autosaveMs = Math.max(0, Number(ms) || 0); },
       /** Override the weather for tests (null = back to the forecast). */
       setWeather(id) { game.forcedWeather = id; }, deleteAllSaves, audio, camera: renderer.camera, scene: renderer.scene, env: renderer.env, pickGround: renderer.pickGround,

@@ -1,17 +1,19 @@
 // Keyboard, mouse, touch and virtual joystick normalized into the same game actions:
 //   move {x, y} (screen space, y = up), interact (E/Enter/action button, edge),
-//   hook (Space/click edge), reel (Space/pointer held), taps (screen points)
+//   hook (Space/click edge), reel (Space/pointer held), taps (screen points),
+//   cast { down (edge), held, cancel } (Space or the on-screen cast button: hold to charge, release to cast)
 const MOVE_KEYS = {
   KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1],
   KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
 const INTERACT_KEYS = new Set(["KeyE", "Enter"]);
 
-export function createInput({ canvas, joystick, knob, reelPad }) {
+export function createInput({ canvas, joystick, knob, reelPad, castButton }) {
   const keys = new Set();
   let interactQueued = false;
   let hookQueued = false;
   let pointerReel = false;
+  let castDown = false, castCancel = false, castPointer = null; // castPointer: the pointer holding the cast button
   let taps = [];
   const stick = { id: null, x: 0, y: 0 };
 
@@ -35,7 +37,7 @@ export function createInput({ canvas, joystick, knob, reelPad }) {
       const clicksButton = e.code === "Enter" && e.target instanceof HTMLButtonElement && (dialog || keyboardFocusedButton(e));
       if (!clicksButton) interactQueued = true;
     }
-    if (!e.repeat && e.code === "Space" && !dialog) hookQueued = true;
+    if (!e.repeat && e.code === "Space" && !dialog) { hookQueued = true; castDown = true; }
     keys.add(e.code);
   });
   // Buttons activate on Space keyup (Firefox) — block that outside dialogs too.
@@ -45,6 +47,8 @@ export function createInput({ canvas, joystick, knob, reelPad }) {
   });
   // Missed keyups/pointerups (alt-tab, tab switch, focus stolen) must not leave anything held.
   const releaseAll = () => {
+    castCancel = castCancel || keys.has("Space") || castPointer !== null;
+    castPointer = null; castDown = false;
     keys.clear();
     pointerReel = false;
     hookQueued = interactQueued = false;
@@ -67,6 +71,19 @@ export function createInput({ canvas, joystick, knob, reelPad }) {
     taps.push({ x: e.clientX, y: e.clientY, pad: true });
   });
   const release = () => { pointerReel = false; };
+  // Cast button (touch, and the mouse): holding it is the same as holding Space.
+  castButton.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    castPointer = e.pointerId;
+    castDown = true;
+    try { castButton.setPointerCapture(e.pointerId); } catch { /* capture is a nicety */ }
+  });
+  const endCast = e => { if (e.pointerId === castPointer) castPointer = null; };
+  castButton.addEventListener("pointerup", endCast);
+  castButton.addEventListener("pointercancel", e => { if (e.pointerId === castPointer) { castPointer = null; castCancel = true; } });
+  castButton.addEventListener("contextmenu", e => e.preventDefault());
   addEventListener("pointerup", release);
   addEventListener("pointercancel", release);
 
@@ -118,7 +135,9 @@ export function createInput({ canvas, joystick, knob, reelPad }) {
         hook: hookQueued || taps.length > 0,
         reel: pointerReel || keys.has("Space"),
         taps,
+        cast: { down: castDown, held: keys.has("Space") || castPointer !== null, cancel: castCancel },
       };
+      castDown = castCancel = false;
       interactQueued = false;
       hookQueued = false;
       taps = [];

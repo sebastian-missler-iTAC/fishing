@@ -1218,6 +1218,7 @@ body.at-title .minimap { visibility: hidden; }
   .map-close { right: 9px; top: 9px; }
   .map-tools { right: 9px; bottom: 9px; }
   .minimap { top: 58px; width: 100px; }
+}
 /* Found correspondence and the house letters tab */
 .letter-dialog {
   width: min(660px, calc(100vw - 24px));
@@ -1357,3 +1358,77 @@ button.letter-tile:is(:hover, :focus-visible) { background: #fffaf0; border-colo
   .letter-treasure { grid-template-columns: 1fr; }
   .letter-map { max-width: 240px; }
 }
+
+/* Free casting: the cast button and the charge meter ---------------------------------------------------------- */
+.cast-btn {
+  position: fixed; right: 24px; bottom: 28px; display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 18px 8px 12px;
+  border: none; border-radius: 999px; background: var(--paper); color: var(--ink); font-weight: 800;
+  box-shadow: 0 4px 0 #d8c8a4, var(--shadow); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.cast-btn .cast-ico .ico { width: 32px; height: 32px; display: block; }
+.cast-btn:active, .cast-btn.held { transform: translateY(3px); box-shadow: 0 1px 0 #d8c8a4, var(--shadow); background: #fff8ea; }
+body.touch .cast-btn { right: 24px; bottom: 44px; width: 76px; height: 76px; min-height: 0; padding: 0; justify-content: center; }
+body.touch .cast-btn .cast-ico .ico { width: 44px; height: 44px; }
+body.touch .action-btn { right: 112px; }
+.cast-meter {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+  padding: 8px 14px 8px 10px; background: var(--paper); border: 3px solid var(--wood); border-radius: 999px; box-shadow: var(--shadow); pointer-events: none;
+}
+.cast-meter-ico .ico { width: 28px; height: 28px; display: block; }
+.cast-track { position: relative; width: clamp(130px, 22vw, 220px); height: 16px; border-radius: 999px; background: #eadcc0; box-shadow: inset 0 2px 4px rgb(60 40 20 / 0.25); overflow: hidden; }
+.cast-fill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #8fc4e0, #6f9a5a 60%, #e6b83f); }
+.cast-meter[data-kind="locked"] .cast-fill { background: linear-gradient(90deg, #f0c36a, #d68a2a); }
+.cast-meter[data-kind="land"] .cast-fill { background: linear-gradient(90deg, #cfc8bc, #9a9388); }
+.cast-dist { min-width: 3.2em; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); }
+.cast-state .ico { width: 22px; height: 22px; display: block; }
+.cast-state:empty { display: none; }
+body.at-title :is(.cast-btn, .cast-meter) { visibility: hidden; }
+body.touch .cast-meter { bottom: 132px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .cast-btn { zoom: 0.9; }
+  body.touch .cast-btn { right: calc(14px + env(safe-area-inset-right)); bottom: 18px; width: 64px; height: 64px; }
+  body.touch .cast-btn .cast-ico .ico { width: 38px; height: 38px; }
+  body.touch .action-btn { right: calc(92px + env(safe-area-inset-right)); }
+  .cast-meter { zoom: 0.8; bottom: 14px; }
+  body.touch .cast-meter { bottom: 86px; left: auto; right: calc(14px + env(safe-area-inset-right)); transform: none; }
+}
+
+/* Permit Office -------------------------------------------------------------------------------------------- */
+.permit-dialog .panel-head { gap: 10px; }
+.permit-head-ico .ico { width: 30px; height: 30px; display: block; }
+.permit-body { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.permit-card {
+  position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 12px 10px 12px; overflow: hidden;
+  background: #fffaf0; border: 3px solid #e2d3b4; border-radius: 14px; text-align: center;
+}
+.permit-card h3 { margin: 0; font-size: 16px; }
+.permit-card[data-status="owned"] { border-color: var(--leaf); background: #f6f8ec; }
+.permit-card[data-status="locked"] { background: #f1e9d8; color: var(--ink-soft); }
+.permit-card[data-status="locked"] .permit-art { filter: grayscale(0.85); opacity: 0.6; }
+.permit-art { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; background: radial-gradient(circle, #fffaf0, #f2e5cb); box-shadow: inset 0 0 0 3px #e9dcc0; }
+.permit-art .ico { width: 44px; height: 44px; }
+.permit-price { margin: 0; font-size: 18px; font-weight: 800; min-height: 1.4em; }
+.permit-owned, .permit-locked { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 800; }
+.permit-owned { color: var(--leaf-dark); }
+.permit-owned .ico, .permit-locked .ico { width: 18px; height: 18px; }
+.permit-buy { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 14px; }
+.permit-buy .ico { width: 20px; height: 20px; }
+.permit-stamp {
+  position: absolute; right: 6px; top: 8px; display: grid; justify-items: center; gap: 0; color: #c0463a; rotate: -14deg; opacity: 0.78; pointer-events: none;
+}
+.permit-stamp .ico { width: 44px; height: 44px; }
+.permit-stamp b { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; margin-top: -4px; }
+.permit-stamp.fresh { animation: permitstamp 0.55s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes permitstamp { 0% { scale: 2.6; opacity: 0; } 55% { scale: 0.9; opacity: 0.95; } 100% { scale: 1; opacity: 0.78; } }
+@media (max-width: 720px) { .permit-body { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (orientation: landscape) and (max-height: 500px) {
+  .permit-body { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px 12px 12px; }
+  .permit-art { width: 48px; height: 48px; }
+  .permit-art .ico { width: 32px; height: 32px; }
+  .permit-card { padding: 8px 6px; gap: 2px; }
+  .permit-card h3 { font-size: 14px; }
+  .permit-price { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { .permit-stamp.fresh { animation: none; } }
+
+body.touch .cast-btn .key { display: none; }

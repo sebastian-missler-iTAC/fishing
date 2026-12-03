@@ -11,7 +11,6 @@ const poi = id => MAP.pois.find(p => p.id === id);
 const building = id => MAP.buildings.find(b => b.id === id);
 /** A point in a building's local frame (x along its width, z along its depth; +z is the door side) in world coordinates. */
 const onBuilding = (b, lx, lz) => ({ x: b.x + lx * Math.cos(b.ry) + lz * Math.sin(b.ry), z: b.z - lx * Math.sin(b.ry) + lz * Math.cos(b.ry) });
-const facingTo = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
 
 const NOTICEBOARD = { x: poi("board").x, z: poi("board").z, w: 4.6, d: 0.6 };
 const LAMPS = [[-6.2, -6.2], [6.2, -6.2], [-6.2, 6.2], [6.2, 6.2]];
@@ -59,20 +58,15 @@ export const WORLD = {
 // Solid scenery that is not part of MAP (the walk grid in terrain.js bakes these in).
 setSolids([NOTICEBOARD], LAMPS.map(([x, z]) => ({ x, z, r: 0.45 })));
 
-// Interim fishing spots: stand on a real shore and cast at water. (Phase 2 replaces them with free casting.)
-// Locked river and sea spots ask for the old REGIONS price (a stand-in for fishing permits).
+// Fishing is free casting now (js/game/casting.js); the only spot left is the harpoon at the trawler's bow.
 const homeDoor = poi("homeDoor");
 const mira = MAP.npcs.find(n => n.id === "shopkeeper"), nell = MAP.npcs.find(n => n.id === "courier"), olsen = poi("olsen");
+const agnes = MAP.npcs.find(n => n.id === "clerk");
 
 export const INTERACTIONS = [
-  { id: "spot_lake", type: "fish", location: "lake", area: "land", x: -31.4, z: 13.4, r: 1.6, facing: facingTo(-31.4, 13.4, WORLD.pond.x, WORLD.pond.z), label: "Fish in the lake" },
-  { id: "spot_river", type: "fish", location: "river", variant: "eddy", area: "land", x: 122.6, z: -27, r: 1.6, facing: -Math.PI / 2, label: "Calm Eddy · gentler fights" },
-  { id: "spot_river_bend", type: "fish", location: "river", variant: "bend", area: "land", x: 95.2, z: -170, r: 1.6, facing: Math.PI / 2, label: "Fast Bend · better odds for odd catches" },
-  { id: "spot_sea", type: "fish", location: "sea", area: "land", x: DOCK.x + 0.7, z: DOCK.z - 2, r: 1.6, facing: Math.PI / 2, label: "Fish from the dock" },
-  { id: "spot_offshore", type: "fish", location: "offshore", area: "offshore", x: OFFSHORE.cx, z: OFFSHORE.cz + 2.8, r: 1.4, facing: 0, label: "Fish offshore" },
-  { id: "spot_trench", type: "fish", location: "trench", area: "trench", x: TRENCH.cx + 1.3, z: TRENCH.cz - 0.6, r: 1.3, facing: Math.PI / 2, label: "Fish the Deep Trench" },
   { id: "spot_harpoon", type: "fish", location: "trench", mode: "harpoon", area: "trench", x: TRENCH.cx, z: TRENCH.cz + 4.4, r: 1.3, facing: 0, label: "Harpoon at the bow" },
   { id: "shop", type: "shop", area: "land", x: mira.work[0], z: mira.work[1] + 2, r: 2.1, label: "Talk to Mira (shop)" },
+  { id: "permits", type: "permits", area: "land", x: agnes.work[0], z: agnes.work[1] + 2, r: 2.1, label: "Talk to Agnes (fishing permits)" },
   { id: "notices", type: "quests", area: "land", x: NOTICEBOARD.x - 0.8, z: NOTICEBOARD.z + 1.8, r: 1.9, label: "Talk to Nell (orders)" },
   { id: "enter_home", type: "enter", area: "land", x: homeDoor.x, z: homeDoor.z + 0.1, r: 1.2, label: "Go inside" },
   { id: "exit_home", type: "exit", area: "home", x: HOME.cx, z: HOME.cz + 3.9, r: 1.3, label: "Go outside" },
@@ -90,6 +84,7 @@ export const INTERACTIONS = [
 export const NPCS = [
   { id: "shopkeeper", name: "Mira", outfit: "shopkeeper", x: mira.work[0], z: mira.work[1], facing: 0 },
   { id: "boatseller", name: "Captain Olsen", outfit: "sailor", x: olsen.x, z: olsen.z, facing: Math.PI + 0.4 },
+  { id: "clerk", name: "Agnes", outfit: "agnes", x: agnes.work[0], z: agnes.work[1], facing: 0 },
   { id: "courier", name: "Nell", outfit: "courier", x: nell.work[0], z: nell.work[1], facing: 0.4 },
 ];
 const NPC_RADIUS = 0.4;
@@ -104,11 +99,13 @@ export const TRAVEL = {
   fromHome: { x: homeDoor.x, z: homeDoor.z + 1.2, area: "land", facing: 0 },
 };
 
-// Where the cast bobber lands relative to a fishing spot (world units).
-export const CAST_DISTANCE = 3.4;
-
 function inRect(x, z, r, pad = 0) {
   return x >= r.minX + pad && x <= r.maxX - pad && z >= r.minZ + pad && z <= r.maxZ - pad;
+}
+
+/** Is this point on the boat's deck (the offshore boat or the trawler)? Everything else around it is open water. */
+export function onDeck(x, z, area) {
+  return (area === "offshore" || area === "trench") && inRect(x, z, WORLD[area]);
 }
 
 /**

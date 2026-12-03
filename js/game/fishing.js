@@ -2,7 +2,7 @@
 import {
   FISH, FISH_BY_ID, RARITY_WEIGHTS, RARITY_MULTIPLIER, RARITY_FIGHT, BEHAVIORS, EXHAUSTED,
   HOOK, BITE_WAIT_MS, MINIGAME, GEAR, LEGENDARIES, BOSS_FIGHT, WEATHER, LOCATION_GATES, MECHANICS, SPECIAL_FIGHT, SPECIAL_MAX_RARITY, RARITY_RANK, MOON, LOCATION_LABELS, SKILLS_BY_ID, regularAt,
-  LOCATION_FIGHT, RIVER_SPOTS, HARPOON, HARPOON_GAME, NIBBLE
+  LOCATION_FIGHT, RIVER_SPOTS, HARPOON, HARPOON_GAME, NIBBLE, CAST
 } from "./content.js";
 import { skillEffects, rankOf, levelOf } from "./skills.js";
 import { currentWeather } from "./weather.js";
@@ -128,10 +128,11 @@ export function salePrice(species, rarity, sizeCm) {
   return Math.max(1, Math.round(species.baseValue * (species.legendary ? 1 : RARITY_MULTIPLIER[rarity]) * sizeMultiplier));
 }
 
-export function rollEncounter(rng, location, bucket, stats, hunt = null, mode = "rod", { spot, guaranteed } = {}) {
+/** `depth` (0..1) = how far from the shore the cast landed; deep water nudges the rare weights up a little. */
+export function rollEncounter(rng, location, bucket, stats, hunt = null, mode = "rod", { spot, guaranteed, depth = 0 } = {}) {
   const legend = hunt && rng.next() < Math.min(0.9, hunt.hunt.chance * (stats.huntChanceMult ?? 1));
   const species = guaranteed ?? (legend ? hunt : pickSpecies(rng, fishTable(location, bucket, stats.weather, stats.gear, mode), riverSpot(location, spot)?.oddWeightMult));
-  let rarity = species.legendary ? "legendary" : rollRarity(rng, location, stats.rareWeightMult);
+  let rarity = species.legendary ? "legendary" : rollRarity(rng, location, stats.rareWeightMult * (1 + CAST.depthRare * Math.min(1, Math.max(0, depth))));
   // Odd catches and giants cap at SPECIAL_MAX_RARITY (so the Fish Whisperer preview already shows the capped rarity).
   if ((species.special || species.giant) && RARITY_RANK[rarity] > RARITY_RANK[SPECIAL_MAX_RARITY]) rarity = SPECIAL_MAX_RARITY;
   const sizeCm = Math.round(rng.range(species.sizeCm[0], species.sizeCm[1]) * 10) / 10;

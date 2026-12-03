@@ -1,5 +1,5 @@
 // Inventory, collection, selling, shop and boat rules on plain state.
-import { GEAR, BOAT_PRICE, TRAWLER, HARPOON, REGIONS, RARITY_RANK, BAGS, STREAK, regularAt } from "./content.js";
+import { GEAR, BOAT_PRICE, TRAWLER, HARPOON, PERMIT_BY_ID, FREE_WATER, RARITY_RANK, BAGS, STREAK, regularAt } from "./content.js";
 import { skillEffects } from "./skills.js";
 
 export const bagCapacity = state => BAGS[state.bag].slots + skillEffects(state).bagBonus;
@@ -118,14 +118,21 @@ export function buyBag(state) {
   return true;
 }
 
-/** Regions open in order: a region's prerequisite must be cleared first. */
-export const regionAvailable = (state, id) => !REGIONS[id].requires || state.unlocked.includes(REGIONS[id].requires);
+/** May the player fish this water? The Village Pond is free, the boat and trawler waters need the vehicle (checked by
+ * the caller through the area), every other water needs its permit. */
+export const hasPermit = (state, location) => location === FREE_WATER || !PERMIT_BY_ID[location] || state.permits.includes(location);
 
-export function unlockRegion(state, id) {
-  const region = REGIONS[id];
-  if (!region || state.unlocked.includes(id) || !regionAvailable(state, id) || state.coins < region.price) return false;
-  state.coins -= region.price;
-  state.unlocked.push(id);
+/** Permits are bought in order: the previous one must be owned first. */
+export const permitAvailable = (state, id) => !!PERMIT_BY_ID[id] && (!PERMIT_BY_ID[id].requires || state.permits.includes(PERMIT_BY_ID[id].requires));
+
+/** "owned" | "buyable" | "locked" (the previous permit is missing) for the permit dialog. */
+export const permitStatus = (state, id) => state.permits.includes(id) ? "owned" : permitAvailable(state, id) ? "buyable" : "locked";
+
+export function buyPermit(state, id) {
+  const permit = PERMIT_BY_ID[id];
+  if (!permit || state.permits.includes(id) || !permitAvailable(state, id) || state.coins < permit.price) return false;
+  state.coins -= permit.price;
+  state.permits.push(id);
   return true;
 }
 
@@ -142,7 +149,7 @@ export function buyGear(state, slot) {
 }
 
 export function buyBoat(state) {
-  if (state.boatOwned || state.coins < BOAT_PRICE) return false;
+  if (state.boatOwned || !state.permits.includes("sea") || state.coins < BOAT_PRICE) return false;
   state.coins -= BOAT_PRICE;
   state.boatOwned = true;
   return true;

@@ -1,5 +1,5 @@
 // Plain-data game state, plus (de)serialization with defensive validation for saves.
-import { STARTING_COINS, DAY_LENGTH_MS, FISH_BY_ID, GEAR, GEAR_SLOTS, RARITIES, FISH, REGIONS, BAGS, STREAK, MILESTONES } from "./content.js";
+import { STARTING_COINS, DAY_LENGTH_MS, FISH_BY_ID, GEAR, GEAR_SLOTS, RARITIES, FISH, PERMITS, BAGS, STREAK, MILESTONES } from "./content.js";
 import { WORLD, isWalkable } from "./world.js";
 import { sanitizeSkills } from "./skills.js";
 import { sanitizeLakeOrder, sanitizeOrders } from "./orders.js";
@@ -14,7 +14,7 @@ import { MAP } from "./map.js";
 // v9: the balance pass: a new skill tree (all points refunded), five gear tiers.
 // v10: automatic discovery, size-first records, Nell's lake order, trawler survey and pinned rumour.
 // v11: new-game tutorial progress (older saves never get the tour).
-// v12: the open world (320 x 440 map, new coordinates, no construction barriers). Older saves cannot be loaded: a New
+// v12: the open world (320 x 440 map, new coordinates, fishing permits instead of construction barriers). Older saves cannot be loaded: a New
 // Game is required. They are kept untouched in storage and listed as "Old version" (see isCurrentSave).
 export const SAVE_VERSION = 12;
 export const TROPHY_SLOTS = 3;
@@ -31,7 +31,7 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     trawlerSurveyed: false,
     trawlerOwned: false, // Ironhull Trawler: sails to the Deep Trench
     harpoonOwned: false, // harpoon for giants at the trawler's bow
-    unlocked: [], // region ids from REGIONS whose fishing rights were bought (stand-in for permits until free casting)
+    permits: [], // location ids of the fishing permits bought at the Permit Office (the Village Pond is always free)
     discovered: [], // species ids
     // Longest specimen per species, with rarity breaking size ties.
     records: {},
@@ -66,7 +66,7 @@ export function serialize(state, rng) {
     trawlerSurveyed: state.trawlerSurveyed,
     trawlerOwned: state.trawlerOwned,
     harpoonOwned: state.harpoonOwned,
-    unlocked: [...state.unlocked],
+    permits: [...state.permits],
     discovered: [...state.discovered],
     records: structuredClone(state.records),
     inventory: state.inventory.map(f => ({ ...f })),
@@ -114,7 +114,15 @@ export function deserialize(data) {
     const order = FISH.map(f => f.id);
     s.discovered = order.filter(id => data.discovered.includes(id));
   }
-  if (Array.isArray(data.unlocked)) s.unlocked = Object.keys(REGIONS).filter(id => data.unlocked.includes(id));
+  if (Array.isArray(data.permits)) {
+    // Only known permits, in order, and only while the chain holds (a permit needs the previous one).
+    for (const permit of PERMITS) {
+      if (!data.permits.includes(permit.id) || (permit.requires && !s.permits.includes(permit.requires))) break;
+      s.permits.push(permit.id);
+    }
+  }
+  // The boat is sold only to holders of the sea permit; a save claiming otherwise is corrupt.
+  if (!s.permits.includes("sea")) s.boatOwned = s.trawlerSurveyed = s.trawlerOwned = s.harpoonOwned = false;
   if (data.records && typeof data.records === "object") {
     for (const id of Object.keys(data.records)) {
       const r = data.records[id];
@@ -149,7 +157,7 @@ export function deserialize(data) {
     const area = p.area === "offshore" && s.boatOwned ? "offshore" : p.area === "trench" && s.trawlerOwned ? "trench" : p.area === "home" ? "home" : "land";
     const x = num(p.x, s.player.x);
     const z = num(p.z, s.player.z);
-    if (isWalkable(x, z, area) && (!["offshore", "trench"].includes(area) || s.unlocked.includes("sea"))) s.player = { x, z, facing: num(p.facing, Math.PI), area };
+    if (isWalkable(x, z, area) && (!["offshore", "trench"].includes(area) || s.permits.includes("sea"))) s.player = { x, z, facing: num(p.facing, Math.PI), area };
   }
   s.xp = Math.max(0, Math.floor(num(data.xp, 0)));
   s.skills = sanitizeSkills(data.skills, s.xp);
@@ -157,7 +165,7 @@ export function deserialize(data) {
   s.rngSeed = Math.floor(num(data.rngSeed, s.rngSeed)) >>> 0;
   s.day = Math.max(0, Math.floor(num(data.day, 0)));
   s.orders = sanitizeOrders(data.orders, s.day);
-  s.lakeOrder = sanitizeLakeOrder(data.lakeOrder, s.discovered, s.unlocked.includes("river"));
+  s.lakeOrder = sanitizeLakeOrder(data.lakeOrder, s.discovered, s.permits.includes("forestLake"));
   s.rumour = sanitizeRumour(data.rumour);
   if (s.rumour && s.discovered.includes(s.rumour.speciesId)) s.rumour = null;
   s.weatherSeed = Math.floor(num(data.weatherSeed, Math.imul(s.rngSeed ^ 0x3c6ef372, 0x2545f491))) >>> 0; // pre-v6: derive once

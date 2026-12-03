@@ -2,9 +2,9 @@
 import {
   FISH, FISH_BY_ID, TIME_LABELS, DAY_LENGTH_MS, WEATHER, LOCATION_LABELS, RARITY_LABELS, GEAR, GEAR_SLOTS, GEAR_LABELS,
   BAGS, SKILLS, SKILLS_BY_ID, SKILL_BRANCHES, TIER_POINTS, STREAK, RUMOURS,
-  LOCATIONS, COLLECTION, KINDS, KIND_LABELS, kindOf, MOON, MILESTONES, LAKE_ORDER, REGIONS,
+  LOCATIONS, COLLECTION, KINDS, KIND_LABELS, kindOf, MOON, MILESTONES, LAKE_ORDER, PERMITS, PERMIT_BY_ID, FREE_WATER,
 } from "../game/content.js";
-import { priceOf, inventoryWorth, bagCapacity, bagFull, streakBonus } from "../game/economy.js";
+import { priceOf, inventoryWorth, bagCapacity, bagFull, streakBonus, permitStatus } from "../game/economy.js";
 import { activeOrders, orderText, canHandIn, orderReward } from "../game/orders.js";
 import { milestoneProgress, claimable } from "../game/collection.js";
 import { moonPhase } from "../game/fishing.js";
@@ -86,8 +86,11 @@ export function createUI(handlers) {
     hpResult: $("hp-result"), hpName: $("hp-name"), hpTitle: $("hp-title"), hpExit: $("hp-exit"),
     streak: $("hud-streak"), streakText: $("hud-streak-text"), catchStreak: $("catch-streak"),
     sleep: $("sleep-dialog"), sleepBody: $("sleep-body"),
+    permit: $("permit-dialog"), permitBody: $("permit-body"), permitCoins: $("permit-coins"),
+    castBtn: $("cast-btn"), castMeter: $("cast-meter"), castFill: $("cast-fill"), castDist: $("cast-dist"), castState: $("cast-state"),
   };
   let trophyPick = null; // shelf slot whose bag-fish picker is open
+  let permitFresh = null; // permit id just stamped (its card plays the stamp animation once)
   let purchase = null;
   const last = {};
   let state = null;
@@ -99,7 +102,7 @@ export function createUI(handlers) {
   });
 
   // --- Dialog wiring ------------------------------------------------------
-  for (const d of [el.shop, el.bag, el.board, el.unlock, el.settings, el.skills, el.trophy, el.orders, el.sleep]) {
+  for (const d of [el.shop, el.bag, el.board, el.unlock, el.settings, el.skills, el.trophy, el.orders, el.sleep, el.permit]) {
     d.addEventListener("click", e => {
       if (e.target === d || e.target.closest("[data-close]")) d.close();
     });
@@ -235,6 +238,10 @@ export function createUI(handlers) {
     if (b.dataset.mount) { handlers.mountTrophy(Number(b.dataset.mount), trophyPick); trophyPick = null; }
     if (b.dataset.unmount !== undefined) handlers.unmountTrophy(Number(b.dataset.unmount));
   });
+  el.permitBody.addEventListener("click", e => { const b = e.target.closest("[data-buy-permit]"); if (b && !b.disabled) handlers.buyPermit(b.dataset.buyPermit); });
+  $("permit-head-ico").innerHTML = ICONS.permit;
+  $("cast-ico").innerHTML = ICONS.rod;
+  $("cast-meter-ico").innerHTML = ICONS.rod;
   $("btn-skills").addEventListener("click", () => openSkills());
   el.sleepBody.addEventListener("click", e => { const b = e.target.closest("[data-sleep]"); if (b) { el.sleep.close(); handlers.sleep(b.dataset.sleep); } });
   el.sleep.addEventListener("keydown", e => {
@@ -420,6 +427,29 @@ export function createUI(handlers) {
     if (el.skills.open) renderSkills();
     if (el.trophy.open) renderTrophies();
     if (el.orders.open) { renderOrders(); if (!el.rumoursBody.hidden) renderRumours(); }
+    if (el.permit.open) renderPermits();
+  }
+
+  /** One card per water: the free pond first, then the permits in the order they are bought. */
+  function renderPermits() {
+    el.permitCoins.textContent = state.coins;
+    const cards = [{ id: FREE_WATER, name: LOCATION_LABELS[FREE_WATER], price: 0, icon: "pond", requires: null }, ...PERMITS];
+    el.permitBody.innerHTML = cards.map(p => {
+      const free = p.id === FREE_WATER;
+      const status = free ? "owned" : permitStatus(state, p.id);
+      const affordable = state.coins >= p.price;
+      const before = p.requires ? LOCATION_LABELS[p.requires] : "";
+      const foot = status === "owned" ? `<span class="permit-owned">${ICONS.check} ${free ? "Free for everyone" : "Permit stamped"}</span>`
+        : status === "locked" ? `<span class="permit-locked">${ICONS.lock} Needs the ${before} permit</span>`
+        : `<button type="button" class="primary permit-buy" data-buy-permit="${p.id}" ${affordable ? "" : "disabled"}>${ICONS.permit} Buy permit</button>`;
+      const stamp = status === "owned" && !free ? `<span class="permit-stamp ${permitFresh === p.id ? "fresh" : ""}" aria-hidden="true">${ICONS.stamp}<b>Approved</b></span>` : "";
+      return `<article class="permit-card" data-status="${status}">
+        <div class="permit-art">${ICONS[p.icon]}</div>
+        <h3>${p.name}</h3>
+        <p class="permit-price">${free ? "Free" : coinHtml(p.price.toLocaleString("en"))}</p>
+        ${foot}${stamp}
+      </article>`;
+    }).join("");
   }
 
   function orderArt(o) {
@@ -568,6 +598,7 @@ export function createUI(handlers) {
   function openTrophies() { trophyPick = null; renderTrophies(); showModal(el.trophy); }
   function openSkills() { renderSkills(); el.skillsDetail.textContent = SKILL_HINT; showModal(el.skills); }
   /** The bed: wake up at the start of any time of day (later today or tomorrow). */
+  function openPermits(s) { state = s; permitFresh = null; renderPermits(); showModal(el.permit); }
   function openSleep(s) {
     state = s;
     el.sleepBody.innerHTML = Object.keys(TIME_LABELS).map((b, i) => {
@@ -628,9 +659,25 @@ export function createUI(handlers) {
 
   return {
     bind(s) { state = s; },
-    anyDialogOpen: () => el.shop.open || el.bag.open || el.board.open || el.unlock.open || el.settings.open || el.skills.open || el.trophy.open || el.orders.open || el.sleep.open || guide.dialogOpen(),
+    anyDialogOpen: () => el.shop.open || el.bag.open || el.board.open || el.unlock.open || el.settings.open || el.skills.open || el.trophy.open || el.orders.open || el.sleep.open || el.permit.open || guide.dialogOpen(),
     guide,
-    openShop, openBag, openBoard, openSkills, openTrophies, openOrders, openPurchase, openSettings, openSleep, toast, refreshOpenPanels,
+    openShop, openBag, openBoard, openSkills, openTrophies, openOrders, openPurchase, openSettings, openSleep, openPermits, toast, refreshOpenPanels,
+    /** The permit just bought gets its "Approved" stamp animation. */
+    permitStamped(id) { permitFresh = id; if (el.permit.open) renderPermits(); },
+
+    /** The cast button (hold Space or the button on touch) is shown while the player may cast. */
+    setCastButton(show) { el.castBtn.hidden = !show; },
+    /** Charge meter while holding: { value 0..1, distance, kind } or null. */
+    setCharge(charge) {
+      el.castMeter.hidden = !charge;
+      if (!charge) return;
+      el.castFill.style.width = pct(charge.value);
+      el.castMeter.setAttribute("aria-valuenow", String(Math.round(charge.value * 100)));
+      el.castMeter.dataset.kind = charge.kind;
+      setText(el.castDist, "castDist", `${Math.round(charge.distance)} m`);
+      const icon = charge.kind === "locked" ? "lock" : charge.kind === "water" ? "fish" : "";
+      if (last.castIcon !== icon) { last.castIcon = icon; el.castState.innerHTML = icon ? ICONS[icon] : ""; }
+    },
 
     updateHud(s, bucket, bucketProgress, region) {
       state = s;
@@ -646,11 +693,11 @@ export function createUI(handlers) {
       }
       setText(el.region, "region", region);
       setText(el.collection, "collection", `${s.discovered.length} / ${FISH.length}`);
-      el.lakeGoal.hidden = s.unlocked.includes("river");
+      el.lakeGoal.hidden = s.permits.includes("forestLake");
       if (!el.lakeGoal.hidden) {
         const { done, progress } = s.lakeOrder;
-        const cost = REGIONS.river.price;
-        const goal = done ? (s.coins >= cost ? "River fishing rights funded · visit the Calm Eddy" : `River fishing rights · ${s.coins} / ${cost} coins`)
+        const cost = PERMIT_BY_ID.forestLake.price;
+        const goal = done ? (s.coins >= cost ? "Forest Lake permit funded · visit the Permit Office" : `Forest Lake permit · ${s.coins} / ${cost} coins`)
           : progress >= LAKE_ORDER.count ? `Collect ${LAKE_ORDER.coins} coins from Nell at the notice board`
           : `Catch ${LAKE_ORDER.count} lake fish for Nell · ${progress} / ${LAKE_ORDER.count}`;
         setText(el.lakeGoal, "lakeGoal", goal);
@@ -851,7 +898,7 @@ export function createUI(handlers) {
     /** E inside a dialog: confirm a purchase (after a short guard), otherwise close the dialog. */
     dialogPrimary() {
       if (guide.dialogOpen()) { guide.primary(); return; }
-      const open = [el.unlock, el.shop, el.bag, el.board, el.settings, el.skills, el.trophy, el.orders, el.sleep].find(d => d.open);
+      const open = [el.unlock, el.shop, el.bag, el.board, el.settings, el.skills, el.trophy, el.orders, el.sleep, el.permit].find(d => d.open);
       if (!open) return;
       if (performance.now() - (last.dialogOpenedAt ?? 0) < 350) return;
       if (open === el.unlock && !el.unlockPay.disabled) el.unlockPay.click();

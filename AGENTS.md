@@ -14,7 +14,8 @@ Project skills live in `.claude/skills/`:
 **The user's explicit requests override the skills.** The game has intentionally diverged from `cozy-fishing-game` in these ways:
 - bag capacity 8/14/20 with bag upgrades;
 - automatic discovery on a landed fish, a golden first-catch card, and a home showroom with the longest specimen per species;
-- construction barriers: river 350 coins, then sea 3,000, with Nell's three-catch welcome order leading to the river;
+- fishing permits instead of construction barriers: bought from Agnes at the Permit Office (`PERMITS` in `content.js`, `state.permits`; Forest Lake 300, Mountain River 1,000, Forest River 2,200, Mountain Lake 4,000, Sea Shore 7,000, each needing the previous; the Village Pond is free). Nell's three-catch welcome order leads to the Forest Lake permit, and Captain Olsen's boat needs the sea permit;
+- free casting instead of fixed fishing spots: hold `Space` (or the cast button on touch) to charge, release to cast in the facing direction (`js/game/casting.js`, `CAST` in `content.js`); the landing point decides the water (`waterAt`), river `zone` eddy/bend picks the old spot variant, and far-from-shore casts raise the rare weights a little. Off the deck of the boat or trawler any landing point counts as that area's water. The only fixed spot left is the trench harpoon (`mode: "harpoon"`);
 - the boat is sold by an NPC at the sea dock;
 - shopkeeper, boat-seller and notice-board (Nell) NPCs;
 - leveling + skill tree (coins buy gear, XP buys technique), no hooks or tackle;
@@ -58,7 +59,8 @@ Don't "fix" these back to the spec.
   - Static scenery is batched by material.
   - Custom shaders need a unique `customProgramCacheKey`.
 - **Controls the user asked for:**
-  - `E` interacts everywhere, including Continue and confirming or closing dialogs.
+  - `E` interacts everywhere (shops, doors, Agnes, the harpoon spot), including Continue and confirming or closing dialogs. `E` no longer casts.
+  - Hold `Space` (or the touch cast button) to charge a cast and release to throw; movement input only turns you while charging.
   - `Space` or mouse click hooks and reels. Catching inputs must never close the catch card.
   - `I` opens the bag, `K` the skill tree, and `Esc` closes. There is no collection hotkey: the collection board and trophy shelf only open inside the house.
 - The user prefers icons over text in the UI and a warm, cozy look over generic styling.

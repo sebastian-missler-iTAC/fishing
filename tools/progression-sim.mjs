@@ -13,7 +13,7 @@ import { gearAt, REFERENCE_TIER, winRate } from "./balance-sim.mjs";
 const HOOK_RATE = { lake: 0.95, forestLake: 0.93, river: 0.9, forestRiver: 0.89, mountainLake: 0.87, sea: 0.86, offshore: 0.82, trench: 0.78 }; // bites hooked (nibbles, reaction)
 const CARD_S = 3, SELL_TRIP_S = { lake: 40, forestLake: 45, river: 45, forestRiver: 50, mountainLake: 55, sea: 45, offshore: 70, trench: 90 };
 const state = createState(7);
-state.unlocked = [];
+state.permits = [];
 const cache = new Map();
 const tierKey = s => `${s.gear.rod}${s.gear.reel}${s.gear.line}|${JSON.stringify(s.skills)}`;
 function fight(state, loc) {
@@ -56,11 +56,12 @@ for (const loc of C.LOCATIONS) {
 }
 console.log();
 
-// TODO: Replace the purchase order with the permit progression when the new map lands.
-// Until then, simulate the current gates and omit waters without fishing spots.
+// Purchase order: the fishing permits in their fixed order (each needs the one before it), with the tier-1/2 tackle in
+// between. This is a first draft that is not rebalanced yet (see docs/open-world.md).
 const PLAN = [
-  ["region", "river"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"], ["region", "sea"],
-  ["gear", "rod"], ["gear", "reel"], ["gear", "line"], ["bag"], ["boat"],
+  ["permit", "forestLake"], ["gear", "rod"], ["gear", "reel"], ["permit", "river"], ["gear", "line"], ["permit", "forestRiver"],
+  ["gear", "rod"], ["gear", "reel"], ["permit", "mountainLake"], ["gear", "line"], ["permit", "sea"],
+  ["bag"], ["boat"],
   ["gear", "rod"], ["gear", "reel"], ["gear", "line"], ["bag"], ["trawler"],
   ["harpoon"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"],
 ];
@@ -69,7 +70,7 @@ const SKILL_ORDER = ["steady_hands", "strong_arm", "haggler", "iron_grip", "extr
   "patience", "patience", "keen_eye", "trophy_hunter", "iron_grip", "keen_eye"];
 function priceOfStep([kind, what]) {
   if (kind === "gear") return C.GEAR[what][state.gear[what] + 1]?.price;
-  if (kind === "region") return state.unlocked.includes(what) ? undefined : C.REGIONS[what].price;
+  if (kind === "permit") return state.permits.includes(what) ? undefined : C.PERMIT_BY_ID[what].price;
   if (kind === "bag") return C.BAGS[state.bag + 1]?.price;
   if (kind === "boat") return state.boatOwned ? undefined : C.BOAT_PRICE;
   if (kind === "trawler") return state.trawlerOwned ? undefined : C.TRAWLER.price;
@@ -77,7 +78,7 @@ function priceOfStep([kind, what]) {
 }
 function buy([kind, what]) {
   if (kind === "gear") state.gear[what]++;
-  if (kind === "region") state.unlocked.push(what);
+  if (kind === "permit") state.permits.push(what);
   if (kind === "bag") state.bag++;
   if (kind === "boat") state.boatOwned = true;
   if (kind === "trawler") state.trawlerOwned = true;

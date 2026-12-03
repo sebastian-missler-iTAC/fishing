@@ -3,6 +3,7 @@
 import { FISH_BY_ID, LOCATIONS, LOCATION_GATES, LOCATION_LABELS, RARITIES, RARITY_LABELS, RARITY_RANK, TIME_BUCKETS, TIME_LABELS, ORDERS, LAKE_ORDER, regularAt } from "./content.js";
 import { createRng } from "./rng.js";
 import { addXp, skillEffects } from "./skills.js";
+import { hasPermit } from "./economy.js";
 
 const avg = list => list.reduce((a, b) => a + b, 0) / list.length;
 
@@ -16,19 +17,19 @@ export function activeOrders(state) {
   return state.lakeOrder.done ? daily : [lakeOrder(state), ...daily];
 }
 
-export function sanitizeLakeOrder(raw, caughtSpecies, alreadyOpenedRiver) {
-  if (alreadyOpenedRiver && !raw) return { progress: LAKE_ORDER.count, done: true };
+export function sanitizeLakeOrder(raw, caughtSpecies, hasForestLakePermit) {
+  if (hasForestLakePermit && !raw) return { progress: LAKE_ORDER.count, done: true };
   const fromCollection = caughtSpecies.filter(id => FISH_BY_ID[id]?.location === "lake").length;
   const progress = Number.isInteger(raw?.progress) ? raw.progress : fromCollection;
   const done = raw?.done === true && progress >= LAKE_ORDER.count;
   return { progress: Math.max(0, Math.min(progress, LAKE_ORDER.count)), done };
 }
 
-/** Locations with playable fishing spots the player can reach. The three open-world waters have no spots yet. */
+/** Locations the player can fish: the free pond, every permitted water, the boat's deck and the trench. */
 export function reachableLocations(state) {
-  return LOCATIONS.filter(l => l === "lake" || (l === "river" && state.unlocked.includes("river"))
-    || (l === "sea" && state.unlocked.includes("sea")) || (l === "offshore" && state.boatOwned)
-    || (l === "trench" && state.trawlerOwned && Object.entries(LOCATION_GATES.trench.gear).every(([slot, tier]) => state.gear[slot] >= tier)));
+  return LOCATIONS.filter(l => hasPermit(state, l) && (l === "offshore" ? state.boatOwned
+    : l === "trench" ? state.trawlerOwned && Object.entries(LOCATION_GATES.trench.gear).every(([slot, tier]) => state.gear[slot] >= tier)
+    : true));
 }
 
 /** The places the village asks about: the two best ones the player can reach (nobody wants to go back to the lake). */

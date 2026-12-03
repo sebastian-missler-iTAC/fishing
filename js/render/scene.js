@@ -1,6 +1,6 @@
 // Three.js view of the game state. Holds no gameplay rules; reads plain state each frame.
 import * as THREE from "three";
-import { WORLD, CAST_DISTANCE, NPCS, INTERACTIONS } from "../game/world.js";
+import { WORLD, NPCS, INTERACTIONS } from "../game/world.js";
 import { FISH_BY_ID, BOAT_PRICE, TRAWLER, HARPOON_GAME, NIBBLE } from "../game/content.js";
 import { dayFraction, bucketProgress } from "../game/time.js";
 import { GUIDE, guideRoute } from "../game/tutorial.js";
@@ -14,6 +14,8 @@ import { createBoardTexture, createSignTexture } from "./textures.js";
 
 const CAMERA_OFFSET = new THREE.Vector3(9, 26, 22);
 const LINE_POINTS = 14;
+// Waters with a still, flat surface (the sea and the boats' waters ride the waves instead).
+const STILL_WATERS = new Set(["lake", "forestLake", "river", "forestRiver", "mountainLake"]);
 
 // Day palette keyframes over the 0..1 day (Dawn .00-.25, Day .25-.50, Dusk .50-.75, Night .75-1).
 const KEYS = [
@@ -426,6 +428,85 @@ export function createRenderer(canvas) {
   splash2.material = splash.material.clone();
   scene.add(splash, splash2);
 
+  // Cast aim: a dotted arc from the rod tip to a landing ring. Soft blue/white = water you may fish, amber with a lock =
+  // water that needs a permit, grey = land. A cast onto land plops: the bobber lands, puffs some dust and pops back.
+  const AIM_DOTS = 20, AIM_COLORS = { water: "#d6eeff", locked: "#f2b04a", land: "#a6a39c" };
+  const spriteTexture = draw => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    draw(c.getContext("2d"));
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+  const dotTexture = spriteTexture(g => { g.fillStyle = "#fff"; g.beginPath(); g.arc(32, 32, 28, 0, Math.PI * 2); g.fill(); });
+  const aimPos = new Float32Array(AIM_DOTS * 3);
+  const aimDots = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(aimPos, 3)),
+    new THREE.PointsMaterial({ map: dotTexture, color: AIM_COLORS.water, size: 7, sizeAttenuation: false, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, alphaTest: 0.05 }));
+  aimDots.frustumCulled = false;
+  aimDots.renderOrder = 6;
+  const aimRingMat = new THREE.MeshBasicMaterial({ color: AIM_COLORS.water, transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const aimRing = new THREE.Group();
+  aimRing.add(new THREE.Mesh(new THREE.RingGeometry(0.62, 0.8, 28).rotateX(-Math.PI / 2), aimRingMat));
+  aimRing.add(new THREE.Mesh(new THREE.CircleGeometry(0.14, 12).rotateX(-Math.PI / 2), aimRingMat));
+  aimRing.renderOrder = 5;
+  const aimLock = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: spriteTexture(g => {
+      g.fillStyle = "#f2b04a"; g.strokeStyle = "#7a4d06"; g.lineWidth = 5;
+      g.beginPath(); g.arc(32, 32, 28, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.strokeStyle = "#5a3a06"; g.lineWidth = 6; g.lineCap = "round";
+      g.beginPath(); g.arc(32, 27, 8, Math.PI, 0); g.stroke();
+      g.fillStyle = "#5a3a06"; g.fillRect(21, 29, 22, 16);
+    }), depthTest: false, transparent: true,
+  }));
+  aimLock.scale.setScalar(0.62);
+  aimLock.renderOrder = 7;
+  aimDots.visible = aimRing.visible = aimLock.visible = false;
+  scene.add(aimDots, aimRing, aimLock);
+  // The plop: the bobber's flight out and back, plus a small ring and a few specks of dust where it landed.
+  const DUST = 9, PLOP_S = 0.9;
+  const dustPos = new Float32Array(DUST * 3);
+  const dustPts = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(dustPos, 3)),
+    new THREE.PointsMaterial({ map: dotTexture, color: "#c9b99a", size: 6, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false }));
+  dustPts.frustumCulled = false;
+  const dustRing = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#d8c9aa", transparent: true, opacity: 0, depthWrite: false }));
+  dustPts.visible = dustRing.visible = false;
+  scene.add(dustPts, dustRing);
+  let plopFx = null; // { age, x, z, y }
+  const castWaterY = (location, x, z, y, elapsed) => STILL_WATERS.has(location) ? y + 0.05 : SEA_Y + 0.1 + waveHeight(x, z, elapsed, location === "trench" ? TRENCH_WAVES : undefined);
+  const plopSession = { mode: "rod", phase: "cast", t: 0, castMs: 450 };
+  const aimTip = new THREE.Vector3();
+
+  /** The dotted arc and the landing ring while the cast button is held. */
+  function updateAim(aim, elapsed) {
+    const on = !!aim;
+    aimDots.visible = aimRing.visible = on;
+    aimLock.visible = on && aim.kind === "locked";
+    if (!on) return;
+    const color = AIM_COLORS[aim.kind];
+    aimDots.material.color.set(color);
+    aimRingMat.color.set(color);
+    const y = aim.kind === "land" ? (aim.area === "land" ? aim.y : P.root.position.y) + 0.1 : aim.area !== "land" ? castWaterY(aim.area, aim.x, aim.z, 0, elapsed) : castWaterY(aim.location, aim.x, aim.z, aim.y, elapsed);
+    P.root.updateMatrixWorld(true);
+    P.tip.getWorldPosition(aimTip);
+    const lift = 0.8 + aim.distance * 0.16;
+    for (let i = 0; i < AIM_DOTS; i++) {
+      const u = i / (AIM_DOTS - 1);
+      aimPos[i * 3] = aimTip.x + (aim.x - aimTip.x) * u;
+      aimPos[i * 3 + 1] = aimTip.y + (y - aimTip.y) * u + Math.sin(u * Math.PI) * lift;
+      aimPos[i * 3 + 2] = aimTip.z + (aim.z - aimTip.z) * u;
+    }
+    aimDots.geometry.attributes.position.needsUpdate = true;
+    aimRing.position.set(aim.x, y, aim.z);
+    aimRing.scale.setScalar(1 + Math.sin(elapsed * 6) * 0.07 + aim.charge * 0.15);
+    aimLock.position.set(aim.x, y + 0.9, aim.z);
+  }
+
+  /** A cast onto land: called once by the game. The bobber flies out, lands in a puff of dust and pops back. */
+  function plop(aim) {
+    plopFx = { age: 0, x: aim.x, z: aim.z, y: (aim.area === "land" ? aim.y : P.root.position.y) + 0.1 };
+  }
+
   // Ambient life
   // Ducks paddle on the Village Pond and the Forest Lake (centre + a radius that stays inside the water).
   const duckLakes = ["villagePond", "forestLake"].map(id => {
@@ -632,6 +713,10 @@ export function createRenderer(canvas) {
     } else if (mode === "cast") {
       const c = Math.min(1, session.t / session.castMs);
       Object.assign(target, { armRx: -2.7 + c * 1.9, armRz: 0.1, foreR: -0.3, armLx: -0.7, armLz: 0.35, foreL: -0.6, torsoX: 0.12 - c * 0.2, headX: 0.05, headY: 0 });
+    } else if (mode === "charge") {
+      // Winding up: the rod arm swings further back the longer the button is held.
+      const c = Math.min(1, session.charge);
+      Object.assign(target, { armRx: -2.3 - c * 0.7, armRz: 0.1, foreR: -0.3, armLx: -0.7, armLz: 0.35, foreL: -0.6, torsoX: 0.12 - c * 0.1, headX: 0.05, headY: 0, legL: 0.1 * c, legR: -0.14 * c });
     } else if (mode === "wait" || mode === "bite") {
       const j = mode === "bite" ? Math.sin(t * 45) * 0.08 : 0;
       Object.assign(target, { armRx: -0.85 + j, foreR: -0.45, armLx: -0.95, armLz: 0.5, foreL: -0.95 + Math.sin(t * 1.5) * 0.05, headX: 0.18, headY: 0 });
@@ -888,7 +973,7 @@ export function createRenderer(canvas) {
     for (const t of [trawler, mooredTrawler]) t.userData.harpoonGun.visible = !!state.harpoonOwned;
   }
 
-  function render({ state, session, walking, dt, elapsed, result, questReady = false, weather = "clear", tour = null }) {
+  function render({ state, session, walking, dt, elapsed, result, questReady = false, weather = "clear", tour = null, aim = null }) {
     TIME.value = elapsed;
     footstep = false;
     const p = state.player;
@@ -908,8 +993,9 @@ export function createRenderer(canvas) {
     if (Math.abs(camera.zoom - zoom) > 0.001) { camera.zoom += (zoom - camera.zoom) * Math.min(1, dt * 2.5); camera.updateProjectionMatrix(); }
     splash.material.color.set(boss ? "#ffd36a" : "#ffffff");
     splash2.material.color.copy(splash.material.color);
-    const mode = result === "caught" ? "celebrate" : result ? "sad" : active ? (active.phase === "harpoon" ? "harpoon" : active.phase === "cast" ? (harpoonMode ? "wait" : "cast") : active.phase === "fight" ? "fight" : active.phase === "bite" ? "bite" : "wait") : walking ? "walk" : "idle";
-    animatePlayer(mode, active, dt, elapsed);
+    const mode = result === "caught" ? "celebrate" : result ? "sad" : active ? (active.phase === "harpoon" ? "harpoon" : active.phase === "cast" ? (harpoonMode ? "wait" : "cast") : active.phase === "fight" ? "fight" : active.phase === "bite" ? "bite" : "wait") : aim ? "charge" : plopFx ? "cast" : walking ? "walk" : "idle";
+    animatePlayer(mode, active ?? (mode === "charge" ? aim : plopFx ? Object.assign(plopSession, { t: plopFx.age * 1000 }) : null), dt, elapsed);
+    if (plopFx) { plopFx.age += dt; if (plopFx.age >= PLOP_S) plopFx = null; }
     rideBoats(p, elapsed);
     npcs.forEach(n => { n.rig.root.visible = overworld; });
     animateNpcs(p, dt, elapsed, !!session);
@@ -925,11 +1011,9 @@ export function createRenderer(canvas) {
     // Bobber + line (at the bow: the giant, its spout and the harpoons instead)
     updateHarpoonView(harpoonMode ? active : null, dt, elapsed);
     if (active && !harpoonMode) {
-      const spot = active.spot;
-      const bx = spot.x + Math.sin(spot.facing) * CAST_DISTANCE;
-      const bz = spot.z + Math.cos(spot.facing) * CAST_DISTANCE;
-      const standing = spot.location === "lake" || spot.location === "river"; // still water: the surface of whichever lake or river is there
-      const waterY = standing ? (waterAt(bx, bz)?.surfaceY ?? LAKE_Y) + 0.05 : SEA_Y + 0.1 + waveHeight(bx, bz, elapsed, spot.location === "trench" ? TRENCH_WAVES : undefined);
+      const cast = active.cast;
+      const bx = cast.x, bz = cast.z;
+      const waterY = castWaterY(active.location, bx, bz, cast.y, elapsed);
       const castT = active.phase === "cast" ? Math.min(1, active.t / active.castMs) : 1;
       let by = waterY + Math.sin(elapsed * 2.5) * 0.04, ox = 0, oz = 0;
       if (active.phase === "cast") by = waterY + Math.sin(castT * Math.PI) * 2.5;
@@ -937,12 +1021,12 @@ export function createRenderer(canvas) {
       else if (active.phase === "wait" && active.nibbleAt >= 0 && active.t - active.nibbleAt < NIBBLE.ms) by = waterY - 0.06 + Math.sin(elapsed * 40) * 0.035; // a nibble: just a twitch
       if (active.phase === "fight") {
         const lane = active.fight.fishPos - 0.5;
-        ox = Math.cos(spot.facing) * lane * 2.4;
-        oz = -Math.sin(spot.facing) * lane * 2.4;
+        ox = Math.cos(cast.facing) * lane * 2.4;
+        oz = -Math.sin(cast.facing) * lane * 2.4;
         by = waterY - 0.06 + Math.sin(elapsed * 18) * 0.05;
       }
       bobber.visible = true;
-      bobber.position.set(p.x + (bx + ox - p.x) * castT, by, p.z + (bz + oz - p.z) * castT);
+      bobber.position.set(cast.ox + (bx + ox - cast.ox) * castT, by, cast.oz + (bz + oz - cast.oz) * castT);
       P.root.updateMatrixWorld(true);
       updateLine(active, elapsed);
       fishingLine.visible = true;
@@ -958,6 +1042,36 @@ export function createRenderer(canvas) {
       bobber.visible = false;
       fishingLine.visible = false;
       splash.material.opacity = splash2.material.opacity = 0;
+    }
+    updateAim(active ? null : aim, elapsed);
+    // A cast onto land: the bobber's flight out and back, and the dust where it landed.
+    const dustOn = !!plopFx && plopFx.age > 0.4;
+    dustPts.visible = dustRing.visible = dustOn;
+    if (plopFx && !active) {
+      const u = plopFx.age / PLOP_S;
+      P.root.updateMatrixWorld(true);
+      P.tip.getWorldPosition(aimTip);
+      const out = u < 0.45 ? u / 0.45 : u < 0.55 ? 1 : 1 - (u - 0.55) / 0.45; // 0 at the rod, 1 at the landing point
+      const arc = u < 0.45 ? Math.sin(out * Math.PI) * 1.6 : u < 0.55 ? Math.abs(Math.sin((u - 0.45) / 0.1 * Math.PI)) * 0.45 : Math.sin(out * Math.PI) * 0.9;
+      const e = out * out * (3 - 2 * out);
+      bobber.visible = true;
+      bobber.position.set(aimTip.x + (plopFx.x - aimTip.x) * e, aimTip.y + (plopFx.y - aimTip.y) * e + arc, aimTip.z + (plopFx.z - aimTip.z) * e);
+      updateLine(plopSession, elapsed);
+      fishingLine.visible = true;
+      if (dustOn) {
+        const d = (plopFx.age - 0.4) / 0.5;
+        dustPts.material.opacity = Math.max(0, 0.8 * (1 - d));
+        dustRing.material.opacity = Math.max(0, 0.6 * (1 - d));
+        dustRing.position.set(plopFx.x, plopFx.y, plopFx.z);
+        dustRing.scale.setScalar(1 + d * 4);
+        for (let i = 0; i < DUST; i++) {
+          const a = (i / DUST) * Math.PI * 2 + 0.4, r = 0.25 + d * 0.9;
+          dustPos[i * 3] = plopFx.x + Math.cos(a) * r;
+          dustPos[i * 3 + 1] = plopFx.y + 0.08 + Math.sin(d * Math.PI) * 0.35 * (0.6 + (i % 3) * 0.25);
+          dustPos[i * 3 + 2] = plopFx.z + Math.sin(a) * r;
+        }
+        dustPts.geometry.attributes.position.needsUpdate = true;
+      }
     }
     forSale.visible = !state.boatOwned;
     for (const m of env.markers) m.material.opacity = 0.3 + Math.sin(elapsed * 2) * 0.15;
@@ -1089,5 +1203,5 @@ export function createRenderer(canvas) {
   }
 
   resize();
-  return { render, resize, pickGround, screenAxes, setWallboard, setTrophies, setMilestones, setOwned, renderer, camera, scene, env };
+  return { render, resize, plop, pickGround, screenAxes, setWallboard, setTrophies, setMilestones, setOwned, renderer, camera, scene, env };
 }
