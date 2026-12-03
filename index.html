@@ -70,6 +70,7 @@
     <button type="button" id="btn-skills" class="pill"><span class="key">K</span> Skills <span class="badge points" id="skill-points" hidden>0</span></button>
     <button type="button" id="btn-game-menu" class="pill icon-only" aria-label="Menu" aria-haspopup="dialog" aria-controls="pause-dialog" aria-expanded="false" title="Menu (Esc)"><span class="menu-lines" aria-hidden="true"></span></button>
   </nav>
+  <div id="minimap" class="minimap" role="img" aria-label="Minimap" hidden></div>
 
   <div id="finder" class="finder" hidden aria-label="Fish that can bite here now"></div>
   <button type="button" id="action-btn" class="action-btn" hidden><span class="key" id="action-key">E</span> <span id="action-label">Fish</span></button>
@@ -133,6 +134,8 @@
     <span>Driftwood Cove plays in landscape.</span>
   </div>
   <div id="vignette" class="vignette" aria-hidden="true"></div>
+
+  <dialog id="map-dialog" class="map-dialog" aria-labelledby="map-title"></dialog>
 
   <dialog id="shop-dialog" class="panel" aria-labelledby="shop-title">
     <header class="panel-head">

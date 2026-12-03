@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Map preview · Driftwood Cove</title>
+  <link rel="icon" href="../icons/icon-192.png">
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    #preview-world { position: fixed; inset: 0; width: 100%; height: 100%; }
+    .preview-tools > span.pill { cursor: default; }
+    .preview-tools > span.pill:hover { background: var(--paper); }
+  </style>
+</head>
+<body>
+  <canvas id="preview-world" aria-hidden="true"></canvas>
+  <header class="hud" aria-label="Preview location">
+    <div class="hud-card">Driftwood Village</div>
+  </header>
+  <nav class="hud-buttons preview-tools" aria-label="Preview controls">
+    <span class="pill" aria-hidden="true">Bag</span>
+    <span class="pill" aria-hidden="true">Skills</span>
+    <button id="preview-map" type="button" class="pill icon-only" aria-label="Open map"
+      aria-haspopup="dialog" aria-controls="map-dialog" aria-expanded="false" title="Open map (M)"></button>
+  </nav>
+  <div id="minimap" class="minimap" role="img" aria-label="Minimap" hidden></div>
+  <dialog id="map-dialog" class="map-dialog" aria-labelledby="map-title"></dialog>
+
+  <script type="module">
+    import { MAP } from "../js/game/map.js";
+    import { ICONS } from "../js/ui/icons.js";
+    import { createMapView, createMinimap } from "../js/ui/mapView.js";
+
+    const view = {
+      player: { x: 0, z: 0, facing: 0 },
+      vehicles: [{ kind: "bike", x: -25, z: -11 }],
+      waypoint: { x: 105, z: -32 },
+      permits: ["forestLake"],
+      secretsFound: [],
+    };
+    const dialog = document.querySelector("#map-dialog");
+    const openButton = document.querySelector("#preview-map");
+    const map = createMapView(dialog, {
+      onSetWaypoint: updateWaypoint,
+      onClearWaypoint: () => updateWaypoint(null),
+    });
+    const mini = createMinimap(document.querySelector("#minimap"));
+    mini.setVisible(true);
+    openButton.innerHTML = ICONS.map;
+    function openMap() {
+      map.open();
+      openButton.setAttribute("aria-expanded", "true");
+    }
+    openButton.addEventListener("click", openMap);
+    dialog.addEventListener("close", () => { openButton.setAttribute("aria-expanded", "false"); });
+    window.addEventListener("keydown", event => {
+      if (map.handleKey(event) || event.repeat || event.key.toLowerCase() !== "m") return;
+      event.preventDefault();
+      openMap();
+    });
+
+    // A small illustrated village backdrop puts the HUD in context without running the game.
+    const world = document.querySelector("#preview-world");
+    const ctx = world.getContext("2d");
+    const background = document.createElement("canvas");
+    const paint = background.getContext("2d");
+    let scale, originX, originY;
+    function project(x, z, y = 0) {
+      return [
+        originX + ((x + 13) * 0.93 - (z - 4) * 0.36) * scale,
+        originY + ((x + 13) * 0.17 + (z - 4) * 0.63 - y) * scale,
+      ];
+    }
+    function shape(points, color, line, width = 1) {
+      paint.beginPath();
+      for (const [x, z, y] of points) paint.lineTo(...project(x, z, y));
+      if (color) {
+        paint.closePath();
+        paint.fillStyle = color;
+        paint.fill();
+      }
+      if (line) {
+        paint.lineWidth = width;
+        paint.strokeStyle = line;
+        paint.stroke();
+      }
+    }
+    function house({ kind, x, z, w, d }) {
+      const wall = kind === "permitOffice" ? 6.4 : 4.7;
+      const roof = kind === "generalStore" || kind === "inn" ? ["#5d7c54", "#496849"] : ["#b36949", "#965636"];
+      const ends = [[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]];
+      const [a, b, c, e] = ends;
+      shape(ends.map(([px, pz]) => [px + 2.4, pz + 1.8]), "rgba(57,66,33,.21)");
+      shape([e,c,[...c,wall],[...e,wall]], "#e8d2a7");
+      shape([b,c,[...c,wall],[...b,wall]], "#bd9b73");
+      const ridgeL = [x-w/2-0.31, z, wall + 2.25];
+      const ridgeR = [x+w/2+0.31, z, wall + 2.25];
+      shape([[a[0]-0.36,a[1]-0.6,wall],[b[0]+0.36,b[1]-0.6,wall],ridgeR,ridgeL], roof[1]);
+      shape([ridgeL,ridgeR,[c[0]+0.36,c[1]+0.6,wall],[e[0]-0.36,e[1]+0.6,wall]], roof[0]);
+      const front = z + d/2 + 0.04;
+      for (const step of [-0.26, 0.26]) {
+        const side = x + w * step;
+        shape([[side-0.5,front,1.9],[side+0.5,front,1.9],[side+0.5,front,3.3],[side-0.5,front,3.3]], "#708088");
+      }
+      shape([[x-0.5,front],[x+0.5,front],[x+0.5,front,2.4],[x-0.5,front,2.4]], "#805e42");
+    }
+    function resize() {
+      const density = Math.min(window.devicePixelRatio || 1, 2);
+      world.width = background.width = Math.round(window.innerWidth * density);
+      world.height = background.height = Math.round(window.innerHeight * density);
+      scale = world.width / 134;
+      originX = world.width * 0.48;
+      originY = world.height * 0.53;
+      const grass = paint.createLinearGradient(0, 0, world.width * 0.27, world.height);
+      grass.addColorStop(0, "#b0c586");
+      grass.addColorStop(1, "#799c60");
+      paint.fillStyle = grass;
+      paint.fillRect(0, 0, world.width, world.height);
+      for (let n = 0; n < 1100; n++) {
+        const x = ((n * 4919) % 14731) / 14731 * world.width;
+        const y = ((n * 2659) % 7019) / 7019 * world.height;
+        paint.fillStyle = n % 3 ? "rgba(44,79,37,.11)" : "rgba(241,231,173,.34)";
+        paint.fillRect(x, y, (0.25 + n % 6 * 0.06) * scale, 0.1 * scale);
+      }
+      const pond = MAP.water.find(water => water.kind === "pond");
+      shape(pond.poly, "#90bfc1", "#d0bf81", scale * 0.91);
+      const [poolX, poolY] = project(-38, 21);
+      paint.strokeStyle = "rgba(231,248,232,.61)";
+      paint.lineWidth = scale * 0.13;
+      for (let n = 0; n < 4; n++) {
+        paint.beginPath();
+        paint.moveTo(poolX - (3 - n * 0.7) * scale, poolY + (n - 2) * scale);
+        paint.quadraticCurveTo(poolX + scale * 0.6, poolY + (n - 2.4) * scale,
+          poolX + (1.3 + n % 2) * scale, poolY + (n - 2) * scale);
+        paint.stroke();
+      }
+      paint.lineCap = "round";
+      paint.lineJoin = "round";
+      for (const road of MAP.roads) {
+        if (!road.points.some(([x, z]) => Math.abs(x) < 70 && Math.abs(z) < 74)) continue;
+        shape(road.points, null, road.kind === "road" ? "#d6bd8b" : "#c7b184", road.width * scale * 0.65);
+      }
+      const village = MAP.buildings.filter(b => b.x > -75 && b.x < 70 && b.z > -60 && b.z < 65);
+      village.sort((a, b) => project(a.x, a.z)[1] - project(b.x, b.z)[1]).forEach(house);
+    }
+
+    const params = new URLSearchParams(location.search);
+    const still = params.has("still") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const start = performance.now();
+    function updateWaypoint(point) {
+      view.waypoint = point;
+      if (still) renderFrame(start);
+    }
+    function renderFrame(now) {
+      const angle = 0.43 + (still ? 0 : (now - start) / 5500);
+      view.player.x = -18 + Math.cos(angle) * 17;
+      view.player.z = 1 + Math.sin(angle) * 10;
+      view.player.facing = Math.atan2(-Math.sin(angle) * 17, Math.cos(angle) * 10);
+      ctx.drawImage(background, 0, 0);
+      const [px, py] = project(view.player.x, view.player.z);
+      ctx.fillStyle = "#815342";
+      ctx.beginPath();
+      ctx.arc(px, py, scale * 0.62, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.fillStyle = "#e7c879";
+      ctx.beginPath();
+      ctx.arc(px, py - scale * 0.68, scale * 0.53, 0, 2 * Math.PI);
+      ctx.fill();
+      map.render(view);
+      mini.render(view);
+      document.body.dataset.ready = "1";
+      if (!still) requestAnimationFrame(renderFrame);
+    }
+
+    resize();
+    if (!params.has("mini")) openMap();
+    renderFrame(start);
+    window.addEventListener("resize", () => {
+      resize();
+      if (still) renderFrame(start);
+    });
+  </script>
+</body>
+</html>
