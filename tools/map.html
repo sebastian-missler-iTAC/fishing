@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World map viewer</title>
+<!-- Dev tool: 2D top-down viewer of the world blueprint in js/game/map.js. Not precached. -->
+<style>
+  :root { --cream: #fbf4e4; --paper: #f1e6cb; --brown: #3b3129; --soft: #7a6650; --accent: #c4813d; --line: #dccaa5; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #b98a58; font: 12px/1.35 "Segoe UI", system-ui, sans-serif; color: var(--brown); }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+  canvas.drag { cursor: grabbing; }
+  #panel { position: fixed; top: 10px; right: 10px; bottom: 10px; width: 270px; background: var(--cream); border-radius: 14px; padding: 12px; overflow-y: auto; box-shadow: 0 4px 16px #0004; }
+  #panel h1 { font-size: 15px; margin: 0 0 8px; }
+  #panel h2 { font-size: 12px; margin: 12px 0 4px; color: var(--soft); text-transform: uppercase; letter-spacing: .06em; }
+  label { display: flex; align-items: center; gap: 6px; padding: 1px 0; cursor: pointer; user-select: none; }
+  input[type=checkbox] { accent-color: var(--accent); }
+  button { font: inherit; color: var(--brown); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 3px 9px; cursor: pointer; }
+  button:hover { background: #ead9b3; }
+  #hover { position: fixed; left: 10px; bottom: 10px; background: var(--cream); border-radius: 12px; padding: 8px 12px; box-shadow: 0 3px 12px #0004; min-width: 230px; font-variant-numeric: tabular-nums; pointer-events: none; }
+  #hover b { color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 2px 3px; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--soft); font-weight: 600; }
+  #err { position: fixed; inset: 0; display: none; place-items: center; }
+  #err div { background: var(--cream); border-radius: 16px; padding: 22px 28px; max-width: 460px; box-shadow: 0 6px 24px #0005; }
+  .hint { color: var(--soft); font-size: 11px; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hover">Move the mouse over the map.</div>
+<div id="panel">
+  <h1>Driftwood Cove map</h1>
+  <div class="hint">Wheel zoom, drag pan. Click to measure, shift+click resets.</div>
+  <h2>Layers</h2>
+  <div id="layers"></div>
+  <div style="margin-top:6px"><button id="fit">Fit view</button> <button id="reset">Clear route</button></div>
+  <h2>Measure</h2>
+  <div id="measure" class="hint">No route yet.</div>
+  <h2>Routes</h2>
+  <div id="routes"></div>
+</div>
+<div id="err"><div><h2 style="margin-top:0">The map is not ready yet</h2>
+  <p>Could not load <code>js/game/map.js</code>.</p><p class="hint" id="errmsg"></p></div></div>
+<script type="module">
+  let MAP = null;
+  try { ({ MAP } = await import("../js/game/map.js")); } catch (e) {
+    document.getElementById("err").style.display = "grid";
+    document.getElementById("errmsg").textContent = String(e && e.message || e);
+  }
+  if (MAP) start(MAP);
+
+  function start(M) {
+    const arr = (a) => Array.isArray(a) ? a : [];
+    const T = M.terrain || {}, profile = arr(T.profile).slice().sort((a, b) => a[0] - b[0]);
+    const pads = arr(T.pads), peaks = arr(T.peaks);
+    const water = arr(M.water), roads = arr(M.roads), bridges = arr(M.bridges), buildings = arr(M.buildings);
+    const pois = arr(M.pois), npcs = arr(M.npcs), regions = arr(M.regions), forests = arr(M.forests);
+    const B = Object.assign({ minX: -100, maxX: 100, minZ: -100, maxZ: 100 }, M.bounds || {});
+    const SPEEDS = { walk: 6.5, bike: 14.3, truck: 22.75 };
+
+    // ---------- helpers ----------
+    const smooth = (t) => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+    function heightAt(x, z) {
+      let h = 0;
+      if (profile.length) {
+        if (z <= profile[0][0]) h = profile[0][1];
+        else if (z >= profile[profile.length - 1][0]) h = profile[profile.length - 1][1];
+        else for (let i = 1; i < profile.length; i++) if (z <= profile[i][0]) {
+          const [z0, h0] = profile[i - 1], [z1, h1] = profile[i];
+          h = z1 === z0 ? h1 : h0 + (h1 - h0) * (z - z0) / (z1 - z0); break;
+        }
+      }
+      for (const p of pads) {
+        const rx = p.rx || 1, rz = p.rz || 1, d = Math.hypot((x - p.x) / rx, (z - p.z) / rz);
+        if (d <= 1) h = p.h;
+        else if (p.blend > 0) { const t = (d - 1) * (rx + rz) / 2 / p.blend; if (t < 1) h += (p.h - h) * (1 - smooth(t)); }
+      }
+      for (const k of peaks) {
+        const r = k.r || 1, d = Math.hypot(x - k.x, z - k.z) / r;
+        if (d < 1) { const f = 1 - d * d; h += (k.h || 0) * f * f; }
+      }
+      return h;
+    }
+    function inPoly(x, z, poly) {
+      let c = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, zi] = poly[i], [xj, zj] = poly[j];
+        if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c;
+      }
+      return c;
+    }
+    function distSeg(px, pz, a, b) {
+      const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz;
+      const t = l2 ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (pz - a[1]) * dz) / l2)) : 0;
+      return Math.hypot(px - a[0] - t * dx, pz - a[1] - t * dz);
+    }
+    function distPath(px, pz, path) {
+      let d = Infinity;
+      for (let i = 1; i < path.length; i++) d = Math.min(d, distSeg(px, pz, path[i - 1], path[i]));
+      return d;
+    }
+    const pathLen = (pts) => { let l = 0; for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return l; };
+    function subPath(pts, f0, f1) { // portion between fractions of total length
+      const total = pathLen(pts), a = Math.max(0, f0) * total, b = Math.min(1, f1) * total, out = [];
+      let acc = 0;
+      const at = (i, t) => [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t];
+      for (let i = 1; i < pts.length; i++) {
+        const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+        if (acc + l >= a && acc <= b && l > 0) {
+          if (!out.length) out.push(at(i, Math.max(0, (a - acc) / l)));
+          if (acc + l <= b) out.push(pts[i]); else { out.push(at(i, (b - acc) / l)); break; }
+        }
+        acc += l;
+      }
+      return out;
+    }
+    const fmtT = (s) => s < 90 ? `${s.toFixed(0)}s` : `${Math.floor(s / 60)}m${String(Math.round(s % 60)).padStart(2, "0")}s`;
+    const times = (len) => `${fmtT(len / SPEEDS.walk)} / ${fmtT(len / SPEEDS.bike)} / ${fmtT(len / SPEEDS.truck)}`;
+    const hash = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+
+    // ---------- layers ----------
+    const LAYERS = [
+      ["height", "Height shading", true], ["contours", "Contour lines (2u)", true], ["regions", "Regions", true],
+      ["forests", "Forests", true], ["water", "Water", true], ["roads", "Roads", true], ["bridges", "Bridges", true],
+      ["buildings", "Buildings", true], ["pois", "POIs", true], ["npcs", "NPC routes", true],
+      ["spawn", "Spawn", true], ["grid", "Grid (20u)", true],
+    ];
+    const on = {};
+    const layersEl = document.getElementById("layers");
+    for (const [id, label, def] of LAYERS) {
+      on[id] = def;
+      const l = document.createElement("label");
+      l.innerHTML = `<input type="checkbox" ${def ? "checked" : ""}> ${label}`;
+      l.firstChild.addEventListener("change", (e) => { on[id] = e.target.checked; draw(); });
+      layersEl.appendChild(l);
+    }
+
+    // ---------- height bitmap (cached) ----------
+    const span = Math.max(1, B.maxX - B.minX, B.maxZ - B.minZ);
+    const CELL = Math.max(2, span / 500), PX = 3;
+    const gw = Math.max(1, Math.ceil((B.maxX - B.minX) / CELL)), gh = Math.max(1, Math.ceil((B.maxZ - B.minZ) / CELL));
+    const hmap = new Float32Array(gw * gh);
+    let hmin = Infinity, hmax = -Infinity;
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+      const h = heightAt(B.minX + (i + .5) * CELL, B.minZ + (j + .5) * CELL);
+      hmap[j * gw + i] = h; if (h < hmin) hmin = h; if (h > hmax) hmax = h;
+    }
+    if (!isFinite(hmin)) { hmin = 0; hmax = 1; }
+    const hcanvas = document.createElement("canvas"), ccanvas = document.createElement("canvas");
+    hcanvas.width = ccanvas.width = gw * PX; hcanvas.height = ccanvas.height = gh * PX;
+    {
+      const g = hcanvas.getContext("2d"), c = ccanvas.getContext("2d");
+      // warm palette: low = sandy green-cream, high = brown/terracotta
+      const stops = [[0, [196, 214, 160]], [.35, [226, 218, 160]], [.7, [214, 170, 112]], [1, [170, 112, 78]]];
+      const col = (t) => {
+        t = Math.max(0, Math.min(1, t));
+        for (let k = 1; k < stops.length; k++) if (t <= stops[k][0]) {
+          const [t0, a] = stops[k - 1], [t1, b] = stops[k], u = (t - t0) / (t1 - t0);
+          return `rgb(${a.map((v, q) => Math.round(v + (b[q] - v) * u)).join(",")})`;
+        }
+        return "rgb(170,112,78)";
+      };
+      const range = Math.max(1e-6, hmax - hmin);
+      c.fillStyle = "rgba(90,60,35,.55)";
+      for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+        const h = hmap[j * gw + i];
+        g.fillStyle = col((h - hmin) / range); g.fillRect(i * PX, j * PX, PX, PX);
+        const lv = Math.floor(h / 2);
+        if (i + 1 < gw && Math.floor(hmap[j * gw + i + 1] / 2) !== lv) c.fillRect((i + 1) * PX - 1, j * PX, 1, PX);
+        if (j + 1 < gh && Math.floor(hmap[(j + 1) * gw + i] / 2) !== lv) c.fillRect(i * PX, (j + 1) * PX - 1, PX, 1);
+      }
+    }
+
+    // ---------- view ----------
+    const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+    const view = { s: 1, ox: 0, oz: 0 }; // screen = (world - o) * s ; o is world coord at screen 0,0
+    let dpr = 1, W = 0, H = 0;
+    const toS = (x, z) => [(x - view.ox) * view.s, (z - view.oz) * view.s];
+    const toW = (sx, sy) => [sx / view.s + view.ox, sy / view.s + view.oz];
+    function fit() {
+      const pw = Math.max(100, W - 290), pad = 40;
+      view.s = Math.min((pw - pad * 2) / Math.max(1, B.maxX - B.minX), (H - pad * 2) / Math.max(1, B.maxZ - B.minZ));
+      view.ox = B.minX - (pw / view.s - (B.maxX - B.minX)) / 2;
+      view.oz = B.minZ - (H / view.s - (B.maxZ - B.minZ)) / 2;
+    }
+    function resize() {
+      dpr = window.devicePixelRatio || 1; W = innerWidth; H = innerHeight;
+      cv.width = W * dpr; cv.height = H * dpr; draw();
+    }
+
+    // ---------- drawing ----------
+    function pathOn(pts, close) {
+      ctx.beginPath();
+      pts.forEach((p, i) => { const [x, y] = toS(p[0], p[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      if (close) ctx.closePath();
+    }
+    function label(text, x, z, opt = {}) {
+      const [sx, sy] = toS(x, z);
+      if (sx < -80 || sy < -20 || sx > W + 80 || sy > H + 20) return;
+      ctx.font = `${opt.bold ? "600 " : ""}${opt.size || 11}px "Segoe UI", system-ui, sans-serif`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.lineWidth = 3; ctx.strokeStyle = "rgba(251,244,228,.85)"; ctx.strokeText(text, sx, sy);
+      ctx.fillStyle = opt.color || "#3b3129"; ctx.fillText(text, sx, sy);
+    }
+    const BIOME = { forest: "#4f8a3c", meadow: "#a6c755", village: "#e0a95a", beach: "#ecd28a", mountain: "#8c8c96", marsh: "#6f9a74", farm: "#d6c25a", sea: "#4a90c8", snow: "#dfe8f0", desert: "#e3b565", trench: "#3a4f8a" };
+    const biomeColor = (b) => BIOME[b] || `hsl(${hash(b) % 360},45%,60%)`;
+    const ROAD = { road: ["#8a735a", 1], trail: ["#b08a5b", .7], path: ["#cdb58a", .45] };
+    const POI = { secret: "#8a4fc4", dock: "#4a7fb8", shop: "#d98a2b", fishing: "#2f8fb0", spot: "#2f8fb0", house: "#b0643a", npc: "#c4553d", landmark: "#7a5c3a" };
+
+    function hatch(poly, color, density) {
+      const sp = Math.max(5, 14 - (density || 0.5) * 8);
+      ctx.save(); pathOn(poly, true); ctx.clip();
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const p of poly) { const [x, y] = toS(p[0], p[1]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      ctx.fillStyle = color + "44"; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      ctx.fillStyle = color;
+      for (let y = y0; y < y1; y += sp) for (let x = x0 + ((Math.round(y / sp) % 2) * sp / 2); x < x1; x += sp) { ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 7); ctx.fill(); }
+      ctx.restore();
+      ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.setLineDash([4, 3]); pathOn(poly, true); ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    function draw() {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = "#b98a58"; ctx.fillRect(0, 0, W, H);
+      const [bx, by] = toS(B.minX, B.minZ), bw = (B.maxX - B.minX) * view.s, bh = (B.maxZ - B.minZ) * view.s;
+      ctx.fillStyle = "#e8dcb8"; ctx.fillRect(bx, by, bw, bh);
+      ctx.imageSmoothingEnabled = false;
+      if (on.height) ctx.drawImage(hcanvas, bx, by, gw * CELL * view.s, gh * CELL * view.s);
+      if (on.contours) ctx.drawImage(ccanvas, bx, by, gw * CELL * view.s, gh * CELL * view.s);
+
+      if (on.regions) {
+        for (const r of regions) if (arr(r.poly).length > 2) {
+          pathOn(r.poly, true); ctx.fillStyle = biomeColor(r.biome) + "40"; ctx.fill();
+          ctx.strokeStyle = biomeColor(r.biome); ctx.lineWidth = 1.5; ctx.stroke();
+        }
+        for (const r of regions) if (arr(r.poly).length > 2) {
+          const c = r.poly.reduce((a, p) => [a[0] + p[0] / r.poly.length, a[1] + p[1] / r.poly.length], [0, 0]);
+          label(r.name || r.id || "", c[0], c[1], { bold: true, size: 13, color: "#5b4630" });
+        }
+      }
+      if (on.forests) for (const f of forests) if (arr(f.poly).length > 2) hatch(f.poly, "#2f6b2a", f.density);
+
+      if (on.water) {
+        for (const w of water) {
+          if (arr(w.poly).length > 2) {
+            pathOn(w.poly, true); ctx.fillStyle = w.kind === "sea" ? "rgba(58,128,190,.7)" : "rgba(74,150,210,.8)"; ctx.fill();
+            ctx.strokeStyle = "#2e6fa5"; ctx.lineWidth = 1.5; ctx.stroke();
+          }
+          if (arr(w.path).length > 1) {
+            ctx.lineCap = ctx.lineJoin = "round";
+            pathOn(w.path); ctx.strokeStyle = "rgba(74,150,210,.85)"; ctx.lineWidth = Math.max(2, (w.width || 4) * view.s); ctx.stroke();
+            const tints = ["#2d5f9a", "#4fb0a8", "#9a6fc0", "#d09a3a", "#c0605a"];
+            arr(w.zones).forEach((z, i) => {
+              const sp = subPath(w.path, z.from ?? 0, z.to ?? 1); if (sp.length < 2) return;
+              pathOn(sp); ctx.strokeStyle = tints[i % tints.length] + "aa"; ctx.lineWidth = Math.max(2, (w.width || 4) * view.s * .6); ctx.stroke();
+              const m = sp[Math.floor(sp.length / 2)]; label(z.id || "", m[0], m[1], { size: 10, color: "#1f3f6a" });
+            });
+            ctx.lineCap = "butt";
+          }
+          const anchor = w.poly?.[0] || w.path?.[Math.floor(w.path.length / 2)];
+          if (anchor && w.poly) { const c = w.poly.reduce((a, p) => [a[0] + p[0] / w.poly.length, a[1] + p[1] / w.poly.length], [0, 0]); label(w.id || "", c[0], c[1], { size: 10, color: "#1f3f6a" }); }
+          else if (anchor) label(w.id || "", anchor[0], anchor[1], { size: 10, color: "#1f3f6a" });
+        }
+      }
+
+      if (on.roads) {
+        ctx.lineCap = ctx.lineJoin = "round";
+        for (const r of roads) if (arr(r.points).length > 1) {
+          const [c, k] = ROAD[r.kind] || ROAD.path;
+          pathOn(r.points); ctx.strokeStyle = "rgba(60,40,25,.35)"; ctx.lineWidth = Math.max(2, (r.width || 3) * view.s) + 2; ctx.stroke();
+          pathOn(r.points); ctx.strokeStyle = c; ctx.lineWidth = Math.max(1.5, (r.width || 3) * view.s); ctx.stroke();
+        }
+        ctx.lineCap = "butt";
+      }
+      if (on.bridges) for (const b of bridges) {
+        const [sx, sy] = toS(b.x, b.z);
+        ctx.save(); ctx.translate(sx, sy); ctx.rotate(-(b.ry || 0));
+        const l = (b.length || 6) * view.s, w = (b.width || 3) * view.s;
+        ctx.fillStyle = "#9c6b3c"; ctx.strokeStyle = "#4b2f18"; ctx.lineWidth = 1.5;
+        ctx.fillRect(-w / 2, -l / 2, w, l); ctx.strokeRect(-w / 2, -l / 2, w, l); ctx.restore();
+        label(b.id || "", b.x, b.z - (b.length || 6) / 2 - 2, { size: 10 });
+      }
+      if (on.buildings) for (const b of buildings) {
+        const [sx, sy] = toS(b.x, b.z);
+        ctx.save(); ctx.translate(sx, sy); ctx.rotate(-(b.ry || 0));
+        const w = (b.w || 4) * view.s, d = (b.d || 4) * view.s;
+        ctx.fillStyle = "#c97b52"; ctx.strokeStyle = "#5a2f1a"; ctx.lineWidth = 1.5;
+        ctx.fillRect(-w / 2, -d / 2, w, d); ctx.strokeRect(-w / 2, -d / 2, w, d);
+        ctx.beginPath(); ctx.moveTo(-w / 2, -d / 2); ctx.lineTo(w / 2, d / 2); ctx.moveTo(w / 2, -d / 2); ctx.lineTo(-w / 2, d / 2);
+        ctx.strokeStyle = "rgba(90,47,26,.25)"; ctx.stroke(); ctx.restore();
+        label(b.label || b.id || "", b.x, b.z, { size: 10 });
+      }
+      if (on.npcs) {
+        ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+        for (const n of npcs) if (arr(n.home).length === 2 && arr(n.work).length === 2) {
+          const [hx, hy] = toS(...n.home), [wx, wy] = toS(...n.work);
+          ctx.strokeStyle = "#c4553d"; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(wx, wy); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#fbf4e4"; ctx.strokeStyle = "#c4553d";
+          ctx.beginPath(); ctx.arc(hx, hy, 4, 0, 7); ctx.fill(); ctx.stroke(); // home: hollow
+          ctx.fillStyle = "#c4553d"; ctx.beginPath(); ctx.arc(wx, wy, 4, 0, 7); ctx.fill(); // work: filled
+          ctx.setLineDash([5, 4]);
+          label(n.name || n.id || "", n.work[0], n.work[1] - 3, { size: 10, color: "#8a2f1d" });
+        }
+        ctx.setLineDash([]);
+      }
+      if (on.pois) for (const p of pois) {
+        const [sx, sy] = toS(p.x, p.z), c = POI[p.kind] || "#6a5a48", sec = p.kind === "secret";
+        ctx.fillStyle = c; ctx.strokeStyle = "#fbf4e4"; ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (sec) { ctx.moveTo(sx, sy - 6); ctx.lineTo(sx + 5, sy); ctx.lineTo(sx, sy + 6); ctx.lineTo(sx - 5, sy); ctx.closePath(); }
+        else ctx.arc(sx, sy, 4.5, 0, 7);
+        ctx.stroke(); ctx.fill();
+        label(p.label || p.id || "", p.x, p.z - 9 / view.s, { size: 10, color: sec ? "#5d2f94" : "#3b3129" });
+      }
+      if (on.grid) drawGrid();
+      if (on.spawn && M.spawn) {
+        const [sx, sy] = toS(M.spawn.x, M.spawn.z);
+        ctx.save(); ctx.translate(sx, sy); ctx.rotate(-(M.spawn.facing || 0) + Math.PI); // facing 0 = looking toward +z? shown as arrow
+        ctx.fillStyle = "#e6492d"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(7, 7); ctx.lineTo(0, 3); ctx.lineTo(-7, 7); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+        label("spawn", M.spawn.x, M.spawn.z + 18 / view.s, { bold: true, color: "#a3260f" });
+      }
+      drawRoute(); drawScale();
+    }
+
+    function drawGrid() {
+      const step = 20, [wx0, wz0] = toW(0, 0), [wx1, wz1] = toW(W, H);
+      const label_ = view.s * step > 26, every = label_ ? 1 : Math.ceil(26 / (view.s * step));
+      ctx.lineWidth = 1; ctx.font = "10px 'Segoe UI', sans-serif"; ctx.textBaseline = "top";
+      const x0 = Math.max(B.minX, wx0), x1 = Math.min(B.maxX, wx1), z0 = Math.max(B.minZ, wz0), z1 = Math.min(B.maxZ, wz1);
+      for (let x = Math.ceil(x0 / step); x * step <= x1; x++) if (x % every === 0) {
+        const [sx, sy0] = toS(x * step, z0), [, sy1] = toS(x * step, z1);
+        ctx.strokeStyle = x === 0 ? "rgba(60,40,25,.45)" : "rgba(60,40,25,.18)"; ctx.beginPath(); ctx.moveTo(sx, sy0); ctx.lineTo(sx, sy1); ctx.stroke();
+        ctx.fillStyle = "#5b4630"; ctx.textAlign = "left"; ctx.fillText(x * step, sx + 2, Math.max(2, sy0 + 2));
+      }
+      for (let z = Math.ceil(z0 / step); z * step <= z1; z++) if (z % every === 0) {
+        const [sx0, sy] = toS(x0, z * step), [sx1] = toS(x1, z * step);
+        ctx.strokeStyle = z === 0 ? "rgba(60,40,25,.45)" : "rgba(60,40,25,.18)"; ctx.beginPath(); ctx.moveTo(sx0, sy); ctx.lineTo(sx1, sy); ctx.stroke();
+        ctx.fillStyle = "#5b4630"; ctx.textAlign = "left"; ctx.fillText(z * step, Math.max(2, sx0 + 2), sy + 2);
+      }
+      ctx.strokeStyle = "#5b4630"; ctx.lineWidth = 2; ctx.strokeRect(...toS(B.minX, B.minZ), (B.maxX - B.minX) * view.s, (B.maxZ - B.minZ) * view.s);
+    }
+
+    function drawScale() {
+      const nice = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]; let u = nice[0];
+      for (const n of nice) if (n * view.s <= 150) u = n;
+      const x = 20, y = H - 70, w = u * view.s;
+      ctx.fillStyle = "rgba(251,244,228,.9)"; ctx.fillRect(x - 8, y - 18, w + 16, 32);
+      ctx.strokeStyle = "#3b3129"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 4); ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.moveTo(x + w, y - 4); ctx.lineTo(x + w, y + 4); ctx.stroke();
+      ctx.fillStyle = "#3b3129"; ctx.font = "11px 'Segoe UI', sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; ctx.fillText(`${u} u`, x, y - 7);
+    }
+
+    // ---------- measure ----------
+    let route = [];
+    function drawRoute() {
+      if (!route.length) return;
+      pathOn(route); ctx.strokeStyle = "#e6492d"; ctx.lineWidth = 3; ctx.setLineDash([8, 5]); ctx.stroke(); ctx.setLineDash([]);
+      route.forEach((p, i) => { const [x, y] = toS(p[0], p[1]); ctx.fillStyle = "#fff"; ctx.strokeStyle = "#e6492d"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = "#a3260f"; ctx.font = "10px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; ctx.fillText(i + 1, x + 7, y - 5); });
+    }
+    function updateMeasure() {
+      const el = document.getElementById("measure");
+      if (route.length < 2) { el.textContent = route.length ? "Click another point." : "No route yet."; return; }
+      const l = pathLen(route);
+      el.innerHTML = `<b>${l.toFixed(1)} u</b> (${route.length} points)<br>walk ${fmtT(l / SPEEDS.walk)} &middot; bike ${fmtT(l / SPEEDS.bike)} &middot; truck ${fmtT(l / SPEEDS.truck)}`;
+    }
+    document.getElementById("reset").onclick = () => { route = []; updateMeasure(); draw(); };
+    document.getElementById("fit").onclick = () => { fit(); draw(); };
+
+    // ---------- routes table ----------
+    {
+      const rows = roads.map((r) => ({ id: r.id || "?", kind: r.kind, len: pathLen(arr(r.points)) }));
+      const tot = rows.reduce((a, r) => a + r.len, 0);
+      document.getElementById("routes").innerHTML = rows.length
+        ? `<table><tr><th>road</th><th>len</th><th>walk</th><th>bike</th><th>truck</th></tr>${rows.map((r) =>
+          `<tr title="${r.kind || ""}"><td>${r.id}</td><td>${r.len.toFixed(0)}</td><td>${fmtT(r.len / SPEEDS.walk)}</td><td>${fmtT(r.len / SPEEDS.bike)}</td><td>${fmtT(r.len / SPEEDS.truck)}</td></tr>`).join("")}
+          <tr><th>total</th><th>${tot.toFixed(0)}</th><th>${fmtT(tot / SPEEDS.walk)}</th><th>${fmtT(tot / SPEEDS.bike)}</th><th>${fmtT(tot / SPEEDS.truck)}</th></tr></table>
+          <div class="hint">Lengths in world units; speeds walk 6.5, bike 14.3, truck 22.75 u/s.</div>`
+        : `<div class="hint">No roads defined.</div>`;
+    }
+
+    // ---------- interaction ----------
+    const hover = document.getElementById("hover");
+    function describe(x, z) {
+      const h = heightAt(x, z);
+      const reg = regions.find((r) => arr(r.poly).length > 2 && inPoly(x, z, r.poly));
+      let wat = null;
+      for (const w of water) {
+        if (arr(w.poly).length > 2 && inPoly(x, z, w.poly)) wat = w;
+        else if (arr(w.path).length > 1 && distPath(x, z, w.path) < (w.width || 4) / 2) wat = w;
+        if (wat) break;
+      }
+      hover.innerHTML = `x <b>${x.toFixed(1)}</b> z <b>${z.toFixed(1)}</b> &nbsp; h <b>${h.toFixed(2)}</b><br>region: ${reg ? reg.name || reg.id : "none"}<br>${wat ? `water: <b>${wat.location || wat.id}</b> (${wat.kind}, y ${wat.surfaceY ?? "?"})` : "land"}`;
+    }
+    let drag = null, moved = 0;
+    cv.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY }; moved = 0; cv.setPointerCapture(e.pointerId); cv.classList.add("drag"); });
+    cv.addEventListener("pointermove", (e) => {
+      const rect = cv.getBoundingClientRect(), sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+      if (drag) {
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y; moved += Math.abs(dx) + Math.abs(dy);
+        view.ox -= dx / view.s; view.oz -= dy / view.s; drag = { x: e.clientX, y: e.clientY }; draw();
+      }
+      describe(...toW(sx, sy));
+    });
+    cv.addEventListener("pointerup", (e) => {
+      cv.classList.remove("drag"); drag = null;
+      if (moved < 5) {
+        const rect = cv.getBoundingClientRect(), p = toW(e.clientX - rect.left, e.clientY - rect.top);
+        if (e.shiftKey) route = []; route.push([+p[0].toFixed(2), +p[1].toFixed(2)]);
+        updateMeasure(); draw();
+      }
+    });
+    cv.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const rect = cv.getBoundingClientRect(), sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+      const [wx, wz] = toW(sx, sy), f = Math.exp(-e.deltaY * 0.0015);
+      view.s = Math.max(0.05, Math.min(200, view.s * f));
+      view.ox = wx - sx / view.s; view.oz = wz - sy / view.s; draw();
+    }, { passive: false });
+    addEventListener("resize", resize);
+    resize(); fit(); draw();
+    document.body.dataset.ready = "1";
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,415 @@
+// Open-world blueprint for Driftwood Cove (Phase 0): pure, hand-authored layout data. No imports, no DOM, no Three.js.
+// Design notes, travel times and open questions: docs/open-world.md. Preview: tools/map.html.
+//
+// Conventions
+// - World units. +x = east, +z = south (toward the camera). North (-z) is the top of the map.
+// - Polygons are listed clockwise as seen on the map with north up: top-left -> top-right -> bottom-right -> bottom-left.
+// - Buildings: x/z is the centre, w is the size along x, d along z (before rotation), ry is the yaw in radians.
+// - Bridges: x/z is the centre; `length` runs along the road, ry = Math.atan2(dx, dz) of the road direction.
+// - Rivers: `surfaceAt[i]` is the water height at `path[i]` (interpolate between points; it only ever falls).
+//   `surfaceY` / `surfaceYEnd` repeat the first and last value for code that wants a single number.
+// - River zones: `from`/`to` are fractions of the path length (0 = source, 1 = mouth).
+// - Forest `density` is roughly trees per 100 square units; scatter must skip water, roads, buildings and pads' cores.
+// - Location ids: lake = Village Pond, river = Mountain River, sea = Ocean (kept from the old map);
+//   forestLake, forestRiver and mountainLake are new.
+
+export const MAP = {
+  // Full world incl. the sea margin in the south: 320 x 440.
+  bounds: { minX: -160, maxX: 160, minZ: -300, maxZ: 140 },
+
+  // In front of the player's house door, looking south toward the plaza and the camera.
+  spawn: { x: -24, z: -10, facing: 0 },
+
+  terrain: {
+    // Base height by z (north rises). Linear interpolation between entries.
+    profile: [
+      [-300, 34], [-275, 24], [-250, 18], [-225, 12], [-200, 9], [-170, 6], [-130, 4], [-90, 3],
+      [-60, 1.5], [-40, 0.5], [60, 0], [78, 0.4], [92, 0], [100, -2], [140, -4],
+    ],
+    // Flattened areas: ellipse (rx, rz) at height h, blending back to the base over `blend` units outside the ellipse.
+    // Applied after peaks, so a pad wins over bumps.
+    pads: [
+      { id: "village", x: 0, z: 0, rx: 68, rz: 56, h: 0, blend: 20 },
+      { id: "beach", x: -10, z: 84, rx: 150, rz: 12, h: 0.4, blend: 8 },
+      { id: "forestLake", x: -100, z: -85, rx: 36, rz: 28, h: 3, blend: 14 },
+      { id: "riverCamp", x: 136, z: -28, rx: 12, rz: 10, h: 0.5, blend: 8 },
+      { id: "plateau", x: 48, z: -246, rx: 50, rz: 28, h: 14, blend: 24 }, // Mountain Lake plateau, cliff edge on the east
+      // Foot of the waterfall: listed after the plateau so it cuts the cliff (8-unit drop) into the plateau's east edge.
+      { id: "fallsGorge", x: 100, z: -200, rx: 16, rz: 22, h: 5.5, blend: 8 },
+    ],
+    // Bumps: smooth hill of height h within radius r. Big ones are the unwalkable mountain backdrop;
+    // small ones roll the forest (1-6). Trails stay on gentle slopes between them.
+    peaks: [
+      // Northern backdrop ridge
+      { x: -140, z: -285, r: 38, h: 40 }, { x: -95, z: -292, r: 34, h: 36 }, { x: -50, z: -288, r: 30, h: 32 },
+      { x: -5, z: -296, r: 30, h: 34 }, { x: 50, z: -302, r: 26, h: 30 }, { x: 98, z: -295, r: 32, h: 36 },
+      { x: 142, z: -280, r: 34, h: 38 },
+      // Western and eastern shoulders
+      { x: -70, z: -248, r: 24, h: 22 }, { x: -130, z: -232, r: 30, h: 26 }, { x: -150, z: -180, r: 24, h: 18 },
+      { x: 148, z: -222, r: 26, h: 24 }, { x: 152, z: -160, r: 20, h: 14 },
+      // Rolling forest hills
+      { x: -40, z: -70, r: 18, h: 4 }, { x: -146, z: -142, r: 20, h: 6 }, { x: 60, z: -82, r: 20, h: 4 },
+      { x: -64, z: -152, r: 16, h: 3 }, { x: 52, z: -178, r: 18, h: 5 },
+      // Windmill knoll, east-bank hills
+      { x: -48, z: -40, r: 12, h: 3 }, { x: 156, z: -4, r: 14, h: 4 },
+    ],
+  },
+
+  water: [
+    // Village Pond (old "lake"): free to fish, ~15 across.
+    { id: "villagePond", location: "lake", kind: "pond", surfaceY: -0.3,
+      poly: [[-43, 13], [-34, 12], [-30, 17], [-31, 24], [-37, 28], [-44, 26], [-46, 19]] },
+    // Forest Lake (west): ~44 x 32, lodge on the east shore.
+    { id: "forestLake", location: "forestLake", kind: "lake", surfaceY: 2.6,
+      poly: [[-122, -94], [-106, -101], [-88, -99], [-79, -89], [-80, -76], [-93, -69], [-111, -70], [-123, -79]] },
+    // Mountain Lake on the plateau: ~45 x 32 body, a narrow neck east to the lip of the waterfall at x 92.
+    { id: "mountainLake", location: "mountainLake", kind: "lake", surfaceY: 13.6,
+      poly: [[34, -260], [48, -265], [64, -263], [76, -256], [84, -248], [92, -242], [92, -238], [80, -240],
+        [68, -234], [52, -233], [38, -237], [31, -248]] },
+    // Mountain River (old "river"): from the plunge pool below the falls south to the sea, ~8 wide.
+    { id: "mountainRiver", location: "river", kind: "river", surfaceY: 5.2, surfaceYEnd: -0.5, width: 8,
+      surfaceAt: [5.2, 4.8, 4.6, 4.4, 3.7, 2.8, 2.2, 0.9, -0.1, -0.2, -0.3, -0.4, -0.45, -0.5, -0.5, -0.5],
+      path: [[100, -226], [104, -205], [98, -182], [106, -160], [114, -138], [110, -112], [104, -88], [112, -62],
+        [118, -40], [116, -20], [110, 4], [114, 28], [122, 50], [118, 72], [124, 92], [128, 118]],
+      zones: [
+        { id: "falls", from: 0, to: 0.05 }, // plunge pool, spray and rainbows
+        { id: "bend", from: 0.1, to: 0.27 }, // rapids in the gorge: current pushes the catch zone
+        { id: "eddy", from: 0.47, to: 0.6 }, // calm pools around the camp and bridge: easier fights
+      ] },
+    // Forest River: a meandering creek from the spring in the north-west woods, joins the Mountain River at (110, -112).
+    { id: "forestRiver", location: "forestRiver", kind: "river", surfaceY: 7.1, surfaceYEnd: 2.8, width: 4.5,
+      surfaceAt: [7.1, 5.3, 4.7, 4.1, 3.8, 3.4, 3.3, 3.1, 3.0, 2.9, 2.8], // ends at the river's height at the join
+      path: [[-40, -188], [-30, -170], [-12, -158], [4, -146], [12, -140], [28, -132], [48, -128], [66, -120],
+        [84, -117], [100, -114], [110, -112]] },
+    // Ocean (old "sea"): the whole southern margin.
+    { id: "ocean", location: "sea", kind: "sea", surfaceY: -0.5,
+      poly: [[-160, 96], [-130, 93], [-100, 97], [-70, 94], [-40, 97], [-10, 95], [20, 97], [50, 95], [80, 97],
+        [110, 96], [130, 94], [160, 92], [160, 140], [-160, 140]] },
+  ],
+
+  roads: [
+    // --- Truck roads (~5 wide) ---
+    // Ring around the plaza (18 x 18, notice board in the middle); the four main roads start on it.
+    { id: "road_plaza", kind: "road", width: 5, points: [[-9, -9], [9, -9], [9, 9], [-9, 9], [-9, -9]] },
+    // Plaza -> north through the forest, a bridge over the creek, switchbacks up to the mountain hut.
+    { id: "road_mountain", kind: "road", width: 5, points: [[0, -9], [2, -35], [6, -55], [-8, -80], [10, -102], [6, -122],
+      [14, -139], [20, -156], [0, -168], [24, -180], [-2, -192], [28, -203], [6, -212], [24, -222]] },
+    // Plaza -> west past the windmill knoll to the Forest Lake lodge.
+    { id: "road_forest", kind: "road", width: 5, points: [[-9, 0], [-30, -6], [-50, -14], [-64, -30], [-70, -50],
+      [-66, -66], [-60, -82]] },
+    // Plaza -> east past the garage, over the river bridge to the river camp.
+    { id: "road_east", kind: "road", width: 5, points: [[9, 0], [36, -8], [62, -12], [88, -18], [108, -20], [116, -20],
+      [126, -22], [136, -22]] },
+    // Plaza -> south, winding down through the dunes to the beach.
+    { id: "road_south", kind: "road", width: 5, points: [[0, 9], [6, 30], [-6, 48], [10, 60], [-8, 70], [-2, 80]] },
+    // Coast road along the beach, old pier in the west to the river mouth in the east.
+    { id: "road_coast", kind: "road", width: 5, points: [[-96, 80], [-60, 76], [-30, 79], [-2, 80], [30, 77], [60, 79],
+      [90, 76], [106, 74]] },
+
+    // --- Trails (~2.5) ---
+    { id: "trail_forestlake_loop", kind: "trail", width: 2.5, points: [[-60, -82], [-57, -94], [-64, -106], [-80, -110], [-95, -110], [-118, -106],
+      [-134, -88], [-128, -64], [-108, -60], [-84, -62], [-66, -70], [-60, -82]] },
+    // Long scenic woods trail: forest lake -> stone circle -> spring -> mountain road.
+    { id: "trail_woods", kind: "trail", width: 2.5, points: [[-118, -106], [-126, -134], [-112, -162], [-82, -176],
+      [-58, -184], [-36, -194]] },
+    { id: "trail_spring", kind: "trail", width: 2.5, points: [[0, -168], [-20, -180], [-36, -194], [-50, -206], [-55, -216]] },
+    // Along the south bank of the creek from the mountain road to the Mountain River.
+    { id: "trail_creek", kind: "trail", width: 2.5, points: [[7, -130], [30, -124], [50, -120], [68, -112], [86, -109], [98, -106]] },
+    // West bank of the river: bridge -> creek mouth -> gorge -> foot of the falls.
+    { id: "trail_river_north", kind: "trail", width: 2.5, points: [[104, -20], [106, -40], [100, -62], [94, -88], [98, -106],
+      [97, -122], [100, -138], [94, -160], [88, -182], [92, -205], [92, -218]] },
+    // West bank south of the bridge to the river mouth and the coast road.
+    { id: "trail_river_south", kind: "trail", width: 2.5, points: [[104, -20], [102, 0], [104, 28], [110, 50], [106, 74]] },
+    // East bank: camp -> tide pools.
+    { id: "trail_east_bank", kind: "trail", width: 2.5, points: [[136, -22], [140, 10], [146, 50], [150, 84]] },
+    // Mountain Lake: hut -> west and north shore -> top of the falls; and the short south shore.
+    { id: "trail_mtnlake_north", kind: "trail", width: 2.5, points: [[24, -222], [20, -240], [28, -262], [44, -272],
+      [64, -270], [80, -262], [88, -252]] },
+    { id: "trail_mtnlake_south", kind: "trail", width: 2.5, points: [[24, -222], [50, -226], [72, -228], [86, -232]] },
+    // Beach west to the hidden cove.
+    { id: "trail_cove", kind: "trail", width: 2.5, points: [[-96, 80], [-120, 84], [-146, 85]] },
+
+    // --- Village paths (~1.8) ---
+    { id: "path_home", kind: "path", width: 1.8, points: [[-9, -4], [-18, -8], [-24, -12]] },
+    { id: "path_townhall", kind: "path", width: 1.8, points: [[1, -18], [-10, -19]] },
+    { id: "path_store", kind: "path", width: 1.8, points: [[14, -2], [20, -12]] },
+    { id: "path_tackle", kind: "path", width: 1.8, points: [[9, 6], [16, 8], [22, 10]] },
+    { id: "path_bakery", kind: "path", width: 1.8, points: [[-9, 4], [-16, 4]] },
+    { id: "path_pond", kind: "path", width: 1.8, points: [[-20, -3], [-26, 4], [-30, 10]] },
+    { id: "path_inn", kind: "path", width: 1.8, points: [[3, 22], [-10, 25]] },
+    { id: "path_west", kind: "path", width: 1.8, points: [[-30, -6], [-44, 4], [-58, 8]] },
+    { id: "path_north_west", kind: "path", width: 1.8, points: [[2, -36], [-14, -36], [-32, -38]] },
+    { id: "path_windmill", kind: "path", width: 1.8, points: [[-58, -23], [-50, -34]] },
+    { id: "path_c2", kind: "path", width: 1.8, points: [[-50, -14], [-44, -20]] },
+    { id: "path_c4", kind: "path", width: 1.8, points: [[3, -44], [14, -44]] },
+    { id: "path_east_homes", kind: "path", width: 1.8, points: [[3, 25], [24, 25], [37, 22]] },
+    { id: "path_c6", kind: "path", width: 1.8, points: [[24, 25], [31, 36]] },
+    { id: "path_c7", kind: "path", width: 1.8, points: [[1, 40], [-24, 42]] },
+    { id: "path_c9", kind: "path", width: 1.8, points: [[-1, 48], [10, 50]] },
+    { id: "path_c10", kind: "path", width: 1.8, points: [[58, -10], [58, 2]] },
+    { id: "path_dock", kind: "path", width: 1.8, points: [[-2, 80], [-2, 93]] },
+    { id: "path_old_pier", kind: "path", width: 1.8, points: [[-70, 77], [-70, 92]] },
+    { id: "path_boathouse", kind: "path", width: 1.8, points: [[8, 79], [12, 84]] },
+  ],
+
+  bridges: [
+    { id: "bridge_river", x: 116, z: -20, length: 16, width: 5, ry: 1.57 }, // stone arch, road to the river camp
+    { id: "bridge_creek", x: 14, z: -139, length: 10, width: 5, ry: 2.75 }, // timber bridge on the mountain road
+    { id: "bridge_creek_mouth", x: 97, z: -114, length: 8, width: 2.5, ry: 0 }, // footbridge where the creek joins
+  ],
+
+  buildings: [
+    // --- Village ---
+    { id: "home", kind: "home", x: -24, z: -16, w: 8, d: 6, ry: 0, label: "Your house" },
+    { id: "permitOffice", kind: "permitOffice", x: -10, z: -26, w: 14, d: 9, ry: 0, label: "Permit Office" },
+    { id: "generalStore", kind: "generalStore", x: 20, z: -17, w: 9, d: 7, ry: 0, label: "Mira's General Store" },
+    { id: "tackleShop", kind: "tackleShop", x: 22, z: 14, w: 8, d: 6, ry: Math.PI, label: "Hook & Reel" },
+    { id: "garage", kind: "garage", x: 44, z: -22, w: 12, d: 9, ry: 0, label: "Garage" },
+    { id: "inn", kind: "inn", x: -10, z: 30, w: 12, d: 8, ry: Math.PI, label: "The Driftwood Inn" },
+    { id: "bakery", kind: "bakery", x: -16, z: 8, w: 7, d: 6, ry: Math.PI, label: "Bakery" },
+    { id: "windmill", kind: "windmill", x: -48, z: -40, w: 7, d: 7, ry: 0.4, label: "Windmill" },
+    { id: "cottage1", kind: "cottage", x: -32, z: -44, w: 6, d: 5, ry: 0, label: "Cottage" },
+    { id: "cottage2", kind: "cottage", x: -42, z: -24, w: 6, d: 5, ry: 0.3, label: "Cottage" },
+    { id: "cottage3", kind: "cottage", x: -16, z: -44, w: 6, d: 5, ry: 0, label: "Cottage" },
+    { id: "cottage4", kind: "cottage", x: 18, z: -46, w: 6, d: 5, ry: -0.2, label: "Cottage" },
+    { id: "cottage5", kind: "cottage", x: 42, z: 20, w: 6, d: 5, ry: -0.4, label: "Cottage" },
+    { id: "cottage6", kind: "cottage", x: 32, z: 41, w: 6, d: 5, ry: Math.PI, label: "Cottage" },
+    { id: "cottage7", kind: "cottage", x: -30, z: 45, w: 6, d: 5, ry: Math.PI, label: "Cottage" },
+    { id: "cottage8", kind: "cottage", x: -60, z: 12, w: 6, d: 5, ry: 0.5, label: "Cottage" },
+    { id: "cottage9", kind: "cottage", x: 15, z: 52, w: 6, d: 5, ry: Math.PI, label: "Cottage" },
+    { id: "cottage10", kind: "cottage", x: 58, z: 6, w: 6, d: 5, ry: Math.PI, label: "Cottage" },
+    // --- Kiosks around the map ---
+    { id: "lodge", kind: "lodge", x: -68, z: -90, w: 9, d: 7, ry: -1.57, label: "Forest Lodge" },
+    { id: "riverCamp", kind: "kiosk", x: 140, z: -30, w: 6, d: 5, ry: 0, label: "River Camp" },
+    { id: "mountainHut", kind: "hut", x: 30, z: -216, w: 7, d: 5, ry: 0, label: "Mountain Hut" },
+    { id: "beachKiosk", kind: "kiosk", x: -28, z: 88, w: 5, d: 4, ry: Math.PI, label: "Beach Kiosk" },
+    // --- Beach ---
+    { id: "boathouse", kind: "boathouse", x: 14, z: 88, w: 8, d: 6, ry: Math.PI, label: "Olsen's Boathouse" },
+    { id: "dock", kind: "pier", x: -2, z: 103, w: 3, d: 20, ry: 0, label: "Docks" }, // over water on purpose
+    { id: "oldPier", kind: "pier", x: -70, z: 102, w: 3, d: 18, ry: 0.05, label: "Old storm pier", broken: true },
+  ],
+
+  pois: [
+    // --- Village ---
+    { id: "board", kind: "board", x: 0, z: -2, label: "Nell's notice board" },
+    { id: "guide", kind: "guide", x: -27, z: 6, label: "Wren" },
+    { id: "homeDoor", kind: "door", x: -24, z: -12.5, label: "Your house" },
+    { id: "permits", kind: "permit", x: -10, z: -20.5, label: "Permit Office" },
+    { id: "store", kind: "shop", x: 20, z: -12.5, label: "Mira's General Store" },
+    { id: "tackle", kind: "shop", x: 22, z: 10.5, label: "Hook & Reel" },
+    { id: "garageShop", kind: "shop", x: 44, z: -17, label: "Garage" },
+    { id: "garagePark", kind: "vehiclePark", x: 52, z: -13, label: "Garage yard" },
+    { id: "pondShore", kind: "fishing", x: -30, z: 12, label: "Village Pond" },
+    // --- Kiosks ---
+    { id: "lodgeKiosk", kind: "kiosk", x: -61, z: -86, label: "Forest Lodge" },
+    { id: "lodgePark", kind: "vehiclePark", x: -56, z: -78, label: "Lodge parking" },
+    { id: "campKiosk", kind: "kiosk", x: 140, z: -26, label: "River Camp" },
+    { id: "campPark", kind: "vehiclePark", x: 132, z: -16, label: "Camp parking" },
+    { id: "hutKiosk", kind: "kiosk", x: 30, z: -219, label: "Mountain Hut" },
+    { id: "hutPark", kind: "vehiclePark", x: 20, z: -218, label: "Hut parking" },
+    { id: "beachKioskCounter", kind: "kiosk", x: -28, z: 85.5, label: "Beach Kiosk" },
+    // --- Beach & docks ---
+    { id: "docks", kind: "dock", x: -2, z: 95, label: "Docks (sail offshore)" },
+    { id: "olsen", kind: "olsen", x: 6, z: 86, label: "Captain Olsen" },
+    { id: "docksPark", kind: "vehiclePark", x: -12, z: 82, label: "Beach parking" },
+    { id: "trawler", kind: "trawler", x: -70, z: 110, label: "Ironhull Trawler (old pier)" },
+    { id: "harpoonRack", kind: "harpoonRack", x: -74, z: 90, label: "Harpoon rack" },
+    // --- Landmarks ---
+    { id: "waterfall", kind: "waterfall", x: 96, z: -233, label: "Skyfall Falls" },
+    { id: "spring", kind: "landmark", x: -42, z: -192, label: "Creek spring" },
+    { id: "riverMouth", kind: "landmark", x: 112, z: 80, label: "River mouth" },
+    // --- Viewpoints ---
+    { id: "view_eagle_bend", kind: "viewpoint", x: -6, z: -194, label: "Eagle Bend lookout" },
+    { id: "view_falls_top", kind: "viewpoint", x: 88, z: -252, label: "Top of the falls" },
+    { id: "view_falls_foot", kind: "viewpoint", x: 92, z: -222, label: "Spray Rock" },
+    { id: "view_lake_ridge", kind: "viewpoint", x: -134, z: -88, label: "Lake ridge" },
+    { id: "view_dunes", kind: "viewpoint", x: 60, z: 70, label: "Dune top" },
+    // --- Wildlife spots ---
+    { id: "wild_deer", kind: "wildlife", x: -14, z: -100, label: "Deer clearing" },
+    { id: "wild_heron", kind: "wildlife", x: 100, z: -60, label: "Heron shallows" },
+    { id: "wild_marmots", kind: "wildlife", x: 66, z: -222, label: "Marmot rocks" },
+    { id: "wild_foxes", kind: "wildlife", x: 144, z: 30, label: "Fox dens" },
+    // --- Secret spots (deliberately a few steps off the trail) ---
+    { id: "secret_falls_cave", kind: "secret", x: 100, z: -234, label: "Cave behind the falls" },
+    { id: "secret_hollow_stump", kind: "secret", x: -96, z: -164, label: "Hollow stump" },
+    { id: "secret_troll_nook", kind: "secret", x: 16, z: -136, label: "Under the creek bridge" },
+    { id: "secret_treasure_dig", kind: "secret", x: -44, z: 68, label: "X marks the dunes" },
+    { id: "secret_smugglers_cove", kind: "secret", x: -150, z: 86, label: "Smugglers' cove" },
+    { id: "secret_stone_circle", kind: "secret", x: -124, z: -158, label: "Mossy stone circle" },
+    { id: "secret_old_mine", kind: "secret", x: -55, z: -222, label: "Old mine entrance" },
+    { id: "secret_sunken_boat", kind: "secret", x: -130, z: -98, label: "Sunken rowboat" },
+    { id: "secret_tidepools", kind: "secret", x: 152, z: 88, label: "Hermit's tide pools" },
+    { id: "secret_fairy_ring", kind: "secret", x: -76, z: -18, label: "Fairy ring" },
+    { id: "secret_owl_hollow", kind: "secret", x: 36, z: -178, label: "Owl hollow" },
+  ],
+
+  npcs: [
+    // Existing characters
+    { id: "shopkeeper", name: "Mira", role: "General store: sells fish, buys bags", home: [20, -17], work: [20, -11] },
+    { id: "courier", name: "Nell", role: "Notice board: orders and rumours", home: [42, 20], work: [-2, -1] },
+    { id: "boatseller", name: "Captain Olsen", role: "Sells the boat, sails offshore", home: [14, 88], work: [6, 86] },
+    { id: "guide", name: "Wren", role: "Village guide and tour", home: [-60, 12], work: [-27, 6] },
+    // Shops and services
+    { id: "clerk", name: "Agnes", role: "Permit clerk at the Permit Office", home: [-16, -44], work: [-10, -19] },
+    { id: "tackler", name: "Finn", role: "Hook & Reel: rods, reels, lines, bait", home: [32, 41], work: [22, 9] },
+    { id: "mechanic", name: "Rosa", role: "Garage: bike and truck", home: [58, 6], work: [46, -16] },
+    // Kiosk keepers
+    { id: "lodgeKeeper", name: "Birch", role: "Forest Lodge kiosk", home: [-66, -90], work: [-61, -86] },
+    { id: "campKeeper", name: "Tomas", role: "River Camp kiosk", home: [140, -30], work: [140, -26] },
+    { id: "hutKeeper", name: "Ingrid", role: "Mountain Hut kiosk", home: [30, -216], work: [30, -219] },
+    { id: "beachKeeper", name: "Kai", role: "Beach Kiosk", home: [15, 52], work: [-28, 85.5] },
+    // Villagers
+    { id: "baker", name: "Pip", role: "Baker", home: [-16, 8], work: [-16, 3] },
+    { id: "innkeeper", name: "Martha", role: "Innkeeper", home: [-10, 30], work: [-10, 25] },
+    { id: "miller", name: "Otto", role: "Miller at the windmill", home: [-42, -24], work: [-50, -35] },
+    { id: "oldAbe", name: "Grandpa Abe", role: "Retired fisherman, tall tales at the pond", home: [-30, 45], work: [-31, 12] },
+    { id: "juniper", name: "Juniper", role: "Gardener, tends the plaza flowerbeds", home: [-32, -44], work: [6, 6] },
+    { id: "toby", name: "Toby", role: "Kid who hunts frogs and secrets", home: [-30, 45], work: [-40, 30] },
+    { id: "elsie", name: "Elsie", role: "Painter at the dune top", home: [18, -46], work: [60, 70] },
+    { id: "rowan", name: "Rowan", role: "Birdwatcher on the forest trails", home: [-42, -24], work: [-14, -100] },
+    { id: "gus", name: "Gus", role: "Old sailor mending nets at the old pier", home: [15, 52], work: [-66, 80] },
+    { id: "hazel", name: "Hazel", role: "Forest ranger", home: [-66, -90], work: [-118, -106] },
+  ],
+
+  // First match wins (checked in this order), so smaller/special regions come first. Overlaps are fine.
+  regions: [
+    { id: "ocean", name: "Driftwood Sea", biome: "sea",
+      poly: [[-160, 96], [-130, 93], [-100, 97], [-70, 94], [-40, 97], [-10, 95], [20, 97], [50, 95], [80, 97],
+        [110, 96], [130, 94], [160, 92], [160, 140], [-160, 140]] },
+    { id: "mountainRiver", name: "Mountain River", biome: "river",
+      poly: [
+        [88, -236], [106, -242], [120, -234], [118, -190], [128, -150], [126, -112], [132, -40],
+        [128, 0], [132, 34], [138, 70], [140, 98], [98, 98], [102, 60], [94, 20],
+        [94, -60], [86, -96], [94, -160], [84, -190], [84, -220],
+      ] },
+    { id: "mountainLake", name: "Mountain Lake", biome: "mountain",
+      poly: [
+        [-8, -258], [4, -274], [28, -282], [58, -282], [84, -274], [98, -262], [100, -240],
+        [96, -222], [82, -212], [56, -208], [38, -206], [16, -208], [2, -216], [-8, -232],
+        [-12, -246],
+      ] },
+    { id: "forestLake", name: "Forest Lake", biome: "forest",
+      poly: [
+        [-140, -112], [-118, -120], [-92, -118], [-70, -112], [-54, -100], [-48, -82], [-52, -64],
+        [-70, -52], [-98, -50], [-126, -54], [-146, -66], [-152, -88],
+      ] },
+    { id: "village", name: "Driftwood Village", biome: "village",
+      poly: [
+        [-70, -48], [-48, -56], [-20, -54], [8, -58], [34, -56], [58, -50], [72, -34],
+        [78, -10], [76, 16], [70, 40], [56, 58], [30, 66], [0, 64], [-30, 66],
+        [-56, 58], [-72, 36], [-78, 10], [-74, -20],
+      ] },
+    { id: "beach", name: "Driftwood Beach", biome: "beach",
+      poly: [
+        [-160, 60], [-128, 66], [-98, 61], [-70, 56], [-30, 60], [10, 57], [40, 56],
+        [70, 60], [98, 66], [128, 60], [160, 64], [160, 100], [80, 100], [-10, 100],
+        [-90, 100], [-160, 100],
+      ] },
+    { id: "peaks", name: "Northern Peaks", biome: "mountain",
+      poly: [
+        [-160, -300], [160, -300], [160, -148], [140, -154], [124, -180], [108, -200], [90, -208],
+        [66, -206], [40, -202], [16, -203], [-6, -202], [-28, -210], [-54, -220], [-80, -212],
+        [-106, -206], [-128, -202], [-144, -180], [-160, -164],
+      ] },
+    { id: "woods", name: "Whispering Woods", biome: "forest",
+      poly: [
+        [-160, -214], [-100, -218], [-40, -222], [10, -216], [60, -218], [102, -214], [104, -170],
+        [100, -130], [104, -90], [100, -62], [78, -52], [50, -58], [20, -52], [-10, -56],
+        [-40, -50], [-72, -46], [-100, -52], [-130, -48], [-160, -54],
+      ] },
+    { id: "farBank", name: "Far Bank Meadows", biome: "meadow",
+      poly: [
+        [120, -206], [140, -210], [160, -204], [160, 62], [146, 66], [134, 60], [128, 34],
+        [124, 0], [120, -40], [118, -84], [116, -120], [114, -160],
+      ] },
+    { id: "meadows", name: "Cove Meadows", biome: "meadow", poly: [[-160, -300], [160, -300], [160, 140], [-160, 140]] }, // fallback
+  ],
+
+  // Organic outlines: each polygon hugs roads, trails and water with a clear margin and leaves glades around POIs.
+  // Woods crossed by a road, creek or trail are split into one polygon per side.
+  forests: [
+    { id: "woods_west", density: 2.4, kinds: ["pine", "oak", "birch"],
+      poly: [
+      [-160, -182], [-159, -204], [-135, -212], [-120, -201], [-99, -202], [-109, -193],
+      [-103, -181], [-92, -185], [-95, -203], [-85, -210], [-74, -211], [-60, -199],
+      [-61, -188], [-132, -163], [-126, -145], [-143, -127], [-128, -123], [-124, -107],
+      [-137, -99], [-160, -102],
+      ] },
+    { id: "woods_lakeside", density: 2.4, kinds: ["pine", "oak", "birch"],
+      poly: [
+      [-120, -135], [-117, -141], [-113, -142], [-108, -133], [-102, -133], [-98, -137],
+      [-98, -143], [-102, -147], [-112, -145], [-113, -149], [-107, -159], [-102, -159],
+      [-99, -156], [-91, -157], [-88, -161], [-88, -168], [-84, -170], [-63, -176],
+      [-53, -165], [-56, -150], [-62, -139], [-63, -112], [-76, -115], [-100, -115],
+      [-114, -112],
+      ] },
+    { id: "woods_west_south", density: 2.4, kinds: ["pine", "oak", "birch"],
+      poly: [
+      [-160, -101], [-154, -98], [-137, -98], [-137, -94], [-141, -91], [-141, -85],
+      [-138, -83], [-133, -61], [-117, -57], [-117, -54], [-127, -54], [-133, -57],
+      [-143, -50], [-151, -50], [-157, -53], [-157, -60], [-160, -64],
+      ] },
+    { id: "woods_central", density: 2, kinds: ["oak", "birch", "pine"],
+      poly: [
+      [-59, -176], [-44, -183], [-32, -163], [5, -138], [0, -126], [0, -99],
+      [-4, -98], [-11, -110], [-24, -103], [-21, -92], [-10, -90], [-14, -79],
+      [-22, -79], [-27, -86], [-38, -81], [-33, -70], [-12, -75], [-6, -58],
+      [-38, -56], [-47, -64], [-58, -63], [-50, -80], [-54, -83], [-52, -97],
+      [-56, -105], [-51, -122], [-59, -144], [-53, -165],
+      ] },
+    { id: "woods_creek_north", density: 2, kinds: ["oak", "birch", "pine"],
+      poly: [
+      [16, -169], [44, -175], [41, -185], [18, -190], [33, -198], [34, -206],
+      [63, -193], [84, -198], [81, -153], [88, -123], [49, -134], [49, -142],
+      [58, -147], [53, -158], [42, -153], [45, -135], [23, -141], [26, -159],
+      ] },
+    { id: "woods_creek_south", density: 2, kinds: ["oak", "birch", "pine"],
+      poly: [
+      [1, -81], [16, -99], [13, -122], [65, -108], [64, -99], [54, -93],
+      [59, -82], [69, -85], [71, -106], [86, -104], [79, -90], [79, -60],
+      [60, -64], [49, -57], [19, -56], [9, -62],
+      ] },
+    { id: "mountain_pines_west", density: 0.8, kinds: ["pine"],
+      poly: [
+      [-160, -253], [-159, -263], [-140, -270], [-99, -261], [-53, -266], [-16, -258],
+      [-3, -264], [9, -233], [-15, -206], [-44, -207], [-52, -229], [-62, -225],
+      [-58, -208], [-154, -207],
+      ] },
+    { id: "mountain_pines_east", density: 0.8, kinds: ["pine"],
+      poly: [
+      [106, -240], [110, -264], [125, -263], [132, -269], [141, -269], [145, -264],
+      [160, -262], [159, -209], [146, -200], [136, -199], [128, -211], [120, -212],
+      [117, -224], [108, -231],
+      ] },
+    { id: "plateau_pines", density: 0.6, kinds: ["pine"],
+      poly: [
+      [-4, -267], [10, -277], [27, -272], [27, -267], [23, -265], [15, -243],
+      [16, -231], [11, -227], [6, -227], [9, -233], [9, -244], [2, -254],
+      [2, -262], [-3, -263],
+      ] },
+    { id: "birch_copse", density: 1.5, kinds: ["birch"],
+      poly: [
+      [-95, -26], [-92, -32], [-92, -42], [-82, -48], [-76, -48], [-70, -25],
+      [-81, -25], [-84, -21], [-84, -15], [-79, -10], [-67, -13], [-67, -5],
+      [-84, -6], [-95, -19],
+      ] },
+    { id: "far_bank_grove", density: 0.8, kinds: ["oak", "pine"],
+      poly: [
+      [131, -134], [137, -146], [134, -199], [153, -204], [160, -201], [160, 42],
+      [156, 46], [150, 45], [142, -12], [148, -35], [133, -37], [135, -70],
+      [143, -90], [135, -102],
+      ] },
+    { id: "coastal_pines", density: 1, kinds: ["pine"],
+      poly: [
+      [-160, 51], [-156, 44], [-159, 30], [-137, 22], [-129, 24], [-119, 35],
+      [-89, 36], [-87, 40], [-97, 64], [-108, 75], [-116, 77], [-131, 65],
+      [-148, 64], [-160, 68],
+      ] },
+    { id: "village_orchard", density: 0.4, kinds: ["oak"],
+      poly: [
+      [26, -48], [30, -56], [50, -57], [53, -52], [66, -50], [68, -44],
+      [65, -41], [66, -37], [59, -35], [55, -31], [46, -31], [37, -33],
+      [26, -40],
+      ] },
+  ],
+};
