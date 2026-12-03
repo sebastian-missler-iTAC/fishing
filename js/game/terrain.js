@@ -647,13 +647,11 @@ function buildWalk() {
     eachCell(b.x - r, b.z - r, b.x + r, b.z + r, (ix, iz, x, z) => { const [lx, lz] = toLocal(b, x, z); if (Math.abs(lx) <= hw && Math.abs(lz) <= hd) walk[iz * WX + ix] |= flag; });
   };
   const setCircle = (cx, cz, r, flag) => eachCell(cx - r, cz - r, cx + r, cz + r, (ix, iz, x, z) => { if (Math.hypot(x - cx, z - cz) <= r) walk[iz * WX + ix] |= flag; });
-  for (const b of MAP.buildings) if (b.kind !== "pier") setRect(b, b.w / 2 + 0.25, b.d / 2 + 0.25, BLOCK.building);
   for (const r of extraSolids.rects) setRect({ x: r.x, z: r.z, ry: r.ry ?? 0 }, r.w / 2 + 0.25, r.d / 2 + 0.25, BLOCK.prop);
   for (const c of extraSolids.circles) setCircle(c.x, c.z, c.r, BLOCK.prop);
-  // Building decor and plaza furniture (decor.js): the walk grid only tests a cell centre, so small objects get a small margin.
-  const solids = decorSolids();
-  for (const r of solids.rects) setRect(r, r.w / 2 + 0.2, r.d / 2 + 0.2, BLOCK.prop);
-  for (const c of solids.circles) setCircle(c.x, c.z, c.r + 0.2, BLOCK.prop);
+  // Building walls, their decor and the plaza furniture, all from decor.js (the same data the models are drawn from).
+  // The walk grid only tests a cell centre, so objects get a small margin.
+  for (const r of decorSolids()) setRect(r, r.w / 2 + (r.wall ? 0.25 : 0.2), r.d / 2 + (r.wall ? 0.25 : 0.2), r.wall ? BLOCK.building : BLOCK.prop);
   for (const [x, z, s] of trees()) setCircle(x, z, 0.5 * s + 0.3, BLOCK.tree);
   for (const [x, z, s] of rocks()) setCircle(x, z, 0.85 * s + 0.25, BLOCK.rock);
   for (const [type, x, z, s, ry] of decor()) {

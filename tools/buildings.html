@@ -60,6 +60,13 @@
         <button type="button" data-light="dusk" aria-pressed="false">Dusk</button>
         <button type="button" data-light="night" aria-pressed="false">Night</button>
       </div>
+      <div class="switch" role="group" aria-label="Facing">
+        <button type="button" data-facing="front" aria-pressed="true">Fronts</button>
+        <button type="button" data-facing="back" aria-pressed="false">Backs</button>
+      </div>
+      <div class="switch" role="group" aria-label="Overlays">
+        <button type="button" id="solidsToggle" aria-pressed="false">Solids</button>
+      </div>
       <div class="switch" role="group" aria-label="Camera">
         <button type="button" data-camera="orbit" aria-pressed="true">Orbit</button>
         <button type="button" data-camera="game" aria-pressed="false">Game camera</button>
@@ -79,7 +86,7 @@
   import * as THREE from "three";
   import { Batch, createMaterials, G, Kit, TIME } from "../js/render/kit.js";
   import { fenceLine, flower, lampPost, tree } from "../js/render/models.js";
-  import { BUILDING_WINDOW, buildBuilding } from "../js/render/models/buildings.js";
+  import { BUILDING_WINDOW, buildBuilding, decorFor, doorFor, solidsFor } from "../js/render/models/buildings.js";
 
   const samples = [
     ["windmill", "windmill", "Windmill", -35, -31, 7, 7],
@@ -198,24 +205,13 @@
     scene.add(lamp);
   }
 
-  const animations = [];
-  const labels = [];
+  // "Backs" turns every building by 180 degrees so the game camera sees its back and west wall.
+  const params = new URLSearchParams(location.search);
+  let facing = params.get("facing") === "back" ? "back" : "front";
+  const facingRy = b => b.ry + (facing === "back" ? Math.PI : 0);
+  const placed = b => ({ ...b, ry: facingRy(b) });
+
   for (const b of samples) {
-    const { dynamic } = buildBuilding(kit, mats, b);
-    if (dynamic) {
-      scene.add(dynamic);
-      for (const name of ["windmillSails", "permitFlag", "innSign"]) {
-        const part = dynamic.getObjectByName(name);
-        if (part) animations.push({ part, yaw: part.rotation.y, roll: part.rotation.z });
-      }
-    }
-    if (b.kind !== "pier") {
-      const road = crossroads.find(z => z > b.z) ?? 30;
-      const pathLength = road - (b.z + b.d / 2) + 0.3;
-      kit.push(b.x, 0, b.z, b.ry);
-      kit.part(G.box(1.05, 0.02, pathLength), mats.path, [0, 0.006, b.d / 2 + pathLength / 2]);
-      kit.pop();
-    }
     const option = new Option(b.label, b.id);
     selection.add(option);
     const button = document.createElement("button");
@@ -228,12 +224,118 @@
       selection.focus();
     });
     plots.append(button);
-    const distance = b.d / 2 + (b.kind === "pier" ? -0.4 : 2);
-    labels.push({
-      button,
-      position: new THREE.Vector3(b.x + Math.sin(b.ry) * distance, 0.2, b.z + Math.cos(b.ry) * distance),
-    });
+    b.button = button;
   }
+
+  const animations = [];
+  const labels = [];
+  let village = null;
+  const solidsGroup = new THREE.Group();
+  solidsGroup.visible = false;
+  scene.add(solidsGroup);
+  const solidMat = new THREE.MeshBasicMaterial({ color: "#e0402a", transparent: true, opacity: 0.45, depthWrite: false });
+  function buildVillage() {
+    if (village) {
+      scene.remove(village);
+      village.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.parameters) o.geometry.dispose(); });
+    }
+    village = new THREE.Group();
+    animations.length = 0;
+    labels.length = 0;
+    solidsGroup.clear();
+    const vb = new Batch();
+    const vk = new Kit(vb);
+    for (const sample of samples) {
+      const b = placed(sample);
+      const { dynamic } = buildBuilding(vk, mats, b);
+      if (dynamic) {
+        village.add(dynamic);
+        for (const name of ["windmillSails", "permitFlag", "innSign"]) {
+          const part = dynamic.getObjectByName(name);
+          if (part) animations.push({ part, yaw: part.rotation.y, roll: part.rotation.z });
+        }
+      }
+      if (b.kind !== "pier" && facing === "front") {
+        const road = crossroads.find(z => z > b.z) ?? 30;
+        const pathLength = road - (b.z + b.d / 2) + 0.3;
+        vk.push(b.x, 0, b.z, b.ry);
+        vk.part(G.box(1.05, 0.02, pathLength), mats.path, [0, 0.006, b.d / 2 + pathLength / 2]);
+        vk.pop();
+      }
+      const distance = b.d / 2 + (b.kind === "pier" ? -0.4 : 2);
+      const side = facing === "back" && b.kind !== "pier" ? -1 : 1;
+      labels.push({
+        button: sample.button,
+        position: new THREE.Vector3(b.x + Math.sin(sample.ry) * distance * side, 0.2, b.z + Math.cos(sample.ry) * distance * side),
+      });
+      for (const r of solidsFor(b)) {
+        const m = new THREE.Mesh(G.box(1, 1, 1), solidMat);
+        m.position.set(r.x, 0.35, r.z);
+        m.rotation.y = r.ry;
+        m.scale.set(r.w, 0.7, r.d);
+        solidsGroup.add(m);
+      }
+    }
+    village.add(vb.build({ noShadow: [mats.path] }));
+    scene.add(village);
+  }
+  buildVillage();
+
+  // Triangle budget per building and a check that no solid decor blocks a door approach.
+  const inRect = (px, pz, r, pad) => {
+    const dx = px - r.x, dz = pz - r.z, c = Math.cos(r.ry), s = Math.sin(r.ry);
+    const lx = dx * c - dz * s, lz = dx * s + dz * c;
+    return Math.abs(lx) <= r.w / 2 + pad && Math.abs(lz) <= r.d / 2 + pad;
+  };
+  const toWorld = (b, lx, lz) => ({
+    x: b.x + lx * Math.cos(b.ry) + lz * Math.sin(b.ry), z: b.z - lx * Math.sin(b.ry) + lz * Math.cos(b.ry),
+  });
+  const wallToLocal = (b, wall, s, x, z) => wall === "back" ? [s - x, -b.d / 2 - z]
+    : wall === "west" ? [-b.w / 2 - z, s + x] : wall === "east" ? [b.w / 2 + z, s - x] : [s + x, b.d / 2 + z];
+  window.buildingStats = {};
+  window.doorIssues = [];
+  for (const b of samples) {
+    const tb = new Batch();
+    buildBuilding(new Kit(tb), mats, b);
+    let tris = 0;
+    for (const parts of tb.byMat.values()) {
+      for (const [geo] of parts) tris += (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
+    }
+    window.buildingStats[b.id] = Math.round(tris);
+    if (b.kind === "pier") continue;
+    const solids = solidsFor(b).slice(1);
+    const doors = decorFor(b).filter(it => it.type === "door").map(it => ({ wall: it.wall, s: it.s, w: it.w ?? 1.05 }));
+    doors.push({ wall: "front", s: 0, w: 1.0 });
+    for (const door of doors) {
+      for (let z = 0.3; z <= 1.5; z += 0.3) {
+        for (const x of [-door.w / 2 + 0.1, 0, door.w / 2 - 0.1]) {
+          const p = toWorld(b, ...wallToLocal(b, door.wall, door.s, x, z));
+          const hit = solids.find(r => inRect(p.x, p.z, r, 0.25));
+          if (hit && !window.doorIssues.some(i => i.id === b.id && i.wall === door.wall)) {
+            window.doorIssues.push({ id: b.id, wall: door.wall, s: door.s, at: [x, z], solid: hit });
+          }
+        }
+      }
+    }
+    const stand = doorFor(b);
+    if (solids.some(r => inRect(stand.x, stand.z, r, 0.25))) window.doorIssues.push({ id: b.id, wall: "front stand", stand });
+  }
+  console.info("triangles per building", window.buildingStats);
+  if (window.doorIssues.length) console.warn("blocked doors", window.doorIssues);
+
+  const facingButtons = document.querySelectorAll("button[data-facing]");
+  function setFacing(value) {
+    facing = value;
+    for (const button of facingButtons) button.setAttribute("aria-pressed", String(button.dataset.facing === value));
+    buildVillage();
+  }
+  for (const button of facingButtons) button.addEventListener("click", () => setFacing(button.dataset.facing));
+  for (const button of facingButtons) button.setAttribute("aria-pressed", String(button.dataset.facing === facing));
+  const solidsToggle = document.querySelector("#solidsToggle");
+  solidsToggle.addEventListener("click", () => {
+    solidsGroup.visible = !solidsGroup.visible;
+    solidsToggle.setAttribute("aria-pressed", String(solidsGroup.visible));
+  });
   scene.add(batch.build({ noShadow: [mats.path, mats.grass, mats.grassDark] }));
 
   // Match the mid-day, dusk and night keyframes from scene.js.
@@ -259,7 +361,7 @@
     for (const button of lightingButtons) button.setAttribute("aria-pressed", String(button.dataset.light === time));
   }
   for (const button of lightingButtons) button.addEventListener("click", () => setLighting(button.dataset.light));
-  setLighting("day");
+  setLighting(lighting[params.get("light")] ? params.get("light") : "day");
 
   const cameraButtons = document.querySelectorAll("button[data-camera]");
   const viewTarget = new THREE.Vector3();
@@ -285,12 +387,13 @@
     for (const button of cameraButtons) button.setAttribute("aria-pressed", String(button.dataset.camera === mode));
   }
   for (const button of cameraButtons) button.addEventListener("click", () => setCameraMode(button.dataset.camera));
-  setCameraMode("orbit");
+  if (selection.querySelector(`option[value="${params.get("b")}"]`)) selection.value = params.get("b");
+  setCameraMode(params.get("camera") === "game" ? "game" : "orbit");
 
   function updateCamera() {
     const aspect = width / height;
     if (cameraMode === "game") {
-      const b = samples.find(sample => sample.id === selection.value);
+      const b = placed(samples.find(sample => sample.id === selection.value));
       const approach = b.kind === "pier" ? 0 : -b.d * 0.13;
       viewTarget.set(b.x + Math.sin(b.ry) * approach, 0, b.z + Math.cos(b.ry) * approach);
       camera.position.copy(viewTarget).add(gameOffset);

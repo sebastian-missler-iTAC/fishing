@@ -2,6 +2,9 @@
 import * as THREE from "three";
 import { G, GroupSink, Kit } from "../kit.js";
 import { fenceLine, prop } from "../models.js";
+import { WALL_OUT, cottageVariant, decorFor, solidsFor, worldPoint } from "../../game/decor.js";
+
+export { decorFor, solidsFor };
 
 const { PI, cos, sin } = Math;
 const UNIT_BOX = G.box(1, 1, 1);
@@ -404,19 +407,9 @@ function bakery(k, M, { w, d }) {
   placeProp(k, M, "barrel", 0, w * 0.40, f + 0.58, 0, 0.76);
 }
 
-const COTTAGES = [
-  { wall: "cream", roof: "roofRed", trim: "roofRedDark", door: "roofGreen", porch: 0, flowers: true, chimney: -1 },
-  { wall: "plaster", roof: "roofGreen", trim: "roofGreenDark", door: "terracotta", porch: 1, flowers: false, chimney: 1 },
-  { wall: "sand", roof: "boatTrim", trim: "steelDark", door: "blue", porch: 2, flowers: true, chimney: 1 },
-  { wall: "woodLight", roof: "roofRedDark", trim: "woodDark", door: "terracotta", porch: 3, flowers: false, chimney: -1 },
-];
-
 function cottage(k, M, b) {
-  const id = String(b.id);
-  let hash = 0;
-  for (const char of id) hash = (Math.imul(hash, 31) + char.codePointAt(0)) | 0;
   const { w, d } = b;
-  const style = COTTAGES[(hash >>> 0) % COTTAGES.length];
+  const { style } = cottageVariant(b);
   const f = d / 2;
   const eaves = 3.03 + style.porch * 0.12;
   shell(k, M, w, d, eaves, M[style.wall]);
@@ -439,26 +432,305 @@ function cottage(k, M, b) {
   windowUnit(k, M, { x: w / 2, y: 1.81, z: 0.21, ry: PI / 2, w: 0.96, h: 1.05, shutter: M[style.roof] });
 }
 
+// --- Backs and sides ---------------------------------------------------------------------------------
+// The game camera looks from the south-east, so a building turned to face north shows its back and west wall.
+// Every kind gets a laid-out back/side treatment: plain data from decorFor(b) (no Three.js), drawn by DRAW and,
+// for things that stand on the ground, blocked by FOOT (see solidsFor). Items either sit on a wall
+// ({ wall: "back" | "west" | "east", s: offset along it }) or stand free ({ x, z, ry } in building space,
+// +Z of the item pointing away from the wall it leans on).
+
+/** Frame on a wall face: origin `s` along it (local x for back/front, local z for the sides), +Z out of the wall. */
+function onWall(k, { w, d }, wall, s, out = 0) {
+  if (wall === "back") k.push(s, 0, -d / 2 - out, PI);
+  else if (wall === "west") k.push(-w / 2 - out, 0, s, -PI / 2);
+  else if (wall === "east") k.push(w / 2 + out, 0, s, PI / 2);
+  else k.push(s, 0, d / 2 + out);
+}
+
+// Right-angled wedge, high side at -Z: fills the gable of a lean-to.
+const WEDGE = new THREE.ExtrudeGeometry(new THREE.Shape([
+  new THREE.Vector2(-0.5, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(-0.5, 1),
+]), { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5).rotateY(-PI / 2);
+// Upturned hull: the top half of a sphere.
+const HULL = new THREE.SphereGeometry(1, 10, 3, 0, PI * 2, 0, PI / 2);
+
+function woodpile(k, M, len) {
+  // Each course is one block of bark with the cut log ends pressed onto its face (cheap, reads as stacked logs).
+  const per = Math.max(3, Math.floor(len / 0.34));
+  const step = (len - 0.24) / per;
+  for (let row = 0; row < 3; row++) {
+    const count = per - row;
+    const y = 0.15 + row * 0.25;
+    box(k, row % 2 ? M.wood : M.trunk, step * count, 0.25, 0.74, -len / 2 + 0.12 + step * (count / 2 + row * 0.5), y, -0.02);
+    for (let i = 0; i < count; i++) {
+      const x = -len / 2 + 0.12 + step * (i + 0.5 + row * 0.5);
+      k.part(G.cyl(0.125, 0.125, 0.05, 5), (i + row) % 3 ? M.woodLight : M.plank, [x, y, 0.37], [PI / 2, i * 0.9, 0]);
+    }
+  }
+  // A little plank roof on two posts keeps the wood dry.
+  // Kept low (top ~1.2) so it tucks under a window sill.
+  for (const x of [-len / 2 - 0.02, len / 2 + 0.02]) {
+    box(k, M.woodDark, 0.12, 0.96, 0.12, x, 0.48, 0.38);
+    box(k, M.woodDark, 0.12, 1.16, 0.12, x, 0.58, -0.42);
+  }
+  box(k, M.roofRedDark, len + 0.36, 0.08, 1.12, 0, 1.08, 0, [0.25, 0, 0]);
+}
+
+/** An 8-sided barrel (the shared prop has ~200 triangles; walls carry several of these). */
+function barrel(k, M, x = 0, z = 0, scale = 0.85) {
+  k.part(G.cyl(0.36, 0.36, 0.9, 8), M.wood, [x, 0.45 * scale, z], undefined, scale);
+  k.part(G.cyl(0.395, 0.395, 0.18, 8), M.wood, [x, 0.45 * scale, z], undefined, scale);
+  k.part(G.cyl(0.375, 0.375, 0.06, 8), M.metal, [x, 0.78 * scale, z], undefined, scale);
+}
+
+function flowerBed(k, M, len) {
+  box(k, M.soil, len, 0.22, 0.62, 0, 0.11, 0);
+  box(k, M.woodDark, len + 0.08, 0.26, 0.07, 0, 0.13, 0.33);
+  const n = Math.max(3, Math.round(len / 0.42));
+  const petals = [M.pink, M.petalYellow, M.lilac, M.petalWhite, M.red];
+  for (let i = 0; i < n; i++) {
+    const x = (i + 0.5 - n / 2) * (len - 0.2) / n;
+    k.part(G.ico(0.16), M.leafStill, [x, 0.3, (i % 2 ? 0.08 : -0.1)], [i, 0, 0], [1.2, 0.85, 1]);
+    k.part(G.ico(0.085), petals[i % petals.length], [x + 0.05, 0.44, (i % 2 ? 0.14 : -0.02)]);
+  }
+}
+
+function lowBoat(k, M, { len, beam, tall, hull, trim, lift }) {
+  k.part(HULL, M[hull], [0, lift, 0], undefined, [len / 2, tall, beam / 2]);
+  k.part(G.cyl(1, 1, 0.07, 10), M[trim], [0, lift + 0.03, 0], undefined, [len / 2 + 0.02, 1, beam / 2 + 0.02]);
+  box(k, M.woodDark, len * 0.82, 0.07, 0.08, 0, lift + tall + 0.01, 0);
+  for (const x of [-len * 0.28, len * 0.28]) {
+    for (const z of [-beam * 0.32, beam * 0.32]) rod(k, M.woodDark, 0.045, [x, 0, z * 1.25], [x, lift + 0.02, z * 0.6], 4);
+    box(k, M.wood, 0.12, 0.1, beam * 0.95, x, lift - 0.02, 0);
+  }
+}
+
+/** Ground and wall details, keyed by item.type. Each runs in the item's own frame. */
+const DRAW = {
+  window: (k, M, it) => windowUnit(k, M, { y: it.y, z: 0, w: it.w, h: it.h, shutter: M[it.shutter], flowers: it.flowers }),
+  door(k, M, it) {
+    const { y = 0.28, w = 1.05, h = 2.05 } = it;
+    door(k, M, 0, y, M[it.paint], { w, h, glass: it.glass });
+    const count = Math.round(y / 0.29);
+    if (count) steps(k, M, w + 0.3, 0.02, y, count, 0.32);
+  },
+  ivy(k, M, it) {
+    const { h, spread = 0.55 } = it;
+    rod(k, M.trunk, 0.035, [0, 0.05, 0.05], [spread * 0.3, h, 0.05], 4);
+    const n = Math.max(4, Math.round(h / 0.42));
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1);
+      const x = Math.sin(i * 2.39 + (it.seed ?? 0)) * spread * (0.4 + t * 0.6);
+      k.part(G.ico(0.24), i % 3 ? M.leafStill : M.moss, [x, 0.25 + t * (h - 0.25), 0.07], [i, i * 0.7, 0], [1.3, 1, 0.5]);
+      if (t < 0.5 && i % 2 === 0) k.part(G.ico(0.2), M.moss, [-x * 0.8, 0.45 + t * (h - 0.25), 0.07], [0, i, i], [1.2, 1, 0.5]);
+      if (i % 4 === 2) k.part(G.ico(0.06), M.petalWhite, [x + 0.1, 0.3 + t * (h - 0.25), 0.2]);
+    }
+  },
+  pipe: (k, M, it) => {
+    rod(k, M.metal, 0.06, [0, it.top, 0.12], [0, 0.32, 0.12], 6);
+    rod(k, M.metal, 0.06, [0, 0.34, 0.12], [0, 0.08, 0.34], 6);
+    for (let y = 0.9; y < it.top - 0.3; y += 1.1) box(k, M.steelDark, 0.2, 0.06, 0.16, 0, y, 0.06);
+  },
+  rainBarrel(k, M, it) {
+    barrel(k, M);
+    rod(k, M.metal, 0.06, [0, it.top, -0.28], [0, 1.02, -0.28], 6);
+    rod(k, M.metal, 0.06, [0, 1.04, -0.28], [0, 0.92, -0.04], 6);
+    for (let y = 1.6; y < it.top - 0.3; y += 1.1) box(k, M.steelDark, 0.2, 0.06, 0.14, 0, y, -0.34);
+  },
+  barrel: (k, M, it) => barrel(k, M, 0, 0, it.scale ?? 0.85),
+  barrels(k, M) {
+    barrel(k, M, -0.38, 0, 0.8);
+    barrel(k, M, 0.38, 0.03, 0.8);
+    k.part(G.cyl(0.2, 0.2, 0.42, 6), M.wood, [0.38, 0.93, 0.03], [0, 0, PI / 2]);
+  },
+  crates(k, M) {
+    placeProp(k, M, "crate", 1, -0.42, 0, 0.08, 0.95);
+    placeProp(k, M, "crate", 1, 0.44, 0.04, -0.14, 0.88);
+    k.push(-0.2, 0.665, 0.02, 0.22, 0.82);
+    prop(k, M, "crate", 1);
+    k.pop();
+  },
+  sacks(k, M) {
+    for (const [x, y, z, ry, mat] of [[-0.26, 0.22, 0, 0.3, "cream"], [0.27, 0.22, 0.04, -0.4, "sand"], [0.02, 0.56, -0.02, 1.2, "sand"]]) {
+      k.part(G.sphere(0.3, 7, 4), M[mat], [x, y, z], [0, ry, 0.08], [1.15, 0.75, 0.9]);
+      k.part(G.ico(0.06), M.rope, [x - 0.24, y + 0.06, z], [0, ry, 0]);
+    }
+  },
+  woodpile: (k, M, it) => woodpile(k, M, it.len),
+  flowerbed: (k, M, it) => flowerBed(k, M, it.len ?? 2),
+  bench: (k, M) => placeProp(k, M, "bench", 0, 0, 0, 0, 1),
+  line(k, M, it) {
+    const L = it.len / 2;
+    for (const x of [-L, L]) {
+      box(k, M.woodDark, 0.12, 2.1, 0.12, x, 1.05, 0);
+      box(k, M.woodDark, 0.1, 0.1, 0.62, x, 1.98, 0);
+    }
+    for (const z of [-0.24, 0.24]) rod(k, M.rope, 0.022, [-L, 1.98, z], [L, 1.98, z], 3);
+    const clothes = [[-0.62, 0.24, 0.78, 0.72, "cream"], [0.18, 0.24, 0.5, 0.56, "pink"], [0.7, 0.24, 0.42, 0.48, "blue"],
+      [-0.12, -0.24, 0.66, 0.6, "petalWhite"], [0.58, -0.24, 0.5, 0.42, "terracotta"]];
+    for (const [t, z, cw, ch, mat] of clothes) {
+      box(k, M[mat], cw, ch, 0.035, t * L, 1.97 - ch / 2, z, [0, (t * 7) % 0.3 - 0.15, 0]);
+      box(k, M.woodLight, 0.04, 0.09, 0.05, t * L - cw * 0.35, 1.97, z);
+    }
+  },
+  shed(k, M, it) {
+    const { w, d, h = 2.1 } = it;
+    const front = h - 0.55;
+    box(k, M.stoneDark, w + 0.08, 0.14, d + 0.08, 0, 0.07, 0);
+    box(k, M[it.walls ?? "plank"], w, front - 0.14, d, 0, (front + 0.14) / 2, 0);
+    k.part(WEDGE, M[it.walls ?? "plank"], [0, front, 0], undefined, [w, h - front, d]);
+    for (const x of [-w / 2, w / 2]) box(k, M.woodDark, 0.12, front, 0.12, x, front / 2, d / 2);
+    const slope = Math.atan2(h - front, d);
+    box(k, M[it.roof ?? "roofGreen"], w + 0.3, 0.1, Math.hypot(d, h - front) + 0.36, 0, (h + front) / 2 + 0.09, 0.12, [slope, 0, 0]);
+    box(k, M.woodDark, 0.78, 1.3, 0.05, -w * 0.18, 0.14 + 0.65, d / 2 + 0.02);
+    box(k, M.woodLight, 0.7, 0.07, 0.03, -w * 0.18, 0.62, d / 2 + 0.05, [0, 0, 0.55]);
+    k.part(G.ico(0.05), M.yellow, [-w * 0.18 + 0.27, 0.82, d / 2 + 0.06]);
+    box(k, M.cream, 0.48, 0.42, 0.06, w * 0.24, 1.05, d / 2 + 0.01);
+    box(k, M[BUILDING_WINDOW], 0.36, 0.3, 0.04, w * 0.24, 1.05, d / 2 + 0.04);
+  },
+  tank(k, M) {
+    for (const x of [-0.62, 0.62]) {
+      box(k, M.steelDark, 0.12, 0.46, 0.72, x, 0.23, 0);
+      box(k, M.steelDark, 0.16, 0.08, 0.86, x, 0.47, 0);
+    }
+    k.part(G.cyl(0.4, 0.4, 1.8, 10), M.roofGreenDark, [0, 0.86, 0], [0, 0, PI / 2]);
+    for (const x of [-0.92, 0.92]) k.part(G.cyl(0.33, 0.4, 0.08, 10), M.roofGreen, [x, 0.86, 0], [0, 0, PI / 2]);
+    k.part(G.cyl(0.07, 0.07, 0.28, 6), M.steelDark, [0.35, 1.32, 0]);
+    k.part(G.cyl(0.12, 0.12, 0.05, 8), M.yellow, [0.35, 1.47, 0]);
+    rod(k, M.tyre, 0.035, [-0.6, 1.2, 0.2], [-0.92, 0.12, 0.52], 4);
+  },
+  tyres(k, M) {
+    for (let i = 0; i < 3; i++) {
+      k.part(G.torus(0.4, 0.135, 4, 8), M.tyre, [(i % 2) * 0.05, 0.14 + i * 0.26, 0], [PI / 2 + (i - 1) * 0.04, 0, 0]);
+    }
+  },
+  pots(k, M) {
+    for (const [x, y, ry] of [[-0.33, 0, 0.1], [0.34, 0, -0.08], [0, 0.46, 0.2]]) {
+      k.push(x, y, 0, ry);
+      box(k, M.rope, 0.6, 0.44, 0.5, 0, 0.22, 0);
+      for (const bx of [-0.2, 0.2]) box(k, M.woodDark, 0.05, 0.47, 0.53, bx, 0.22, 0);
+      box(k, M.woodDark, 0.63, 0.05, 0.53, 0, 0.44, 0);
+      k.pop();
+    }
+    k.part(G.sphere(0.13, 6, 4), M.red, [0.3, 0.62, 0.1]);
+  },
+  boat: (k, M, it) => lowBoat(k, M, it),
+  stack(k, M, it) {
+    const top = it.top;
+    box(k, M.stoneDark, 1.22, 0.6, 0.86, 0, 0.3, 0.02);
+    box(k, M.stone, 1.0, top, 0.68, 0, top / 2, 0);
+    for (let y = 1.1; y < top - 0.4; y += 0.95) box(k, M.stoneLight, 1.03, 0.09, 0.71, 0, y, 0);
+    box(k, M.stoneLight, 1.18, 0.16, 0.84, 0, top, 0);
+    box(k, M.steelDark, 0.48, 0.12, 0.38, 0, top + 0.12, 0);
+  },
+  ladder(k, M, it) {
+    const { h } = it;
+    const foot = Math.min(0.9, h * 0.22);
+    for (const x of [-0.24, 0.24]) rod(k, M.wood, 0.045, [x, 0.02, foot], [x, h, 0.12], 4);
+    for (let y = 0.35; y < h - 0.1; y += 0.38) box(k, M.woodLight, 0.5, 0.06, 0.07, 0, y, foot + (0.12 - foot) * y / h);
+  },
+  hatch(k, M) {
+    box(k, M.stoneDark, 1.5, 0.3, 1.0, 0, 0.15, 0.48);
+    for (const x of [-0.35, 0.35]) {
+      box(k, M.woodDark, 0.66, 0.07, 1.04, x, 0.38, 0.47, [0.3, 0, 0]);
+      box(k, M.wood, 0.6, 0.03, 0.07, x, 0.43, 0.24, [0.3, 0, 0]);
+      box(k, M.wood, 0.6, 0.03, 0.07, x, 0.29, 0.72, [0.3, 0, 0]);
+    }
+    for (const x of [-0.08, 0.08]) k.part(G.ico(0.045), M.metal, [x, 0.4, 0.62]);
+  },
+  buoy: (k, M, it) => {
+    box(k, M.woodDark, 0.08, 0.08, 0.18, 0, it.y + 0.4, 0.08);
+    lifebuoy(k, M, 0, it.y, 0.16);
+  },
+  net: (k, M, it) => hangingNet(k, M, 0, it.y, 0.12),
+  oars(k, M) {
+    for (const [x, rz] of [[-0.14, 0.05], [0.16, -0.08]]) {
+      k.push(x, 0, 0.42, 0, 1, -0.17, rz);
+      box(k, M.woodLight, 0.07, 2.35, 0.07, 0, 1.18, 0);
+      box(k, M.boatTrim, 0.22, 0.62, 0.05, 0, 0.32, 0);
+      box(k, M.woodDark, 0.09, 0.22, 0.09, 0, 2.28, 0);
+      k.pop();
+    }
+  },
+  rods(k, M) {
+    box(k, M.woodDark, 0.95, 0.1, 0.18, 0, 1.75, 0.08);
+    for (let i = 0; i < 3; i++) {
+      const x = (i - 1) * 0.3;
+      k.push(x, 0, 0.3, 0, 1, -0.12, (i - 1) * 0.06);
+      box(k, M.woodLight, 0.04, 2.6, 0.04, 0, 1.3, 0);
+      box(k, M.woodDark, 0.075, 0.5, 0.075, 0, 0.3, 0);
+      box(k, M.metal, 0.08, 0.14, 0.14, 0.07, 0.62, 0);
+      k.pop();
+    }
+  },
+  skis(k, M) {
+    for (const x of [-0.1, 0.1]) {
+      k.push(x, 0, 0.3, 0, 1, -0.12, x * 0.4);
+      box(k, M.roofRed, 0.1, 1.8, 0.035, 0, 0.92, 0);
+      box(k, M.roofRed, 0.1, 0.2, 0.035, 0, 1.86, 0.06, [0.6, 0, 0]);
+      box(k, M.black, 0.11, 0.08, 0.06, 0, 0.8, 0.03);
+      k.pop();
+    }
+  },
+  vent(k, M, it) {
+    const { y, w = 0.9, h = 0.6 } = it;
+    box(k, M.steelDark, w, h, 0.12, 0, y, 0.04);
+    const n = Math.max(2, Math.round(h / 0.15));
+    for (let i = 0; i < n; i++) box(k, M.steelLight, w - 0.12, 0.05, 0.05, 0, y - h / 2 + (i + 0.5) * h / n, 0.12, [0.4, 0, 0]);
+  },
+  pipes(k, M, it) {
+    const { y, len } = it;
+    const L = len / 2;
+    rod(k, M.steelDark, 0.075, [-L, y, 0.2], [L, y, 0.2], 6);
+    rod(k, M.rust, 0.055, [-L * 0.6, y - 0.32, 0.16], [L * 0.85, y - 0.32, 0.16], 6);
+    for (const x of [-L, L]) rod(k, M.steelDark, 0.075, [x, y, 0.2], [x, 0.1, 0.2], 6);
+    rod(k, M.rust, 0.055, [L * 0.85, y - 0.32, 0.16], [L * 0.85, 0.1, 0.16], 6);
+    for (let x = -L + 1; x < L - 0.5; x += 2.2) box(k, M.steelDark, 0.1, 0.5, 0.2, x, y - 0.16, 0.1);
+    k.part(G.torus(0.17, 0.035, 4, 8), M.red, [-L, 1.4, 0.34]);
+    box(k, M.steelLight, 0.5, 0.4, 0.14, L * 0.85 - 0.5, 1.5, 0.12);
+    k.part(G.ico(0.07), M.yellow, [L * 0.85 - 0.5, 1.5, 0.21]);
+  },
+  wheel(k, M) {
+    k.push(0, 0.56, 0, 0, 1, -0.22);
+    k.part(G.torus(0.52, 0.07, 4, 12), M.woodDark);
+    for (let i = 0; i < 4; i++) box(k, M.wood, 0.06, 1.0, 0.05, 0, 0, 0, [0, 0, i * PI / 4]);
+    k.part(G.cyl(0.12, 0.12, 0.16, 8), M.metal, [0, 0, 0], [PI / 2, 0, 0]);
+    k.pop();
+  },
+  millDoor(k, M) {
+    box(k, M.stone, 1.6, 2.25, 0.56, 0, 1.12, 0);
+    box(k, M.stoneLight, 1.76, 0.19, 0.64, 0, 2.3, 0.02);
+    box(k, M.stoneLight, 1.6, 0.17, 0.6, 0, 0.085, 0.38);
+    door(k, M, 0.24, 0.17, M.woodDark, { w: 1.08, h: 1.92 });
+  },
+  coil(k, M) {
+    k.part(G.torus(0.28, 0.07, 4, 10), M.rope, [0, 0.07, 0], [PI / 2, 0, 0]);
+    k.part(G.torus(0.17, 0.065, 4, 8), M.rope, [0.02, 0.19, 0], [PI / 2, 0, 0]);
+  },
+  bucket(k, M) {
+    k.part(G.cyl(0.22, 0.17, 0.36, 8), M.boatTrim, [0, 0.18, 0]);
+    k.part(G.cyl(0.23, 0.23, 0.05, 8), M.metal, [0, 0.35, 0]);
+    k.part(G.torus(0.16, 0.015, 3, 8), M.metal, [0, 0.4, 0], [0, 0.3, 0]);
+  },
+};
+
+function drawDecor(k, M, b) {
+  const out = WALL_OUT[b.kind] ?? 0;
+  for (const it of decorFor(b)) {
+    const draw = DRAW[it.type];
+    if (!draw) continue;
+    if (it.wall) onWall(k, b, it.wall, it.s, out);
+    else k.push(it.x, it.y ?? 0, it.z, it.ry ?? 0);
+    draw(k, M, it);
+    k.pop();
+  }
+}
+
 const ENTRANCE_CLEARANCE = {
   home: 1.45, permitOffice: 1.68, generalStore: 0.92, tackleShop: 0.86, garage: 1.24,
   inn: 1.46, bakery: 0.90, windmill: 0.76, cottage: 1.45, kiosk: 0.72, lodge: 2.66,
   hut: 0.87, boathouse: 2.69, pier: 0.35,
 };
-
-function worldPoint({ x, z, ry = 0 }, dx, dz) {
-  return { x: x + dx * cos(ry) + dz * sin(ry), z: z - dx * sin(ry) + dz * cos(ry) };
-}
-
-/** Oriented ground-plane blockers for the walls. The kiosk is open on three sides. */
-export function solidsFor(b) {
-  const { x, z, w, d, ry = 0, kind } = b;
-  if (kind === "pier" || !Object.hasOwn(ENTRANCE_CLEARANCE, kind)) return [];
-  if (kind === "kiosk") {
-    const thickness = 0.18;
-    return [{ ...worldPoint(b, 0, -d / 2 + thickness / 2), w, d: thickness, ry }];
-  }
-  return [{ x, z, w, d, ry }];
-}
 
 /** Stand outside the approach facing the door or counter. For piers the approach is the shore end (-Z). */
 export function doorFor(b) {
@@ -474,6 +746,7 @@ export function buildBuilding(kit, mats, b) {
   kit.push(b.x, 0, b.z, b.ry ?? 0);
   try {
     const pivot = BUILDERS[b.kind](kit, mats, b);
+    drawDecor(kit, mats, b);
     if (!pivot) return {};
     const { object, x, y, z } = pivot;
     object.position.set(x, y, z);
@@ -633,6 +906,23 @@ function hut(k, M, { w, d }) {
 
 const BUOY_STRAP = new THREE.TorusGeometry(0.365, 0.107, 5, 3, PI / 4);
 
+function hangingNet(k, M, x, y, z) {
+  box(k, M.woodDark, 1.63, 0.13, 0.16, x, y, z);
+  for (let i = -2; i <= 2; i++) {
+    const t = i * 0.25;
+    rod(k, M.rope, 0.019, [x + t - 0.26, y - 0.09, z], [x + t + 0.26, y - 1.45, z + 0.09], 4);
+    rod(k, M.rope, 0.019, [x + t + 0.26, y - 0.09, z], [x + t - 0.26, y - 1.45, z + 0.09], 4);
+  }
+  for (let i = -2; i <= 2; i++) {
+    k.part(G.sphere(0.09, 6, 4), M.terracotta, [x + i * 0.29, y + 0.03, z + 0.04]);
+  }
+}
+
+function lifebuoy(k, M, x, y, z) {
+  k.part(G.torus(0.365, 0.104, 4, 12), M.cream, [x, y, z]);
+  for (let i = 0; i < 4; i++) k.part(BUOY_STRAP, M.red, [x, y, z], [0, 0, i * PI / 2 + PI / 8]);
+}
+
 function boathouse(k, M, { w, d }) {
   const sill = 0.36;
   const eaves = 3.98;
@@ -672,17 +962,7 @@ function boathouse(k, M, { w, d }) {
   lantern(k, M, buoyX, 3.27, front + 0.11);
 
   // Diamond net hung to dry against the front.
-  const netX = -w * 0.34;
-  const netZ = front + 0.14;
-  box(k, M.woodDark, 1.63, 0.13, 0.16, netX, 2.93, netZ);
-  for (let i = -2; i <= 2; i++) {
-    const t = i * 0.25;
-    rod(k, M.rope, 0.019, [netX + t - 0.26, 2.84, netZ], [netX + t + 0.26, 1.48, netZ + 0.09], 4);
-    rod(k, M.rope, 0.019, [netX + t + 0.26, 2.84, netZ], [netX + t - 0.26, 1.48, netZ + 0.09], 4);
-  }
-  for (let i = -2; i <= 2; i++) {
-    k.part(G.sphere(0.09, 6, 4), M.terracotta, [netX + i * 0.29, 2.96, netZ + 0.04]);
-  }
+  hangingNet(k, M, -w * 0.34, 2.93, front + 0.14);
 
   const ramp = 2.45;
   k.push(0, 0.20, front + ramp / 2, 0, 1, Math.atan2(0.32, ramp));
