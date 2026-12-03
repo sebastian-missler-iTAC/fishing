@@ -99,3 +99,57 @@ export function createCobbleTexture() {
   t.anisotropy = 4;
   return t;
 }
+
+/**
+ * Tileable ground textures for roads, trails and paths, sampled in world space by the terrain shader so every
+ * junction shares one seamless surface. `dirt` is packed warm earth with fine grain and a few pebbles; `gravel` is a
+ * lighter pebbly surface for the village paths. Soft and low contrast, in keeping with the flat-shaded look.
+ */
+export function createPathTextures() {
+  const S = 512;
+  const make = (seedStart, draw) => {
+    const c = document.createElement("canvas");
+    c.width = c.height = S;
+    const g = c.getContext("2d");
+    let seed = seedStart;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    // Draws a shape at every wrapped offset so the texture tiles without a seam.
+    const wrapped = (x, y, r, fn) => {
+      for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) {
+        if (x + dx + r < 0 || x + dx - r > S || y + dy + r < 0 || y + dy - r > S) continue;
+        fn(x + dx, y + dy);
+      }
+    };
+    const blob = (x, y, rx, ry, rot, fill) => wrapped(x, y, Math.max(rx, ry), (px, py) => {
+      g.fillStyle = fill; g.beginPath(); g.ellipse(px, py, rx, ry, rot, 0, Math.PI * 2); g.fill();
+    });
+    draw(g, rnd, blob);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    return t;
+  };
+  const pebbles = (rnd, blob, count, rMin, rMax, tones, shadow) => {
+    for (let i = 0; i < count; i++) {
+      const x = rnd() * S, y = rnd() * S, r = rMin + rnd() * (rMax - rMin), rot = rnd() * 3, sq = 0.65 + rnd() * 0.25;
+      blob(x + r * 0.35, y + r * 0.45, r, r * sq, rot, shadow);
+      blob(x, y, r, r * sq, rot, tones[Math.floor(rnd() * tones.length)]);
+    }
+  };
+  const dirt = make(4242, (g, rnd, blob) => {
+    g.fillStyle = "#c4a574"; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 90; i++) blob(rnd() * S, rnd() * S, 24 + rnd() * 50, 18 + rnd() * 36, rnd() * 3, rnd() < 0.5 ? "rgba(150,112,70,0.10)" : "rgba(236,208,160,0.12)"); // soft patches
+    for (let i = 0; i < 5200; i++) blob(rnd() * S, rnd() * S, 0.8 + rnd() * 1.4, 0.8 + rnd() * 1.2, rnd() * 3, rnd() < 0.55 ? "rgba(120,86,52,0.16)" : "rgba(240,218,176,0.18)"); // grain
+    pebbles(rnd, blob, 70, 2.2, 5, ["#d8c7a2", "#cdb990", "#b9a98c", "#dccfb0"], "rgba(110,82,52,0.30)");
+    pebbles(rnd, blob, 7, 6, 9, ["#b4a58b", "#a99b83"], "rgba(100,76,50,0.32)"); // the odd stone
+  });
+  const gravel = make(777, (g, rnd, blob) => {
+    g.fillStyle = "#b9a888"; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 70; i++) blob(rnd() * S, rnd() * S, 26 + rnd() * 46, 18 + rnd() * 30, rnd() * 3, rnd() < 0.5 ? "rgba(140,120,92,0.10)" : "rgba(235,222,190,0.12)");
+    pebbles(rnd, blob, 520, 2.4, 4.8, ["#d6c9aa", "#cbbd9c", "#c3b392", "#dcd1b6", "#bcae92"], "rgba(96,80,58,0.26)");
+    for (let i = 0; i < 2600; i++) blob(rnd() * S, rnd() * S, 0.8 + rnd(), 0.8 + rnd(), rnd() * 3, "rgba(255,246,222,0.14)");
+    pebbles(rnd, blob, 10, 6.5, 9.5, ["#aa9d85", "#b3a78e"], "rgba(90,72,52,0.30)");
+  });
+  return { dirt, gravel };
+}

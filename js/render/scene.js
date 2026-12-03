@@ -4,7 +4,7 @@ import { WORLD, NPCS, INTERACTIONS } from "../game/world.js";
 import { FISH_BY_ID, BOAT_PRICE, TRAWLER, HARPOON_GAME, NIBBLE } from "../game/content.js";
 import { dayFraction, bucketProgress } from "../game/time.js";
 import { GUIDE, guideRoute } from "../game/tutorial.js";
-import { createMaterials, TIME, SEE, WAVE_GAIN, TRENCH_GAIN, TRENCH_WAVES, G, Kit, Batch, GroupSink, waveHeight, bakeMeshes } from "./kit.js";
+import { createMaterials, TIME, WAVE_GAIN, TRENCH_GAIN, TRENCH_WAVES, G, Kit, Batch, GroupSink, waveHeight, bakeMeshes } from "./kit.js";
 import { buildTrench } from "./trench.js";
 import { buildEnvironment, buildHome, SEA_Y, LAKE_Y } from "./environment.js";
 import { MAP } from "../game/map.js";
@@ -136,7 +136,7 @@ export function createRenderer(canvas) {
   }
   scene.add(forSale);
 
-  bakeMeshes(mooredBoat, new Set(), { see: true });
+  bakeMeshes(mooredBoat, new Set(), {});
   const off = WORLD.offshore;
   const bigBoat = models.makeBoat(M, 1.55);
   bakeMeshes(bigBoat);
@@ -154,7 +154,7 @@ export function createRenderer(canvas) {
   trawler.add(trench.floodlight);
   bakeMeshes(trawler, new Set([trawler.userData.harpoonGun]));
   const mooredTrawler = models.makeTrawler(M, 0.8);
-  bakeMeshes(mooredTrawler, new Set([mooredTrawler.userData.harpoonGun]), { see: true });
+  bakeMeshes(mooredTrawler, new Set([mooredTrawler.userData.harpoonGun]), {});
   mooredTrawler.position.set(WORLD.trawlerMooring.x, SEA_Y - 0.25, WORLD.trawlerMooring.z);
   scene.add(mooredTrawler);
   // Until it's repaired, the trawler lies run aground at the old pier: listing, low in the water, with a sign.
@@ -560,7 +560,7 @@ export function createRenderer(canvas) {
 
   // --- Frame state ----------------------------------------------------------------
   const tmp = { m: new THREE.Matrix4(), p: new THREE.Vector3(), s: new THREE.Vector3(), q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2) };
-  const tipWorld = new THREE.Vector3(), seeTmp = new THREE.Vector3();
+  const tipWorld = new THREE.Vector3();
   const camTarget = new THREE.Vector3(), camLook = new THREE.Vector3(), sunDir = SUN_DIRS[1].clone();
   const lightBasis = { dir: new THREE.Vector3(), right: new THREE.Vector3(), up: new THREE.Vector3() }, shadowFocus = new THREE.Vector3();
   const raycaster = new THREE.Raycaster();
@@ -1194,8 +1194,6 @@ export function createRenderer(canvas) {
     if (!inTrench) trench.beacon.intensity = trench.floodlight.intensity = 0; // lights stay in the scene: no shader recompiles
     env.update({ p, area: p.area, dt, elapsed, daylight: 1 - lamps, wind: 1 + wx.storm * 2.5 + wx.rain * 0.6 });
     camera.updateMatrixWorld();
-    seeTmp.set(p.x, P.root.position.y + 0.95, p.z).applyMatrix4(camera.matrixWorldInverse);
-    SEE.value.set(seeTmp.x, seeTmp.y, seeTmp.z, overworld ? 1.9 : 0);
     env.farSea.visible = !inTrench && (p.area === "offshore" || (p.area === "land" && p.z > 88));
     env.farSea.position.set(p.x, SEA_Y - 0.9, p.z);
     renderer.render(scene, camera);

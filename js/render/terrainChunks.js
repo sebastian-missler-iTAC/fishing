@@ -2,11 +2,12 @@
 // on demand from heightAt(). Gameplay chunks (anything the player can walk on) use 1-unit cells; mountains and
 // the sea floor use 2- or 4-unit cells, with the edge vertices of finer chunks snapped to the coarser neighbour so no
 // cracks open. Flat palette colours carry the look: biome, grass patches, sand shores, wet banks, steep rock,
-// snow caps. Roads, trails and paths are thin ribbons just above the ground (see roadChunk).
+// snow caps. Roads, trails and paths are painted into the terrain itself as one continuous textured surface (see roadMask).
 // Colour areas are crisp: per-vertex surface fields, cut into flat palette colours in the shader (see fieldsAt).
 import * as THREE from "three";
 import { MAP } from "../game/map.js";
 import { heightAt, regionAt, waterAt, deckAt, isLandWalkable, slopeAt } from "../game/terrain.js";
+import { createPathTextures } from "./textures.js";
 
 export const CHUNK = 32;
 export const GX0 = -192, GZ0 = -332; // one chunk of margin around MAP.bounds so the world never ends in a void
@@ -178,40 +179,72 @@ export function fieldsAt(x, z, y, slope, out, o = 0) {
   return out;
 }
 
-const terrainMaterial = new THREE.MeshStandardMaterial({ color: "#ffffff", flatShading: true, roughness: 0.92 });
-terrainMaterial.customProgramCacheKey = () => "terrainFields";
-terrainMaterial.onBeforeCompile = shader => {
-  for (const [key, c] of Object.entries(PAL)) shader.uniforms[`c_${key}`] = { value: c };
-  shader.vertexShader = shader.vertexShader
-    .replace("#include <common>", "#include <common>\nattribute vec4 aFA;\nattribute vec4 aFB;\nattribute vec4 aFC;\nvarying vec4 vFA;\nvarying vec4 vFB;\nvarying vec4 vFC;\nflat varying float vTone;")
-    .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFA = aFA; vFB = aFB; vFC = aFC; vTone = aFC.w;");
-  shader.fragmentShader = shader.fragmentShader
-    .replace("#include <common>", `#include <common>
-      ${Object.keys(PAL).map(k => `uniform vec3 c_${k};`).join("\n")}
-      varying vec4 vFA;
-      varying vec4 vFB;
-      varying vec4 vFC;
-      flat varying float vTone;
-      float cut(float f) { float w = max(fwidth(f), 1e-4) * 0.75; return smoothstep(-w, w, f); }`)
-    .replace("#include <color_fragment>", `#include <color_fragment>
-      float pn = vFA.x;
-      vec3 g = mix(c_grass, c_grassLight, cut(0.33 - pn));
-      g = mix(g, c_grassDark, cut(pn - 0.64));
-      vec3 fo = mix(c_forest, c_forestLight, cut(0.32 - pn));
-      fo = mix(fo, c_forestDark, cut(pn - 0.62));
-      fo = mix(fo, c_dirt, cut(vFC.x));
-      g = mix(g, fo, cut(vFA.y));
-      vec3 al = mix(c_alpine, c_alpineLight, cut(0.32 - pn));
-      al = mix(al, c_alpineDark, cut(pn - 0.62));
-      g = mix(g, al, cut(vFA.z));
-      g = mix(g, mix(c_sand, c_dune, cut(vFC.y)), cut(vFA.w));
-      g = mix(g, c_gravel, cut(vFC.z));
-      g = mix(g, c_wet, cut(vFB.x));
-      vec3 rk = vTone < 0.5 ? c_rockA : vTone < 0.72 ? c_rockB : c_rockWarm;
-      g = mix(g, rk, cut(vFB.y));
-      g = mix(g, c_snow, cut(vFB.z));
-      diffuseColor.rgb = g;`);
-};
+// Road mask: one small texture per chunk with roads (R = on a road/trail/path, G = village gravel, B = wheel ruts),
+// covering the chunk plus a one-unit margin so it is continuous across chunk borders. The terrain shader paints the
+// textured path surface where R is set, in world-space UVs, so junctions and crossings have no seams at all.
+const MASK_MARGIN = 1, MASK_SIZE = CHUNK + MASK_MARGIN * 2, MASK_PPU = 8;
+let pathTextures = null;
+let emptyMask = null;
+function makeTerrainMaterial(mask, key) {
+  if (!pathTextures) pathTextures = createPathTextures();
+  if (!emptyMask) { emptyMask = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); emptyMask.needsUpdate = true; }
+  const m = new THREE.MeshStandardMaterial({ color: "#ffffff", flatShading: true, roughness: 0.92 });
+  m.customProgramCacheKey = () => "terrainFields";
+  const origin = key === undefined ? new THREE.Vector2(0, 0) : (() => { const { x0, z0 } = chunkBox(key); return new THREE.Vector2(x0 - MASK_MARGIN, z0 - MASK_MARGIN); })();
+  m.onBeforeCompile = shader => {
+    for (const [k, c] of Object.entries(PAL)) shader.uniforms[`c_${k}`] = { value: c };
+    shader.uniforms.uMask = { value: mask ?? emptyMask };
+    shader.uniforms.uMaskOrigin = { value: origin };
+    shader.uniforms.uDirt = { value: pathTextures.dirt };
+    shader.uniforms.uGravel = { value: pathTextures.gravel };
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec4 aFA;\nattribute vec4 aFB;\nattribute vec4 aFC;\nvarying vec4 vFA;\nvarying vec4 vFB;\nvarying vec4 vFC;\nvarying vec2 vXZ;\nflat varying float vTone;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFA = aFA; vFB = aFB; vFC = aFC; vTone = aFC.w; vXZ = position.xz;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>
+        ${Object.keys(PAL).map(k => `uniform vec3 c_${k};`).join("\n")}
+        uniform sampler2D uMask;
+        uniform sampler2D uDirt;
+        uniform sampler2D uGravel;
+        uniform vec2 uMaskOrigin;
+        varying vec4 vFA;
+        varying vec4 vFB;
+        varying vec4 vFC;
+        varying vec2 vXZ;
+        flat varying float vTone;
+        float cut(float f) { float w = max(fwidth(f), 1e-4) * 0.75; return smoothstep(-w, w, f); }`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        float pn = vFA.x;
+        vec3 g = mix(c_grass, c_grassLight, cut(0.33 - pn));
+        g = mix(g, c_grassDark, cut(pn - 0.64));
+        vec3 fo = mix(c_forest, c_forestLight, cut(0.32 - pn));
+        fo = mix(fo, c_forestDark, cut(pn - 0.62));
+        fo = mix(fo, c_dirt, cut(vFC.x));
+        g = mix(g, fo, cut(vFA.y));
+        vec3 al = mix(c_alpine, c_alpineLight, cut(0.32 - pn));
+        al = mix(al, c_alpineDark, cut(pn - 0.62));
+        g = mix(g, al, cut(vFA.z));
+        g = mix(g, mix(c_sand, c_dune, cut(vFC.y)), cut(vFA.w));
+        g = mix(g, c_gravel, cut(vFC.z));
+        g = mix(g, c_wet, cut(vFB.x));
+        vec3 rk = vTone < 0.5 ? c_rockA : vTone < 0.72 ? c_rockB : c_rockWarm;
+        g = mix(g, rk, cut(vFB.y));
+        g = mix(g, c_snow, cut(vFB.z));
+        // Roads, trails and paths: one textured surface on top of everything, edge cut crisply from the mask.
+        vec3 mk = texture2D(uMask, (vXZ - uMaskOrigin) / ${MASK_SIZE.toFixed(1)}).rgb;
+        float onPath = cut(mk.r - 0.5);
+        if (onPath > 0.0) {
+          vec2 puv = vXZ / 7.0;
+          vec3 pc = mix(texture2D(uDirt, puv).rgb, texture2D(uGravel, puv * 1.13 + 0.37).rgb, smoothstep(0.35, 0.65, mk.g));
+          pc *= 1.0 - 0.09 * smoothstep(0.25, 0.85, mk.b);
+          pc = mix(pc, pc * vec3(1.07, 1.06, 0.99), cut(vFA.w));
+          g = mix(g, pc, onPath);
+        }
+        diffuseColor.rgb = g;`);
+  };
+  return m;
+}
+const terrainMaterial = makeTerrainMaterial(null);
 export { terrainMaterial };
 
 // --- Terrain chunks ---------------------------------------------------------------------------------------
@@ -269,21 +302,17 @@ export function terrainChunk(key) {
   geo.computeVertexNormals();
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
-  const mesh = new THREE.Mesh(geo, terrainMaterial);
+  const mask = roadMask(key);
+  const mesh = new THREE.Mesh(geo, mask ? makeTerrainMaterial(mask, key) : terrainMaterial);
+  if (mask) mesh.userData.own = { material: mesh.material, mask };
   mesh.receiveShadow = true;
   return mesh;
 }
 
 // --- Roads, trails and paths --------------------------------------------------------------------------------
-// Flat ribbons just above the ground: a warm brown band with a slightly lighter centre and a clean edge (each face
-// has one colour, so nothing blurs). Corners are mitred. On the beach the coast road is packed sand.
-const ROAD_COLOR = {
-  road: [C("#bf9d6c"), C("#c9a979")], trail: [C("#c4a374"), C("#cfb084")], path: [C("#cdb080"), C("#d8be90")],
-  sandy: [C("#d5ba88"), C("#dec597")],
-};
-const ROAD_LIFT = { road: 0.07, trail: 0.09, path: 0.11 };
-const roadMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-let roadQuads = null; // chunk key -> flat array of [x, y, z, r, g, b] per vertex (non-indexed triangles)
+// The whole network is rasterised into the per-chunk mask above (round caps and joins, no per-road colours or
+// centre stripes), so crossings and junctions are one seamless surface. Bridges and water cut a road into runs.
+let roadRuns = null; // [{ kind, width, pts: [{ x, z, nx, nz, village }], x0, z0, x1, z1 }]
 
 /** A road's centreline resampled every ~1.2 units with mitred normals: [{ x, z, nx, nz, s }]. */
 export function roadSamples(road, spacing = 1.2) {
@@ -317,44 +346,69 @@ export function roadSamples(road, spacing = 1.2) {
   return out;
 }
 
-function buildRoadQuads() {
-  roadQuads = new Map();
-  MAP.roads.forEach((road, ri) => {
-    const half = road.width / 2, lift = ROAD_LIFT[road.kind] + ri * 0.0004;
-    const offs = [-half, -half * 0.42, half * 0.42, half];
-    let prev = null;
-    for (const c of roadSamples(road)) {
-      if (deckAt(c.x, c.z, -0.3) || waterAt(c.x, c.z)) { prev = null; continue; }
-      const cur = offs.map((o, oi) => { const px = c.x + c.nx * o, pz = c.z + c.nz * o; return [px, heightAt(px, pz) + lift + (oi === 1 || oi === 2 ? 0.012 : 0), pz]; });
-      if (prev) {
-        const mx = (prev[1][0] + cur[2][0]) / 2, mz = (prev[1][2] + cur[2][2]) / 2, key = chunkOf(mx, mz);
-        const sandy = road.kind !== "path" && regionAt(mx, mz).biome === "beach";
-        const [base, centre] = sandy ? ROAD_COLOR.sandy : ROAD_COLOR[road.kind];
-        let bucket = roadQuads.get(key);
-        if (!bucket) roadQuads.set(key, (bucket = []));
-        for (let q = 0; q < 3; q++) {
-          const col = q === 1 ? centre : base, a = prev[q], b = prev[q + 1], d = cur[q], e = cur[q + 1];
-          for (const v of [a, b, d, b, e, d]) bucket.push(v[0], v[1], v[2], col.r, col.g, col.b);
-        }
+function buildRoadRuns() {
+  roadRuns = [];
+  for (const road of MAP.roads) {
+    let pts = [];
+    const flush = () => {
+      if (pts.length > 1 || pts.length === 1) {
+        const r = { kind: road.kind, width: road.width, pts, x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
+        for (const p of pts) { r.x0 = Math.min(r.x0, p.x); r.x1 = Math.max(r.x1, p.x); r.z0 = Math.min(r.z0, p.z); r.z1 = Math.max(r.z1, p.z); }
+        roadRuns.push(r);
       }
-      prev = cur;
+      pts = [];
+    };
+    for (const c of roadSamples(road)) {
+      if (deckAt(c.x, c.z, -0.3) || waterAt(c.x, c.z)) { flush(); continue; }
+      pts.push({ x: c.x, z: c.z, nx: c.nx, nz: c.nz, village: regionAt(c.x, c.z).biome === "village" });
     }
-  });
+    flush();
+  }
 }
 
-/** The road, trail and path ribbons inside a chunk (null when there are none). */
-export function roadChunk(key) {
-  if (!roadQuads) buildRoadQuads();
-  const verts = roadQuads.get(key);
-  if (!verts) return null;
-  const n = verts.length / 6, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { pos[i * 3 + k] = verts[i * 6 + k]; col[i * 3 + k] = verts[i * 6 + 3 + k]; }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  geo.computeVertexNormals();
-  geo.computeBoundingSphere();
-  const mesh = new THREE.Mesh(geo, roadMaterial);
-  mesh.receiveShadow = true;
-  return mesh;
+/** The road mask texture of a chunk (null when no road touches it). */
+function roadMask(key) {
+  if (!roadRuns) buildRoadRuns();
+  const { x0, z0 } = chunkBox(key), lo = -MASK_MARGIN, hi = CHUNK + MASK_MARGIN;
+  const runs = roadRuns.filter(r => {
+    const m = r.width / 2 + 5;
+    return r.x1 + m > x0 + lo && r.x0 - m < x0 + hi && r.z1 + m > z0 + lo && r.z0 - m < z0 + hi;
+  });
+  if (!runs.length) return null;
+  const px = MASK_SIZE * MASK_PPU, canvas = document.createElement("canvas");
+  canvas.width = canvas.height = px;
+  const g = canvas.getContext("2d");
+  g.fillStyle = "#000"; g.fillRect(0, 0, px, px);
+  g.setTransform(MASK_PPU, 0, 0, MASK_PPU, (MASK_MARGIN - x0) * MASK_PPU, (MASK_MARGIN - z0) * MASK_PPU);
+  g.globalCompositeOperation = "lighter";
+  g.lineCap = g.lineJoin = "round";
+  const trace = (pts, off = 0) => {
+    g.beginPath();
+    pts.forEach((p, i) => (i ? g.lineTo : g.moveTo).call(g, p.x + p.nx * off, p.z + p.nz * off));
+    if (pts.length === 1) g.lineTo(pts[0].x + 0.001 + pts[0].nx * off, pts[0].z + pts[0].nz * off);
+  };
+  // R: coverage. Trails are a little narrower than roads and paths narrower still, but the same surface.
+  g.strokeStyle = "#f00";
+  for (const r of runs) { g.lineWidth = r.width; trace(r.pts); g.stroke(); }
+  // G: village gravel, a soft falloff so the surface changes gradually.
+  for (const r of runs) {
+    let part = [];
+    const flush = () => {
+      if (part.length) for (let k = 0; k < 4; k++) { g.strokeStyle = "rgba(0,255,0,0.3)"; g.lineWidth = r.width + k * 1.6; trace(part); g.stroke(); }
+      part = [];
+    };
+    for (const p of r.pts) { if (p.village) part.push(p); else flush(); }
+    flush();
+  }
+  // B: faint wheel ruts along the roads.
+  g.strokeStyle = "rgba(0,0,255,0.6)";
+  g.lineWidth = 0.38;
+  g.lineCap = "butt";
+  for (const r of runs) if (r.kind === "road" && r.pts.length > 2) for (const side of [-0.95, 0.95]) { trace(r.pts, side); g.stroke(); }
+  const t = new THREE.CanvasTexture(canvas);
+  t.flipY = false;
+  t.generateMipmaps = false;
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
 }

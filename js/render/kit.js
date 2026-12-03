@@ -9,17 +9,13 @@ function std(color, extra = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.92, metalness: 0, flatShading: true, ...extra });
 }
 
-// View-space position of the player's chest + a radius (xyz = position, w = radius; w 0 = off). Static scenery that
-// comes between the camera and the player is dithered away inside that circle, so trees and roofs never hide them.
-export const SEE = { value: new THREE.Vector4(0, 0, 0, 0) };
-
 /**
- * Shader patches shared by the scenery materials: wind sway (`fx.sway`) and the see-through hole around the player
- * (`fx.see`). Programs are cached by onBeforeCompile source, so every variant needs its own cache key.
+ * Shader patches shared by the scenery materials: wind sway (`fx.sway`).
+ * Programs are cached by onBeforeCompile source, so every variant needs its own cache key.
  */
 function applyFx(mat) {
   const fx = mat.userData.fx;
-  mat.customProgramCacheKey = () => `fx:${fx.sway ? fx.sway.join(":") : "-"}:${fx.see ? "see" : "-"}`;
+  mat.customProgramCacheKey = () => `fx:${fx.sway ? fx.sway.join(":") : "-"}`;
   mat.onBeforeCompile = shader => {
     if (fx.sway) {
       const [amount, base] = fx.sway;
@@ -33,38 +29,17 @@ function applyFx(mat) {
           transformed.x += sin(swayP) * ${amount.toFixed(3)} * swayH;
           transformed.z += cos(swayP * 0.8) * ${(amount * 0.6).toFixed(3)} * swayH;`);
     }
-    if (fx.see) {
-      shader.uniforms.uSee = SEE;
-      shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform vec4 uSee;")
-        .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
-          if (uSee.w > 0.0) {
-            vec3 sv = -vViewPosition;
-            float inFront = sv.z - uSee.z;
-            if (inFront > 0.5) {
-              float hole = (1.0 - smoothstep(uSee.w * 0.5, uSee.w, length(sv.xy - uSee.xy))) * smoothstep(0.5, 1.5, inFront);
-              float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-              if (dither < hole) discard;
-            }
-          }`);
-    }
   };
   mat.needsUpdate = true;
   return mat;
 }
-const fxOf = mat => (mat.userData.fx ??= { sway: null, see: false });
+const fxOf = mat => (mat.userData.fx ??= { sway: null });
 
 /** Adds gentle wind sway to vertices above `base` height over the ground (see applyFx). */
 function withSway(mat, amount, base = 0.4) {
   fxOf(mat).sway = [amount, base];
   return applyFx(mat);
 }
-/** Dithers the material away where it hides the player (see SEE). */
-export function seeThrough(mat) {
-  fxOf(mat).see = true;
-  return applyFx(mat);
-}
-
 // Wave model shared by the water shader and JS (boats/bobbers ride the same surface).
 // Height ramps from `near` at the shore (z <= z0) to `far` out at sea (z >= z1). The coast runs along z ~ 94..97:
 // a gentle surf on the beach, bigger swells beyond the docks.
@@ -261,12 +236,6 @@ export function createMaterials() {
   withSway(M.reed, 0.09, 0.1);
   withSway(M.reedTop, 0.09, 0.1);
   withSway(M.grassLight, 0.12, 0.02);
-  // Scenery dithers away where it would hide the player (water, foam and sprites keep out of it).
-  const keepVisible = new Set(["lake", "lakeDeep", "river", "falls", "sea", "trenchSea", "foam", "glint", "spot", "smoke", "shoreFoam", "surfFoam"]);
-  for (const [key, m] of Object.entries(M)) {
-    if (keepVisible.has(key)) continue;
-    for (const mm of Array.isArray(m) ? m : [m]) if (mm.isMeshStandardMaterial) seeThrough(mm);
-  }
   return M;
 }
 
@@ -318,15 +287,13 @@ function bakeKey(mat) {
   const sway = mat.userData.fx?.sway;
   return `${mat.roughness}:${mat.metalness}:${sway ? sway.join(":") : "-"}`;
 }
-function bakedMaterial(key, mat, see = true) {
-  const cacheKey = key + (see ? "|see" : "");
-  let m = bakedCache.get(cacheKey);
+function bakedMaterial(key, mat) {
+  let m = bakedCache.get(key);
   if (!m) {
     m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: mat.roughness, metalness: mat.metalness, flatShading: true });
     const sway = mat.userData.fx?.sway;
     if (sway) withSway(m, sway[0], sway[1]);
-    if (see) seeThrough(m);
-    bakedCache.set(cacheKey, m);
+    bakedCache.set(key, m);
   }
   return m;
 }
@@ -335,10 +302,9 @@ function bakedMaterial(key, mat, see = true) {
  * Merges the meshes of a hand-built object (character rigs, boats, animated building parts) so it needs a few draw
  * calls instead of one per part. Meshes are merged per owner group and (baked or real) material; groups in `keep`
  * (the animated joints, referenced from outside) stay, everything else inside them is flattened into the nearest kept
- * ancestor. `skip` lists materials that must stay real (their colour is changed later). `see`: let the baked materials
- * dither away over the player (scenery) or not (the characters themselves).
+ * ancestor. `skip` lists materials that must stay real (their colour is changed later).
  */
-export function bakeMeshes(root, keep = new Set(), { skip = [], see = false } = {}) {
+export function bakeMeshes(root, keep = new Set(), { skip = [] } = {}) {
   keep.add(root);
   const owners = new Map();
   const entryFor = (owner, mat, cast, recv) => {
@@ -346,7 +312,7 @@ export function bakeMeshes(root, keep = new Set(), { skip = [], see = false } = 
     if (!map) owners.set(owner, (map = new Map()));
     const bk = skip.includes(mat) ? null : bakeKey(mat), key = `${bk ?? "m" + mat.uuid}|${cast}${recv}`;
     let e = map.get(key);
-    if (!e) map.set(key, (e = { mat, out: bk ? bakedMaterial(bk, mat, see) : mat, baked: !!bk, cast, recv, parts: [] }));
+    if (!e) map.set(key, (e = { mat, out: bk ? bakedMaterial(bk, mat) : mat, baked: !!bk, cast, recv, parts: [] }));
     return e;
   };
   const visit = (node, owner, m) => {

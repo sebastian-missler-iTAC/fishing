@@ -9,6 +9,7 @@
 // - isLandWalkable: a 0.5-unit walk grid (water, steep slopes, buildings, trunks, rocks, lamps, the notice board).
 // - deckAt / standHeight: piers and bridges are walkable decks above the water (bridge decks arch from bank to bank).
 import { MAP } from "./map.js";
+import { decorSolids } from "./decor.js";
 
 const B = MAP.bounds;
 const X0 = B.minX, Z0 = B.minZ;
@@ -647,8 +648,12 @@ function buildWalk() {
   };
   const setCircle = (cx, cz, r, flag) => eachCell(cx - r, cz - r, cx + r, cz + r, (ix, iz, x, z) => { if (Math.hypot(x - cx, z - cz) <= r) walk[iz * WX + ix] |= flag; });
   for (const b of MAP.buildings) if (b.kind !== "pier") setRect(b, b.w / 2 + 0.25, b.d / 2 + 0.25, BLOCK.building);
-  for (const r of extraSolids.rects) setRect({ x: r.x, z: r.z, ry: 0 }, r.w / 2 + 0.25, r.d / 2 + 0.25, BLOCK.prop);
+  for (const r of extraSolids.rects) setRect({ x: r.x, z: r.z, ry: r.ry ?? 0 }, r.w / 2 + 0.25, r.d / 2 + 0.25, BLOCK.prop);
   for (const c of extraSolids.circles) setCircle(c.x, c.z, c.r, BLOCK.prop);
+  // Building decor and plaza furniture (decor.js): the walk grid only tests a cell centre, so small objects get a small margin.
+  const solids = decorSolids();
+  for (const r of solids.rects) setRect(r, r.w / 2 + 0.2, r.d / 2 + 0.2, BLOCK.prop);
+  for (const c of solids.circles) setCircle(c.x, c.z, c.r + 0.2, BLOCK.prop);
   for (const [x, z, s] of trees()) setCircle(x, z, 0.5 * s + 0.3, BLOCK.tree);
   for (const [x, z, s] of rocks()) setCircle(x, z, 0.85 * s + 0.25, BLOCK.rock);
   for (const [type, x, z, s, ry] of decor()) {

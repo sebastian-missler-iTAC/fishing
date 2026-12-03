@@ -4,11 +4,12 @@
 import * as THREE from "three";
 import { MAP } from "../game/map.js";
 import { WORLD, INTERACTIONS } from "../game/world.js";
+import { PLAZA_FLOWERBEDS, PLAZA_BENCHES, BEACH_UMBRELLAS } from "../game/decor.js";
 import { heightAt, standHeight, waterAt, trees, rocks, decor, detailOk, roadEdgeAt, bridgeHeightAt, regionAt, deckAt } from "../game/terrain.js";
 import { G, Kit, Batch, ChunkedBatch, bakeMeshes } from "./kit.js";
 import * as models from "./models.js";
 import { buildBuilding } from "./models/buildings.js";
-import { NXC, NZC, CHUNK, chunkOf, chunkBox, terrainChunk, roadChunk, groundHeight, shoreDistance, roadSamples } from "./terrainChunks.js";
+import { NXC, NZC, CHUNK, chunkOf, chunkBox, terrainChunk, groundHeight, shoreDistance, roadSamples } from "./terrainChunks.js";
 import { buildWater, SEA_Y } from "./waterBodies.js";
 import { createCobbleTexture } from "./textures.js";
 
@@ -157,7 +158,7 @@ function queueEdging(queue, M) {
         const roll = rng(), jitter = (rng() - 0.5) * 0.25, ry = rng() * 3, big = rng() < 0.5;
         if (roll > odds) continue;
         const x = c.x + c.nx * side * (half + 0.12 + jitter * 0.4), z = c.z + c.nz * side * (half + 0.12 + jitter * 0.4);
-        if ((Math.abs(x) < 9.8 && Math.abs(z) < 9.8) || waterAt(x, z) || deckAt(x, z, -0.6) || roadEdgeAt(x, z) < -0.05) continue;
+        if ((Math.abs(x) < 9.8 && Math.abs(z) < 9.8) || waterAt(x, z) || deckAt(x, z, -0.6) || roadEdgeAt(x, z) < 0.04) continue; // edging only along the outer edge of the merged network
         queue.place(x, z, (k, batch) => {
           const y = heightAt(x, z) + 0.02;
           batch.ground = y;
@@ -183,11 +184,11 @@ function queueDecor(queue, M) {
     k.pop();
   });
   // Plaza: flowerbeds in the corners and benches facing the notice board.
-  [[-3.6, -7.4, 0], [3.6, -7.4, 0], [-3.6, 7.4, Math.PI], [3.6, 7.4, Math.PI]].forEach(([x, z, ry], i) => put(x, z, ry, 1, k => models.prop(k, M, "flowerbed", i), 0.1));
-  [[-7.6, 2.5, Math.PI / 2], [7.6, -2.5, -Math.PI / 2]].forEach(([x, z, ry], i) => put(x, z, ry, 1, k => models.prop(k, M, "bench", i), 0.1));
-  put(-27.8, 15.4, Math.PI * 0.85, 1, k => models.prop(k, M, "bench", 1)); // by the pond
+  PLAZA_FLOWERBEDS.forEach(([x, z, ry], i) => put(x, z, ry, 1, k => models.prop(k, M, "flowerbed", i), 0.1));
+  PLAZA_BENCHES.slice(0, 2).forEach(([x, z, ry], i) => put(x, z, ry, 1, k => models.prop(k, M, "bench", i), 0.1));
+  PLAZA_BENCHES.slice(2).forEach(([x, z, ry]) => put(x, z, ry, 1, k => models.prop(k, M, "bench", 1))); // by the pond
   // The beach: umbrellas and towels by the kiosk.
-  [[-33, 84.4], [-23.5, 83.6], [-19, 86.2]].forEach(([x, z], i) => put(x, z, i * 1.3, 1, k => models.prop(k, M, "umbrella", i)));
+  BEACH_UMBRELLAS.forEach(([x, z], i) => put(x, z, i * 1.3, 1, k => models.prop(k, M, "umbrella", i)));
   [[-32, 86.2, 0.2], [-21.5, 85.6, -0.3]].forEach(([x, z, ry], i) => put(x, z, ry, 1, k => models.prop(k, M, "towel", i)));
   // Solid decoration shared with the walk grid (terrain.js decor()).
   decor().forEach(([type, x, z, s, ry], i) => {
@@ -246,7 +247,7 @@ export function buildEnvironment(M) {
     k.push(0, y, 0);
     const built = buildBuilding(k, M, b);
     k.pop();
-    if (built.dynamic) ctx.dynamic.push(bakeMeshes(built.dynamic, new Set(), { see: true }));
+    if (built.dynamic) ctx.dynamic.push(bakeMeshes(built.dynamic, new Set()));
   });
   for (const b of MAP.bridges) queue.place(b.x, b.z, k => bridgeModel(k, M, b));
   for (const [x, z] of WORLD.lamps) queue.place(x, z, (k, batch) => { const y = heightAt(x, z); batch.ground = y; k.push(x, y, z); models.lampPost(k, M); k.pop(); });
@@ -262,9 +263,7 @@ export function buildEnvironment(M) {
 
   function buildChunk(c) {
     const group = new THREE.Group();
-    const ground = terrainChunk(c.key), roads = roadChunk(c.key);
-    group.add(ground);
-    if (roads) group.add(roads);
+    group.add(terrainChunk(c.key)); // roads and trails are painted into the terrain itself
     let scenery = null;
     if (queue.has(c.key)) {
       scenery = queue.build(c.key, batch => new Kit(batch), { noShadow: [M.grassLight] }); // tufts, ferns, marram never cast
@@ -277,7 +276,11 @@ export function buildEnvironment(M) {
   }
   function freeChunk(c) {
     world.remove(c.group);
-    c.group.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+    c.group.traverse(o => {
+      if (!o.isMesh) return;
+      o.geometry.dispose();
+      if (o.userData.own) { o.userData.own.material.dispose(); o.userData.own.mask.dispose(); } // per-chunk road mask
+    });
     for (let i = dynamics.length - 1; i >= 0; i--) if (dynamics[i].chunk === c) dynamics.splice(i, 1);
     c.group = c.merged = null; c.built = false;
   }
