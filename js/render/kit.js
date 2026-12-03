@@ -4,6 +4,8 @@ import * as THREE from "three";
 
 // Shared time uniform for shader-animated materials (water waves, wind sway).
 export const TIME = { value: 0 };
+// Wind gusts scale every swaying material (1 = the old constant sway). Driven by the living-world view.
+export const WIND = { value: 1 };
 
 function std(color, extra = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.92, metalness: 0, flatShading: true, ...extra });
@@ -20,14 +22,15 @@ function applyFx(mat) {
     if (fx.sway) {
       const [amount, base] = fx.sway;
       shader.uniforms.uTime = TIME;
+      shader.uniforms.uWind = WIND;
       // aGround is the ground height under the object (merged batches write it), so sway grows with height above the ground.
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nuniform float uTime;\nattribute float aGround;")
+        .replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uWind;\nattribute float aGround;")
         .replace("#include <begin_vertex>", `#include <begin_vertex>
           float swayH = max(0.0, transformed.y - aGround - ${base.toFixed(2)});
           float swayP = uTime * 1.6 + transformed.x * 0.35 + transformed.z * 0.27;
-          transformed.x += sin(swayP) * ${amount.toFixed(3)} * swayH;
-          transformed.z += cos(swayP * 0.8) * ${(amount * 0.6).toFixed(3)} * swayH;`);
+          transformed.x += sin(swayP) * ${amount.toFixed(3)} * swayH * uWind;
+          transformed.z += cos(swayP * 0.8) * ${(amount * 0.6).toFixed(3)} * swayH * uWind;`);
     }
   };
   mat.needsUpdate = true;

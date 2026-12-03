@@ -3,6 +3,7 @@
 // effects. Volumes are tiny preferences in localStorage.
 
 import { createWorldAudio } from "./worldAudio.js";
+import { soundscapeAt } from "../game/soundscape.js";
 
 const PREFS_KEY = "driftwood-cove-audio";
 // Slider 100% = VOLUME_RANGE of full output: the comfortable mix sits mid-slider (the default 50%).
@@ -21,6 +22,8 @@ export const PLAYLISTS = {
   dusk: ["cedar-hearth-loop.mp3", "cedar-hearth-loop-2.mp3"],
   night: ["glowspore-cavern.mp3", "glowspore-cavern-2.mp3"],
 };
+const BIOME_FADE = 3; // seconds to cross from one biome's ambience into the next
+const NATURE_BIOMES = new Set(["village", "forest", "mountain", "river", "beach", "sea", "pond", "meadow", "home"]);
 const CROSSFADE = 2.5; // seconds between tracks (time-of-day change, next track, leaving the title screen)
 const TRACK_GAIN = 0.75; // level of the recorded music within the music bus
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -43,13 +46,13 @@ function savePrefs(p) {
 export function createAudio() {
   const prefs = loadPrefs();
   let ctx = null;
-  let driveAudio, soundingVehicle;
+  let world, soundingVehicle;
   const bus = {};
   let white, brown, reverb;
-  const amb = {};
   let meterNode = null;
   const music = { key: null, deck: null, next: {} }; // next: playlist position per key
-  const timers = { crackle: 0, bird: 0, cricket: 0, gull: 0, owl: 0, tick: 0, creak: 0 };
+  const timers = { crackle: 0, tick: 0, creak: 0 };
+  const nature = { biome: undefined, blend: 1, last: 0 };
 
   // --- Graph ------------------------------------------------------------------------------
   function noiseBuffer(seconds, brownian) {
@@ -102,22 +105,10 @@ export function createAudio() {
       bus[name] = gain(0, master);
       if (send) bus[name].connect(gain(send, reverb)); // recorded music already has its own room
     }
-    driveAudio = createWorldAudio(ctx, bus.sfx, { ambience: false });
+    world = createWorldAudio(ctx, bus.ambience, { effectsDestination: bus.sfx });
     white = noiseBuffer(2, false);
     brown = noiseBuffer(4, true);
 
-    // Ambience beds: surf (swell + wash), river, wind.
-    amb.wave = gain(0, bus.ambience);
-    amb.waveFilter = filter("lowpass", 520, 0.5, amb.wave);
-    loop(brown, amb.waveFilter);
-    amb.wash = gain(0, bus.ambience);
-    loop(white, filter("bandpass", 1500, 0.6, amb.wash));
-    amb.river = gain(0, bus.ambience);
-    loop(white, filter("bandpass", 950, 0.8, filter("lowpass", 2400, 0.5, amb.river)));
-    amb.wind = gain(0, bus.ambience);
-    loop(brown, filter("lowpass", 260, 0.6, amb.wind));
-    amb.rain = gain(0, bus.ambience);
-    loop(white, filter("bandpass", 2600, 0.45, filter("lowpass", 7000, 0.5, amb.rain)));
     applyVolumes();
     // Hidden tab: pause everything (music would otherwise keep playing in the background).
     document.addEventListener("visibilitychange", () => {
@@ -193,35 +184,6 @@ export function createAudio() {
     if (music.key === key) return;
     music.key = key;
     startTrack(key);
-  }
-
-  // --- Nature ---------------------------------------------------------------------------------------
-  function bird(t) {
-    const pan = rand(-0.8, 0.8), kind = Math.floor(Math.random() * 3);
-    if (kind === 0) for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) { const f = rand(3000, 4200); tone(bus.ambience, { freq: f, glide: f * 1.25, t: t + i * 0.11, peak: 0.03, decay: 0.07, pan }); }
-    else if (kind === 1) for (let i = 0; i < 8; i++) tone(bus.ambience, { freq: 4600 - i * 60, glide: 4100 - i * 60, t: t + i * 0.035, peak: 0.018, decay: 0.028, pan });
-    else { tone(bus.ambience, { freq: 2200, glide: 2900, t, peak: 0.03, attack: 0.03, decay: 0.24, pan }); tone(bus.ambience, { freq: 2600, glide: 2000, t: t + 0.32, peak: 0.025, attack: 0.03, decay: 0.3, pan }); }
-  }
-  function cricket(t) {
-    const pan = rand(-0.9, 0.9), f = rand(4200, 4800);
-    for (let i = 0; i < 3 + Math.floor(Math.random() * 2); i++) tone(bus.ambience, { freq: f, t: t + i * 0.055, peak: 0.012, decay: 0.035, pan });
-  }
-  function gull(t) {
-    const pan = rand(-0.7, 0.7);
-    for (let i = 0; i < 2 + Math.floor(Math.random() * 2); i++) {
-      const o = ctx.createOscillator(), g = ctx.createGain(), f = filter("bandpass", 1300, 3), p = ctx.createStereoPanner();
-      const s = t + i * 0.42;
-      o.type = "sawtooth"; o.frequency.setValueAtTime(1500, s); o.frequency.exponentialRampToValueAtTime(880, s + 0.34);
-      env(g, s, 0.035, 0.04, 0.3);
-      p.pan.value = pan;
-      o.connect(f).connect(g).connect(p).connect(bus.ambience);
-      o.start(s); o.stop(s + 0.4);
-    }
-  }
-  function owl(t) {
-    const out = filter("lowpass", 700, 0.7, bus.ambience);
-    tone(out, { freq: 380, glide: 330, t, peak: 0.06, attack: 0.06, decay: 0.35 });
-    tone(out, { freq: 360, glide: 320, t: t + 0.55, peak: 0.05, attack: 0.06, decay: 0.5 });
   }
 
   // --- Sound effects -----------------------------------------------------------------------------------
@@ -301,8 +263,14 @@ export function createAudio() {
       if (!ctx || ctx.state !== "running" || prefs.muted || !prefs.sfx) return;
       try { SFX[name]?.(...args); } catch (err) { console.warn("sfx failed", name, err); }
     },
+    /** A call or splash somewhere in the world (distance in world units, pan -1..1); ignored while muted or silent. */
+    wildlifeCue(name, options) {
+      if (ctx?.state === "running" && !prefs.muted && prefs.ambience > 0) world.wildlifeCue(name, options);
+    },
+    /** Biome whose ambience is playing (for automated checks). */
+    get biome() { return nature.biome; },
     vehicleCue(id, cue) {
-      if (ctx?.state === "running" && !prefs.muted && prefs.sfx) driveAudio[id]?.[cue]?.();
+      if (ctx?.state === "running" && !prefs.muted && prefs.sfx) world[id]?.[cue]?.();
     },
     /**
      * Per-frame update. env: { menu, bucket, weather, area, biome, x, z, fightHeld, tension (0..1) }
@@ -311,29 +279,29 @@ export function createAudio() {
       if (!ctx || ctx.state !== "running") return;
       const now = ctx.currentTime;
       if (soundingVehicle !== env.vehicle) {
-        driveAudio[soundingVehicle]?.stop();
+        world[soundingVehicle]?.stop();
         soundingVehicle = env.vehicle;
-        driveAudio[soundingVehicle]?.start();
+        world[soundingVehicle]?.start();
       }
-      if (soundingVehicle) driveAudio[soundingVehicle].setSpeed(env.vehicleSpeed, env.vehicleSurface);
+      if (soundingVehicle) world[soundingVehicle].setSpeed(env.vehicleSpeed, env.vehicleSurface);
       updateMusic(env.menu ? "menu" : env.bucket);
-      // Ambience mix from surroundings
-      const trench = env.area === "trench", offshore = env.area === "offshore" || trench, indoors = env.area === "home";
-      // Ambience follows the biome under the player (env.biome from the map's regions): surf on the beach and at sea,
-      // running water in the river strip, birds in the forest, thin wind up in the mountains.
-      const biome = env.biome;
-      const seaNear = offshore ? 1 : indoors ? 0 : biome === "sea" ? 1 : biome === "beach" ? 0.25 + 0.65 * clamp01((env.z - 62) / 24) : 0;
-      const riverNear = offshore || indoors ? 0 : biome === "river" ? 1 : 0;
-      const mountain = !offshore && !indoors && biome === "mountain";
-      const swell = 0.55 + 0.45 * Math.sin((now * Math.PI * 2) / 6.5);
-      amb.wave.gain.setTargetAtTime((indoors ? 0 : 0.012 + seaNear * (trench ? 0.2 : 0.1)) * swell, now, 0.25);
-      amb.waveFilter.frequency.setTargetAtTime(offshore ? 380 : 560, now, 1);
-      const wash = Math.max(0, Math.sin((now * Math.PI * 2) / 6.5 - 0.6));
-      amb.wash.gain.setTargetAtTime((trench ? 0.05 : offshore ? 0.012 : seaNear * 0.025) * wash * wash, now, 0.2);
-      amb.river.gain.setTargetAtTime(riverNear * 0.045, now, 0.4);
-      const storm = env.weather === "storm", wet = storm || env.weather === "rain";
-      amb.wind.gain.setTargetAtTime(((trench ? 0.2 : offshore ? 0.1 : indoors ? 0.004 : mountain ? 0.075 : biome === "forest" ? 0.04 : 0.03) + (storm && !indoors ? 0.09 : 0)) * (0.7 + 0.3 * Math.sin(now * 0.37)), now, 1);
-      amb.rain.gain.setTargetAtTime(wet ? (storm ? 0.07 : 0.04) * (indoors ? 0.3 : 1) : 0, now, 2.5);
+      // Ambience: worldAudio owns every nature layer (biome beds, water, wind, weather, wildlife calls).
+      const indoors = env.area === "home", sea = env.area === "offshore" || env.area === "trench";
+      let biome = indoors ? "home" : sea ? "sea" : env.biome;
+      if (!NATURE_BIOMES.has(biome)) biome = "meadow";
+      const spots = indoors || sea ? null : soundscapeAt(env.x, env.z);
+      if (biome === "village" && spots?.pond) biome = "pond";
+      const first = nature.biome === undefined;
+      if (biome !== nature.biome) { nature.biome = biome; nature.blend = first ? 1 : 0; }
+      nature.blend = Math.min(1, nature.blend + Math.max(0, now - nature.last) / BIOME_FADE);
+      nature.last = now;
+      world.setBiome(nature.biome, nature.blend);
+      world.setWaterfall(spots ? spots.waterfall : Infinity);
+      world.setRiverFlow(spots ? spots.river : Infinity, spots ? spots.rapids : 0);
+      world.setWind(env.area === "trench" ? 0.85 : sea ? Math.max(0.45, env.wind ?? 0) : env.wind ?? 0.25);
+      world.setTimeOfDay(env.bucket);
+      world.setWeather(env.weather);
+      world.setActive(!prefs.muted && prefs.ambience > 0);
       if (prefs.muted || !prefs.ambience) return;
       if (indoors) {
         // Muffled indoors: only the fire crackles.
@@ -341,12 +309,6 @@ export function createAudio() {
         if (env.fightHeld && now > timers.tick) { this.play("reelTick"); timers.tick = now + 0.07; }
         return;
       }
-      const day = env.bucket === "day" || env.bucket === "dawn";
-      const night = env.bucket === "night";
-      if (!offshore && !mountain && biome !== "sea" && env.bucket !== "night" && now > timers.bird && !(wet && Math.random() < 0.8)) { bird(now + 0.05); timers.bird = now + (day ? rand(0.6, 3) : rand(3, 8)); }
-      if (!offshore && (night || env.bucket === "dusk") && now > timers.cricket) { cricket(now + 0.05); timers.cricket = now + (night ? rand(0.5, 1.4) : rand(2, 5)); }
-      if (night && !offshore && now > timers.owl) { if (timers.owl) owl(now + 0.1); timers.owl = now + rand(14, 30); }
-      if (!trench && (offshore || seaNear > 0.3) && !night && !storm && now > timers.gull) { if (timers.gull) gull(now + 0.1); timers.gull = now + rand(6, 16); }
       // Reel ratchet + line creak while fighting
       if (env.fightHeld && now > timers.tick) { this.play("reelTick"); timers.tick = now + 0.07; }
       if (env.tension > 0.78 && now > timers.creak) { this.play("creak"); timers.creak = now + rand(0.3, 0.6); }

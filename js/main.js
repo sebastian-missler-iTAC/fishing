@@ -14,6 +14,7 @@ import * as skills from "./game/skills.js";
 import * as orders from "./game/orders.js";
 import * as weather from "./game/weather.js";
 import * as tutorial from "./game/tutorial.js";
+import { createLife } from "./game/life.js";
 import { doneMilestones, milestoneEffects, claimable, claimMilestone } from "./game/collection.js";
 import { createInput } from "./input/input.js";
 import { createUI } from "./ui/ui.js";
@@ -417,6 +418,7 @@ const input = createInput({
   castButton: document.getElementById("cast-btn"),
 });
 const renderer = createRenderer(canvas);
+const life = createLife(); // villager rounds and wildlife behaviour (drawn by render/life.js)
 addEventListener("resize", () => renderer.resize());
 
 const markTouch = () => document.body.classList.add("touch");
@@ -820,6 +822,7 @@ function interact(it) {
     case "bed": ui.openSleep(state); break;
     case "quests": orders.ensureOrders(state); ui.openOrders(); tourEvent("orders"); break;
     case "guide": talkToGuide(); break;
+    case "villager": { const line = life.dialogue(it.id, state, weatherNow()); if (line) { ui.toast(`${it.name}: “${line}”`); audio.play("ui"); } break; }
     case "enter": travel(TRAVEL.toHome); break;
     case "exit": travel(TRAVEL.fromHome); break;
     case "dock":
@@ -1042,7 +1045,7 @@ function updateMovement(actions, dt) {
   for (const a of SLIDE_ANGLES) {
     const c = Math.cos(a), s = Math.sin(a);
     const nx = ox + (ux * c - uz * s) * step, nz = oz + (ux * s + uz * c) * step;
-    if (isWalkable(nx, nz, p.area)) { p.x = nx; p.z = nz; break; }
+    if (isWalkable(nx, nz, p.area) && !(p.area === "land" && life.blocked(nx, nz, ox, oz))) { p.x = nx; p.z = nz; break; }
   }
   if (p.x === ox && p.z === oz) { game.moveTarget = null; return; }
   p.facing = Math.atan2(mx, mz);
@@ -1057,6 +1060,15 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) saveOnLeave();
 });
 addEventListener("pagehide", saveOnLeave);
+
+/** Marmot whistles and jumping fish near the player become positional sounds. */
+function cueLife(events) {
+  const p = state.player, ax = renderer.screenAxes();
+  for (const e of events) {
+    const dx = e.x - p.x, dz = e.z - p.z;
+    audio.wildlifeCue(e.type === "whistle" ? "marmot" : "splashJump", { distance: Math.hypot(dx, dz), pan: Math.max(-1, Math.min(1, (ax.right.x * dx + ax.right.z * dz) / 22)) });
+  }
+}
 
 function frame(now) {
   requestAnimationFrame(frame);
@@ -1123,7 +1135,7 @@ function frame(now) {
       const tap = actions.taps.find(t => !t.pad);
       if (tap) game.moveTarget = renderer.pickGround(tap.x, tap.y);
       updateMovement(actions, dt);
-      const worldInteraction = nearestInteraction(state.player);
+      const worldInteraction = nearestInteraction(state.player) ?? life.interaction(state.player);
       if (state.riding) {
         const needsDismount = worldInteraction && ["enter", "dock", "trawler", "harpoon"].includes(worldInteraction.type);
         ui.setAction(needsDismount ? "Get off first" : `Get off the ${state.riding}`);
@@ -1169,15 +1181,18 @@ function frame(now) {
   // Outside the tour Wren walks home to the lake path (no marker).
   const waypointTarget = state.waypoint && state.player.area === "land" ? state.waypoint : null;
   const tour = game.menu ? null : { spot: tutorial.guideSpot(state), target: game.session || game.travelling ? null : tutorial.guideTarget(state) ?? waypointTarget };
-  const view = renderer.render({ state, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result, questReady, weather: wx, tour, aim: game.charge ? { ...aim, charge: game.charge.value } : null });
+  // Villagers and animals stand still while a dialog or the menu is open.
+  const lifeFrame = game.menu ? null : life.update(active && !dialogOpen && !game.travelling ? dt : 0, state, { weather: wx, vehicle: !!state.riding });
+  const view = renderer.render({ life: lifeFrame, state, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result, questReady, weather: wx, tour, aim: game.charge ? { ...aim, charge: game.charge.value } : null });
   if (view.lightning) audio.play("thunder");
   if (view.footstep) audio.play("step", surfaceAt(state.player.x, state.player.z, state.player.area));
+  if (view.lifeEvents.length) cueLife(view.lifeEvents);
   const fight = game.session?.phase === "fight" ? game.session.fight : null;
   const vehicle = free ? state.riding : null;
   const vehicleSpeed = vehicle ? game.ride.speed / (PLAYER_SPEED * content.VEHICLES[vehicle].speed) : 0;
   const ground = vehicle === "bike" ? surfaceAt(state.player.x, state.player.z, "land") : null;
   audio.update({
-    menu: game.menu, bucket, weather: wx, area: state.player.area, biome: biomeAt(state.player), x: state.player.x, z: state.player.z,
+    menu: game.menu, bucket, weather: wx, wind: lifeFrame ? lifeFrame.wind : 0.25, area: state.player.area, biome: biomeAt(state.player), x: state.player.x, z: state.player.z,
     fightHeld: !!(active && fight && game.session.reelHeld), tension: fight ? fight.tension / fight.tensionLimit : 0,
     vehicle, vehicleSpeed, vehicleSurface: ground === "wood" || ground === "grass" ? ground : "gravel",
   });
@@ -1223,6 +1238,7 @@ async function boot() {
       setAutosaveElapsed(ms) { game.autosaveMs = Math.max(0, Number(ms) || 0); },
       /** Override the weather for tests (null = back to the forecast). */
       setWeather(id) { game.forcedWeather = id; }, deleteAllSaves, audio, camera: renderer.camera, scene: renderer.scene, env: renderer.env, pickGround: renderer.pickGround,
+      life, lifeView: renderer.lifeView,
       renderInfo: () => ({ ...renderer.renderer.info.render, geometries: renderer.renderer.info.memory.geometries }),
       setTime(ms) { state.timeMs = ms; },
       teleport(x, z, area = "land") { Object.assign(state.player, { x, z, area }); },
