@@ -54,6 +54,7 @@ const PRECACHE = [
   "js/render/models/buildings.js",
   "js/render/models/wildlife.js",
   "js/render/models/treasure.js",
+  "js/render/models/vehicles.js",
   "js/render/environment.js",
   "js/render/terrainChunks.js",
   "js/render/waterBodies.js",
