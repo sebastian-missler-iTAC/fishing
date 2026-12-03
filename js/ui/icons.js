@@ -73,6 +73,7 @@ export const ICONS = {
   chat: svg(`<path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 20 17H11l-4.5 3.5V17H4a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 4 5.5Z" fill="#fff8ea" stroke="#7a5638" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="11.3" r="1.2" fill="#6f9a5a"/><circle cx="12" cy="11.3" r="1.2" fill="#6f9a5a"/><circle cx="16" cy="11.3" r="1.2" fill="#6f9a5a"/>`),
   pin: svg(`<rect x="4.5" y="6" width="15" height="14" rx="1" fill="#fbf4e4" stroke="#8a6242" stroke-width="1.3" transform="rotate(-4 12 13)"/><path d="M8 11h8M8 14h6M8 17h7" stroke="#b8a888" stroke-width="1.3" stroke-linecap="round"/><circle cx="12" cy="6.5" r="2.2" fill="#d4463a" stroke="#8a2a22" stroke-width="1"/>`),
   compass: svg(`<circle cx="12" cy="12" r="9" fill="#fff8ea" stroke="#7a5638" stroke-width="1.5"/><path d="M12 5.5 14.5 12h-5Z" fill="#d4463a"/><path d="M12 18.5 9.5 12h5Z" fill="#8a9aa6"/><circle cx="12" cy="12" r="1.3" fill="#3b3129"/>`),
+  map: svg(`<path d="m2.8 5.8 6.1-2.2 6.2 2.2 6.1-2.2v14.6l-6.1 2.2-6.2-2.2-6.1 2.2Z" fill="#faedce" stroke="#7a5638" stroke-width="1.4" stroke-linejoin="round"/><path d="m8.9 3.6 6.2 2.2v14.6l-6.2-2.2Z" fill="#e8cd99"/><path d="M8.9 4.1v13.6m6.2-11.9v14" stroke="#aa8655" stroke-width=".9"/><path d="M5.2 15.8c1.9-3.1 4.6-.8 5.6-3.2s3.7 1.8 6.3-3.7" fill="none" stroke="#677d4a" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="1.5 1.7"/><path d="m17.8 5.5 2 2-2 2-2-2Z" fill="#aa5542"/>`),
 };
 
 export const icon = (name, label) =>

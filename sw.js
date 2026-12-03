@@ -34,6 +34,7 @@ const PRECACHE = [
   "js/ui/guide.js",
   "js/ui/fishArt.js",
   "js/ui/icons.js",
+  "js/ui/mapView.js",
   "js/audio/audio.js",
   "assets/music/cozy-farming-village.mp3",
   "assets/music/sunlit-turnip-path.mp3",
