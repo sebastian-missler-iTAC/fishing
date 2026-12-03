@@ -1258,3 +1258,70 @@ export function makeButterfly(color) {
   g.userData.wings = wings;
   return g;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Ground detail for the open world (small, walk-through; merged per chunk)
+// ---------------------------------------------------------------------------------------------
+/** A fern: six arching fronds around a low centre. */
+export function fern(k, M, i = 0) {
+  for (let j = 0; j < 6; j++) {
+    const a = j * 1.05 + i * 0.7, l = 0.55 + ((i + j) % 3) * 0.1;
+    k.part(G.cone(0.13, l, 3), M.fern, [Math.cos(a) * l * 0.32, 0.17, Math.sin(a) * l * 0.32], [Math.sin(a) * 1.05, 0, -Math.cos(a) * 1.05], [1, 1, 0.35]);
+  }
+}
+
+/** Two or three toadstools (red with white dots, or tan). */
+export function mushrooms(k, M, i = 0) {
+  const red = i % 3 !== 0, n = 2 + (i % 2);
+  for (let j = 0; j < n; j++) {
+    const x = Math.cos(j * 2.2 + i) * 0.22 * j, z = Math.sin(j * 2.2 + i) * 0.22 * j, h = 0.16 + ((i + j) % 3) * 0.05;
+    k.part(G.cyl(0.035, 0.045, h, 5), M.cream, [x, h / 2, z]);
+    k.part(G.sphere(0.11, 7, 4), red ? M.red : M.mushroomTan, [x, h, z], [0, 0, 0], [1, 0.55, 1]);
+    if (red) k.part(G.sphere(0.025, 4, 3), M.white, [x + 0.05, h + 0.05, z]);
+  }
+}
+
+/** A slim, dark mountain pine. */
+export function alpinePine(k, M, s) {
+  k.push(0, 0, 0, 0, s);
+  k.part(G.cyl(0.12, 0.2, 1.2, 6), M.trunk, [0, 0.6, 0]);
+  [[1.0, 1.6, 1.45], [0.8, 1.45, 2.2], [0.58, 1.3, 2.95], [0.34, 1.0, 3.6]].forEach(([r, h, y], i) =>
+    k.part(G.cone(r, h, 6), M.pineDark[i % 2], [0, y, 0], [0, i * 0.6, 0]));
+  k.pop();
+}
+
+/** A low alpine shrub, sometimes with heather blossoms. */
+export function shrub(k, M, i = 0) {
+  [[0, 0.18, 0, 0.42], [0.32, 0.13, 0.12, 0.3], [-0.28, 0.12, -0.1, 0.32]].forEach(([x, y, z, r], j) =>
+    k.part(G.ico(1, 0), M.shrub, [x, y, z], [j, i + j, 0], [r, r * 0.6, r]));
+  if (i % 2) for (let j = 0; j < 4; j++) k.part(G.ico(0.07, 0), M.heather, [Math.cos(j * 1.6) * 0.3, 0.32, Math.sin(j * 1.6) * 0.25]);
+}
+
+/** A few flat pebbles. */
+export function pebbles(k, M, i = 0, n = 3) {
+  for (let j = 0; j < n; j++) {
+    const a = j * 2.3 + i, r = j ? 0.18 + (j % 2) * 0.14 : 0;
+    k.part(G.dodeca(0.09 + ((i + j) % 3) * 0.035), (i + j) % 2 ? M.stone : M.stoneLight, [Math.cos(a) * r, 0.02, Math.sin(a) * r], [a, a * 0.5, 0], [1.2, 0.45, 1]);
+  }
+}
+
+/** Marram grass on the dunes: tall thin blades. */
+export function beachGrass(k, M, i = 0) {
+  for (let j = 0; j < 6; j++) {
+    const a = j * 1.1 + i, r = 0.05 + (j % 3) * 0.08, h = 0.55 + ((i + j) % 3) * 0.15;
+    k.part(G.cone(0.04, h, 3), M.beachGrass, [Math.cos(a) * r, h / 2, Math.sin(a) * r], [Math.sin(a) * 0.3, a, -Math.cos(a) * 0.3]);
+  }
+}
+
+/** Sun-bleached driftwood with a stubby branch. */
+export function driftwood(k, M, i = 0) {
+  k.part(G.cyl(0.17, 0.22, 2.0, 6), M.driftwood, [0, 0.16, 0], [0, 0, PI / 2 + 0.05]);
+  k.part(G.cyl(0.06, 0.09, 0.7, 5), M.driftwood, [0.45, 0.3, 0.22], [0.9, 0.4 + i, 0]);
+}
+
+/** A small cluster of wildflowers. */
+export function flowerCluster(k, M, i = 0) {
+  const colors = [M.pink, M.petalWhite, M.petalYellow, M.lilac, M.red];
+  const n = 1 + (i % 3);
+  for (let j = 0; j < n; j++) flower(k, M, Math.cos(j * 2.1 + i) * 0.22 * (j ? 1 : 0), Math.sin(j * 2.1 + i) * 0.22 * (j ? 1 : 0), colors[(i + j * 2) % colors.length], 0.26 + ((i + j) % 3) * 0.06);
+}

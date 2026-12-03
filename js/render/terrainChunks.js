@@ -1,8 +1,9 @@
 // Chunked terrain for the open world: 32 x 32 unit chunks, each its own mesh (frustum culling works per chunk), built
 // on demand from heightAt(). Gameplay chunks (anything the player can walk on) use 1-unit cells; mountains and
 // the sea floor use 2- or 4-unit cells, with the edge vertices of finer chunks snapped to the coarser neighbour so no
-// cracks open. Vertex colours carry the look: biome, rolling patches, sand shores, wet banks, steep rock with
-// strata, snow caps. Roads, trails and paths are thin ribbons just above the ground (see roadChunk).
+// cracks open. Flat palette colours carry the look: biome, grass patches, sand shores, wet banks, steep rock,
+// snow caps. Roads, trails and paths are thin ribbons just above the ground (see roadChunk).
+// Colour areas are crisp: per-vertex surface fields, cut into flat palette colours in the shader (see fieldsAt).
 import * as THREE from "three";
 import { MAP } from "../game/map.js";
 import { heightAt, regionAt, waterAt, deckAt, isLandWalkable, slopeAt } from "../game/terrain.js";
@@ -57,18 +58,73 @@ export function stepOf(cx, cz) {
   return step;
 }
 
-// --- Colours ----------------------------------------------------------------------------------------------
+// --- Surface fields -----------------------------------------------------------------------------------
+// The ground is painted with a handful of flat palette colours (the same greens, sand and stone as the kit materials),
+// never with blended vertex colours. Each vertex carries a few signed "fields" (forest, sand, rock, snow, ...); the
+// fragment shader thresholds them, so every colour area has a crisp, clean edge that follows the field's contour
+// across the triangle. Darker and lighter grass patches come from a low-frequency noise cut into three steps.
 const C = hex => new THREE.Color(hex);
 const PAL = {
-  meadow: C("#8fb96a"), village: C("#9abd6c"), forest: C("#628b4e"), mountain: C("#82a56a"), beach: C("#ead6a5"), sea: C("#cfba8a"), river: C("#8fb96a"),
-  dirt: C("#7e6b47"), dry: C("#b6b96d"), dune: C("#a9bf7a"), wet: C("#bfab7c"), shore: C("#dccb9d"), bed: C("#a39270"), seaFloor: C("#c4b183"), mud: C("#8d8059"),
-  rockA: C("#9d9388"), rockB: C("#7e756a"), rockWarm: C("#a8957c"), snow: C("#f2f6f9"), wetRock: C("#6f6b65"),
+  grass: C("#8fb56a"), grassLight: C("#a3c476"), grassDark: C("#7aa35c"),
+  forest: C("#6f9a55"), forestLight: C("#7fa760"), forestDark: C("#5f8a4b"), dirt: C("#7f7a4e"),
+  alpine: C("#7d9866"), alpineLight: C("#8ea676"), alpineDark: C("#6a8457"),
+  sand: C("#e8d3a2"), dune: C("#b8c07c"), gravel: C("#b4a78f"), wet: C("#d6bd88"),
+  rockA: C("#a9a59b"), rockB: C("#979288"), rockWarm: C("#a8957c"), snow: C("#f2f6f9"),
 };
 const BIOMES = ["meadow", "village", "forest", "mountain", "beach", "sea", "river"];
 const BIOME_ID = Object.fromEntries(BIOMES.map((b, i) => [b, i]));
 const BC = 4; // biome grid cell
 const BNX = (NXC * CHUNK) / BC, BNZ = (NZC * CHUNK) / BC;
-let biomeGrid = null, waterFlag = null;
+let biomeGrid = null;
+
+// Water bodies with bounding boxes for the signed shore distance.
+const SHORE_BODIES = MAP.water.map(w => {
+  if (w.poly) {
+    const xs = w.poly.map(p => p[0]), zs = w.poly.map(p => p[1]);
+    const edges = [];
+    for (let i = 0, j = w.poly.length - 1; i < w.poly.length; j = i++) {
+      const [ax, az] = w.poly[j], [bx, bz] = w.poly[i];
+      if (w.kind === "sea" && ((ax === bx && Math.abs(ax) === B.maxX) || az === bz)) continue; // map border, not a coast
+      edges.push([ax, az, bx, bz]);
+    }
+    return { w, edges, bbox: [Math.min(...xs) - 6, Math.min(...zs) - 6, Math.max(...xs) + 6, Math.max(...zs) + 6] };
+  }
+  const xs = w.path.map(p => p[0]), zs = w.path.map(p => p[1]), m = w.width / 2 + 6;
+  return { w, bbox: [Math.min(...xs) - m, Math.min(...zs) - m, Math.max(...xs) + m, Math.max(...zs) + m] };
+});
+function segDist(x, z, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz, t = l2 > 0 ? clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1) : 0;
+  return Math.hypot(x - ax - dx * t, z - az - dz * t);
+}
+function inPoly(x, z, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i], [xj, zj] = poly[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+const shore = { d: 99, kind: null, id: null };
+/** Signed distance to the nearest waterline (negative in the water) and that water's kind; left in `shore`. */
+export function shoreDistance(x, z) {
+  shore.d = 99; shore.kind = null; shore.id = null;
+  for (const s of SHORE_BODIES) {
+    const [x0, z0, x1, z1] = s.bbox;
+    if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+    let d;
+    if (s.edges) {
+      d = Infinity;
+      for (const [ax, az, bx, bz] of s.edges) d = Math.min(d, segDist(x, z, ax, az, bx, bz));
+      if (inPoly(x, z, s.w.poly)) d = -d;
+    } else {
+      d = Infinity;
+      for (let i = 0; i < s.w.path.length - 1; i++) d = Math.min(d, segDist(x, z, ...s.w.path[i], ...s.w.path[i + 1]));
+      d -= s.w.width / 2;
+    }
+    if (d < shore.d) { shore.d = d; shore.kind = s.w.kind; shore.id = s.w.id; }
+  }
+  return shore;
+}
 
 function buildGrids() {
   biomeGrid = new Uint8Array(BNX * BNZ);
@@ -76,96 +132,104 @@ function buildGrids() {
     const x = clamp(GX0 + i * BC + BC / 2, B.minX, B.maxX), z = clamp(GZ0 + j * BC + BC / 2, B.minZ, B.maxZ);
     biomeGrid[j * BNX + i] = BIOME_ID[regionAt(x, z).biome] ?? 0;
   }
-  // Cells that may be near water (bounding boxes of ponds, lakes, rivers and the sea, plus a margin).
-  waterFlag = new Uint8Array(BNX * BNZ);
-  const mark = (x0, z0, x1, z1) => {
-    for (let j = clamp(Math.floor((z0 - GZ0) / BC), 0, BNZ - 1); j <= clamp(Math.floor((z1 - GZ0) / BC), 0, BNZ - 1); j++)
-      for (let i = clamp(Math.floor((x0 - GX0) / BC), 0, BNX - 1); i <= clamp(Math.floor((x1 - GX0) / BC), 0, BNX - 1); i++) waterFlag[j * BNX + i] = 1;
-  };
-  for (const w of MAP.water) {
-    if (w.poly) {
-      const xs = w.poly.map(p => p[0]), zs = w.poly.map(p => p[1]);
-      mark(Math.min(...xs) - 5, Math.min(...zs) - 5, Math.max(...xs) + 5, Math.max(...zs) + 5);
-    } else for (let i = 0; i < w.path.length - 1; i++) {
-      const [ax, az] = w.path[i], [bx, bz] = w.path[i + 1], m = w.width / 2 + 5;
-      mark(Math.min(ax, bx) - m, Math.min(az, bz) - m, Math.max(ax, bx) + m, Math.max(az, bz) + m);
-    }
-  }
 }
 
-const tmp = new THREE.Color(), tmp2 = new THREE.Color();
-const mixTo = (out, c, t) => { if (t > 0) out.lerp(c, Math.min(1, t)); };
-
-/** Biome base colour: bilinear between the centres of the 4-unit biome cells, so biomes melt into each other. */
-function biomeBlend(x, z, out) {
+/** Bilinear weight (0..1) of one biome between the centres of the 4-unit biome cells. */
+function biomeWeight(x, z, id) {
   const fx = (x - GX0) / BC - 0.5, fz = (z - GZ0) / BC - 0.5;
   const i0 = clamp(Math.floor(fx), 0, BNX - 2), j0 = clamp(Math.floor(fz), 0, BNZ - 2), tx = clamp(fx - i0, 0, 1), tz = clamp(fz - j0, 0, 1);
-  out.setRGB(0, 0, 0);
-  const add = (i, j, w) => { if (w > 0) { const c = PAL[BIOMES[biomeGrid[j * BNX + i]]]; out.r += c.r * w; out.g += c.g * w; out.b += c.b * w; } };
-  add(i0, j0, (1 - tx) * (1 - tz)); add(i0 + 1, j0, tx * (1 - tz)); add(i0, j0 + 1, (1 - tx) * tz); add(i0 + 1, j0 + 1, tx * tz);
-  return biomeGrid[(clamp(Math.round(fz), 0, BNZ - 1)) * BNX + clamp(Math.round(fx), 0, BNX - 1)];
+  const g = (i, j) => (biomeGrid[j * BNX + i] === id ? 1 : 0);
+  return lerp(lerp(g(i0, j0), g(i0 + 1, j0), tx), lerp(g(i0, j0 + 1), g(i0 + 1, j0 + 1), tx), tz);
 }
 
-const DIRS = [[1, 0], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.7], [0, -1], [0.7, -0.7]];
-function nearWater(x, z) {
-  for (const r of [1.3, 2.6, 3.9]) for (const [dx, dz] of DIRS) {
-    const w = waterAt(x + dx * r, z + dz * r);
-    if (w) return { d: r, surf: w.surfaceY, kind: w.kind };
-  }
-  return null;
-}
-
-/** Vertex colour at a point of the ground. */
-export function colorAt(x, z, y, slope, out) {
+/**
+ * The surface fields at a ground point, written to `out` (12 floats):
+ * [patch, forest, alpine, sand,  wet, rock, snow, -,  dirt, dune, gravel, faceTone]. Positive = that surface.
+ */
+export function fieldsAt(x, z, y, slope, out, o = 0) {
   if (!biomeGrid) buildGrids();
-  const id = biomeBlend(x, z, out);
-  const n1 = vn(x * 0.16, z * 0.16), n2 = vn(x * 0.8 + 17, z * 0.8 + 5);
-  out.multiplyScalar(0.92 + (n1 - 0.5) * 0.2 + (n2 - 0.5) * 0.09);
-  const bi = BIOMES[id];
-  if (bi === "forest") mixTo(out, PAL.dirt, smooth(0.55, 0.85, n2) * 0.32 + smooth(0.62, 0.9, n1) * 0.18);
-  else if (bi === "meadow" || bi === "village" || bi === "river") mixTo(out, PAL.dry, smooth(0.62, 0.9, n1) * 0.5);
-  else if (bi === "beach") {
-    mixTo(out, PAL.dune, smooth(0.85, 1.7, y + (n1 - 0.5) * 1.3) * 0.75);
-    mixTo(out, PAL.wet, 1 - smooth(-0.5, 0.3, y));
-  }
-  // Steep ground and the high mountains turn to banded rock; the tops carry snow.
-  let rock = smooth(0.42, 0.9, slope);
-  if (bi === "mountain") rock = Math.max(rock, smooth(13, 22, y + (n1 - 0.5) * 5) * 0.9);
-  if (y > 18) rock = Math.max(rock, smooth(18, 27, y) * 0.85);
-  if (rock > 0) {
-    const strata = 0.5 + 0.5 * Math.sin(y * 1.65 + n1 * 6 + n2 * 1.5);
-    tmp2.copy(PAL.rockA).lerp(PAL.rockB, strata * 0.85).lerp(PAL.rockWarm, smooth(0.55, 0.85, n2) * 0.55);
-    mixTo(out, tmp2, rock);
-  }
-  const snow = smooth(25, 31, y + (n1 - 0.5) * 7) * (1 - smooth(1.0, 1.7, slope) * 0.6);
-  mixTo(out, PAL.snow, snow);
-  // Water: beds, sandy shores, wet rock at the foot of the falls.
-  const cell = clamp(Math.floor((z - GZ0) / BC), 0, BNZ - 1) * BNX + clamp(Math.floor((x - GX0) / BC), 0, BNX - 1);
-  if (waterFlag[cell]) {
-    const w = waterAt(x, z);
-    if (w) { mixTo(out, w.kind === "sea" ? PAL.seaFloor : w.kind === "river" ? PAL.mud : PAL.bed, 0.9); return out; }
-    const nw = nearWater(x, z);
-    if (nw && y < nw.surf + 1.6) {
-      if (slope > 0.55) mixTo(out, PAL.wetRock, 0.55 * (1 - smooth(0.8, 3.9, nw.d)));
-      else mixTo(out, nw.kind === "river" ? PAL.mud : PAL.shore, (1 - smooth(0.9, 4.0, nw.d)) * (nw.kind === "sea" ? 0.3 : 0.85));
-    }
-  }
+  const n = vn(x * 0.075, z * 0.075) * 0.7 + vn(x * 0.21 + 7, z * 0.21 - 3) * 0.3; // patches (3 tones)
+  const wob = vn(x * 0.3 + 31, z * 0.3 + 17) - 0.5; // wobbles the edges between surfaces
+  const n3 = vn(x * 0.16 - 41, z * 0.16 + 9);
+  const forestW = biomeWeight(x, z, BIOME_ID.forest), alpineW = biomeWeight(x, z, BIOME_ID.mountain), beachW = biomeWeight(x, z, BIOME_ID.beach);
+  shoreDistance(x, z);
+  const d = shore.d, k = shore.kind;
+  // Sand: the beach, and a sandy ring round the village pond and the forest lake. Rivers and the mountain lake get
+  // a pebbly gravel bank instead.
+  let sand = beachW - 0.5 + wob * 0.5;
+  let gravel = -1, wet = -1;
+  if (k === "pond") { sand = Math.max(sand, 1.25 + wob * 0.4 - d); wet = 0.45 - d; }
+  else if (k === "lake" && shore.id === "mountainLake") { gravel = 1.5 + wob * 0.8 - d; wet = 0.4 - d; }
+  else if (k === "lake") { sand = Math.max(sand, 1.7 + wob * 0.6 - d); wet = 0.5 - d; }
+  else if (k === "river") { gravel = 1.1 + wob * 0.9 - d; wet = 0.35 - d; }
+  else if (k === "sea") { sand = Math.max(sand, 6 - d); wet = 2.4 + wob * 0.8 - d; }
+  // Rock: steep faces (cliffs, the gorge, the peaks), the high summits, and rocky outcrops on the alpine ground.
+  let rock = (y > 1 || y < -0.2 ? slope : slope * 0.6) - 0.64 - wob * 0.1;
+  rock = Math.max(rock, (y - 31 - wob * 8) / 3);
+  if (alpineW > 0.5) rock = Math.max(rock, (n3 - 0.73) * 3 * (alpineW - 0.5) * 2);
+  let snow = Math.min(y - 38 - wob * 10 - n3 * 4, 1.5 - slope);
+  // Lingering snow patches on the high ground behind the Mountain Lake and along the northern ridge.
+  if (alpineW > 0.5 && z < -258) snow = Math.max(snow, Math.min(y - 17.5 - wob * 5, (n3 - 0.45) * 4, (2.6 - slope) * 3));
+  const dirt = forestW > 0.5 ? vn(x * 0.42 - 5, z * 0.42 + 11) - 0.84 : -1;
+  const dune = Math.min(vn(x * 0.17 + 3, z * 0.26 - 1) - 0.66, (71 - z) / 3, d - 6);
+  out[o] = n; out[o + 1] = forestW - 0.5 + wob * 0.45; out[o + 2] = alpineW - 0.5 + wob * 0.45; out[o + 3] = sand;
+  out[o + 4] = wet; out[o + 5] = rock; out[o + 6] = snow; out[o + 7] = 0;
+  out[o + 8] = dirt; out[o + 9] = dune; out[o + 10] = gravel; out[o + 11] = vn(x * 0.37 + 91, z * 0.37 - 77); // rock facet tone: neighbouring faces share it in clusters
   return out;
 }
 
+const terrainMaterial = new THREE.MeshStandardMaterial({ color: "#ffffff", flatShading: true, roughness: 0.92 });
+terrainMaterial.customProgramCacheKey = () => "terrainFields";
+terrainMaterial.onBeforeCompile = shader => {
+  for (const [key, c] of Object.entries(PAL)) shader.uniforms[`c_${key}`] = { value: c };
+  shader.vertexShader = shader.vertexShader
+    .replace("#include <common>", "#include <common>\nattribute vec4 aFA;\nattribute vec4 aFB;\nattribute vec4 aFC;\nvarying vec4 vFA;\nvarying vec4 vFB;\nvarying vec4 vFC;\nflat varying float vTone;")
+    .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFA = aFA; vFB = aFB; vFC = aFC; vTone = aFC.w;");
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <common>", `#include <common>
+      ${Object.keys(PAL).map(k => `uniform vec3 c_${k};`).join("\n")}
+      varying vec4 vFA;
+      varying vec4 vFB;
+      varying vec4 vFC;
+      flat varying float vTone;
+      float cut(float f) { float w = max(fwidth(f), 1e-4) * 0.75; return smoothstep(-w, w, f); }`)
+    .replace("#include <color_fragment>", `#include <color_fragment>
+      float pn = vFA.x;
+      vec3 g = mix(c_grass, c_grassLight, cut(0.33 - pn));
+      g = mix(g, c_grassDark, cut(pn - 0.64));
+      vec3 fo = mix(c_forest, c_forestLight, cut(0.32 - pn));
+      fo = mix(fo, c_forestDark, cut(pn - 0.62));
+      fo = mix(fo, c_dirt, cut(vFC.x));
+      g = mix(g, fo, cut(vFA.y));
+      vec3 al = mix(c_alpine, c_alpineLight, cut(0.32 - pn));
+      al = mix(al, c_alpineDark, cut(pn - 0.62));
+      g = mix(g, al, cut(vFA.z));
+      g = mix(g, mix(c_sand, c_dune, cut(vFC.y)), cut(vFA.w));
+      g = mix(g, c_gravel, cut(vFC.z));
+      g = mix(g, c_wet, cut(vFB.x));
+      vec3 rk = vTone < 0.5 ? c_rockA : vTone < 0.72 ? c_rockB : c_rockWarm;
+      g = mix(g, rk, cut(vFB.y));
+      g = mix(g, c_snow, cut(vFB.z));
+      diffuseColor.rgb = g;`);
+};
+export { terrainMaterial };
+
 // --- Terrain chunks ---------------------------------------------------------------------------------------
 /** Ground height with a little rocky displacement on cliffs and mountain faces (never where anyone can stand). */
-function groundHeight(x, z) {
+export function groundHeight(x, z) {
   const y = heightAt(x, z);
   if (y < 3) return y;
   const s = slopeAt(x, z), amp = 1.7 * smooth(0.62, 1.3, s);
-  if (amp < 0.02) return y;
-  const n = vn(x * 0.5 + 3, z * 0.5 - 9) * 0.65 + vn(x * 1.4, z * 1.4 + 4) * 0.35 - 0.5;
-  return y + n * 2 * amp;
+  let h = y;
+  if (amp >= 0.02) h += (vn(x * 0.5 + 3, z * 0.5 - 9) * 0.65 + vn(x * 1.4, z * 1.4 + 4) * 0.35 - 0.5) * 2 * amp;
+  // The northern backdrop: lift and sharpen the high ground into ridged summits (render only, far above any trail).
+  const lift = smooth(29, 46, y) * smooth(-236, -258, z);
+  if (lift > 0) {
+    const r = 1 - Math.abs(vn(x * 0.055 + 11, z * 0.07 - 3) * 2 - 1), r2 = 1 - Math.abs(vn(x * 0.13 - 7, z * 0.13 + 5) * 2 - 1);
+    h += lift * (r * r * 18 + r2 * 5 + (y - 29) * 0.55);
+  }
+  return h;
 }
-
-const terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.96 });
-export { terrainMaterial };
 
 /** One terrain chunk mesh (receives shadows). */
 export function terrainChunk(key) {
@@ -173,7 +237,7 @@ export function terrainChunk(key) {
   const [cx, cz] = chunkCoords(key), { x0, z0 } = chunkBox(key);
   const step = stepOf(cx, cz), n = CHUNK / step + 1;
   const sides = { W: stepOf(cx - 1, cz), E: stepOf(cx + 1, cz), N: stepOf(cx, cz - 1), S: stepOf(cx, cz + 1) };
-  const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), c = new THREE.Color();
+  const pos = new Float32Array(n * n * 3), fa = new Float32Array(n * n * 4), fb = new Float32Array(n * n * 4), fc = new Float32Array(n * n * 4), f = new Float32Array(12);
   // Along an edge shared with a coarser chunk, odd vertices sit on the straight line between the coarse ones.
   const snapped = (x, z, i, j) => {
     const edgeStep = i === 0 ? sides.W : i === n - 1 ? sides.E : 0, edgeStepZ = j === 0 ? sides.N : j === n - 1 ? sides.S : 0;
@@ -184,8 +248,11 @@ export function terrainChunk(key) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = x0 + i * step, z = z0 + j * step, y = snapped(x, z, i, j), o = (j * n + i) * 3;
     pos[o] = x; pos[o + 1] = y; pos[o + 2] = z;
-    colorAt(x, z, y, y > 1 || y < 0 ? slopeAt(x, z) : 0.1, c);
-    col[o] = c.r; col[o + 1] = c.g; col[o + 2] = c.b;
+    // Slope averaged over a few units, so rock edges follow the landform instead of zig-zagging cell by cell.
+    const sl = (slopeAt(x, z) * 2 + slopeAt(x + 1.5, z) + slopeAt(x - 1.5, z) + slopeAt(x, z + 1.5) + slopeAt(x, z - 1.5)) / 6;
+    fieldsAt(x, z, y, sl, f);
+    const q = (j * n + i) * 4;
+    fa.set(f.subarray(0, 4), q); fb.set(f.subarray(4, 8), q); fc.set(f.subarray(8, 12), q);
   }
   const index = new Uint16Array((n - 1) * (n - 1) * 6);
   let k = 0;
@@ -195,7 +262,9 @@ export function terrainChunk(key) {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  geo.setAttribute("aFA", new THREE.BufferAttribute(fa, 4));
+  geo.setAttribute("aFB", new THREE.BufferAttribute(fb, 4));
+  geo.setAttribute("aFC", new THREE.BufferAttribute(fc, 4));
   geo.setIndex(new THREE.BufferAttribute(index, 1));
   geo.computeVertexNormals();
   geo.computeBoundingBox();
@@ -206,45 +275,69 @@ export function terrainChunk(key) {
 }
 
 // --- Roads, trails and paths --------------------------------------------------------------------------------
-const ROAD_COLOR = { road: C("#b89a68"), trail: C("#cdb386"), path: C("#d6bd8e") };
+// Flat ribbons just above the ground: a warm brown band with a slightly lighter centre and a clean edge (each face
+// has one colour, so nothing blurs). Corners are mitred. On the beach the coast road is packed sand.
+const ROAD_COLOR = {
+  road: [C("#bf9d6c"), C("#c9a979")], trail: [C("#c4a374"), C("#cfb084")], path: [C("#cdb080"), C("#d8be90")],
+  sandy: [C("#d5ba88"), C("#dec597")],
+};
 const ROAD_LIFT = { road: 0.07, trail: 0.09, path: 0.11 };
 const roadMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-let roadQuads = null; // chunk key -> { pos: [], col: [] } (non-indexed triangles)
+let roadQuads = null; // chunk key -> flat array of [x, y, z, r, g, b] per vertex (non-indexed triangles)
+
+/** A road's centreline resampled every ~1.2 units with mitred normals: [{ x, z, nx, nz, s }]. */
+export function roadSamples(road, spacing = 1.2) {
+  const pts = road.points, out = [];
+  let s = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i], [bx, bz] = pts[i + 1], len = Math.hypot(bx - ax, bz - az), count = Math.max(1, Math.ceil(len / spacing));
+    const dir = [(bx - ax) / len, (bz - az) / len];
+    for (let j = i === 0 ? 0 : 1; j <= count; j++) {
+      let nx = -dir[1], nz = dir[0], scale = 1;
+      const joint = j === count && i < pts.length - 2 ? 1 : j === 0 && i > 0 ? -1 : 0;
+      if (joint === 1) { // mitre with the next segment
+        const [cx, cz] = pts[i + 2], l2 = Math.hypot(cx - bx, cz - bz), n2x = -(cz - bz) / l2, n2z = (cx - bx) / l2;
+        const mx = nx + n2x, mz = nz + n2z, ml = Math.hypot(mx, mz) || 1;
+        scale = Math.min(1.8, 1 / Math.max(0.3, (mx / ml) * nx + (mz / ml) * nz));
+        nx = mx / ml; nz = mz / ml;
+      }
+      if (road.points[0][0] === pts[pts.length - 1][0] && road.points[0][1] === pts[pts.length - 1][1] && (i === 0 && j === 0 || i === pts.length - 2 && j === count)) {
+        // closed loop: mitre the start/end with each other
+        const [px, pz] = pts[pts.length - 2], [qx, qz] = pts[1], [ox, oz] = pts[0];
+        const l1 = Math.hypot(ox - px, oz - pz), l2 = Math.hypot(qx - ox, qz - oz);
+        const mx = -(oz - pz) / l1 - (qz - oz) / l2, mz = (ox - px) / l1 + (qx - ox) / l2, ml = Math.hypot(mx, mz) || 1;
+        const n1x = -(oz - pz) / l1, n1z = (ox - px) / l1;
+        scale = Math.min(1.8, 1 / Math.max(0.3, (mx / ml) * n1x + (mz / ml) * n1z));
+        nx = mx / ml; nz = mz / ml;
+      }
+      out.push({ x: ax + (bx - ax) * (j / count), z: az + (bz - az) * (j / count), nx: nx * scale, nz: nz * scale, s: s + len * (j / count) });
+    }
+    s += len;
+  }
+  return out;
+}
 
 function buildRoadQuads() {
   roadQuads = new Map();
-  const c = new THREE.Color();
   MAP.roads.forEach((road, ri) => {
-    const half = road.width / 2, lift = ROAD_LIFT[road.kind] + ri * 0.0004, base = ROAD_COLOR[road.kind];
-    const offs = [-(half + 0.55), -half * 0.8, 0, half * 0.8, half + 0.55], isEdge = [true, false, false, false, true];
+    const half = road.width / 2, lift = ROAD_LIFT[road.kind] + ri * 0.0004;
+    const offs = [-half, -half * 0.42, half * 0.42, half];
     let prev = null;
-    const section = (x, z, nx, nz) => {
-      const out = [];
-      offs.forEach((o, idx) => {
-        const px = x + nx * o, pz = z + nz * o, y = heightAt(px, pz);
-        if (isEdge[idx]) colorAt(px, pz, y, 0.1, c); else c.copy(base).multiplyScalar(0.96 + vn(px * 0.7, pz * 0.7) * 0.08);
-        out.push([px, y + lift, pz, c.r, c.g, c.b]);
-      });
-      return out;
-    };
-    for (let i = 0; i < road.points.length - 1; i++) {
-      const [ax, az] = road.points[i], [bx, bz] = road.points[i + 1], len = Math.hypot(bx - ax, bz - az);
-      const nxv = -(bz - az) / len, nzv = (bx - ax) / len, count = Math.max(1, Math.ceil(len / 1.6));
-      for (let j = i === 0 ? 0 : 1; j <= count; j++) {
-        const x = ax + ((bx - ax) * j) / count, z = az + ((bz - az) * j) / count;
-        if (deckAt(x, z, -0.3) || waterAt(x, z)) { prev = null; continue; }
-        const cur = section(x, z, nxv, nzv);
-        if (prev) {
-          const key = chunkOf((prev[2][0] + cur[2][0]) / 2, (prev[2][2] + cur[2][2]) / 2);
-          let bucket = roadQuads.get(key);
-          if (!bucket) roadQuads.set(key, (bucket = []));
-          for (let q = 0; q < 4; q++) {
-            const a = prev[q], b = prev[q + 1], d = cur[q], e = cur[q + 1];
-            for (const v of [a, b, d, b, e, d]) bucket.push(...v);
-          }
+    for (const c of roadSamples(road)) {
+      if (deckAt(c.x, c.z, -0.3) || waterAt(c.x, c.z)) { prev = null; continue; }
+      const cur = offs.map((o, oi) => { const px = c.x + c.nx * o, pz = c.z + c.nz * o; return [px, heightAt(px, pz) + lift + (oi === 1 || oi === 2 ? 0.012 : 0), pz]; });
+      if (prev) {
+        const mx = (prev[1][0] + cur[2][0]) / 2, mz = (prev[1][2] + cur[2][2]) / 2, key = chunkOf(mx, mz);
+        const sandy = road.kind !== "path" && regionAt(mx, mz).biome === "beach";
+        const [base, centre] = sandy ? ROAD_COLOR.sandy : ROAD_COLOR[road.kind];
+        let bucket = roadQuads.get(key);
+        if (!bucket) roadQuads.set(key, (bucket = []));
+        for (let q = 0; q < 3; q++) {
+          const col = q === 1 ? centre : base, a = prev[q], b = prev[q + 1], d = cur[q], e = cur[q + 1];
+          for (const v of [a, b, d, b, e, d]) bucket.push(v[0], v[1], v[2], col.r, col.g, col.b);
         }
-        prev = cur;
       }
+      prev = cur;
     }
   });
 }
@@ -255,7 +348,7 @@ export function roadChunk(key) {
   const verts = roadQuads.get(key);
   if (!verts) return null;
   const n = verts.length / 6, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { pos.set(verts.slice(i * 6, i * 6 + 3), i * 3); col.set(verts.slice(i * 6 + 3, i * 6 + 6), i * 3); }
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { pos[i * 3 + k] = verts[i * 6 + k]; col[i * 3 + k] = verts[i * 6 + 3 + k]; }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   geo.setAttribute("color", new THREE.BufferAttribute(col, 3));

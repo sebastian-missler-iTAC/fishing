@@ -436,18 +436,22 @@ export function surfaceAt(x, z) {
 
 // --- Scatter -------------------------------------------------------------------------------------------
 let noScatter = null; // Uint8Array SX*SZ: 1 = keep trees and rocks out (buildings, POIs, roads)
+let noDetail = null; // Uint8Array SX*SZ: 1 = keep small ground detail out (building footprints + 1, piers)
 
 function markNoScatter() {
   noScatter = new Uint8Array(SX * SZ);
-  const mark = (x0, z0, x1, z1, test) => {
+  noDetail = new Uint8Array(SX * SZ);
+  const mark = (x0, z0, x1, z1, test, into = noScatter) => {
     for (let iz = Math.max(0, Math.floor(z0 - Z0)); iz <= Math.min(SZ - 1, Math.ceil(z1 - Z0)); iz++)
       for (let ix = Math.max(0, Math.floor(x0 - X0)); ix <= Math.min(SX - 1, Math.ceil(x1 - X0)); ix++)
-        if (test(X0 + ix + 0.5, Z0 + iz + 0.5)) noScatter[iz * SX + ix] = 1;
+        if (test(X0 + ix + 0.5, Z0 + iz + 0.5)) into[iz * SX + ix] = 1;
   };
   for (const b of MAP.buildings) {
     const r = Math.hypot(b.w, b.d) / 2 + 2.5;
     mark(b.x - r, b.z - r, b.x + r, b.z + r, (x, z) => { const [lx, lz] = toLocal(b, x, z); return Math.abs(lx) < b.w / 2 + 2 && Math.abs(lz) < b.d / 2 + 2; });
+    mark(b.x - r, b.z - r, b.x + r, b.z + r, (x, z) => { const [lx, lz] = toLocal(b, x, z); return Math.abs(lx) < b.w / 2 + 1 && Math.abs(lz) < b.d / 2 + 1.2; }, noDetail);
   }
+  mark(-9.5, -9.5, 9.5, 9.5, () => true, noDetail); // the cobbled plaza
   for (const p of MAP.pois) mark(p.x - 2.6, p.z - 2.6, p.x + 2.6, p.z + 2.6, (x, z) => Math.hypot(x - p.x, z - p.z) < 2.5);
   for (let iz = 0; iz < SZ; iz++) for (let ix = 0; ix < SX; ix++) {
     // Cell centre: the road edge distance of the surrounding vertices (min) is a safe bound.
@@ -493,6 +497,20 @@ function scatterForests() {
       made++;
     }
   }
+  // Alpine pines: dark, slim pines dotted over the Mountain Lake plateau and the lower slopes of the peaks.
+  const rng = mulberry(0xa1b1);
+  for (let z = -292; z < -196; z += 5) for (let x = -156; x < 156; x += 5) {
+    const px = x + rng() * 5, pz = z + rng() * 5, roll = rng(), scale = 0.8 + rng() * 0.55;
+    const r = regionAt(px, pz).id;
+    if (r !== "mountainLake" && r !== "peaks") continue;
+    const lakeD = waterAt(px, pz) ? 0 : 1;
+    if (roll > (r === "mountainLake" ? 0.3 : 0.24) || !lakeD || near(px, pz, 2.2) || !scatterOk(px, pz, 0.45)) continue;
+    if (waterAt(px + 3, pz) || waterAt(px - 3, pz) || waterAt(px, pz + 3) || waterAt(px, pz - 3)) continue; // open shores
+    trees.push([Math.round(px * 100) / 100, Math.round(pz * 100) / 100, Math.round(scale * 100) / 100, "alpine"]);
+    const key = (Math.floor(px / 3) + 200) * 1000 + Math.floor(pz / 3) + 200;
+    if (!hash.has(key)) hash.set(key, []);
+    hash.get(key).push([px, pz]);
+  }
   return trees;
 }
 
@@ -505,7 +523,82 @@ function scatterRocks() {
     if (!scatterOk(x, z, 0.9)) continue;
     rocks.push([Math.round(x * 100) / 100, Math.round(z * 100) / 100, Math.round(scale * 100) / 100]);
   }
+  // Alpine boulders: the plateau and the peaks' feet are rocky, not a meadow.
+  const rngB = mulberry(0xb0a1d);
+  for (let z = -296; z < -200; z += 6) for (let x = -156; x < 156; x += 6) {
+    const px = x + rngB() * 6, pz = z + rngB() * 6, roll = rngB(), scale = 0.7 + rngB() * 1.1;
+    const r = regionAt(px, pz).id;
+    if ((r !== "mountainLake" && r !== "peaks") || roll > 0.2 || !scatterOk(px, pz, 0.8)) continue;
+    rocks.push([Math.round(px * 100) / 100, Math.round(pz * 100) / 100, Math.round(scale * 100) / 100]);
+  }
   return rocks;
+}
+
+// Signposts where trails and roads meet (solid: a post you walk around).
+const SIGNPOSTS = [[-30, -6], [0, -168], [-36, -194], [24, -222], [-60, -82], [-118, -106], [104, -20], [136, -22], [-96, 80], [-2, 80], [7, -130], [98, -106]];
+
+/**
+ * Solid decoration that is not a tree or a rock: bushes, fallen logs, stumps, driftwood and signposts.
+ * [type, x, z, scale, yaw]. Deterministic; the walk grid blocks them and environment.js renders them.
+ */
+function scatterDecor() {
+  const out = [], rng = mulberry(0xdec0);
+  const treeHash = new Map();
+  for (const [x, z] of trees()) {
+    const key = (Math.floor(x / 4) + 100) * 1000 + Math.floor(z / 4) + 100;
+    if (!treeHash.has(key)) treeHash.set(key, []);
+    treeHash.get(key).push([x, z]);
+  }
+  const clear = (x, z, r) => {
+    const cx = Math.floor(x / 4), cz = Math.floor(z / 4);
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++)
+      for (const [tx, tz] of treeHash.get((cx + dx + 100) * 1000 + cz + dz + 100) ?? []) if (Math.hypot(x - tx, z - tz) < r) return false;
+    for (const [, ox, oz] of out) if (Math.abs(ox - x) < r && Math.abs(oz - z) < r) return false;
+    return true;
+  };
+  // Signposts a few steps off the road at junctions.
+  for (const [jx, jz] of SIGNPOSTS) {
+    for (let a = 0; a < 8; a++) {
+      const x = jx + Math.cos(a * 0.785 + 0.4) * 4.2, z = jz + Math.sin(a * 0.785 + 0.4) * 4.2;
+      if (roadEdgeAt(x, z) < 0.9 || roadEdgeAt(x, z) > 2.2 || waterAt(x, z) || slopeAt(x, z) > 0.4) continue;
+      out.push(["signpost", Math.round(x * 100) / 100, Math.round(z * 100) / 100, 1, Math.round(Math.atan2(jx - x, jz - z) * 100) / 100]);
+      break;
+    }
+  }
+  const odds = {
+    forest: { bush: 0.12, log: 0.03, stump: 0.035 }, meadow: { bush: 0.035, log: 0, stump: 0.004 },
+    village: { bush: 0.03, log: 0, stump: 0 }, river: { bush: 0.04, log: 0.01, stump: 0 }, beach: { driftwood: 0.035 }, mountain: { bush: 0.015 },
+  };
+  for (let z = B.minZ + 2; z < B.maxZ - 6; z += 4) for (let x = B.minX + 2; x < B.maxX - 6; x += 4) {
+    const px = x + rng() * 4, pz = z + rng() * 4, roll = rng(), scale = 0.8 + rng() * 0.45, ry = Math.round(rng() * 628) / 100;
+    const o = odds[regionAt(px, pz).biome];
+    if (!o) continue;
+    let type = null, acc = 0;
+    for (const [t, p] of Object.entries(o)) { acc += p; if (roll < acc) { type = t; break; } }
+    if (!type) continue;
+    if (type === "driftwood" && (pz < 66 || heightAt(px, pz) < 0.15)) continue;
+    if (!scatterOk(px, pz, type === "bush" ? 0.5 : 0.35) || !clear(px, pz, type === "bush" ? 1.6 : 2.2)) continue;
+    out.push([type, Math.round(px * 100) / 100, Math.round(pz * 100) / 100, Math.round(scale * 100) / 100, ry]);
+  }
+  return out;
+}
+let decorList = null;
+/** Solid decoration: [type, x, z, scale, yaw] with type bush | log | stump | driftwood | signpost. */
+export function decor() { ensureHeights(); return (decorList ??= scatterDecor()); }
+
+/**
+ * May small, walk-through ground detail (tufts, flowers, ferns, pebbles) go here? Keeps off water (by `water`
+ * units), off roads (by `road` units; negative lets it onto the verge), off building footprints and the plaza.
+ */
+export function detailOk(x, z, { road = 0.35, water = 0.6, slope = 0.6 } = {}) {
+  ensureHeights();
+  if (!noScatter) markNoScatter();
+  const ix = Math.floor(x - X0), iz = Math.floor(z - Z0);
+  if (ix < 1 || iz < 1 || ix >= SX - 1 || iz >= SZ - 1 || noDetail[iz * SX + ix]) return false;
+  if (bilinear(roadEdge, x, z) < road) return false;
+  if (waterAt(x, z) || (water > 0 && (waterAt(x + water, z) || waterAt(x - water, z) || waterAt(x, z + water) || waterAt(x, z - water)))) return false;
+  if (deckAt(x, z, -0.4)) return false;
+  return slopeAt(x, z) <= slope;
 }
 
 /** Tree scatter from MAP.forests: [x, z, scale, kind]. Deterministic; collision and rendering share it. */
@@ -558,6 +651,12 @@ function buildWalk() {
   for (const c of extraSolids.circles) setCircle(c.x, c.z, c.r, BLOCK.prop);
   for (const [x, z, s] of trees()) setCircle(x, z, 0.5 * s + 0.3, BLOCK.tree);
   for (const [x, z, s] of rocks()) setCircle(x, z, 0.85 * s + 0.25, BLOCK.rock);
+  for (const [type, x, z, s, ry] of decor()) {
+    if (type === "bush") setCircle(x, z, 0.62 * s, BLOCK.prop);
+    else if (type === "stump") setCircle(x, z, 0.5 * s, BLOCK.prop);
+    else if (type === "signpost") setCircle(x, z, 0.3, BLOCK.prop);
+    else for (const t of [-0.55, 0.55]) setCircle(x + Math.cos(ry) * t * s, z - Math.sin(ry) * t * s, 0.36 * s, BLOCK.prop); // logs lie along local x
+  }
   // Decks are walkable over water and across the banks.
   const clearDeck = (b, hw, hd) => {
     const r = Math.hypot(hw, hd);
@@ -593,7 +692,7 @@ export function buildTerrain() {
   const t0 = performance.now();
   ensureHeights();
   const t1 = performance.now();
-  trees(); rocks();
+  trees(); rocks(); decor();
   const t2 = performance.now();
   if (!walk) buildWalk();
   const t3 = performance.now();

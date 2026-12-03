@@ -413,3 +413,20 @@ export const MAP = {
       ] },
   ],
 };
+
+// Ponds and lakes are authored as coarse polygons; round them off (Chaikin corner cutting, 3 passes) so the shore
+// reads as a soft curve. Every consumer (terrain carving, waterAt, the water meshes, the map screen) sees the
+// smoothed outline. Edge midpoints stay put, so the shores only pull in at the authored corners.
+function chaikin(poly, passes) {
+  let pts = poly;
+  for (let p = 0; p < passes; p++) {
+    const next = [];
+    for (let i = 0; i < pts.length; i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
+      next.push([ax * 0.75 + bx * 0.25, az * 0.75 + bz * 0.25], [ax * 0.25 + bx * 0.75, az * 0.25 + bz * 0.75]);
+    }
+    pts = next;
+  }
+  return pts.map(([x, z]) => [Math.round(x * 100) / 100, Math.round(z * 100) / 100]);
+}
+for (const w of MAP.water) if (w.kind === "pond" || w.kind === "lake") w.poly = chaikin(w.poly, 3);

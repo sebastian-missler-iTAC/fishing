@@ -229,6 +229,9 @@ export function createMaterials() {
     leaf: [std("#6f9d58"), std("#88ad5c"), std("#5f8c55"), std("#98b865")],
     leafStill: std("#6f9d58"), // for greenery on buildings: must not sway
     pine: [std("#4f7d52"), std("#5c8a58")],
+    pineDark: [std("#3d6648"), std("#486f50")], // alpine pines on the plateau
+    fern: std("#5f8f4a"), beachGrass: std("#aab46c"), shrub: std("#5d7b4c"), heather: std("#a985b9"),
+    mushroomTan: std("#c49a68"), driftwood: std("#cbbba0"),
     white: std("#f6f1e6"), red: std("#c9463d"), orange: std("#e8872e"), yellow: std("#f2cf5b"), blue: std("#4f7fb0"), black: std("#2e2925"),
     metal: std("#7d8288", { metalness: 0.4, roughness: 0.5 }), rope: std("#cdb58a"),
     pink: std("#e8a0b4"), lilac: std("#b69ad8"), petalWhite: std("#f7f2e8"), petalYellow: std("#f2d06b"),
@@ -252,6 +255,9 @@ export function createMaterials() {
   // Leaves, reeds and grass sway in the wind (after merging, heights are world heights).
   M.leaf.forEach(m => withSway(m, 0.025, 1.2));
   M.pine.forEach(m => withSway(m, 0.015, 1.0));
+  M.pineDark.forEach(m => withSway(m, 0.015, 1.0));
+  withSway(M.fern, 0.12, 0.02); // same sway as the grass tufts, so they bake into one material
+  withSway(M.beachGrass, 0.12, 0.02);
   withSway(M.reed, 0.09, 0.1);
   withSway(M.reedTop, 0.09, 0.1);
   withSway(M.grassLight, 0.12, 0.02);
@@ -445,6 +451,7 @@ export class Batch {
       geo.computeBoundingSphere();
       const mesh = new THREE.Mesh(geo, out);
       mesh.castShadow = castShadow && !sources.some(([mat]) => noShadow.includes(mat));
+      if (sources.some(([mat]) => noShadow.includes(mat))) mesh.userData.noShadow = true;
       mesh.receiveShadow = receiveShadow;
       group.add(mesh);
     }

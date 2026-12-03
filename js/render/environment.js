@@ -4,11 +4,11 @@
 import * as THREE from "three";
 import { MAP } from "../game/map.js";
 import { WORLD, INTERACTIONS } from "../game/world.js";
-import { heightAt, standHeight, waterAt, trees, rocks, roadEdgeAt, bridgeHeightAt, regionAt, slopeAt } from "../game/terrain.js";
+import { heightAt, standHeight, waterAt, trees, rocks, decor, detailOk, roadEdgeAt, bridgeHeightAt, regionAt, deckAt } from "../game/terrain.js";
 import { G, Kit, Batch, ChunkedBatch, bakeMeshes } from "./kit.js";
 import * as models from "./models.js";
 import { buildBuilding } from "./models/buildings.js";
-import { NXC, NZC, chunkOf, chunkBox, terrainChunk, roadChunk } from "./terrainChunks.js";
+import { NXC, NZC, CHUNK, chunkOf, chunkBox, terrainChunk, roadChunk, groundHeight, shoreDistance, roadSamples } from "./terrainChunks.js";
 import { buildWater, SEA_Y } from "./waterBodies.js";
 import { createCobbleTexture } from "./textures.js";
 
@@ -92,64 +92,117 @@ function plazaMesh() {
   return mesh;
 }
 
-/** Queue the flowers, reeds, bushes, benches and beach props. Deterministic. */
+// Per-hectare feel of the old village: ~0.23 tufts and flowers per square unit. Chances per 1.5 x 1.5 cell.
+const DETAIL = {
+  village: { tuft: 0.55, flower: 0.14 },
+  meadow: { tuft: 0.45, flower: 0.08 },
+  river: { tuft: 0.3, flower: 0.05 },
+  forest: { tuft: 0.12, fern: 0.15, mushroom: 0.025, flower: 0.015 },
+  mountain: { tuft: 0.13, shrub: 0.06, scree: 0.07, flower: 0.02 },
+  beach: { beachGrass: 0.06, shell: 0.025, scree: 0.02 },
+};
+const DCELL = 1.5;
+
+/** Walk-through ground detail of one chunk: tufts, flowers, ferns, mushrooms, shrubs, pebbles, reeds and lily pads. */
+function chunkDetail(key, k, batch, M) {
+  const { x0, z0 } = chunkBox(key);
+  const rng = mulberry(0x5eed + key * 7919);
+  const put = (x, z, y, ry, s, fn) => { batch.ground = y; k.push(x, y, z, ry, s); fn(); k.pop(); };
+  for (let gz = 0; gz < CHUNK; gz += DCELL) for (let gx = 0; gx < CHUNK; gx += DCELL) {
+    const x = x0 + gx + rng() * DCELL, z = z0 + gz + rng() * DCELL, roll = rng(), ry = rng() * 6.28, sc = 0.8 + rng() * 0.45, i = (rng() * 1000) | 0;
+    if (x < MAP.bounds.minX + 1 || x > MAP.bounds.maxX - 1 || z < MAP.bounds.minZ + 1 || z > MAP.bounds.maxZ - 1) continue;
+    const sh = shoreDistance(x, z), d = sh.d, kind = sh.kind;
+    // Shores first: reeds in the shallows of ponds and lakes, lily pads further out, pebbles on river banks.
+    if ((kind === "pond" || kind === "lake") && d > -0.9 && d < 0.5) {
+      if (roll < 0.3 && !deckAt(x, z, -1)) { const w = waterAt(x, z) ?? waterAt(x + 1, z) ?? waterAt(x - 1, z) ?? waterAt(x, z + 1) ?? waterAt(x, z - 1); put(x, z, Math.max(heightAt(x, z), (w?.surfaceY ?? 0) - 0.18), ry, sc, () => models.reeds(k, M, i)); }
+      continue;
+    }
+    if ((kind === "pond" || kind === "lake") && d < -2 && d > -7) {
+      if (roll < 0.05 && !deckAt(x, z, -1)) { const w = waterAt(x, z); if (w) put(x, z, w.surfaceY - 0.03, ry, 1, () => models.lilyPad(k, M, i)); }
+      continue;
+    }
+    if (kind === "river" && d > 0.1 && d < 1.6) {
+      if (roll < 0.22 && detailOk(x, z, { water: 0, slope: 0.9 })) put(x, z, groundHeight(x, z), ry, sc, () => models.pebbles(k, M, i, 3));
+      continue;
+    }
+    const biome = regionAt(x, z).biome, odds = DETAIL[biome];
+    if (!odds) continue;
+    const nearRoad = roadEdgeAt(x, z) < 3 ? 1.3 : 1;
+    let type = null, acc = 0;
+    for (const [t, p] of Object.entries(odds)) { acc += p * nearRoad; if (roll < acc) { type = t; break; } }
+    if (!type) continue;
+    if (type === "beachGrass" && z > 76) continue;
+    if (!detailOk(x, z, { road: type === "scree" ? 0.6 : 0.3, water: type === "shell" ? 0 : 0.6, slope: 0.75 })) continue;
+    const y = groundHeight(x, z);
+    if (type === "tuft") put(x, z, y, ry, sc * 1.15, () => models.grassTuft(k, M, 0, 0, i));
+    else if (type === "flower") put(x, z, y, ry, 1, () => models.flowerCluster(k, M, i));
+    else if (type === "fern") put(x, z, y, ry, sc, () => models.fern(k, M, i));
+    else if (type === "mushroom") put(x, z, y, ry, 1, () => models.mushrooms(k, M, i));
+    else if (type === "shrub") put(x, z, y, ry, sc, () => models.shrub(k, M, i));
+    else if (type === "scree") put(x, z, y, ry, sc, () => models.pebbles(k, M, i, 2 + (i % 3)));
+    else if (type === "beachGrass") put(x, z, y, ry, sc, () => models.beachGrass(k, M, i));
+    else if (type === "shell") put(x, z, y, ry, 0.8, () => models.prop(k, M, "shell", i));
+  }
+}
+
+/** Little stones along both edges of the village paths and roads (sparser along trails), like the old village. */
+function queueEdging(queue, M) {
+  const rng = mulberry(0xed9e);
+  for (const road of MAP.roads) {
+    const half = road.width / 2;
+    for (const c of roadSamples(road, 0.9)) {
+      const village = regionAt(c.x, c.z).biome === "village";
+      const odds = road.kind === "path" ? 0.75 : village ? 0.55 : road.kind === "trail" ? 0.2 : 0.08;
+      for (const side of [-1, 1]) {
+        const roll = rng(), jitter = (rng() - 0.5) * 0.25, ry = rng() * 3, big = rng() < 0.5;
+        if (roll > odds) continue;
+        const x = c.x + c.nx * side * (half + 0.12 + jitter * 0.4), z = c.z + c.nz * side * (half + 0.12 + jitter * 0.4);
+        if ((Math.abs(x) < 9.8 && Math.abs(z) < 9.8) || waterAt(x, z) || deckAt(x, z, -0.6) || roadEdgeAt(x, z) < -0.05) continue;
+        queue.place(x, z, (k, batch) => {
+          const y = heightAt(x, z) + 0.02;
+          batch.ground = y;
+          k.part(G.dodeca(0.16), big ? M.stone : M.stoneLight, [x, y, z], [0, ry, 0], [1.2, 0.42, 1]);
+        });
+      }
+      // A few loose pebbles on the village paths.
+      if (road.kind === "path" && rng() < 0.3) {
+        const o = (rng() - 0.5) * road.width * 0.7, x = c.x + c.nx * o, z = c.z + c.nz * o;
+        if (!waterAt(x, z) && !deckAt(x, z)) queue.place(x, z, (k, batch) => { const y = heightAt(x, z) + 0.1; batch.ground = y; k.part(G.dodeca(0.08), M.pathEdge, [x, y, z], [0, 0, 0], [1, 0.4, 1]); });
+      }
+    }
+  }
+}
+
+/** Queue the plaza furniture, beach props, solid decoration (bushes, logs, stumps, signposts) and the ground detail. */
 function queueDecor(queue, M) {
-  const rng = mulberry(0xf10e5);
-  const put = (x, z, ry, scale, fn, yOffset = 0, sinks = 0) => queue.place(x, z, (k, batch) => {
-    const y = Math.max(heightAt(x, z), sinks) + yOffset;
+  const put = (x, z, ry, scale, fn, yOffset = 0) => queue.place(x, z, (k, batch) => {
+    const y = groundHeight(x, z) + yOffset;
     batch.ground = y;
     k.push(x, y, z, ry, scale);
     fn(k);
     k.pop();
   });
-  const freeSpot = (x, z, margin = 2) => !waterAt(x, z) && roadEdgeAt(x, z) > 1.2 && slopeAt(x, z) < 0.35
-    && !waterAt(x + 1.2, z) && !waterAt(x - 1.2, z) && !waterAt(x, z + 1.2) && !waterAt(x, z - 1.2)
-    && !MAP.buildings.some(b => Math.hypot(x - b.x, z - b.z) < Math.hypot(b.w, b.d) / 2 + margin);
   // Plaza: flowerbeds in the corners and benches facing the notice board.
   [[-3.6, -7.4, 0], [3.6, -7.4, 0], [-3.6, 7.4, Math.PI], [3.6, 7.4, Math.PI]].forEach(([x, z, ry], i) => put(x, z, ry, 1, k => models.prop(k, M, "flowerbed", i), 0.1));
   [[-7.6, 2.5, Math.PI / 2], [7.6, -2.5, -Math.PI / 2]].forEach(([x, z, ry], i) => put(x, z, ry, 1, k => models.prop(k, M, "bench", i), 0.1));
   put(-27.8, 15.4, Math.PI * 0.85, 1, k => models.prop(k, M, "bench", 1)); // by the pond
-  // Reeds around the ponds and lakes, lily pads on the open water.
-  for (const w of MAP.water.filter(w => w.poly && w.kind !== "sea")) {
-    const cx = w.poly.reduce((s, p) => s + p[0], 0) / w.poly.length, cz = w.poly.reduce((s, p) => s + p[1], 0) / w.poly.length;
-    w.poly.forEach(([x, z], i) => {
-      if (i % 2) return;
-      const d = Math.hypot(x - cx, z - cz) || 1, rx = x + ((x - cx) / d) * 0.5, rz = z + ((z - cz) / d) * 0.5;
-      put(rx, rz, i, 1, k => models.reeds(k, M, i), 0, w.surfaceY - 0.18);
-    });
-    const pads = w.kind === "pond" ? 5 : w.kind === "lake" ? 6 : 0;
-    for (let i = 0; i < pads; i++) {
-      const a = i * 2.4, r = 0.35 + (i % 3) * 0.1, x = cx + Math.cos(a) * r * 8, z = cz + Math.sin(a) * r * 6;
-      if (waterAt(x, z)?.id !== w.id) continue;
-      queue.place(x, z, k => { k.push(x, w.surfaceY - 0.03, z); models.lilyPad(k, M, i); k.pop(); });
-    }
-  }
-  // Wildflowers and tufts of grass in the meadows and the village; bushes at the edge of the woods.
-  const flowers = [M.pink, M.petalYellow, M.lilac, M.petalWhite, M.red];
-  for (let n = 0, made = 0; n < 4000 && made < 130; n++) {
-    const x = -110 + rng() * 270, z = -60 + rng() * 160, biome = regionAt(x, z).biome;
-    if ((biome !== "village" && biome !== "meadow") || !freeSpot(x, z, 2.5)) continue;
-    made++;
-    put(x, z, 0, 1, k => { for (let j = 0; j < 5; j++) models.flower(k, M, Math.cos(j * 1.9) * 0.45, Math.sin(j * 1.9) * 0.45, flowers[(made + j) % 5], 0.3 + (j % 3) * 0.06); });
-  }
-  for (let n = 0, made = 0; n < 6000 && made < 320; n++) {
-    const x = -150 + rng() * 300, z = -240 + rng() * 330, biome = regionAt(x, z).biome;
-    if (!["village", "meadow", "forest", "beach"].includes(biome) || (biome === "beach" && rng() < 0.6) || !freeSpot(x, z, 1.5)) continue;
-    made++;
-    put(x, z, 0, 1, k => models.grassTuft(k, M, 0, 0, made));
-  }
-  trees().forEach(([x, z, s, kind], i) => {
-    if (i % 12 !== 0 || kind === "pine") return;
-    const bx = x + Math.cos(i) * 1.7, bz = z + Math.sin(i) * 1.7;
-    if (freeSpot(bx, bz, 1)) put(bx, bz, i, 0.9 + (i % 3) * 0.12, k => models.bush(k, M, 1, i));
-  });
-  // The beach: umbrellas by the kiosk, driftwood logs and shells on the sand.
+  // The beach: umbrellas and towels by the kiosk.
   [[-33, 84.4], [-23.5, 83.6], [-19, 86.2]].forEach(([x, z], i) => put(x, z, i * 1.3, 1, k => models.prop(k, M, "umbrella", i)));
-  for (let n = 0, made = 0; n < 800 && made < 14; n++) {
-    const x = -150 + rng() * 300, z = 66 + rng() * 22;
-    if (regionAt(x, z).biome !== "beach" || !freeSpot(x, z, 3) || heightAt(x, z) < 0.2) continue;
-    made++;
-    put(x, z, rng() * 6, 0.8 + rng() * 0.4, k => models.prop(k, M, made % 3 ? "log" : "shell", made));
+  [[-32, 86.2, 0.2], [-21.5, 85.6, -0.3]].forEach(([x, z, ry], i) => put(x, z, ry, 1, k => models.prop(k, M, "towel", i)));
+  // Solid decoration shared with the walk grid (terrain.js decor()).
+  decor().forEach(([type, x, z, s, ry], i) => {
+    if (type === "bush") put(x, z, ry, s, k => models.bush(k, M, 1, i));
+    else if (type === "log") put(x, z, ry, s, k => models.prop(k, M, "log", i), -0.05);
+    else if (type === "stump") put(x, z, ry, s, k => models.prop(k, M, "stump", i), -0.03);
+    else if (type === "driftwood") put(x, z, ry, s, k => models.driftwood(k, M, i), -0.04);
+    else if (type === "signpost") put(x, z, ry, 1, k => models.prop(k, M, "signpost", i));
+  });
+  queueEdging(queue, M);
+  // Ground detail is scattered when a chunk is built (one closure per chunk).
+  for (let key = 0; key < NXC * NZC; key++) {
+    const { x0, z0 } = chunkBox(key);
+    if (x0 + CHUNK <= MAP.bounds.minX || x0 >= MAP.bounds.maxX || z0 + CHUNK <= MAP.bounds.minZ || z0 >= MAP.bounds.maxZ) continue;
+    queue.place(x0 + CHUNK / 2, z0 + CHUNK / 2, (k, batch) => chunkDetail(key, k, batch, M));
   }
 }
 
@@ -167,14 +220,14 @@ export function buildEnvironment(M) {
   // --- Queue everything that stands in the world, per chunk -----------------------------------------
   const queue = new ChunkedBatch(chunkOf);
   trees().forEach(([x, z, s, kind], i) => queue.place(x, z, (k, batch) => {
-    const y = heightAt(x, z) - 0.05;
+    const y = groundHeight(x, z) - 0.05;
     batch.ground = y;
     k.push(x, y, z, i * 1.7);
-    models.tree(k, M, kind, s);
+    if (kind === "alpine") models.alpinePine(k, M, s); else models.tree(k, M, kind, s);
     k.pop();
   }));
   rocks().forEach(([x, z, s], i) => queue.place(x, z, (k, batch) => {
-    const y = heightAt(x, z) - 0.1;
+    const y = groundHeight(x, z) - 0.1;
     batch.ground = y;
     k.push(x, y, z);
     models.rock(k, M, s, i);
@@ -214,7 +267,7 @@ export function buildEnvironment(M) {
     if (roads) group.add(roads);
     let scenery = null;
     if (queue.has(c.key)) {
-      scenery = queue.build(c.key, batch => new Kit(batch));
+      scenery = queue.build(c.key, batch => new Kit(batch), { noShadow: [M.grassLight] }); // tufts, ferns, marram never cast
       for (const m of scenery.merged.children) m.castShadow = false; // the shadow toggle turns it on near the player
       group.add(scenery.group);
       for (const object of scenery.dynamic) { group.add(object); dynamics.push({ object, chunk: c }); }
@@ -271,7 +324,7 @@ export function buildEnvironment(M) {
       if (c.group.visible) visible++;
       if (c.merged && (refreshShadows || c.shadows === false)) {
         const near = c.dist < SHADOW_RANGE;
-        if (near !== c.shadows) { c.shadows = near; for (const m of c.merged.children) m.castShadow = near; }
+        if (near !== c.shadows) { c.shadows = near; for (const m of c.merged.children) m.castShadow = near && !m.userData.noShadow; }
       }
     }
     frameInfo.visible = visible;
