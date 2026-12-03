@@ -38,6 +38,8 @@ const PRECACHE = [
   "js/ui/icons.js",
   "js/ui/mapView.js",
   "js/audio/audio.js",
+  "js/audio/worldAudio.js",
+  "tools/audio.html",
   "assets/music/cozy-farming-village.mp3",
   "assets/music/sunlit-turnip-path.mp3",
   "assets/music/sunlit-turnip-path-2.mp3",

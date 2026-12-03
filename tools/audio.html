@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>World Audio · Driftwood Cove</title>
+  <link rel="icon" href="../icons/icon-192.png">
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #fbf5e8;
+      --surface: #fffcf4;
+      --ink: #2e352a;
+      --accent: #396047;
+      --line: #dfd6bf;
+      font: 16px system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--paper); }
+    main { max-width: 62rem; margin: auto; padding: 1.5rem; }
+    h1 { font: 600 2.5rem Georgia, serif; margin: 0 0 0.65rem; }
+    .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr)); gap: 1rem; }
+    fieldset { min-width: 0; margin: 0; padding: 0.85rem; border: 1px solid var(--line); border-radius: 0.7rem; background: var(--surface); }
+    legend { font-weight: 700; padding: 0 0.35rem; }
+    label { display: grid; gap: 0.25rem; margin-bottom: 0.55rem; }
+    select, button { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 0.4rem; padding: 0.35rem 0.58rem; background: var(--surface); }
+    button:not(:disabled) { cursor: pointer; }
+    button:not(:disabled):hover { background: #e7eddc; }
+    button:disabled, fieldset:disabled { opacity: 0.66; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    input { accent-color: var(--accent); margin: 0; }
+    [data-value-for] { font-variant-numeric: tabular-nums; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.38rem; }
+    header .actions { align-items: center; margin-bottom: 1rem; }
+    #start:not(:disabled) { background: var(--accent); color: white; }
+    .effects { grid-column: 1 / -1; }
+    .power { max-width: 15rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>World Audio</h1>
+      <div class="actions">
+        <button id="start" type="button">Start audio</button>
+        <button id="dispose" type="button" disabled>Dispose audio</button>
+        <span id="status" role="status">Audio idle</span>
+      </div>
+    </header>
+
+    <div class="controls">
+      <fieldset disabled>
+        <legend>Biome</legend>
+        <label>Biome
+          <select id="biome">
+            <option value="village">Village</option>
+            <option value="forest">Forest</option>
+            <option value="mountain">Mountain</option>
+            <option value="river">River</option>
+            <option value="beach">Beach</option>
+            <option value="sea">Sea</option>
+            <option value="pond">Pond</option>
+          </select>
+        </label>
+        <label><span>Incoming biome <span aria-hidden="true" data-value-for="blend">100%</span></span>
+          <input id="blend" type="range" min="0" max="1" step="0.01" value="1" data-unit="%">
+        </label>
+        <label>Time of day
+          <select id="time">
+            <option value="dawn">Dawn</option>
+            <option value="day" selected>Day</option>
+            <option value="dusk">Dusk</option>
+            <option value="night">Night</option>
+          </select>
+        </label>
+        <label><span>Wind <span aria-hidden="true" data-value-for="wind">0%</span></span>
+          <input id="wind" type="range" min="0" max="1" step="0.01" value="0" data-unit="%">
+        </label>
+      </fieldset>
+
+      <fieldset disabled>
+        <legend>Water</legend>
+        <label><span>Waterfall distance <span aria-hidden="true" data-value-for="waterfall">150 units</span></span>
+          <input id="waterfall" type="range" min="0" max="150" value="150" data-unit=" units">
+        </label>
+        <label><span>River distance <span aria-hidden="true" data-value-for="river">100 units</span></span>
+          <input id="river" type="range" min="0" max="100" value="100" data-unit=" units">
+        </label>
+        <label><span>Rapids <span aria-hidden="true" data-value-for="rapids">0%</span></span>
+          <input id="rapids" type="range" min="0" max="1" step="0.01" value="0" data-unit="%">
+        </label>
+      </fieldset>
+
+      <fieldset disabled>
+        <legend>Bike</legend>
+        <label>Surface
+          <select id="surface">
+            <option value="">From biome</option>
+            <option value="gravel">Gravel</option>
+            <option value="grass">Grass</option>
+            <option value="wood">Wood</option>
+          </select>
+        </label>
+        <label><span>Bike speed <span aria-hidden="true" data-value-for="bike-speed">0%</span></span>
+          <input id="bike-speed" type="range" min="0" max="1" step="0.01" value="0" data-unit="%">
+        </label>
+        <div class="actions">
+          <button type="button" data-vehicle="bike" data-action="start">Start bike</button>
+          <button type="button" data-vehicle="bike" data-action="bell">Bell</button>
+          <button type="button" data-vehicle="bike" data-action="stop">Stop bike</button>
+        </div>
+      </fieldset>
+
+      <fieldset disabled>
+        <legend>Truck</legend>
+        <label><span>Truck speed <span aria-hidden="true" data-value-for="truck-speed">0%</span></span>
+          <input id="truck-speed" type="range" min="0" max="1" step="0.01" value="0" data-unit="%">
+        </label>
+        <div class="actions">
+          <button type="button" data-vehicle="truck" data-action="start">Start truck</button>
+          <button type="button" data-vehicle="truck" data-action="horn">Horn</button>
+          <button type="button" data-vehicle="truck" data-action="door">Door</button>
+          <button type="button" data-vehicle="truck" data-action="stop">Stop truck</button>
+        </div>
+      </fieldset>
+
+      <fieldset class="effects" disabled>
+        <legend>Sound effects</legend>
+        <label class="power"><span>Cast power <span aria-hidden="true" data-value-for="power">50%</span></span>
+          <input id="power" type="range" min="0" max="1" step="0.01" value="0.5" data-unit="%">
+        </label>
+        <div class="actions">
+          <button type="button" data-sfx="castWhoosh">Cast whoosh</button>
+          <button type="button" data-sfx="plop">Plop</button>
+          <button type="button" data-sfx="landThud">Land thud</button>
+          <button type="button" data-sfx="permitStamp">Permit stamp</button>
+          <button type="button" data-sfx="coinsKiosk">Kiosk coins</button>
+          <button type="button" data-sfx="secretChime">Secret chime</button>
+          <button type="button" data-sfx="chestOpen">Open chest</button>
+          <button type="button" data-sfx="bottleUncork">Uncork bottle</button>
+          <button type="button" data-sfx="paperUnfold">Unfold paper</button>
+          <button type="button" data-sfx="splashJump">Jump splash</button>
+        </div>
+      </fieldset>
+    </div>
+  </main>
+
+  <script type="module">
+    import { createWorldAudio } from "../js/audio/worldAudio.js";
+
+    const byId = id => document.getElementById(id);
+    const number = id => byId(id).valueAsNumber;
+    const start = byId("start");
+    const dispose = byId("dispose");
+    const status = byId("status");
+    let context, audio;
+
+    const updateBiome = () => audio.setBiome(byId("biome").value, number("blend"));
+    const updateTime = () => audio.setTimeOfDay(byId("time").value);
+    const updateWind = () => audio.setWind(number("wind"));
+    const updateWaterfall = () => audio.setWaterfall(number("waterfall"));
+    const updateRiver = () => audio.setRiverFlow(number("river"), number("rapids"));
+    const updateBike = () => audio.bike.setSpeed(number("bike-speed"), byId("surface").value);
+    const updateTruck = () => audio.truck.setSpeed(number("truck-speed"));
+
+    function enableControls(enabled) {
+      for (const fieldset of document.querySelectorAll("fieldset")) fieldset.disabled = !enabled;
+      start.disabled = enabled;
+      dispose.disabled = !enabled;
+    }
+
+    start.addEventListener("click", async () => {
+      start.disabled = true;
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) throw new Error("Web Audio unavailable");
+        context = new AudioContext();
+        await context.resume();
+        audio = createWorldAudio(context, context.destination);
+        for (const update of [updateBiome, updateTime, updateWind, updateWaterfall, updateRiver, updateBike, updateTruck]) update();
+        enableControls(true);
+        status.textContent = "Audio running";
+      } catch (error) {
+        audio?.dispose();
+        if (context && context.state !== "closed") await context.close();
+        audio = context = null;
+        enableControls(false);
+        status.textContent = error.message;
+      }
+    });
+
+    dispose.addEventListener("click", async () => {
+      enableControls(false);
+      start.disabled = true;
+      audio.dispose();
+      await context.close();
+      audio = context = null;
+      start.disabled = false;
+      status.textContent = "Audio disposed";
+    });
+
+    for (const [ids, update] of [
+      [["biome", "blend"], updateBiome], [["time"], updateTime], [["wind"], updateWind],
+      [["waterfall"], updateWaterfall], [["river", "rapids"], updateRiver],
+      [["bike-speed", "surface"], updateBike], [["truck-speed"], updateTruck],
+    ]) {
+      for (const id of ids) byId(id).addEventListener("input", update);
+    }
+
+    for (const input of document.querySelectorAll("input[type=range]")) {
+      input.addEventListener("input", () => {
+        const unit = input.dataset.unit;
+        const value = input.valueAsNumber;
+        document.querySelector('[data-value-for="' + input.id + '"]').textContent =
+          unit === "%" ? Math.round(value * 100) + "%" : value + unit;
+      });
+    }
+
+    for (const button of document.querySelectorAll("button[data-vehicle], button[data-sfx]")) {
+      button.addEventListener("click", () => {
+        const { vehicle, action, sfx } = button.dataset;
+        if (vehicle) audio[vehicle][action]();
+        else if (sfx === "castWhoosh") audio.sfx.castWhoosh(number("power"));
+        else audio.sfx[sfx]();
+      });
+    }
+  </script>
+</body>
+</html>
