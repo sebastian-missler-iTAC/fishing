@@ -133,6 +133,8 @@ Targets met: village → ocean 17 s walk; village → Mountain Lake 49 s walk / 
 | `secret_fairy_ring` | birch copse W of the windmill | A mushroom ring that glows at night. |
 | `secret_owl_hollow` | off a mountain-road switchback | An old owl in a hollow oak who hoots the time. |
 
+Status (Phase 8): all 11 are live. Each has a hidden interaction (E within 2.3 units, a glint within 4), a prop from `makeSecretProp`, and a reward in `SECRETS` (coins, a keepsake on the house shelf or a letter). `secret_treasure_dig` stays "disturbed ground" until `robin_dune_chart` is found. Found spots appear on the map. Clue sources (letters, villagers, kiosk keepers) are listed in `js/game/letters.js`, `js/game/life.js` and `js/game/clues.js`.
+
 Plus 5 viewpoints (Eagle Bend, top of the falls, Spray Rock, lake ridge, dune top) and 4 wildlife spots (deer, heron, marmots, foxes).
 
 ## Data notes for the renderer

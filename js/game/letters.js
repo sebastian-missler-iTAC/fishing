@@ -1,3 +1,4 @@
+import { MAP } from "./map.js";
 // Findable correspondence and one-time rewards for the secret POIs in map.js.
 export const LETTERS = [
   {
@@ -134,6 +135,183 @@ I heard your three knocks in the bronze when we were beyond sight of land. Tern 
       hint: "Follow the coast west past the pier where Gus mends nets. Where the trail ends, knock on the boat that has lost its sea.",
     },
   },
+  // Letters that teach clues about the legends and myths of their water (see clues.js).
+  {
+    id: "abe_whiskers_logbook",
+    kind: "bottle",
+    location: "lake",
+    title: "A Page From the Logbook",
+    from: "Grandpa Abe",
+    body: `Toby,
+
+You asked about the old whiskered fellow under the pier. Eleven winters I tried for him in daylight and got a nibble from a boot. He keeps late hours. Wait until the lamps burn low and the night is nearly spent. Come with a decent rod and a stout line, not the little ones you tie to a stick. He doesn't bite so much as consider you.`,
+    clues: [{ speciesId: "legend_old_whiskers", facts: ["time", "gear"] }],
+  },
+  {
+    id: "toby_glass_koi",
+    kind: "bottle",
+    location: "lake",
+    title: "The Glass Fish",
+    from: "Toby",
+    body: `To anybody with a pond,
+
+I saw a koi made of window glass! It was right at first light and I was supposed to be asleep. Grandpa Abe says it only shows up to someone who has met every other fish in the pond, because it is shy and wants references. I have met nine. Is there a fish whose job is to be the tenth?`,
+    clues: [{ speciesId: "myth_crystal_koi", facts: ["water", "time", "need"] }],
+  },
+  {
+    id: "robin_crown_sketch",
+    kind: "bottle",
+    location: "forestLake",
+    title: "A Crown in Autumn Colors",
+    from: "Robin, village mapmaker",
+    body: `Ada,
+
+I tried to draw the lake's old crown from memory and ran out of orange. It shows itself early, only in the first pale hour of the day, and a toy rod will not turn its head. Bring the springy fiberglass one, at the least. I have drawn the crown on every margin of this page, so you will find it even if you cannot find me.`,
+    clues: [{ speciesId: "legend_cedar_crown", facts: ["time", "gear"] }],
+  },
+  {
+    id: "ada_ghost_upstream",
+    kind: "bottle",
+    location: "river",
+    title: "A Pale Shape Upstream",
+    from: "Ada, lantern keeper",
+    body: `Robin,
+
+Something pale ran past the camp in the first mist this morning, going against the current as though the river were the wrong way round. It was gone before I found my spectacles. If anyone means to follow it, they will need a quick reel and a good, strong line. The river does not wait for those who are still untangling.`,
+    clues: [{ speciesId: "legend_silver_ghost", facts: ["time", "gear"] }],
+  },
+  {
+    id: "pip_two_heads",
+    kind: "bottle",
+    location: "river",
+    title: "The Trout That Could Not Decide",
+    from: "Pip",
+    body: `Dear river,
+
+Toby swears he saw a trout with two heads arguing about which way to swim. It happened at noon, exactly, when my shadow was smallest. He says it only turns up for those who have already caught every ordinary river fish. I suspect it checks a list. I have left half a biscuit on the bank, in case it can decide on that.`,
+    clues: [{ speciesId: "myth_two_headed_trout", facts: ["time", "need"] }],
+  },
+  {
+    id: "rowan_warden_leaves",
+    kind: "bottle",
+    location: "forestRiver",
+    title: "Leaves That Swim Upstream",
+    from: "Rowan",
+    body: `Field notes, creek:
+
+Dusk, the second half of it. I noticed long green leaves moving against the current and thought nothing of it until they blinked. Whoever the Warden is, it clearly guards the willow bend and does not much like being hurried. A quick reel is the only thing that kept pace with it in my notebook. The rest of the page is just me, sitting very still.`,
+    clues: [{ speciesId: "legend_willow_warden", facts: ["water", "time", "gear"] }],
+  },
+  {
+    id: "lark_tarn_bell",
+    kind: "ancient",
+    location: "mountainLake",
+    title: "The Bell Under the Ice",
+    from: "Lark of the Upper Water",
+    body: `Iven,
+
+When the night is young the lake rings softly, once, twice, like a bowl struck by a finger wet with snow. That is the hour to cast, early, before the cold settles in. Use braided line: the plain kind snaps and the bell does not forgive. Whatever answers my knock down there has been waiting a very long time.`,
+    clues: [{ speciesId: "legend_bell_of_the_tarn", facts: ["time", "gear"] }],
+  },
+  {
+    id: "gus_coral_queen",
+    kind: "bottle",
+    location: "sea",
+    title: "The Queen at Sunset",
+    from: "Gus",
+    body: `Martha,
+
+Don't laugh. When the sun paints the old pier orange, just at the middle of dusk, a big red shape comes up out of the reef to look at who is fishing. I call her the Queen. She has no patience for starter gear, and you will need a real rod and a strong, braided line. I've nodded to her for thirty years and she has nodded back twice.`,
+    clues: [{ speciesId: "legend_coral_queen", facts: ["time", "gear"] }],
+  },
+  {
+    id: "kai_moonglow",
+    kind: "bottle",
+    location: "sea",
+    title: "Something Glows Back",
+    from: "Kai",
+    body: `To the beach kiosk's biggest fan,
+
+On the night of the full moon, deep in the night, the water in front of the kiosk glows back. Not like a lantern. Like a pale thought. It happens only then. I tried again the next night and the sea just looked like the sea, a bit embarrassed. Bring a decent line. Leave the umbrella at home.`,
+    clues: [{ speciesId: "myth_moonglow", facts: ["moon", "time"] }],
+  },
+  {
+    id: "gus_island_turtle",
+    kind: "bottle",
+    location: "sea",
+    title: "The Island That Swims",
+    from: "Gus",
+    body: `Whoever finds this,
+
+Every sailor tells it: one of the small islands moves. I've watched it at midday, a little before the sun is highest, and it comes close to shore for anglers who have seen thirty kinds of creature in their lives. Fewer than that and it takes you for a rock, and rocks are not worth stopping for.`,
+    clues: [{ speciesId: "myth_island_turtle", facts: ["time", "need"] }],
+  },
+  {
+    id: "olsen_abyssal_chart",
+    kind: "bottle",
+    location: "offshore",
+    title: "Where the Chart Goes Blank",
+    from: "Captain Olsen",
+    body: `To the crew,
+
+The chart goes blank where the king lives, so I drew him in. He comes early in the night, far out, and only to a master's rod, reel and line. Anything lighter and he hands you back a bare hook with what I choose to read as courtesy. Bring a full set of the best, and bring a friend who can count.`,
+    clues: [{ speciesId: "legend_abyssal_king", facts: ["time", "gear"] }],
+  },
+  {
+    id: "ada_ghost_ship",
+    kind: "bottle",
+    location: "offshore",
+    title: "A Sail That Isn't",
+    from: "Ada, lantern keeper",
+    body: `Robin,
+
+On a night with no moon at all I saw a sail cut through the dark, far out and late. No ship, no wake. Gus says it's a fish that borrows the look of a ship, and only on the blackest nights. I wrote it down and then I blew out the lamp so as not to scare it.`,
+    clues: [{ speciesId: "myth_ghost_ship_fish", facts: ["moon", "time"] }],
+  },
+  {
+    id: "olsen_serpent_face",
+    kind: "bottle",
+    location: "offshore",
+    title: "A Wave With a Face",
+    from: "Captain Olsen",
+    body: `Log, late dusk:
+
+One of the waves looked back. It was in the last part of the evening, after the light had gone orange and was thinking about going out. I have caught every fish of the open sea by now, and the serpent only shows to those who have. A fast, strong reel, not a toy. Then it was a wave again and I was a man on a boat.`,
+    clues: [{ speciesId: "myth_sea_serpent", facts: ["time", "need", "gear"] }],
+  },
+  {
+    id: "iven_aurora",
+    kind: "ancient",
+    location: "trench",
+    title: "Green and Violet",
+    from: "Iven of the Lower Water",
+    body: `Lark,
+
+At the very start of the day the deep lights up green and violet, as though the aurora had decided to sink for the winter. It happens only at dawn and only for a few breaths. Tern says you need the twilight trick that only the evening and morning fishers know. I haven't learned it. I just watched.`,
+    clues: [{ speciesId: "myth_aurora_eel", facts: ["water", "time", "need"] }],
+  },
+  {
+    id: "tern_kraken_ink",
+    kind: "ancient",
+    location: "trench",
+    title: "Ink in the Bronze",
+    from: "Tern of the Lower Water",
+    body: `Iven,
+
+The oldest thing in the trench keeps to late night and answers only a seasoned angler who has met every fish down here. They carry the finest rod, reel and line the world has, and bring a harpoon besides. I wrote this with its own ink, which does not wash off. Please keep your fingers away from the water.`,
+    clues: [{ speciesId: "myth_kraken", facts: ["time", "gear", "need"] }],
+  },
+  {
+    id: "iven_white_whale",
+    kind: "ancient",
+    location: "trench",
+    title: "White in the Storm",
+    from: "Iven of the Lower Water",
+    body: `Lark,
+
+Last night the storm broke over the trench and out of the black came a whale so white it lit the rain. It rises only in storms, only for someone who has met every giant of the deep, and only with the best tackle and a harpoon in hand. I held onto the rail. It looked at me. I think it was disappointed.`,
+    clues: [{ speciesId: "myth_moby_dick", facts: ["weather", "need"] }],
+  },
 ];
 
 export const SECRETS = [
@@ -179,4 +357,75 @@ export function secretAvailable(secret, state) {
   if (!secret || hasId(state?.secretsFound, secret.id)) return false;
   const letterId = secret.needs?.letterId;
   return !letterId || hasId(state?.letters, letterId);
+}
+
+// --- Secret spots on the map -------------------------------------------------------------------------------------
+const SECRET_BY_ID = new Map(SECRETS.map(secret => [secret.id, secret]));
+export const secretById = id => SECRET_BY_ID.get(id) ?? null;
+export const SECRET_RADIUS = 2.3; // E reaches a spot from this far away
+export const SPARKLE_RADIUS = 4; // the glint shows from this far away
+
+/** What E says at each kind of hiding place. */
+export const SECRET_LABELS = {
+  waterfall: "Step behind the falls", stump: "Reach into the stump", bridge: "Look under the bridge", dig: "Dig here",
+  wreck: "Search the wreck", rock: "Look at the stones", mine: "Peer into the mine", tidepool: "Search the tide pools",
+  mushroom: "Look at the mushroom ring", tree: "Peek into the hollow",
+};
+export const DIG_HINT = "The ground looks disturbed… maybe a map would help.";
+
+/** "open" (can be searched), "blocked" (needs its treasure letter first) or "found". */
+export function secretStatus(secret, state) {
+  if (hasId(state?.secretsFound, secret.id)) return "found";
+  return secretAvailable(secret, state) ? "open" : "blocked";
+}
+
+const secretSpots = MAP.pois.filter(poi => poi.kind === "secret" && SECRET_BY_ID.has(poi.id));
+export const secretSpot = id => secretSpots.find(spot => spot.id === id) ?? null;
+
+/** Secret spots within `radius` of a point, closest first, each with its status (found ones left out). */
+export function secretsNear(state, x, z, radius = SECRET_RADIUS) {
+  return secretSpots
+    .map(spot => ({ spot, secret: SECRET_BY_ID.get(spot.id), d: Math.hypot(spot.x - x, spot.z - z) }))
+    .filter(({ d, secret }) => d <= radius && !hasId(state?.secretsFound, secret.id))
+    .sort((a, b) => a.d - b.d)
+    .map(({ spot, secret, d }) => ({ secret, spot, distance: d, status: secretStatus(secret, state) }));
+}
+
+/** The interaction (same shape as world.js interactions) for the secret under the player's feet, or null. */
+export function secretInteraction(state) {
+  const p = state?.player;
+  if (!p || p.area !== "land") return null;
+  const hit = secretsNear(state, p.x, p.z)[0];
+  if (!hit) return null;
+  return {
+    id: hit.secret.id, type: "secret", area: "land", x: hit.spot.x, z: hit.spot.z, r: SECRET_RADIUS,
+    status: hit.status, label: hit.status === "blocked" ? "Disturbed ground" : SECRET_LABELS[hit.secret.type] ?? "Search here",
+  };
+}
+
+/** Open a secret: coins are paid, a letter joins the collection, and it is recorded as found. Returns the reward or null. */
+export function claimSecret(state, id) {
+  const secret = SECRET_BY_ID.get(id);
+  if (!secret || secretStatus(secret, state) !== "open") return null;
+  state.secretsFound.push(secret.id);
+  const { coins = 0, cosmetic = null, letterId = null, text } = secret.reward;
+  state.coins += coins;
+  const newLetter = !!letterId && !state.letters.includes(letterId);
+  if (newLetter) state.letters.push(letterId);
+  return { secret, coins, cosmetic, letter: letterId ? LETTER_BY_ID.get(letterId) : null, newLetter, text };
+}
+
+/** House keepsakes earned from secrets, in SECRETS order: [{ id, name }]. */
+export const keepsakes = state => SECRETS.filter(s => s.reward.cosmetic && hasId(state?.secretsFound, s.id)).map(s => s.reward.cosmetic);
+
+export const LETTER_BY_ID = new Map(LETTERS.map(letter => [letter.id, letter]));
+
+/** Save loaders: known ids only, no duplicates, in content order. */
+export const sanitizeLetters = raw => (Array.isArray(raw) ? LETTERS.filter(l => raw.includes(l.id)).map(l => l.id) : []);
+export const sanitizeSecrets = raw => (Array.isArray(raw) ? SECRETS.filter(s => raw.includes(s.id)).map(s => s.id) : []);
+
+/** One roll after a landed catch: a letter of this water the player has not found yet, or null. */
+export function rollLetter(rng, location, state, stats) {
+  if (rng.next() >= letterRollChance(location, stats)) return null;
+  return pickLetter(rng, location, state.letters);
 }

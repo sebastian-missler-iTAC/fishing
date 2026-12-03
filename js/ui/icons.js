@@ -56,6 +56,7 @@ export const ICONS = {
   eye: svg(`<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" ${ink}/><circle cx="12" cy="12" r="3.2" ${ink}/><path d="M17 3.5l1.5-1.5M20 6.5l1.5-.5" ${ink}/>`),
   book: svg(`<path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5Z" ${ink}/><path d="M12 6v13.5M7 9.5c1-.4 2-.4 3 0M14 9.5c1-.4 2-.4 3 0" ${ink}/>`),
   moon: svg(`<path d="M19 15.5A8 8 0 0 1 8.5 5a8 8 0 1 0 10.5 10.5Z" ${ink}/><path d="M17 3v3M15.5 4.5h3" ${ink}/>`),
+  letter: svg(`<path d="M3.500 6.500h17v11h-17Z" fill="#f8deb4" stroke="#8a5a3a" stroke-width="1.600" stroke-linejoin="round"/><path d="M3.800 7l8.200 6.200L20.200 7" fill="none" stroke="#8a5a3a" stroke-width="1.600" stroke-linejoin="round"/><circle cx="12" cy="13" r="1.700" fill="#a34739"/>`),
   whisper: svg(`<path d="M8 17c0-3-2-4-2-8a6 6 0 0 1 12 0c0 3-3 3.5-3 6.5 0 3-2.5 4.5-4.5 3.5" ${ink}/><path d="M10 9.5a2 2 0 0 1 4 0c0 1.5-2 2-2 3.5" ${ink}/><path d="M20 15l1.5-.5M19.5 18.5l1.5.8" ${ink}/>`),
   ruler: svg(`<rect x="2.5" y="8" width="19" height="8" rx="1.5" ${ink}/><path d="M6.5 8v3M10.5 8v4.5M14.5 8v3M18.5 8v4.5" ${ink}/>`),
   crate: svg(`<rect x="3.5" y="7" width="17" height="13" rx="1.5" ${ink}/><path d="M3.5 12h17M9 7V4.5h6V7M8 16h8" ${ink}/>`),

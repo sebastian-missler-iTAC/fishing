@@ -9,6 +9,8 @@ import { sanitizeTutorial } from "./tutorial.js";
 import { MAP } from "./map.js";
 import { sanitizeBait } from "./bait.js";
 import { defaultParking, isVehicleWalkable } from "./vehicles.js";
+import { sanitizeLetters, sanitizeSecrets, SECRETS } from "./letters.js";
+import { sanitizeClues } from "./clues.js";
 
 // v2: construction-barrier unlocks + per-species best-catch records. v3: bag tier. v4: xp + skills; hook & tackle removed.
 // v5: home interior (area "home"), trophy shelf, catch streak, day counter + notice-board orders. v6: weather seed.
@@ -53,6 +55,9 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     lakeOrder: { progress: 0, done: false },
     rumour: null,
     milestonesClaimed: [], // milestone ids whose reward was claimed at the collection board
+    letters: [], // ids of the bottle and ancient letters found (js/game/letters.js)
+    secretsFound: [], // ids of the secret spots already searched
+    clues: {}, // { speciesId: [fact keys] } learned about hard-to-find creatures (js/game/clues.js)
     waypoint: null, // { x, z } map pin that drives the ground arrow and beacon, or null
     tutorial: null, // { done: [step ids] } while Wren's new-game tour runs (see tutorial.js); a New Game starts it
     rngSeed: seed >>> 0,
@@ -97,6 +102,9 @@ export function serialize(state, rng) {
     weatherSeed: state.weatherSeed,
     milestonesClaimed: [...state.milestonesClaimed],
     tutorial: state.tutorial ? { done: [...state.tutorial.done] } : null,
+    letters: [...state.letters],
+    secretsFound: [...state.secretsFound],
+    clues: Object.fromEntries(Object.entries(state.clues).map(([id, keys]) => [id, [...keys]])),
     waypoint: state.waypoint ? { x: state.waypoint.x, z: state.waypoint.z } : null,
     rngSeed: rng ? rng.seed : state.rngSeed,
   };
@@ -200,6 +208,10 @@ export function deserialize(data) {
   if (Array.isArray(data.milestonesClaimed)) s.milestonesClaimed = MILESTONES.filter(m => data.milestonesClaimed.includes(m.id) && milestoneDone(s, m)).map(m => m.id);
   s.tutorial = sanitizeTutorial(data.tutorial);
   s.waypoint = sanitizeWaypoint(data.waypoint);
+  // Phase 8 fields: older v12 saves simply lack them. A found secret that handed out a letter keeps that letter.
+  s.secretsFound = sanitizeSecrets(data.secretsFound);
+  s.letters = sanitizeLetters([...(Array.isArray(data.letters) ? data.letters : []), ...SECRETS.filter(x => s.secretsFound.includes(x.id) && x.reward.letterId).map(x => x.reward.letterId)]);
+  s.clues = sanitizeClues(data.clues);
   return s;
 }
 

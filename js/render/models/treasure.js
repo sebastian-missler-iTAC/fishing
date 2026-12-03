@@ -219,3 +219,146 @@ export function makeDigMound() {
   mound.pulse = glint.pulse;
   return mound;
 }
+
+// --- Hiding places on the map and the keepsakes they give -------------------------------------------------------------
+const P = { ...M,
+  stone: mat("#8b8e86"), stoneDark: mat("#626760"), moss: mat("#6d8f4b"), bark: mat("#6d4a33"), barkDark: mat("#3b2a21"),
+  hole: mat("#1d1612"), clay: mat("#b8714a"), gold: mat("#e6b84a", { metalness: 0.35, roughness: 0.4 }), water: mat("#6fb3c9", { roughness: 0.25 }),
+  star: mat("#e48a58"), capRed: mat("#c9533f"), capPale: mat("#efe2c4"), leaf: mat("#5d8a45"), plank: mat("#8c6a47"), blue: mat("#5b86b8"),
+  white: mat("#f1ead8"),
+  glow: new THREE.MeshStandardMaterial({ color: "#8ee4c8", emissive: "#4fd1b0", emissiveIntensity: 1.1, flatShading: true, roughness: 0.6 }),
+  lantern: new THREE.MeshStandardMaterial({ color: "#f4e3a0", emissive: "#ffcf66", emissiveIntensity: 0.9, flatShading: true, transparent: true, opacity: 0.8 }),
+};
+const rock = (k, x, z, s, material = P.stone, y = 0) => k.part(G.ico(1), material, [x, y + s * 0.36, z], [0.2, x * 5 + z * 3, 0.1], [s, s * 0.7, s * 0.85]);
+
+/** A small scene for each hiding place type (see SECRETS in js/game/letters.js). The sparkle is added by the caller. */
+export function makeSecretProp(type) {
+  const prop = model(`Secret ${type}`);
+  const k = kit(prop);
+  switch (type) {
+    case "stump":
+      k.part(G.cyl(0.46, 0.56, 0.62, 9), P.bark, [0, 0.31, 0]);
+      k.part(G.cyl(0.32, 0.32, 0.05, 9), P.hole, [0, 0.62, 0]);
+      for (let i = 0; i < 5; i++) k.part(G.box(0.18, 0.14, 0.5), P.barkDark, [Math.cos(i * 1.26) * 0.5, 0.06, Math.sin(i * 1.26) * 0.5], [0, -i * 1.26, 0]);
+      for (const [x, z] of [[0.7, 0.3], [-0.6, 0.55], [0.35, -0.7]]) k.part(G.sphere(0.07, 6, 5), P.clay, [x, 0.07, z]);
+      break;
+    case "bridge":
+      k.part(G.cyl(0.15, 0.13, 0.28, 8), P.clay, [0, 0.14, 0]);
+      k.part(G.cyl(0.165, 0.165, 0.04, 8), P.plank, [0, 0.3, 0]);
+      for (const [x, z] of [[0.28, 0.1], [-0.25, 0.22]]) k.part(G.cyl(0.07, 0.07, 0.015, 8), P.gold, [x, 0.01, z]);
+      rock(k, 0.5, -0.3, 0.3); rock(k, -0.5, -0.2, 0.24);
+      break;
+    case "dig": {
+      const mound = makeDigMound();
+      mound.remove(mound.getObjectByName("Secret glint"));
+      prop.add(mound);
+      break;
+    }
+    case "wreck":
+      k.push(0, 0.1, 0, 0.35, 1, 0.12, 0.14);
+      k.part(G.box(1.9, 0.14, 0.9), P.plank, [0, 0, 0]);
+      for (const z of [-0.45, 0.45]) k.part(G.box(1.9, 0.34, 0.08), P.wood, [0, 0.17, z], [0, 0, 0.1 * Math.sign(z)]);
+      for (const x of [-0.5, 0.2, 0.7]) k.part(G.box(0.08, 0.3, 0.9), P.woodDark, [x, 0.15, 0]);
+      k.pop();
+      k.part(G.cyl(0.03, 0.03, 1.5, 5), P.woodLight, [0.5, 0.3, 0.65], [0.2, 0, 1.2]);
+      rock(k, -1.1, 0.5, 0.3); rock(k, 1.2, -0.6, 0.26);
+      break;
+    case "rock":
+      for (let i = 0; i < 5; i++) {
+        const a = i * 1.257, h = 1.1 + (i % 3) * 0.35;
+        k.part(G.box(0.46, h, 0.3), P.stone, [Math.cos(a) * 1.15, h / 2 - 0.04, Math.sin(a) * 1.15], [0.05 * i - 0.1, -a, 0.06 - 0.03 * i]);
+        k.part(G.box(0.4, 0.07, 0.24), P.moss, [Math.cos(a) * 1.15, h - 0.02, Math.sin(a) * 1.15], [0, -a, 0]);
+      }
+      k.part(G.cyl(0.42, 0.5, 0.2, 8), P.stoneDark, [0, 0.1, 0]);
+      k.part(G.cyl(0.25, 0.25, 0.03, 12), P.white, [0, 0.21, 0]);
+      break;
+    case "mine":
+      for (const x of [-0.8, 0.8]) k.part(G.box(0.22, 1.7, 0.24), P.woodDark, [x, 0.85, 0]);
+      k.part(G.box(2.0, 0.24, 0.26), P.woodDark, [0, 1.75, 0]);
+      for (const [x, a] of [[-0.4, 0.45], [0.2, -0.4], [0.55, 0.3]]) k.part(G.box(0.18, 1.5, 0.07), P.plank, [x, 0.8, 0.14], [0, 0, a]);
+      k.part(G.box(1.5, 1.5, 0.1), P.hole, [0, 0.8, -0.05]);
+      rock(k, -1.3, 0.2, 0.5); rock(k, 1.25, 0.3, 0.42, P.stoneDark); rock(k, 0.2, 0.7, 0.2);
+      break;
+    case "tidepool":
+      for (const [x, z, r] of [[-0.4, 0, 0.62], [0.55, 0.3, 0.46]]) k.part(G.cyl(r, r, 0.04, 10), P.water, [x, 0.04, z]);
+      rock(k, -0.9, -0.5, 0.42); rock(k, 0.3, -0.5, 0.34); rock(k, 1.1, 0.2, 0.3); rock(k, -0.2, 0.7, 0.26);
+      for (const [x, z] of [[-0.3, 0.1], [0.5, 0.3]]) {
+        for (let a = 0; a < 5; a++) k.part(G.cone(0.05, 0.22, 4), P.star, [x + Math.cos(a * 1.257) * 0.1, 0.07, z + Math.sin(a * 1.257) * 0.1], [PI / 2, 0, a * 1.257 + PI / 2]);
+      }
+      break;
+    case "mushroom":
+      for (let i = 0; i < 8; i++) {
+        const a = i * (2 * PI / 8), r = 0.95, s = 0.7 + (i % 3) * 0.2;
+        k.part(G.cyl(0.04 * s, 0.05 * s, 0.22 * s, 6), P.capPale, [Math.cos(a) * r, 0.11 * s, Math.sin(a) * r]);
+        k.part(G.sphere(0.12 * s, 7, 5), i % 2 ? P.capRed : P.glow, [Math.cos(a) * r, 0.25 * s, Math.sin(a) * r], [0, 0, 0], [1, 0.6, 1]);
+      }
+      break;
+    case "tree":
+      k.part(G.cyl(0.46, 0.62, 2.5, 8), P.bark, [0, 1.25, 0]);
+      k.part(G.box(0.34, 0.5, 0.2), P.hole, [0, 0.9, 0.42]);
+      for (let i = 0; i < 4; i++) k.part(G.box(0.2, 0.18, 0.8), P.barkDark, [Math.cos(i * 1.6) * 0.6, 0.08, Math.sin(i * 1.6) * 0.6], [0, -i * 1.6, 0]);
+      k.part(G.ico(1.3, 0), P.leaf, [0, 3.0, 0], [0, 0.3, 0], [1.1, 0.85, 1.1]);
+      break;
+    case "waterfall":
+      rock(k, -0.9, -0.2, 0.7, P.stoneDark); rock(k, 0.95, -0.1, 0.62); rock(k, 0, -0.9, 0.9, P.stoneDark);
+      k.part(G.box(0.8, 0.07, 0.4), P.stone, [0.2, 0.6, -0.6]);
+      k.part(G.cyl(0.1, 0.12, 0.17, 8), P.brass, [0.2, 0.72, -0.6]);
+      break;
+    default:
+      rock(k, 0, 0, 0.5);
+  }
+  return prop;
+}
+
+/** Small things on the house shelf from the secrets (origin on the shelf, about 0.3 units wide). */
+export function makeKeepsake(id) {
+  const item = model(`Keepsake ${id}`);
+  const k = kit(item);
+  switch (id) {
+    case "golden_lure":
+      k.part(G.sphere(0.1, 8, 6), P.gold, [0, 0.12, 0], [0, 0, 0], [1.9, 0.8, 0.7]);
+      k.part(G.cone(0.09, 0.14, 4), P.gold, [-0.24, 0.12, 0], [0, 0, PI / 2], [1, 1, 0.4]);
+      k.part(G.torus(0.04, 0.01, 4, 8), P.brassLight, [0.2, 0.04, 0]);
+      break;
+    case "ship_in_bottle": {
+      const b = makeBottle();
+      b.rotation.z = PI / 2;
+      b.scale.setScalar(0.62);
+      b.position.set(0, 0.12, 0);
+      item.add(b);
+      k.part(G.box(0.07, 0.07, 0.07), P.blue, [0, 0.1, 0]);
+      break;
+    }
+    case "cedar_crate": {
+      const c = makeChest();
+      c.scale.setScalar(0.3);
+      item.add(c);
+      break;
+    }
+    case "moon_pebble":
+      k.part(G.cyl(0.13, 0.15, 0.04, 8), P.woodDark, [0, 0.02, 0]);
+      k.part(G.ico(0.11, 0), P.white, [0, 0.13, 0], [0.3, 0.5, 0], [1, 0.75, 0.9]);
+      break;
+    case "fossil_fish":
+      k.part(G.box(0.34, 0.05, 0.24), P.stone, [0, 0.025, 0], [0, 0.2, 0]);
+      k.part(G.sphere(0.05, 6, 5), P.stoneDark, [0.02, 0.06, 0], [0, 0.2, 0], [2, 0.4, 0.9]);
+      k.part(G.cone(0.04, 0.08, 4), P.stoneDark, [-0.1, 0.06, 0.02], [0, 0.2, PI / 2], [1, 1, 0.3]);
+      break;
+    case "old_compass":
+      k.part(G.cyl(0.14, 0.15, 0.05, 12), P.brass, [0, 0.03, 0]);
+      k.part(G.cyl(0.115, 0.115, 0.02, 12), P.parchment, [0, 0.06, 0]);
+      k.part(G.box(0.02, 0.012, 0.19), P.wax, [0, 0.075, 0], [0, 0.6, 0]);
+      k.part(G.torus(0.05, 0.012, 4, 8), P.brassLight, [0, 0.07, -0.17], [PI / 2, 0, 0]);
+      break;
+    case "glowcap_lantern":
+      k.part(G.cyl(0.09, 0.1, 0.03, 6), P.brass, [0, 0.015, 0]);
+      k.part(G.box(0.12, 0.17, 0.12), P.lantern, [0, 0.115, 0]);
+      for (const [x, z] of [[-0.065, -0.065], [0.065, -0.065], [-0.065, 0.065], [0.065, 0.065]]) k.part(G.box(0.014, 0.18, 0.014), P.brass, [x, 0.115, z]);
+      k.part(G.sphere(0.08, 7, 5), P.glow, [0, 0.24, 0], [0, 0, 0], [1, 0.6, 1]);
+      k.part(G.torus(0.05, 0.008, 4, 8), P.brassLight, [0, 0.31, 0], [PI / 2, 0, 0]);
+      break;
+    default:
+      k.part(G.ico(0.1, 0), P.stone, [0, 0.08, 0]);
+  }
+  return item;
+}

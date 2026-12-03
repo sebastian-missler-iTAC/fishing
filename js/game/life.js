@@ -6,6 +6,7 @@ import { heightAt, isLandWalkable, roadEdgeAt, standHeight, waterAt } from "./te
 import { timeBucket } from "./time.js";
 import { guideRoute } from "./tutorial.js";
 import { PLAYER_RADIUS, WORLD } from "./world.js";
+import { unknownKeys } from "./clues.js";
 
 const RANGE = 80;
 const TAU = Math.PI * 2;
@@ -29,6 +30,9 @@ const VILLAGER_ROLES = {
   innkeeper: {
     outfit: "martha", meet: PLAZA[1], evening: INN[0],
     lines: { dawn: "I aired the quilts before the gulls were awake.", day: "There's always a spare stool by the inn window.", dusk: "The kettle's on, and nobody needs to be in a hurry.", rain: "Leave your wet boots by the hearth. They'll be dry by supper." },
+    clues: [
+      { speciesId: "myth_sea_serpent", facts: ["time","need"], place: "the inn", text: "A sailor told me, over my soup, that some waves have a face. Late dusk, once you know every fish of the open sea." },
+    ],
   },
   miller: {
     outfit: "otto", meet: BAKERY[1], evening: INN[1],
@@ -37,6 +41,9 @@ const VILLAGER_ROLES = {
   oldAbe: {
     outfit: "grandpaAbe", activity: "fish", facing: -0.75, meet: PLAZA[2], evening: INN[2],
     lines: { dawn: "The trick is to watch the water before you watch your float.", day: "I once caught a fish so old it remembered when this was a puddle.", dusk: "No bites today, but plenty of time to sit and think.", fog: "Listen for the rings on the water. Your ears will find them first." },
+    clues: [
+      { speciesId: "legend_old_whiskers", facts: ["time","gear"], place: "the Village Pond", text: "Late at night, when the lamps burn low, something ancient stirs under the pier. Bring a proper rod and a stout line, or it won't even consider you." },
+    ],
   },
   juniper: {
     outfit: "juniper", activity: "water", facing: 0.75, meet: BAKERY[3], evening: PLAZA[1],
@@ -45,24 +52,51 @@ const VILLAGER_ROLES = {
   toby: {
     outfit: "toby", activity: "hop", meet: PLAZA[3], evening: PLAZA[2],
     lines: { dawn: "I heard two frogs before breakfast. I'm looking for the third!", day: "If you stand very still, a dragonfly might land right on your boot.", dusk: "Grandpa Abe says the best puddles are on the way home.", rain: "My boots are full, but I'm still looking for a bigger puddle." },
+    clues: [
+      { speciesId: "lake_tench", facts: ["weather"], place: "the Village Pond", text: "When it rains the tench come up to look at the raindrops! I think they like puddles too." },
+      { speciesId: "lake_rain_dace", facts: ["weather"], place: "the Village Pond", text: "The little silver fish with raindrop spots only comes out in the rain. I counted, it was seven." },
+      { speciesId: "myth_crystal_koi", facts: ["time","need"], place: "the Village Pond", text: "Grandpa Abe says a glass fish comes at first light, but only if you've met every fish in the pond. I have met nine!" },
+    ],
   },
   elsie: {
     outfit: "elsie", activity: "paint", facing: 0.2, meet: PLAZA[4], evening: PLAZA[3],
     lines: { dawn: "The sea was peach for six whole minutes. I counted.", day: "I brought three blues, and of course the sea is green today.", dusk: "If you like that color, wait until the sun drops a little farther.", fog: "Fog leaves out all the fussy parts of the picture." },
+    clues: [
+      { speciesId: "offshore_moonfish", facts: ["weather"], place: "the dune top", text: "Out past the boats, in the fog, I saw a round silver shape rise like a second moon. Only in the fog, mind." },
+    ],
   },
   rowan: {
     outfit: "rowan", activity: "watch", facing: 2.1, meet: INN[2], evening: PLAZA[4],
     lines: { dawn: "The woods sound different before the first footprints.", day: "The heron stands so still even the river seems to forget about it.", dusk: "I think that last call was a thrush. Tomorrow I'll bring my notebook.", fog: "Even in fog, you can tell a bird by where it chooses to sing." },
+    clues: [
+      { speciesId: "forest_river_rain_chub", facts: ["weather"], place: "the deer clearing", text: "Rain chub rise to watch the raindrops. Watch the creek when it's drizzling." },
+      { speciesId: "river_grayling", facts: ["weather"], place: "the deer clearing", text: "In the fog, grayling come up the river like pale sails. It's the only weather they trust." },
+    ],
   },
   gus: {
     outfit: "gus", activity: "nets", facing: 0.45, meet: INN[3], evening: INN[3],
     lines: { dawn: "Come down to the pier early enough and the tide will bring you ribbons of kelp.", day: "One good knot saves a long afternoon at the mending bench.", dusk: "The gulls have stopped arguing. I suppose it's time for supper.", storm: "Leave a little slack on a mooring line when the wind's up." },
+    clues: [
+      { speciesId: "myth_island_turtle", facts: ["time","need"], place: "the old pier", text: "One of the little islands swims. Midday, near shore, for anglers who've seen thirty kinds of creature. I've counted my own. Twenty-nine." },
+      { speciesId: "sea_garfish", facts: ["weather"], place: "the old pier", text: "Garfish come in with the storm, silver spears in the swell. Fair weather and they won't show." },
+      { speciesId: "offshore_great_white", facts: ["weather"], place: "the old pier", text: "The great white is only about in a storm. I don't fish in storms. That's why I'm still here." },
+      { speciesId: "myth_ghost_ship_fish", facts: ["moon","time"], place: "the old pier", text: "Late on a moonless night, far out, a sail that isn't a sail. Black as pitch. Whatever it is, it's not on any chart." },
+      { speciesId: "trench_barreleye", facts: ["bait"], place: "the old pier", text: "Down in the trench there's a fish with a see-through head. It only goes for glowbait, a lamp for a lamp." },
+      { speciesId: "myth_moby_dick", facts: ["weather","need"], place: "the old pier", text: "A white whale rises in the trench in a storm, for a harpooneer who has met every giant of the deep. I'm not that man." },
+    ],
   },
   hazel: {
     outfit: "hazel", meet: INN[4], evening: INN[4],
     lines: { dawn: "By the lake I can usually spot the first deer tracks before breakfast.", day: "Keep to the trail if you want to see the deer. They already know every inch of it.", dusk: "There's enough light for one last look back at the hills.", rain: "Rain makes the tracks sharper. It takes the sound out of your footsteps, too." },
+    clues: [
+      { speciesId: "legend_willow_warden", facts: ["water","time","gear"], place: "the lake trail", text: "The long leaves that swim upstream in the Forest River? In the second half of dusk, with a Quick Reel. Don't wave, it startles." },
+      { speciesId: "forest_lake_mist_smelt", facts: ["weather"], place: "the lake trail", text: "Mist smelt show up only when fog settles on the lake. Pale as a breath on cold glass." },
+    ],
   },
 };
+
+/** Every villager clue line with its speaker: [{ villager, speciesId, facts, place, text }] (data for the collection board hints). */
+export const VILLAGER_CLUES = Object.entries(VILLAGER_ROLES).flatMap(([villager, role]) => (role.clues ?? []).map(clue => ({ villager, ...clue })));
 
 const VILLAGERS = MAP.npcs.filter(npc => Object.hasOwn(VILLAGER_ROLES, npc.id));
 const talkDistance = 1.95;
@@ -566,6 +600,15 @@ export function createLife() {
     return timed;
   }
 
+  /** Like dialogue(), but a villager with something new to teach gives that clue first: { line, clue } (clue may be null). */
+  function talk(id, state, weather) {
+    const actor = villagers.find(a => a.id === id);
+    const clue = actor?.role.clues?.find(c => unknownKeys(state, c.speciesId, c.facts).length) ?? null;
+    if (!clue) return { line: dialogue(id, state, weather), clue: null };
+    actor.hold = 4;
+    return { line: clue.text, clue };
+  }
+
   function blocked(x, z, fromX, fromZ) {
     return frame.villagers.some(actor => {
       const next = (actor.x - x) ** 2 + (actor.z - z) ** 2;
@@ -573,5 +616,5 @@ export function createLife() {
     });
   }
 
-  return { update, interaction, dialogue, blocked, reset };
+  return { update, interaction, dialogue, talk, blocked, reset };
 }

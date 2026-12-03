@@ -16,12 +16,15 @@ import * as orders from "./game/orders.js";
 import * as weather from "./game/weather.js";
 import * as tutorial from "./game/tutorial.js";
 import { createLife } from "./game/life.js";
+import * as secretsLogic from "./game/letters.js";
+import * as clues from "./game/clues.js";
 import { doneMilestones, milestoneEffects, claimable, claimMilestone } from "./game/collection.js";
 import { createInput } from "./input/input.js";
 import { createUI } from "./ui/ui.js";
 import { createMapView, createMinimap } from "./ui/mapView.js";
 import { ICONS } from "./ui/icons.js";
 import { createGameMenu } from "./ui/gameMenu.js";
+import { handleLetterKey } from "./ui/letterCard.js";
 import { createRenderer } from "./render/scene.js";
 import { loadGames, writeSave, createGame, renameGame, deleteGame, deleteAllSaves, NAME_MAX } from "./persistence/save.js";
 import { createAudio } from "./audio/audio.js";
@@ -150,6 +153,7 @@ function openTrawlerJobs() {
       blocked: state.rumour?.speciesId === TRAWLER.hunt ? "Abyssal King is already tracked." : null,
       onConfirm: () => {
         if (!rumours.pinRumour(state, TRAWLER.hunt)) return;
+        learnClue(content.FISH_BY_ID[TRAWLER.hunt], clues.PIN_FACTS, { queue: true });
         ui.toast("Tracking the Abyssal King.");
         afterChange();
       },
@@ -198,6 +202,13 @@ const ui = createUI({
   onDialogClosed: () => {
     const a = document.activeElement;
     if (a instanceof HTMLElement && a !== document.body && !a.closest("dialog[open]") && !a.matches(":focus-visible")) a.blur();
+    flushQueuedToasts();
+  },
+  readRumours: species => {
+    const learned = clues.learnFromRumour(state, species, false);
+    if (!learned.length) return;
+    progressChanged();
+    queueToast(() => ui.toast(`Nell's rumours taught you something about ${learned.length} creature${learned.length > 1 ? "s" : ""}. Check the collection board.`));
   },
   sellOne(uid, rate = 1) {
     const v = economy.sellOne(state, uid, rate);
@@ -274,6 +285,7 @@ const ui = createUI({
   toggleRumour(id) {
     const changed = state.rumour?.speciesId === id ? rumours.unpinRumour(state) : rumours.pinRumour(state, id);
     if (changed) { audio.play("ui"); progressChanged(); }
+    if (changed && state.rumour?.speciesId === id) learnClue(content.FISH_BY_ID[id], clues.PIN_FACTS, { queue: true });
   },
   learnSkill(id) {
     if (!skills.learn(state, id)) { audio.play("denied"); return; }
@@ -355,11 +367,102 @@ function tourTip(step) {
   return tutorial.stepTip(step, { touch: document.body.classList.contains("touch"), phase: s?.phase, lost: game.tourLost });
 }
 
+// --- Clues, letters and secrets (Phase 8) -------------------------------------------------------------------
+// Toasts that arrive while a dialog is open wait until it closes (the dialog would cover them).
+const queuedToasts = [];
+function queueToast(show) {
+  if (ui.anyDialogOpen()) queuedToasts.push(show);
+  else show();
+}
+function flushQueuedToasts() {
+  if (ui.anyDialogOpen()) return;
+  queuedToasts.splice(0).forEach((show, i) => setTimeout(show, 250 + i * 700));
+}
+
+/** Learn facts about a species; shows the "clue learned" toast with its silhouette when something was new. */
+function learnClue(fish, facts, { queue = false } = {}) {
+  const fresh = clues.learnClues(state, fish.id, facts);
+  if (!fresh.length) return fresh;
+  progressChanged();
+  const show = () => { ui.toastClue(fish, `About ${clues.kindWord(fish)}`, clues.describeFacts(fish.id, fresh)); audio.play("chime"); };
+  if (queue) queueToast(show); else show();
+  return fresh;
+}
+
+function learnFromLetter(letter) {
+  for (const clue of letter.clues ?? []) learnClue(content.FISH_BY_ID[clue.speciesId], clue.facts, { queue: true });
+}
+
+/** Read a letter: its clues are learned and their toasts wait until the paper is put away. */
+function readLetter(letter, { fresh = false } = {}) {
+  input.releaseAll();
+  game.moveTarget = null;
+  ui.openLetter(letter, () => {
+    if (fresh && state.letters.length === 1) ui.toast("Letters are kept in the Letters tab of the collection board at home.");
+  });
+  learnFromLetter(letter); // after the paper is open, so the clue toasts wait for it to close
+}
+
+/** After a landed catch: maybe a message in a bottle (or an ancient tube in the cold deep) came up with it. */
+function rollLetterCatch(s) {
+  if (s.mode !== "rod" || s.practice || !s.cast) return;
+  const letter = secretsLogic.rollLetter(rng, s.location, state, fishing.getStats(state, s.bucket));
+  if (!letter) return;
+  state.letters.push(letter.id);
+  progressChanged();
+  game.pendingLetter = { letter, kind: letter.kind, location: s.location, x: s.cast.x, y: s.cast.y, z: s.cast.z };
+}
+
+const REVEAL_S = 2.4;
+function startReveal(pending) {
+  game.reveal = { ...pending, t: 0, dur: REVEAL_S };
+  audio.play("discover");
+}
+function endReveal() {
+  const { letter } = game.reveal;
+  game.reveal = null;
+  readLetter(letter, { fresh: true });
+}
+
+/** E on a hiding place. Dig spots wait for their treasure letter; everything else opens with a short animation. */
+function openSecret(it) {
+  if (it.status === "blocked") { ui.toast(secretsLogic.DIG_HINT); audio.play("denied"); return; }
+  const result = secretsLogic.claimSecret(state, it.id);
+  if (!result) return;
+  const run = state;
+  game.secretBusy = true;
+  game.moveTarget = null;
+  game.charge = null;
+  audio.play(result.secret.type === "dig" ? "plop" : "unlock");
+  progressChanged();
+  renderer.secrets.play(result.secret.id, () => {
+    if (state !== run || game.menu) return;
+    game.secretBusy = false;
+    ui.toast(result.text);
+    if (result.coins) { setTimeout(() => ui.toast(`+${result.coins} coins`), 500); audio.play("coin"); }
+    if (result.cosmetic) setTimeout(() => ui.toast(`Keepsake: ${result.cosmetic.name}. It's on the shelf at home.`), 900);
+    renderer.setKeepsakes(secretsLogic.keepsakes(state));
+    audio.play("record");
+    afterChange();
+    if (result.letter && result.newLetter) setTimeout(() => { if (state === run && !game.menu) { readLetter(result.letter, { fresh: true }); } }, 1100);
+  });
+}
+
+/** The kiosk keeper's gossip when the counter opens: the first line that still teaches something. */
+function keeperLine(shopId) {
+  const clue = clues.keeperClue(state, shopId);
+  if (!clue) return null;
+  const fish = content.FISH_BY_ID[clue.speciesId];
+  const fresh = learnClue(fish, clue.facts, { queue: true });
+  return { text: clue.text, clue: clues.describeFacts(fish.id, fresh.length ? fresh : clue.facts) };
+}
+
 function closeCatchCard() {
   if (!ui.catchVisible() || !ui.catchReady()) return;
   ui.hideCatchResult();
   game.session = null;
   audio.play("ui");
+  if (game.pendingLetter) { startReveal(game.pendingLetter); game.pendingLetter = null; }
 }
 
 /** The bed: fade out, skip ahead to the chosen time of day, fade back in. */
@@ -481,7 +584,7 @@ function mapViewData() {
     const pose = state.riding === kind ? p : state.parked[kind];
     return pose ? [{ kind, x: pose.x, z: pose.z, facing: pose.facing }] : [];
   });
-  return { player: { x: p.x, z: p.z, facing: p.facing }, vehicles, waypoint: state.waypoint, permits: permitsFor(state), secretsFound: [] };
+  return { player: { x: p.x, z: p.z, facing: p.facing }, vehicles, waypoint: state.waypoint, permits: permitsFor(state), secretsFound: state.secretsFound };
 }
 function openMap() { input.releaseAll(); mapView.render(mapViewData()); mapView.open(); }
 let minimapAt = 0;
@@ -508,13 +611,16 @@ function setGameState(data) {
   Object.assign(game, {
     session: null, sessionResult: null, moveTarget: null, walking: false, travelling: false, charge: null,
     ride: { speed: 0, steer: 0 }, autosaveMs: 0, ordersSeen: false, milestoneKey: undefined, weather: null, tourLost: false,
+    pendingLetter: null, reveal: null, secretBusy: false,
   });
+  queuedToasts.length = 0;
   ui.bind(state);
   ui.hideCatchResult();
   renderer.setWallboard(state.discovered);
   renderer.setTrophies(state.trophies);
   renderer.setOwned(state);
   renderer.setMilestones(milestoneEffects(state));
+  renderer.setKeepsakes(secretsLogic.keepsakes(state));
   input.releaseAll();
 }
 
@@ -679,6 +785,7 @@ async function returnToTitle() {
 addEventListener("keydown", e => {
   const consume = () => { e.stopImmediatePropagation(); e.preventDefault(); input.cancelInteract(); };
   if (e.target instanceof HTMLInputElement && e.target.type === "text") return; // typing a save name
+  if (handleLetterKey(e)) { e.stopImmediatePropagation(); input.cancelInteract(); return; } // E or Esc puts a letter away
   if (!e.repeat && mapView.handleKey(e)) { consume(); return; }
   if (mapView.isOpen()) return; // the map owns the keyboard while open (arrows pan it)
   if (gameMenu.anyDialogOpen() && !ui.anyDialogOpen()) {
@@ -837,7 +944,7 @@ function interact(it) {
     case "garage": ui.openGarage(state); break;
     case "permits": openPermitOffice(); break;
     case "shop":
-      ui.openShop(state, { shop: it.shop, coolerNearby: truckCanSell() });
+      ui.openShop(state, { shop: it.shop, coolerNearby: truckCanSell(), line: keeperLine(it.shop) });
       if (!state.inventory.length && it.shop === "store") tourEvent("shop"); // nothing to sell: seeing the shop is enough
       break;
     case "board": ui.openBoard(); tourEvent("collection"); break;
@@ -845,7 +952,13 @@ function interact(it) {
     case "bed": ui.openSleep(state); break;
     case "quests": orders.ensureOrders(state); ui.openOrders(); tourEvent("orders"); break;
     case "guide": talkToGuide(); break;
-    case "villager": { const line = life.dialogue(it.id, state, weatherNow()); if (line) { ui.toast(`${it.name}: “${line}”`); audio.play("ui"); } break; }
+    case "villager": {
+      const { line, clue } = life.talk(it.id, state, weatherNow());
+      if (line) { ui.toast(`${it.name}: “${line}”`); audio.play("ui"); }
+      if (clue) setTimeout(() => learnClue(content.FISH_BY_ID[clue.speciesId], clue.facts), 450);
+      break;
+    }
+    case "secret": openSecret(it); break;
     case "enter": travel(TRAVEL.toHome); break;
     case "exit": travel(TRAVEL.fromHome); break;
     case "dock":
@@ -978,6 +1091,7 @@ function finishSession() {
     const readyOrders = () => orders.activeOrders(state).filter(o => orders.canHandIn(state, o)).length;
     const readyBefore = readyOrders();
     orders.recordCatch(state, s.encounter, s.location, s.bucket);
+    rollLetterCatch(s);
     if (readyOrders() > readyBefore) setTimeout(() => ui.toast("Order complete! Claim it at the notice board."), 900);
     progressChanged();
     tourEvent("lake");
@@ -1127,7 +1241,12 @@ function frame(now) {
   }
   wasActive = active;
   checkMilestones();
+  if (state.player.area === "home") renderer.setKeepsakes(secretsLogic.keepsakes(state)); // cheap: only rebuilt when the list changes
 
+  if (game.reveal && active) {
+    game.reveal.t += dt;
+    if (game.reveal.t >= game.reveal.dur) endReveal();
+  }
   const bucket = timeBucket(state.timeMs);
   const wx = weatherNow();
   if (game.weather !== wx) {
@@ -1135,7 +1254,7 @@ function frame(now) {
     game.weather = wx;
   }
   let finder = null, finderHunt = null, aim = null;
-  if (game.travelling || dialogOpen) {
+  if (game.travelling || dialogOpen || game.reveal || game.secretBusy) {
     game.walking = false;
     game.charge = null;
     game.ride.speed = game.ride.steer = 0;
@@ -1170,7 +1289,7 @@ function frame(now) {
       const tap = actions.taps.find(t => !t.pad);
       if (tap) game.moveTarget = renderer.pickGround(tap.x, tap.y);
       updateMovement(actions, dt);
-      const worldInteraction = nearestInteraction(state.player) ?? life.interaction(state.player);
+      const worldInteraction = nearestInteraction(state.player) ?? life.interaction(state.player) ?? secretsLogic.secretInteraction(state);
       if (state.riding) {
         const needsDismount = worldInteraction && ["enter", "dock", "trawler", "harpoon"].includes(worldInteraction.type);
         ui.setAction(needsDismount ? "Get off first" : `Get off the ${state.riding}`);
@@ -1219,7 +1338,7 @@ function frame(now) {
   const tour = game.menu ? null : { spot: tutorial.guideSpot(state), target: game.session || game.travelling ? null : tutorial.guideTarget(state) ?? waypointTarget };
   // Villagers and animals stand still while a dialog or the menu is open.
   const lifeFrame = game.menu ? null : life.update(active && !dialogOpen && !game.travelling ? dt : 0, state, { weather: wx, vehicle: !!state.riding });
-  const view = renderer.render({ life: lifeFrame, state, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result, questReady, weather: wx, tour, aim: game.charge ? { ...aim, charge: game.charge.value } : null });
+  const view = renderer.render({ life: lifeFrame, state, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result: game.reveal ? "caught" : result, reveal: game.reveal, questReady, weather: wx, tour, aim: game.charge ? { ...aim, charge: game.charge.value } : null });
   if (view.lightning) audio.play("thunder");
   if (view.footstep) audio.play("step", surfaceAt(state.player.x, state.player.z, state.player.area));
   if (view.lifeEvents.length) cueLife(view.lifeEvents);
@@ -1274,7 +1393,17 @@ async function boot() {
       setAutosaveElapsed(ms) { game.autosaveMs = Math.max(0, Number(ms) || 0); },
       /** Override the weather for tests (null = back to the forecast). */
       setWeather(id) { game.forcedWeather = id; }, deleteAllSaves, audio, camera: renderer.camera, scene: renderer.scene, env: renderer.env, pickGround: renderer.pickGround,
-      life, lifeView: renderer.lifeView,
+      life, lifeView: renderer.lifeView, letters: secretsLogic, clues, secrets: renderer.secrets,
+      /** Fish up a letter now (by id, or the next unfound one of the water): plays the bottle reveal, then opens it. */
+      forceLetter(id, location = "lake") {
+        const letter = secretsLogic.LETTER_BY_ID.get(id) ?? secretsLogic.pickLetter(rng, location, state.letters)
+          ?? secretsLogic.LETTERS.find(l => !state.letters.includes(l.id));
+        if (!letter) return null;
+        if (!state.letters.includes(letter.id)) state.letters.push(letter.id);
+        const p = state.player, x = p.x + Math.sin(p.facing) * 3, z = p.z + Math.cos(p.facing) * 3;
+        startReveal({ letter, kind: letter.kind, location: letter.location, x, z, y: terrain.heightAt(x, z) });
+        return letter.id;
+      },
       renderInfo: () => ({ ...renderer.renderer.info.render, geometries: renderer.renderer.info.memory.geometries }),
       setTime(ms) { state.timeMs = ms; },
       teleport(x, z, area = "land") { Object.assign(state.player, { x, z, area }); },

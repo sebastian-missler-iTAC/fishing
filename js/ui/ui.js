@@ -17,6 +17,10 @@ import { levelInfo, pointsFree, pointsSpent, rankOf, tierOpen, canLearn, respecC
 import { fishSvg, rarityIcon } from "./fishArt.js";
 import { ICONS } from "./icons.js";
 import { createGuide } from "./guide.js";
+import { showLetter, renderLettersTab } from "./letterCard.js";
+import { LETTERS } from "../game/letters.js";
+import { isHard } from "../game/clues.js";
+import { clueRowsHtml, clueToastNode } from "./clueCard.js";
 
 const pct = v => `${Math.round(v * 100)}%`;
 const mult = v => `${+v.toFixed(2)}×`;
@@ -71,7 +75,7 @@ export function createUI(handlers) {
     progress: $("mg-progress"), tension: $("mg-tension"),
     catchCard: $("catch-card"), catchArt: $("catch-art"), catchTitle: $("catch-title"), catchDetails: $("catch-details"), catchNote: $("catch-note"),
     toasts: $("toasts"), fade: $("fade"),
-    shop: $("shop-dialog"), shopCoins: $("shop-coins"), market: $("shop-market"), gear: $("shop-gear"), baitPanel: $("shop-bait"), shopTitle: $("shop-title"),
+    shop: $("shop-dialog"), shopCoins: $("shop-coins"), market: $("shop-market"), gear: $("shop-gear"), baitPanel: $("shop-bait"), shopTitle: $("shop-title"), shopLine: $("shop-line"),
     baitBtn: $("bait-btn"), baitPicker: $("bait-picker"),
     bag: $("bag-dialog"), bagBody: $("bag-body"),
     garage: $("garage-dialog"), garageBody: $("garage-body"), garageCoins: $("garage-coins"),
@@ -101,6 +105,7 @@ export function createUI(handlers) {
   let coolerNearby = false;
   let shop = SHOP_BY_ID.store; // the shop whose dialog is open (decides tabs, prices and bait)
   const last = {};
+  const letterDialog = $("letter-dialog");
   let state = null;
   // Wren's new-game tour: HUD objective card + her talk dialog.
   const guide = createGuide({
@@ -189,13 +194,12 @@ export function createUI(handlers) {
     const found = state.discovered.includes(f.id);
     const rec = state.records[f.id];
     let html;
+    // Unfound creatures and hard-to-find ones list what it takes: known facts show their value, unknown ones a "?" and where to learn them.
+    const clues = isHard(f) || !found ? clueRowsHtml(state, f) : "";
     if (!found) {
-      html = `<strong>Undiscovered</strong><span>${LOCATION_LABELS[f.location]} · ${f.times.map(t => TIME_LABELS[t]).join(", ")}</span>`
-        + (f.weather ? `<span class="tip-weather">${f.weather.map(w => `${ICONS[`wx_${w}`]} ${WEATHER[w].label}`).join(" ")} only</span>` : "")
-        + (f.harpoon ? `<span class="tip-weather">${ICONS.harpoon} Harpoon it at the trawler's bow</span>` : "")
-        + (f.bait ? `<span>Bait fishing required</span>` : "");
+      html = `<strong>Undiscovered</strong>${clues}`;
     } else if (!rec) {
-      html = `<strong>${f.name}</strong><span>Catch another one to record its length.</span>`;
+      html = `<strong>${f.name}</strong><span>Catch another one to record its length.</span>${clues}`;
     } else {
       const worth = coinHtml(priceOf(state, { ...rec, speciesId: f.id }));
       const fate = rec.sold ? `Sold for ${coinHtml(rec.soldFor ?? rec.value)}`
@@ -207,8 +211,9 @@ export function createUI(handlers) {
         ${f.flavor ? `<em class="tip-flavor">${f.flavor}</em>` : ""}
         <span class="tip-label">Longest catch</span>
         <span class="tip-stat">${rec.sizeCm.toFixed(1)} cm · ${RARITY_LABELS[rec.rarity]}</span>
-        ${fate ? `<span>${fate}</span>` : ""}`;
+        ${fate ? `<span>${fate}</span>` : ""}${clues}`;
     }
+    el.boardTip.classList.toggle("tip-clues", !!clues);
     el.boardTip.innerHTML = html;
     el.boardTip.hidden = false;
     const r = slot.getBoundingClientRect(), t = el.boardTip.getBoundingClientRect();
@@ -228,7 +233,7 @@ export function createUI(handlers) {
     const claim = e.target.closest("[data-claim]");
     if (claim) { handlers.claimMilestone(claim.dataset.claim); return; }
     const slot = e.target.closest(".board-slot");
-    if (slot) showTip(slot);
+    if (slot) showTip(slot); else hideTip();
   });
   el.board.addEventListener("close", hideTip);
 
@@ -438,7 +443,7 @@ export function createUI(handlers) {
 
   // Collection: one tab per location, split into fish / odd catches / legends & myths.
   const KIND_ICONS = { fish: "fish", odd: "gem", giant: "harpoon", legend: "star", mythic: "moon" };
-  let boardTab = "lake"; // a location, or "milestones"
+  let boardTab = "lake"; // a location, "letters" or "milestones"
   function renderBoard() {
     const ready = claimable(state).length;
     el.boardCount.textContent = `${state.discovered.length} / ${FISH.length}`;
@@ -446,9 +451,10 @@ export function createUI(handlers) {
       const list = COLLECTION.filter(f => f.location === loc), n = list.filter(f => state.discovered.includes(f.id)).length;
       return `<button type="button" role="tab" class="board-tab ${loc === boardTab ? "active" : ""} ${n === list.length ? "done" : ""}" data-tab="${loc}" aria-selected="${loc === boardTab}">
         ${LOCATION_LABELS[loc]} <span class="tab-count">${n}/${list.length}</span></button>`;
-    }).join("") + `<button type="button" role="tab" class="board-tab ${boardTab === "milestones" ? "active" : ""}" data-tab="milestones" aria-selected="${boardTab === "milestones"}" aria-label="Milestones">
+    }).join("") + `<button type="button" role="tab" class="board-tab ${boardTab === "letters" ? "active" : ""}" data-tab="letters" aria-selected="${boardTab === "letters"}" aria-label="Letters">${ICONS.letter} <span class="tab-count">${state.letters.length}/${LETTERS.length}</span></button>` + `<button type="button" role="tab" class="board-tab ${boardTab === "milestones" ? "active" : ""}" data-tab="milestones" aria-selected="${boardTab === "milestones"}" aria-label="Milestones">
         ${ICONS.trophy}${ready ? `<span class="claim-badge" title="Rewards to claim">${ICONS.gift} ${ready}</span>` : ""}</button>`;
     if (boardTab === "milestones") { el.boardBody.innerHTML = milestonesHtml(); return; }
+    if (boardTab === "letters") { renderLettersTab(el.boardBody, state.letters); return; }
     const inTab = COLLECTION.filter(f => f.location === boardTab);
     const groups = [["fish"], ["odd"], ["giant"], ["legend", "mythic"]].map(kinds => inTab.filter(f => kinds.includes(kindOf(f)))).filter(g => g.length);
     el.boardBody.innerHTML = groups.map(list => {
@@ -618,7 +624,7 @@ export function createUI(handlers) {
     el.orders.querySelectorAll("[data-notice]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.notice === which)));
     el.ordersBody.hidden = el.ordersHint.hidden = showRumours;
     el.rumoursBody.hidden = !showRumours;
-    if (showRumours) renderRumours();
+    if (showRumours) { handlers.readRumours?.(availableRumours(state)); renderRumours(); }
   }
 
   function forecastText(forecast) {
@@ -732,6 +738,10 @@ export function createUI(handlers) {
     coolerNearby = (options.coolerNearby ?? false) && shop.stock.includes("fish");
     el.shopCoins.textContent = s.coins;
     el.shopTitle.innerHTML = `${shop.name}<span class="shop-keeper">${shop.keeper}</span>`;
+    // The keeper's gossip: a line with a small "clue" chip when it taught something.
+    const line = options.line;
+    el.shopLine.hidden = !line;
+    el.shopLine.innerHTML = line ? `<span>“${line.text}”</span>${line.clue ? `<span class="clue-chip">${ICONS.eye} Clue: ${line.clue}</span>` : ""}` : "";
     const tabs = { market: shop.stock.includes("fish"), gear: shop.stock.some(x => ["gear", "bags", "refund"].includes(x)), bait: shop.stock.includes("bait") };
     shopTabs.forEach(t => { t.hidden = !tabs[t.dataset.tab]; });
     const tackle = shop.stock.includes("gear");
@@ -801,21 +811,28 @@ export function createUI(handlers) {
     showModal(el.unlock);
   }
 
+  function toastNode(t, ms = 2900) {
+    el.toasts.append(t);
+    setTimeout(() => t.remove(), ms);
+    while (el.toasts.children.length > 3) el.toasts.firstChild.remove();
+  }
   function toast(msg) {
     const t = document.createElement("div");
     t.className = "toast";
     t.textContent = msg;
-    el.toasts.append(t);
-    setTimeout(() => t.remove(), 2900);
-    while (el.toasts.children.length > 3) el.toasts.firstChild.remove();
+    toastNode(t);
   }
 
   const setText = (node, key, value) => { if (last[key] !== value) { last[key] = value; node.textContent = value; } };
 
   return {
     bind(s) { state = s; },
-    anyDialogOpen: () => dialogs.some(dialog => dialog.open) || guide.dialogOpen(),
+    anyDialogOpen: () => dialogs.some(dialog => dialog.open) || guide.dialogOpen() || letterDialog.open,
     guide,
+    /** Opens the letter paper (E or Esc closes it, see handleLetterKey in letterCard.js). */
+    openLetter(letter, onClose) { handlers.onDialogOpened?.(); return showLetter(letter, { onClose: () => { handlers.onDialogClosed?.(); onClose?.(); } }); },
+    /** A toast with the creature's silhouette: a clue was learned. */
+    toastClue(fish, text, facts) { toastNode(clueToastNode(fish, text, facts), 4700); },
     openShop, openBag, openGarage, openCooler, openBoard, openSkills, openTrophies, openOrders, openPurchase, openSettings, openSleep, openPermits, toast, refreshOpenPanels,
     /** The permit just bought gets its "Approved" stamp animation. */
     permitStamped(id) { permitFresh = id; if (el.permit.open) renderPermits(); },

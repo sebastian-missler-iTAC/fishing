@@ -14,6 +14,8 @@ import * as models from "./models.js";
 import { createBoardTexture, createSignTexture } from "./textures.js";
 import { createVehicleView } from "./vehicles.js";
 import { createLifeView } from "./life.js";
+import { createSecretsView } from "./secrets.js";
+import { makeKeepsake } from "./models/treasure.js";
 
 const CAMERA_OFFSET = new THREE.Vector3(9, 26, 22);
 const LINE_POINTS = 14;
@@ -621,6 +623,25 @@ export function createRenderer(canvas) {
 
   function setWallboard(discovered) { board.draw(discovered); }
 
+  // Hidden spots, the bottle on the line and the keepsakes from secrets on the house shelf.
+  const secrets = createSecretsView(scene);
+  const keepsakeGroup = new THREE.Group();
+  scene.add(keepsakeGroup);
+  let keepsakeKey = "";
+  function setKeepsakes(list) {
+    const key = list.map(k => k.id).join();
+    if (key === keepsakeKey) return;
+    keepsakeKey = key;
+    keepsakeGroup.clear();
+    const h = WORLD.home;
+    list.forEach((k, i) => {
+      const item = makeKeepsake(k.id);
+      item.position.set(h.cx + 1.55 + i * 0.56, 1.26, h.minZ + 0.26);
+      item.rotation.y = -0.25 + (i % 3) * 0.25;
+      keepsakeGroup.add(item);
+    });
+  }
+
   let trophyKey = "";
   function setTrophies(trophies) {
     const key = trophies.map(t => t?.uid ?? "-").join();
@@ -994,7 +1015,7 @@ export function createRenderer(canvas) {
     for (const t of [trawler, mooredTrawler]) t.userData.harpoonGun.visible = !!state.harpoonOwned;
   }
 
-  function render({ state, session, walking, dt, elapsed, result, questReady = false, weather = "clear", tour = null, aim = null, ride = null, life = null }) {
+  function render({ state, session, walking, dt, elapsed, result, questReady = false, weather = "clear", tour = null, aim = null, ride = null, life = null, reveal = null }) {
     TIME.value = elapsed;
     footstep = false;
     const p = state.player;
@@ -1068,6 +1089,19 @@ export function createRenderer(canvas) {
       fishingLine.visible = false;
       splash.material.opacity = splash2.material.opacity = 0;
     }
+    // A fished-up letter rises on the line (reveal = { kind, x, y, z, location, t, dur }); hidden spots and their glints.
+    const risen = secrets.update({
+      state, dt, elapsed,
+      reveal: reveal ? { kind: reveal.kind, x: reveal.x, z: reveal.z, y: castWaterY(reveal.location, reveal.x, reveal.z, reveal.y, elapsed), u: Math.min(1, reveal.t / reveal.dur) } : null,
+    });
+    if (risen) {
+      bobber.visible = false;
+      bobber.position.copy(risen);
+      P.root.updateMatrixWorld(true);
+      updateLine({ mode: "rod", phase: "fight" }, elapsed);
+      fishingLine.visible = true;
+    }
+    keepsakeGroup.visible = p.area === "home";
     updateAim(active ? null : aim, elapsed);
     // A cast onto land: the bobber's flight out and back, and the dust where it landed.
     const dustOn = !!plopFx && plopFx.age > 0.4;
@@ -1226,5 +1260,5 @@ export function createRenderer(canvas) {
   }
 
   resize();
-  return { render, resize, plop, pickGround, screenAxes, setWallboard, setTrophies, setMilestones, setOwned, renderer, camera, scene, env, lifeView };
+  return { render, resize, plop, pickGround, screenAxes, setWallboard, setTrophies, setMilestones, setOwned, setKeepsakes, secrets, renderer, camera, scene, env, lifeView };
 }

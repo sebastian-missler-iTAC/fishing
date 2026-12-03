@@ -57,6 +57,12 @@ Nell's **Rumours** tab lists creatures from waters you can already fish. Pin one
 
 Every landed species is added to the **Collection Showroom** automatically, including fish released when your bag is full. First catches still get a golden card. Visit the showroom inside your house to see portraits and your longest catch of each species, even after selling it. The bag holds 8 sellable fish, with upgrades to 14 slots for 900 coins or 20 for 5,000. You can still take a fish out of your bag to display on the separate three-slot trophy shelf.
 
+## Easter eggs and clues
+
+- **Bottle letters:** each landed catch has a small chance (per water) to also bring up a message in a bottle, or an ancient tube in the Mountain Lake and the Deep Trench. A short reveal on the line, then the letter. Letters never repeat. Some name a hidden spot and draw a map. Read them again in the **Letters** tab of the collection board at home.
+- **Secret spots (11):** a faint glint shows within a few steps of a hiding place (stump, bridge, wreck, standing stones, mine, tide pools, mushroom ring, hollow oak, behind the falls, the dunes). E searches it for coins, a letter or a keepsake that appears on the shelf at home. The dune dig needs its treasure letter first. Found spots show on the map.
+- **Clues:** legends, myths, weather-only, bait-only, moon-dependent, gear-gated and giant creatures have conditions (water, time, weather, moon, bait, tackle, extra requirements). On the collection board, hover (or tap) a tile to see them with icons: known facts show their value, unknown ones a "?" and where to learn them. Catching a creature reveals everything; reading or pinning Nell's rumours, reading letters, villager talk and kiosk keepers each teach some facts ("Clue learned" toast with the silhouette).
+
 ## Audio
 
 The game opens on the **main menu** (the world waits behind it, time frozen): **New Game**, **Load Game** and **Settings**; the menu music (`cozy-farming-village`) starts with the first click or key press, because browsers only allow sound after a user gesture. In game, `Esc` or the menu button (top right) pauses and offers **Resume**, **Save Game**, **Settings** and **Main Menu** (it warns if progress would be lost).

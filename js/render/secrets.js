@@ -1,0 +1,153 @@
+// Hidden spots on the map: a prop per secret, a faint glint close by, the chest or dig animation when one is opened, and
+// the bottle that rises on the line when a letter is fished up. Reads state only; nothing here changes the game.
+import * as THREE from "three";
+import { makeSecretProp, makeSparkle, makeChest, makeBottle, makeAncientTablet } from "./models/treasure.js";
+import { SECRETS, SPARKLE_RADIUS, secretSpot, secretStatus } from "../game/letters.js";
+import { heightAt } from "../game/terrain.js";
+
+const SPARKLE_Y = { tree: 1.5, mine: 1.3, waterfall: 1.1, stump: 1.0, dig: 0.7, tidepool: 0.6, mushroom: 0.65, rock: 1.2, wreck: 0.8, bridge: 0.65 };
+const ANIM = { chest: 1.7, dig: 1.5, bottle: 1.5 };
+const smooth = u => u * u * (3 - 2 * u);
+const clamp01 = v => Math.min(1, Math.max(0, v));
+
+export function createSecretsView(scene) {
+  const root = new THREE.Group();
+  root.name = "Secrets";
+  scene.add(root);
+
+  const spots = SECRETS.flatMap(secret => {
+    const spot = secretSpot(secret.id);
+    if (!spot) return [];
+    const group = new THREE.Group();
+    group.position.set(spot.x, heightAt(spot.x, spot.z), spot.z);
+    group.rotation.y = (spot.x * 7.3 + spot.z * 3.1) % (Math.PI * 2);
+    const prop = makeSecretProp(secret.type);
+    const sparkle = makeSparkle();
+    sparkle.position.set(0, SPARKLE_Y[secret.type] ?? 0.9, 0.15);
+    sparkle.scale.setScalar(2.6);
+    sparkle.visible = false;
+    group.add(prop, sparkle);
+    group.visible = false;
+    root.add(group);
+    return [{ secret, spot, group, prop, sparkle, flat: false }];
+  });
+  const byId = new Map(spots.map(s => [s.secret.id, s]));
+
+  // The thing that pops out while a secret opens (a chest, or the bottle at the tide pools); one at a time.
+  let anim = null;
+  const reveals = { bottle: makeBottle(), ancient: makeAncientTablet() };
+  const revealGlint = makeSparkle();
+  for (const model of Object.values(reveals)) { model.visible = false; model.scale.setScalar(2.6); root.add(model); }
+  revealGlint.visible = false;
+  root.add(revealGlint);
+  const itemPos = new THREE.Vector3();
+
+  /** Starts the opening animation for a secret; onDone runs when it ends (immediately when it is not in the scene). */
+  function play(id, onDone) {
+    const entry = byId.get(id);
+    if (!entry) { onDone?.(); return; }
+    if (anim) { anim.finish(); }
+    const kind = entry.secret.type === "dig" ? "dig" : entry.secret.type === "tidepool" ? "bottle" : "chest";
+    let object = null;
+    if (kind === "chest") {
+      object = makeChest();
+      object.position.set(0, 0, 1.0);
+      object.rotation.y = -entry.group.rotation.y; // faces the camera whatever the prop's turn
+      object.scale.setScalar(0.01);
+      entry.group.add(object);
+    } else if (kind === "bottle") {
+      object = makeBottle();
+      object.position.set(0, 0, 0.2);
+      object.scale.setScalar(0.01);
+      entry.group.add(object);
+    }
+    const glint = makeSparkle();
+    glint.position.set(0, 0.5, 0.4);
+    entry.group.add(glint);
+    let done = false;
+    anim = {
+      id, kind, entry, object, glint, t: 0, dur: ANIM[kind],
+      finish() {
+        if (done) return;
+        done = true;
+        if (object) entry.group.remove(object);
+        entry.group.remove(glint);
+        entry.prop.position.set(0, 0, 0);
+        if (anim && anim.id === id) anim = null;
+        onDone?.();
+      },
+    };
+  }
+
+  function tickAnim(dt, elapsed) {
+    const a = anim;
+    a.t += dt;
+    const u = clamp01(a.t / a.dur);
+    if (a.kind === "chest") {
+      const grow = smooth(clamp01(u / 0.22)), lid = smooth(clamp01((u - 0.25) / 0.45));
+      a.object.scale.setScalar(Math.max(0.01, grow));
+      a.object.open(lid * 1.75);
+      a.glint.position.set(0, 0.45 + lid * 0.7, 1.0);
+      a.glint.scale.setScalar(0.5 + lid * 1.4);
+      a.glint.visible = u > 0.25;
+      a.object.position.y = u > 0.85 ? -(u - 0.85) * 2.2 : 0; // sinks away at the end
+    } else if (a.kind === "bottle") {
+      const rise = smooth(clamp01(u / 0.7));
+      a.object.scale.setScalar(Math.max(0.01, 1.4 * smooth(clamp01(u / 0.2))));
+      a.object.position.set(0, -0.1 + rise * 1.1 + Math.sin(elapsed * 4) * 0.04, 0.3);
+      a.object.rotation.y = elapsed * 2.4;
+      a.glint.position.set(0, 0.6 + rise * 1.0, 0.4);
+      a.glint.scale.setScalar(0.5 + rise * 1.2);
+    } else {
+      // Digging: the mound shakes, then settles lower.
+      const shake = (1 - u) * Math.sin(a.t * 38) * 0.05;
+      a.entry.prop.position.set(shake, 0, shake * 0.6);
+      a.entry.prop.scale.set(1 + u * 0.15, 1 - 0.65 * smooth(clamp01((u - 0.2) / 0.6)), 1 + u * 0.15);
+      a.glint.position.set(0, 0.35 + u * 0.9, 0.2);
+      a.glint.scale.setScalar(0.4 + u * 1.4);
+    }
+    a.glint.pulse(elapsed);
+    if (a.t >= a.dur) a.finish();
+  }
+
+  /**
+   * Per frame. reveal = { kind: "bottle" | "ancient", x, y, z, u } while a fished-up letter rises on the line; returns the
+   * item's world position then (so the line can be drawn to it), otherwise null.
+   */
+  function update({ state, dt, elapsed, reveal = null }) {
+    const p = state.player;
+    const overworld = p.area === "land";
+    for (const entry of spots) {
+      const dist = Math.hypot(entry.spot.x - p.x, entry.spot.z - p.z);
+      const status = secretStatus(entry.secret, state);
+      entry.group.visible = overworld && dist < 90;
+      if (!entry.group.visible) continue;
+      const near = dist <= SPARKLE_RADIUS && status !== "found" && !(anim && anim.id === entry.secret.id);
+      entry.sparkle.visible = near;
+      if (near) entry.sparkle.pulse(elapsed);
+      if (status === "found" && entry.secret.type === "dig" && !entry.flat && !(anim && anim.id === entry.secret.id)) {
+        entry.flat = true;
+        entry.prop.scale.set(1.15, 0.35, 1.15);
+      } else if (status !== "found" && entry.flat) {
+        entry.flat = false;
+        entry.prop.scale.set(1, 1, 1);
+      }
+    }
+    if (anim) tickAnim(dt, elapsed);
+
+    for (const [kind, model] of Object.entries(reveals)) model.visible = !!reveal && reveal.kind === kind;
+    revealGlint.visible = !!reveal;
+    if (!reveal) return null;
+    const rise = smooth(clamp01(reveal.u / 0.55));
+    const model = reveals[reveal.kind];
+    itemPos.set(reveal.x, reveal.y - 0.35 + rise * 1.7 + Math.sin(elapsed * 3.2) * 0.05, reveal.z);
+    model.position.copy(itemPos);
+    model.rotation.set(0, elapsed * 2.2, Math.sin(elapsed * 1.7) * 0.12);
+    revealGlint.position.set(reveal.x, itemPos.y + 0.1, reveal.z + 0.1);
+    revealGlint.scale.setScalar(2.4 + rise);
+    revealGlint.pulse(elapsed);
+    return itemPos;
+  }
+
+  return { update, play, isPlaying: () => !!anim };
+}
