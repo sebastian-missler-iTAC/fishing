@@ -60,7 +60,7 @@ export function createGameMenu(handlers) {
   for (const dialog of [pause, load]) dialog.addEventListener("cancel", e => { if (busy) e.preventDefault(); });
 
   const defaultTitleButton = () => hasSaves ? titleLoad : newGame;
-  const firstSave = () => loadEntries.querySelector(".save-entry");
+  const firstSave = () => loadEntries.querySelector("button.save-entry");
   const anyDialogOpen = () => pause.open || load.open || confirmation.open || rename.open;
 
   function updateControls() {
@@ -97,20 +97,25 @@ export function createGameMenu(handlers) {
     button.click();
   }
 
-  function saveButton({ id, name, level, location, savedAt }) {
+  function saveButton({ id, name, level, location, savedAt, old }) {
     const button = saveEntry.content.firstElementChild.cloneNode(true);
-    button.dataset.loadGame = id;
+    if (!old) button.dataset.loadGame = id;
     button.querySelector(".save-entry-name").textContent = name;
     button.querySelector(".save-entry-icon").innerHTML = ICONS.book;
     const summary = [Number.isFinite(level) ? "Level " + level : "", location].filter(Boolean);
-    button.querySelector(".save-entry-progress").textContent = summary.join(" · ");
+    button.querySelector(".save-entry-progress").textContent = old ? "Old version — start a New Game" : summary.join(" · ");
     const date = new Date(savedAt);
     const time = button.querySelector("time");
     if (Number.isFinite(savedAt) && Number.isFinite(date.getTime())) {
       time.dateTime = date.toISOString();
       time.textContent = saveDate.format(date);
     } else time.hidden = true;
-    return button;
+    if (!old) return button;
+    // A save from before the open world cannot be loaded: a greyed-out card without a load button (rename and delete stay).
+    const card = document.createElement("div");
+    card.className = "save-entry save-entry-old";
+    card.append(...[...button.childNodes].filter(node => !node.classList?.contains("save-entry-arrow")));
+    return card;
   }
 
   function toolButton(key, id, label, icon) {

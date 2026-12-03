@@ -2,21 +2,22 @@
 // Plain data + pure rules. state.tutorial is { done: [step ids] } while the tour runs and null otherwise
 // (finished, skipped, or a save from before the tour existed).
 import { INTERACTIONS } from "./world.js";
+import { MAP } from "./map.js";
 import { LAKE_ORDER, REGIONS, BOAT_PRICE, TRAWLER, FISH } from "./content.js";
 import { activeOrders, canHandIn } from "./orders.js";
 import { pointsFree } from "./skills.js";
 import { bagCapacity } from "./economy.js";
 
 export const GUIDE = { name: "Wren", outfit: "guide" };
-/** Where Wren waits outside the tour, on the lake path west of the house: tips and a replay of the tour. */
-export const GUIDE_HOME = { x: -12.2, z: -1.9, facing: 0.7 };
+/** Where Wren waits outside the tour, on the pond path south-west of the house (MAP poi "guide"): tips and a replay of the tour. */
+export const GUIDE_HOME = { x: MAP.pois.find(p => p.id === "guide").x, z: MAP.pois.find(p => p.id === "guide").z, facing: 0.7 };
 
 const spot = id => INTERACTIONS.find(it => it.id === id);
 const at = (id, extra = {}) => { const it = spot(id); return { x: it.x, z: it.z, area: it.area, ...extra }; };
 
 /**
  * Tour steps in order. A step is done once its event happened (in any order, so nothing is ever repeated):
- * - guide: where Wren waits (on land) and the waypoints she takes there from the village road;
+ * - guide: where Wren waits (on land); she walks there along the roads and paths (see guideRoute);
  * - target: what the guide marker points at ("guide" = Wren herself);
  * - tip: { desk, touch } wording, or a plain string for both.
  */
@@ -24,22 +25,22 @@ export const TUTORIAL_STEPS = [
   {
     id: "meet", icon: "chat", title: `Say hello to ${GUIDE.name}`,
     tip: { desk: "Walk over (WASD or click the ground) and press E.", touch: "Walk over with the joystick and tap the action button." },
-    guide: { x: 1.8, z: -6.3, facing: 0.2 }, target: "guide",
+    guide: { x: -21.4, z: -8.6, facing: 0.2 }, target: "guide",
   },
   {
     id: "orders", icon: "pin", title: "Meet Nell at the notice board",
     tip: `Nell posts village orders. Her first one: ${LAKE_ORDER.count} lake fish.`,
-    guide: { x: 2.6, z: -8.7, facing: -0.5 }, target: at("notices"),
+    guide: { x: 1.9, z: 0.6, facing: -0.5 }, target: at("notices"),
   },
   {
     id: "home", icon: "house", title: "Step inside your house",
     tip: "Your home keeps your collection, trophies and bed.",
-    guide: { x: -5.4, z: -5.5, facing: -0.6 }, target: at("enter_home"),
+    guide: { x: -21.6, z: -12.0, facing: -0.6 }, target: at("enter_home"),
   },
   {
     id: "collection", icon: "board", title: "Look at the collection board",
     tip: "Every new species lands here. The bed lets you sleep until any time of day.",
-    guide: { x: -5.4, z: -5.5, facing: -0.6 }, target: at("board"),
+    guide: { x: -21.6, z: -12.0, facing: -0.6 }, target: at("board"),
   },
   {
     id: "lake", icon: "rod", title: "Catch a fish at the lake",
@@ -51,22 +52,22 @@ export const TUTORIAL_STEPS = [
       fight: { desk: "Hold Space (or the mouse) to slide the zone right, let go to drift left. Keep the fish inside!", touch: "Press and hold to slide the zone right, let go to drift left. Keep the fish inside!" },
       lost: { desk: "It got away. No worries: press E to cast again.", touch: "It got away. No worries: tap the action button to cast again." },
     },
-    guide: { x: -14.3, z: 2.3, facing: -1.2, via: [[-10.5, -2.6]] }, target: at("spot_lake"),
+    guide: { x: -29.4, z: 12.0, facing: -1.2 }, target: at("spot_lake"),
   },
   {
     id: "shop", icon: "coin", title: "Sell your catch to Mira",
     tip: "Open the shop and sell. Coins buy better rods, reels, lines and bags.",
-    guide: { x: 3.4, z: -4.9, facing: 0.6 }, target: at("shop"),
+    guide: { x: 22.4, z: -9.2, facing: 0.6 }, target: at("shop"),
   },
   {
-    id: "river", icon: "barrier", title: "Visit the river construction site",
-    tip: `Pay the builders ${REGIONS.river.price} coins and the river opens.`,
-    guide: { x: 7.3, z: -2.4, facing: -0.3 }, target: at("gate_river"),
+    id: "river", icon: "rod", title: "Buy fishing rights for the river",
+    tip: `Walk east over the stone bridge to the Calm Eddy by the River Camp. The river's fishing rights cost ${REGIONS.river.price} coins.`,
+    guide: { x: 123.0, z: -29.6, facing: -0.3 }, target: at("spot_river"),
   },
   {
     id: "done", icon: "chat", title: `Talk to ${GUIDE.name}`,
     tip: "One last word before you go fishing.",
-    guide: { x: 7.3, z: -2.4, facing: -0.3 }, target: "guide",
+    guide: { x: 123.0, z: -29.6, facing: -0.3 }, target: "guide",
   },
 ];
 export const STEP_IDS = TUTORIAL_STEPS.map(s => s.id);
@@ -75,8 +76,8 @@ const STEP_BY_ID = Object.fromEntries(TUTORIAL_STEPS.map(s => [s.id, s]));
 /** The journey Wren explains in her greeting (all numbers come from the game content). */
 export const JOURNEY = [
   { icon: "fish", label: "Lake", coins: 0 },
-  { icon: "barrier", label: "River", coins: REGIONS.river.price },
-  { icon: "barrier", label: "Sea", coins: REGIONS.sea.price },
+  { icon: "rod", label: "River", coins: REGIONS.river.price },
+  { icon: "rod", label: "Sea", coins: REGIONS.sea.price },
   { icon: "boat", label: "Boat", coins: BOAT_PRICE },
   { icon: "trawler", label: "Trench", coins: TRAWLER.price },
 ];
@@ -123,13 +124,13 @@ export function skipTutorial(state) {
   return true;
 }
 
-const GATE = spot("gate_river");
+const RIVER_SPOT = spot("spot_river");
 /** Steps the player completes just by being somewhere (checked every frame). Returns the step id or null. */
 export function observeTutorial(state) {
   if (!state.tutorial) return null;
   const p = state.player, done = state.tutorial.done;
   if (!done.includes("home") && p.area === "home") return "home";
-  if (!done.includes("river") && p.area === "land" && Math.hypot(p.x - GATE.x, p.z - GATE.z) < GATE.r + 0.6) return "river";
+  if (!done.includes("river") && p.area === "land" && Math.hypot(p.x - RIVER_SPOT.x, p.z - RIVER_SPOT.z) < RIVER_SPOT.r + 0.6) return "river";
   return null;
 }
 
@@ -151,10 +152,10 @@ export function tipsFor(state) {
   add(state.inventory.length >= bagCapacity(state), "bag", "Your bag is full. Sell to Mira, or buy a bigger bag there.");
   add(activeOrders(state).some(o => canHandIn(state, o)), "pin", "An order is complete. Claim your reward from Nell.");
   add(pointsFree(state) > 0, "sprout", "You have unspent skill points. Open your skills.");
-  add(!state.unlocked.includes("river"), "barrier", state.lakeOrder.done
-    ? `Save ${price(REGIONS.river.price)} coins and pay the builders to open the river.`
+  add(!state.unlocked.includes("river"), "rod", state.lakeOrder.done
+    ? `Save ${price(REGIONS.river.price)} coins to buy the river's fishing rights at the Calm Eddy.`
     : `Catch ${LAKE_ORDER.count} lake fish for Nell, then save ${price(REGIONS.river.price)} coins for the river.`);
-  add(state.unlocked.includes("river") && !state.unlocked.includes("sea"), "barrier", `Save ${price(REGIONS.sea.price)} coins to open the way to the sea.`);
+  add(state.unlocked.includes("river") && !state.unlocked.includes("sea"), "rod", `Save ${price(REGIONS.sea.price)} coins to buy the sea shore's fishing rights at the docks.`);
   add(state.unlocked.includes("sea") && !state.boatOwned, "boat", `Captain Olsen sells a boat at the dock for ${price(BOAT_PRICE)} coins.`);
   add(state.boatOwned && !state.trawlerOwned, "trawler", "The old pier has a wreck. Fix it up to reach the Deep Trench.");
   add(true, "pin", "Every matching catch counts toward your orders, so sell fish whenever you like.");
@@ -163,11 +164,98 @@ export function tipsFor(state) {
   return tips.slice(0, 4);
 }
 
-/** Waypoints Wren walks from one stand to another: down to the village road, along it, then up to the stand. */
+// --- Wren's routes: shortest path along the roads, trails and paths of the map ---------------------------------
+const SNAP = 1.6; // a line whose vertex is this close to another line is joined to it
+let graph = null;
+const keyOf = (x, z) => `${Math.round(x * 100)},${Math.round(z * 100)}`;
+
+function nearestOnSegment(x, z, a, b) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], len2 = dx * dx + dz * dz;
+  const t = len2 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / len2)) : 0;
+  const px = a[0] + dx * t, pz = a[1] + dz * t;
+  return { t, px, pz, d: Math.hypot(x - px, z - pz) };
+}
+
+function buildGraph() {
+  const lines = MAP.roads.map(r => r.points);
+  const inserts = lines.map(() => []); // points where another line's vertex meets a segment
+  const links = []; // vertex -> point on another line
+  lines.forEach((a, ai) => a.forEach(v => lines.forEach((b, bi) => {
+    if (ai === bi) return;
+    for (let i = 0; i < b.length - 1; i++) {
+      const n = nearestOnSegment(v[0], v[1], b[i], b[i + 1]);
+      if (n.d > SNAP) continue;
+      if (n.t < 0.02) links.push([v, b[i]]);
+      else if (n.t > 0.98) links.push([v, b[i + 1]]);
+      else { inserts[bi].push({ i, t: n.t, p: [n.px, n.pz] }); links.push([v, [n.px, n.pz]]); }
+    }
+  })));
+  const nodes = new Map(); // key -> { id, x, z, edges: [[id, cost]] }
+  const node = ([x, z]) => {
+    const k = keyOf(x, z);
+    if (!nodes.has(k)) nodes.set(k, { id: nodes.size, x, z, edges: [] });
+    return nodes.get(k);
+  };
+  const link = (a, b) => {
+    if (a === b) return;
+    const cost = Math.hypot(a.x - b.x, a.z - b.z);
+    a.edges.push([b, cost]);
+    b.edges.push([a, cost]);
+  };
+  const segments = []; // the lines with their inserted points, as consecutive node pairs
+  lines.forEach((pts, li) => {
+    const pathNodes = [];
+    pts.forEach((p, i) => {
+      pathNodes.push(node(p));
+      for (const ins of inserts[li].filter(e => e.i === i).sort((x, y) => x.t - y.t)) pathNodes.push(node(ins.p));
+    });
+    for (let i = 0; i < pathNodes.length - 1; i++) { link(pathNodes[i], pathNodes[i + 1]); segments.push([pathNodes[i], pathNodes[i + 1]]); }
+  });
+  for (const [a, b] of links) link(node(a), node(b));
+  return { segments };
+}
+
+/** Waypoints Wren walks from one stand to another: onto the nearest road, along the network, then off to the stand. */
 export function guideRoute(from, to) {
   if (from.x === to.x && from.z === to.z) return [];
-  const road = s => [Math.max(-10.5, Math.min(8.5, s.x)), -4];
-  return [...[...(from.via ?? [])].reverse(), road(from), road(to), ...(to.via ?? []), [to.x, to.z]];
+  graph ??= buildGraph();
+  const snap = p => {
+    let best = null;
+    for (const [a, b] of graph.segments) {
+      const n = nearestOnSegment(p.x, p.z, [a.x, a.z], [b.x, b.z]);
+      if (!best || n.d < best.d) best = { ...n, a, b };
+    }
+    return best;
+  };
+  const s = snap(from), e = snap(to);
+  const goal = [to.x, to.z];
+  if (!s || !e || Math.hypot(from.x - to.x, from.z - to.z) < 6) return [goal];
+  // Dijkstra from the start's projection (virtual node linked to both ends of its segment) to the end's projection.
+  const dist = new Map(), prev = new Map(), open = new Set();
+  const START = { x: s.px, z: s.pz, id: "start" }, END = { x: e.px, z: e.pz, id: "end" };
+  const edgesOf = n => {
+    if (n === START) return [[s.a, Math.hypot(s.a.x - s.px, s.a.z - s.pz)], [s.b, Math.hypot(s.b.x - s.px, s.b.z - s.pz)]];
+    const out = [...n.edges];
+    if (n === e.a) out.push([END, Math.hypot(e.a.x - e.px, e.a.z - e.pz)]);
+    if (n === e.b) out.push([END, Math.hypot(e.b.x - e.px, e.b.z - e.pz)]);
+    return out;
+  };
+  dist.set(START, 0); open.add(START);
+  if (s.a === e.a && s.b === e.b) { dist.set(END, Math.hypot(s.px - e.px, s.pz - e.pz)); prev.set(END, START); } // same segment
+  while (open.size) {
+    let cur = null;
+    for (const n of open) if (cur === null || dist.get(n) < dist.get(cur)) cur = n;
+    open.delete(cur);
+    if (cur === END) break;
+    for (const [next, cost] of edgesOf(cur)) {
+      const d = dist.get(cur) + cost;
+      if (d < (dist.get(next) ?? Infinity)) { dist.set(next, d); prev.set(next, cur); open.add(next); }
+    }
+  }
+  if (!prev.has(END)) return [goal];
+  const path = [];
+  for (let n = END; n; n = prev.get(n)) path.unshift([n.x, n.z]);
+  return [...path, goal];
 }
 
 const EXITS = { home: spot("exit_home"), offshore: spot("return"), trench: spot("return_trench") };

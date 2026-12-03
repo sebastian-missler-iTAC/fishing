@@ -1,0 +1,594 @@
+// Terrain, water, regions, scatter and the walk grid of the open world: pure functions over MAP (js/game/map.js).
+// No DOM, no Three.js. Everything is built lazily on first use (buildTerrain() forces it and returns timings).
+//
+// Coordinates: +x east, +z south. Heights are world units (sea level is about -0.5).
+// - heightAt / slopeAt / normalAt: O(1) bilinear lookups in a 1-unit height grid.
+// - waterAt: which water body is at a point (pond, lakes, rivers with zone + fraction along the path, ocean).
+// - regionAt / surfaceAt: region polygon (first match wins) and the footstep surface.
+// - trees() / rocks(): the one deterministic scatter used by both collision and rendering.
+// - isLandWalkable: a 0.5-unit walk grid (water, steep slopes, buildings, trunks, rocks, lamps, the notice board).
+// - deckAt / standHeight: piers and bridges are walkable decks above the water.
+import { MAP } from "./map.js";
+
+const B = MAP.bounds;
+const X0 = B.minX, Z0 = B.minZ;
+const SX = B.maxX - B.minX, SZ = B.maxZ - B.minZ; // 320 x 440
+const NX = SX + 1, NZ = SZ + 1; // 1-unit height-grid vertices
+export const CELL = 0.5; // walk-grid cell size
+const WX = SX / CELL, WZ = SZ / CELL;
+
+export const PIER_DECK_Y = 0.55; // piers sit about a unit above the sea
+const STEEP = 0.75; // rise / run above which ground is not walkable
+const WADE = 0.3; // water deeper than this blocks walking
+const BLOCK = { water: 1, steep: 2, building: 4, tree: 8, rock: 16, prop: 32, edge: 64 };
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+function mulberry(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const hashString = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; };
+function hash2(ix, iz, seed) {
+  let h = Math.imul(ix, 374761393) ^ Math.imul(iz, 668265263) ^ Math.imul(seed, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+/** Value noise over a precomputed lattice (cell = `scale` units), so the per-vertex cost is a few array reads. */
+function noiseLattice(scale, seed) {
+  const w = Math.ceil(SX / scale) + 2, h = Math.ceil(SZ / scale) + 2, data = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) data[j * w + i] = hash2(i, j, seed);
+  return { scale, w, sample(x, z) {
+    const fx = (x - X0) / scale, fz = (z - Z0) / scale, ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz;
+    const u = tx * tx * (3 - 2 * tx), v = tz * tz * (3 - 2 * tz), i = iz * w + ix;
+    return lerp(lerp(data[i], data[i + 1], u), lerp(data[i + w], data[i + w + 1], u), v);
+  } };
+}
+
+export function pointInPolygon(x, z, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const pi = poly[i], pj = poly[j], zi = pi[1], zj = pj[1];
+    if ((zi > z) !== (zj > z) && x < ((pj[0] - pi[0]) * (z - zi)) / (zj - zi) + pi[0]) inside = !inside;
+  }
+  return inside;
+}
+
+/** Distance from (x, z) to segment a-b; the parameter of the nearest point (0..1) is left in `seg.t` (no allocation). */
+const seg = { t: 0 };
+function nearestOnSegment(x, z, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz;
+  const t = len2 > 0 ? clamp(((x - ax) * dx + (z - az) * dz) / len2, 0, 1) : 0;
+  seg.t = t;
+  const ex = x - (ax + dx * t), ez = z - (az + dz * t);
+  return Math.sqrt(ex * ex + ez * ez);
+}
+
+function makePath(points) {
+  const cum = [0];
+  for (let i = 1; i < points.length; i++) cum.push(cum[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+  return { points, cum, total: cum[cum.length - 1] };
+}
+
+// --- Water bodies (static data prepared once) ---------------------------------------------------------
+const WATER = MAP.water.map(w => {
+  const body = { ...w, bbox: null, path: null };
+  if (w.poly) {
+    const xs = w.poly.map(p => p[0]), zs = w.poly.map(p => p[1]);
+    body.bbox = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+  } else {
+    body.path = makePath(w.path);
+    body.half = w.width / 2;
+  }
+  return body;
+});
+// Rivers and lakes win over the ocean where they overlap (the river mouth).
+const WATER_ORDER = [...WATER].sort((a, b) => (a.kind === "sea") - (b.kind === "sea"));
+
+/** Water surface height along a river path at arc length s. */
+function riverSurface(river, i, t) {
+  const a = river.surfaceAt[i], b = river.surfaceAt[Math.min(i + 1, river.surfaceAt.length - 1)];
+  return lerp(a, b, t);
+}
+
+// Coarse spatial index for waterAt: 8-unit cells holding the water bodies that may cover them.
+const WI = 8, WIX = Math.ceil(SX / WI), WIZ = Math.ceil(SZ / WI);
+const waterIndex = Array.from({ length: WIX * WIZ }, () => []);
+function indexWater() {
+  const add = (body, x0, z0, x1, z1) => {
+    for (let cz = clamp(Math.floor((z0 - Z0) / WI), 0, WIZ - 1); cz <= clamp(Math.floor((z1 - Z0) / WI), 0, WIZ - 1); cz++)
+      for (let cx = clamp(Math.floor((x0 - X0) / WI), 0, WIX - 1); cx <= clamp(Math.floor((x1 - X0) / WI), 0, WIX - 1); cx++) {
+        const cell = waterIndex[cz * WIX + cx];
+        if (!cell.includes(body)) cell.push(body);
+      }
+  };
+  for (const body of WATER_ORDER) {
+    if (body.bbox) add(body, ...body.bbox);
+    else for (let i = 0; i < body.path.points.length - 1; i++) {
+      const [ax, az] = body.path.points[i], [bx, bz] = body.path.points[i + 1];
+      add(body, Math.min(ax, bx) - body.half, Math.min(az, bz) - body.half, Math.max(ax, bx) + body.half, Math.max(az, bz) + body.half);
+    }
+  }
+  for (const cell of waterIndex) cell.sort((a, b) => WATER_ORDER.indexOf(a) - WATER_ORDER.indexOf(b));
+}
+indexWater();
+
+function riverHit(river, x, z) {
+  const pts = river.path.points;
+  let best = null;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const d = nearestOnSegment(x, z, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
+    if (!best || d < best.d) best = { d, t: seg.t, i };
+  }
+  return best;
+}
+
+/**
+ * The water at a point: { id, location, kind, surfaceY, zone?, t? } or null. Rivers report `t` (0 = source, 1 = mouth)
+ * and the `zone` id from the river's zone fractions. Water starts at the polygon edge / half the river width.
+ */
+export function waterAt(x, z) {
+  const cx = Math.floor((x - X0) / WI), cz = Math.floor((z - Z0) / WI);
+  if (cx < 0 || cz < 0 || cx >= WIX || cz >= WIZ) return null;
+  for (const body of waterIndex[cz * WIX + cx]) {
+    if (body.poly) {
+      const [x0, z0, x1, z1] = body.bbox;
+      if (x < x0 || x > x1 || z < z0 || z > z1 || !pointInPolygon(x, z, body.poly)) continue;
+      return { id: body.id, location: body.location, kind: body.kind, surfaceY: body.surfaceY };
+    }
+    const hit = riverHit(body, x, z);
+    if (!hit || hit.d > body.half) continue;
+    const s = body.path.cum[hit.i] + hit.t * (body.path.cum[hit.i + 1] - body.path.cum[hit.i]);
+    const t = s / body.path.total;
+    const zone = body.zones?.find(zn => t >= zn.from && t <= zn.to)?.id;
+    return { id: body.id, location: body.location, kind: body.kind, surfaceY: riverSurface(body, hit.i, hit.t), t, ...(zone ? { zone } : {}) };
+  }
+  return null;
+}
+
+// --- Height grid ---------------------------------------------------------------------------------------
+let grid = null; // Float32Array NX*NZ
+let roadEdge = null; // Float32Array: distance to the nearest road edge (negative on the road)
+let steep = null; // Uint8Array SX*SZ per 1x1 cell
+let walk = null; // Uint8Array WX*WZ of BLOCK flags
+let treeList = null, rockList = null;
+let timings = null;
+
+const profileAt = z => {
+  const p = MAP.terrain.profile;
+  if (z <= p[0][0]) return p[0][1];
+  for (let i = 1; i < p.length; i++) if (z <= p[i][0]) return lerp(p[i - 1][1], p[i][1], (z - p[i - 1][0]) / (p[i][0] - p[i - 1][0]));
+  return p[p.length - 1][1];
+};
+
+function bilinear(g, x, z) {
+  const fx = clamp(x - X0, 0, SX), fz = clamp(z - Z0, 0, SZ);
+  const ix = Math.min(Math.floor(fx), SX - 1), iz = Math.min(Math.floor(fz), SZ - 1), tx = fx - ix, tz = fz - iz;
+  const i = iz * NX + ix;
+  return lerp(lerp(g[i], g[i + 1], tx), lerp(g[i + NX], g[i + NX + 1], tx), tz);
+}
+
+const ROAD_STYLE = { road: { blend: 4, smooth: 8 }, trail: { blend: 3, smooth: 5 }, path: { blend: 1.6, smooth: 2 } };
+
+/** Flatten the terrain toward a smoothed centreline height along every road, trail and path. */
+function applyRoads() {
+  const scrD = new Float32Array(NX * NZ).fill(Infinity), scrS = new Float32Array(NX * NZ);
+  for (const road of MAP.roads) {
+    const { blend, smooth: radius } = ROAD_STYLE[road.kind];
+    const path = makePath(road.points), half = road.width / 2, ext = half + blend;
+    // Centreline heights every unit, smoothed twice with a box filter so the road is gently graded.
+    const n = Math.ceil(path.total) + 1;
+    let c = new Float32Array(n);
+    const posAt = s => {
+      let i = 1;
+      while (i < path.cum.length - 1 && path.cum[i] < s) i++;
+      const t = (s - path.cum[i - 1]) / ((path.cum[i] - path.cum[i - 1]) || 1);
+      return [lerp(path.points[i - 1][0], path.points[i][0], t), lerp(path.points[i - 1][1], path.points[i][1], t)];
+    };
+    for (let k = 0; k < n; k++) { const [px, pz] = posAt(Math.min(k, path.total)); c[k] = bilinear(grid, px, pz); }
+    for (let pass = 0; pass < 2; pass++) {
+      const out = new Float32Array(n);
+      for (let k = 0; k < n; k++) {
+        let sum = 0, cnt = 0;
+        for (let j = Math.max(0, k - radius); j <= Math.min(n - 1, k + radius); j++) { sum += c[j]; cnt++; }
+        out[k] = sum / cnt;
+      }
+      c = out;
+    }
+    const centre = s => { const f = clamp(s, 0, n - 1), k = Math.min(Math.floor(f), n - 2); return lerp(c[k], c[k + 1] ?? c[k], f - k); };
+    const touched = [];
+    for (let i = 0; i < path.points.length - 1; i++) {
+      const [ax, az] = path.points[i], [bx, bz] = path.points[i + 1], segLen = path.cum[i + 1] - path.cum[i];
+      const ix0 = Math.max(0, Math.floor(Math.min(ax, bx) - ext - X0)), ix1 = Math.min(SX, Math.ceil(Math.max(ax, bx) + ext - X0));
+      const iz0 = Math.max(0, Math.floor(Math.min(az, bz) - ext - Z0)), iz1 = Math.min(SZ, Math.ceil(Math.max(az, bz) + ext - Z0));
+      for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
+        const d = nearestOnSegment(X0 + ix, Z0 + iz, ax, az, bx, bz);
+        const idx = iz * NX + ix;
+        if (d < scrD[idx]) {
+          if (scrD[idx] === Infinity) touched.push(idx);
+          scrD[idx] = d;
+          scrS[idx] = path.cum[i] + seg.t * segLen;
+        }
+      }
+    }
+    for (const idx of touched) {
+      const d = scrD[idx], w = 1 - smooth(half, ext, d);
+      if (w > 0) grid[idx] = lerp(grid[idx], centre(scrS[idx]), w);
+      if (d - half < roadEdge[idx]) roadEdge[idx] = d - half;
+      scrD[idx] = Infinity;
+    }
+  }
+}
+
+/** Signed distance (positive inside) to a polygon's edges, ignoring edges that run along the map border. */
+function polygonEdges(poly, skipBorder) {
+  const edges = [];
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ax, az] = poly[j], [bx, bz] = poly[i];
+    if (skipBorder && ((ax === bx && Math.abs(ax) === B.maxX) || (az === bz && az === B.maxZ))) continue;
+    edges.push(ax, az, bx, bz);
+  }
+  return Float64Array.from(edges);
+}
+function polygonDistance(x, z, poly, edges) {
+  let dmin = Infinity;
+  for (let k = 0; k < edges.length; k += 4) {
+    const d = nearestOnSegment(x, z, edges[k], edges[k + 1], edges[k + 2], edges[k + 3]);
+    if (d < dmin) dmin = d;
+  }
+  return pointInPolygon(x, z, poly) ? dmin : -dmin;
+}
+
+const SHORE = {
+  pond: { shore: 3, depth: 1.5, bank: 3 },
+  lake: { shore: 5, depth: 1.6, bank: 4 },
+  sea: { shore: 14, depth: 1.5, bank: 6 },
+};
+
+/** Carve ponds, lakes and the sea floor: sloped shores that meet the surface at the polygon edge. */
+function carvePolygon(w) {
+  const style = SHORE[w.kind], [bx0, bz0, bx1, bz1] = w.bbox, pad = style.bank + 1, edges = polygonEdges(w.poly, w.kind === "sea");
+  const ix0 = Math.max(0, Math.floor(bx0 - pad - X0)), ix1 = Math.min(SX, Math.ceil(bx1 + pad - X0));
+  const iz0 = Math.max(0, Math.floor(bz0 - pad - Z0)), iz1 = Math.min(SZ, Math.ceil(bz1 + pad - Z0));
+  for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
+    const x = X0 + ix, z = Z0 + iz, idx = iz * NX + ix;
+    const di = polygonDistance(x, z, w.poly, edges);
+    if (di >= 0) {
+      const depth = style.depth + (w.kind === "sea" ? 5 * smooth(10, 60, di) : 0);
+      grid[idx] = lerp(w.surfaceY - 0.1, w.surfaceY - depth, smooth(0, style.shore, di));
+    } else if (-di < style.bank) {
+      const nat = Math.max(grid[idx], w.surfaceY - 0.05);
+      grid[idx] = lerp(w.surfaceY - 0.1, nat, smooth(0, style.bank, -di));
+    }
+  }
+}
+
+/** Carve a river bed ~1.2 below its (falling) surface, with banks that never sit below the water. */
+function carveRiver(w) {
+  const path = w.path, half = w.half, reach = half + 5.5;
+  const dist = new Float32Array(NX * NZ).fill(Infinity), surf = new Float32Array(NX * NZ);
+  const touched = [];
+  for (let i = 0; i < path.points.length - 1; i++) {
+    const [ax, az] = path.points[i], [bx, bz] = path.points[i + 1];
+    const ix0 = Math.max(0, Math.floor(Math.min(ax, bx) - reach - X0)), ix1 = Math.min(SX, Math.ceil(Math.max(ax, bx) + reach - X0));
+    const iz0 = Math.max(0, Math.floor(Math.min(az, bz) - reach - Z0)), iz1 = Math.min(SZ, Math.ceil(Math.max(az, bz) + reach - Z0));
+    for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
+      const d = nearestOnSegment(X0 + ix, Z0 + iz, ax, az, bx, bz), idx = iz * NX + ix;
+      if (d < dist[idx]) {
+        if (dist[idx] === Infinity) touched.push(idx);
+        dist[idx] = d;
+        surf[idx] = riverSurface(w, i, seg.t);
+      }
+    }
+  }
+  for (const idx of touched) {
+    const d = dist[idx], s = surf[idx], nat = grid[idx];
+    if (d > reach) continue;
+    const bankTop = Math.max(nat, s + 0.3), flat = half - 1.4;
+    let h;
+    if (d <= flat) h = s - 1.2;
+    else if (d <= half) h = lerp(s - 1.2, s - 0.1, smooth(flat, half, d));
+    else if (d <= half + 2.5) h = lerp(s - 0.1, bankTop, smooth(half, half + 2.5, d));
+    else h = lerp(bankTop, nat, smooth(half + 2.5, reach, d));
+    grid[idx] = h;
+  }
+}
+
+function buildHeights() {
+  grid = new Float32Array(NX * NZ);
+  roadEdge = new Float32Array(NX * NZ).fill(999);
+  const { peaks, pads } = MAP.terrain;
+  const noiseA = noiseLattice(7, 11), noiseB = noiseLattice(2.7, 29);
+  const profile = new Float32Array(NZ);
+  for (let iz = 0; iz < NZ; iz++) profile[iz] = profileAt(Z0 + iz);
+  for (let iz = 0; iz < NZ; iz++) {
+    const z = Z0 + iz;
+    // Only the peaks and pads that reach this row.
+    const rowPeaks = peaks.filter(p => Math.abs(z - p.z) < p.r);
+    const rowPads = pads.filter(p => Math.abs(z - p.z) <= p.rz + p.blend);
+    const fade = 1 - smooth(86, 96, z);
+    for (let ix = 0; ix < NX; ix++) {
+      const x = X0 + ix;
+      let h = profile[iz];
+      for (const p of rowPeaks) {
+        const dx = x - p.x, dz = z - p.z, d2 = dx * dx + dz * dz;
+        if (d2 < p.r * p.r) { const t = 1 - Math.sqrt(d2) / p.r; h += p.h * t * t * (3 - 2 * t); }
+      }
+      let padW = 0;
+      for (const p of rowPads) {
+        const dx = x - p.x, dz = z - p.z;
+        if (dx > p.rx + p.blend || dx < -p.rx - p.blend) continue;
+        const e = Math.sqrt((dx * dx) / (p.rx * p.rx) + (dz * dz) / (p.rz * p.rz));
+        const w = e <= 1 ? 1 : 1 - smooth(0, p.blend, Math.sqrt(dx * dx + dz * dz) * (1 - 1 / e));
+        if (w > 0) { h += (p.h - h) * w; if (w > padW) padW = w; }
+      }
+      // A little rolling noise off the pads (and away from the sea).
+      if (padW < 1 && fade > 0) {
+        const n = (noiseA.sample(x, z) * 0.7 + noiseB.sample(x, z) * 0.3 - 0.5) * 1.2;
+        h += n * (1 - padW) * fade;
+      }
+      grid[iz * NX + ix] = h;
+    }
+  }
+  applyRoads();
+  for (const w of WATER) if (w.poly) carvePolygon(w);
+  for (const w of WATER) if (w.path) carveRiver(w);
+  // Steepness per 1x1 cell.
+  steep = new Uint8Array(SX * SZ);
+  for (let iz = 0; iz < SZ; iz++) for (let ix = 0; ix < SX; ix++) {
+    const i = iz * NX + ix, h00 = grid[i], h10 = grid[i + 1], h01 = grid[i + NX], h11 = grid[i + NX + 1];
+    const gx = (h10 + h11 - h00 - h01) / 2, gz = (h01 + h11 - h00 - h10) / 2;
+    steep[iz * SX + ix] = gx * gx + gz * gz > STEEP * STEEP ? 1 : 0;
+  }
+}
+
+function ensureHeights() { if (!grid) buildHeights(); }
+
+export function heightAt(x, z) { ensureHeights(); return bilinear(grid, x, z); }
+
+export function slopeAt(x, z) {
+  const e = 0.5;
+  return Math.hypot(heightAt(x + e, z) - heightAt(x - e, z), heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e);
+}
+
+/** Unit surface normal [nx, ny, nz] (for vehicles later). */
+export function normalAt(x, z) {
+  const e = 0.5;
+  const gx = (heightAt(x + e, z) - heightAt(x - e, z)) / (2 * e), gz = (heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e);
+  const l = Math.hypot(gx, 1, gz);
+  return [-gx / l, 1 / l, -gz / l];
+}
+
+// --- Regions and surfaces ------------------------------------------------------------------------------
+/** The first region whose polygon contains the point (the last one is a full-map fallback). */
+export function regionAt(x, z) {
+  for (const r of MAP.regions) if (pointInPolygon(x, z, r.poly)) return r;
+  return MAP.regions[MAP.regions.length - 1];
+}
+
+export const roads = () => MAP.roads;
+export const bridges = () => MAP.bridges;
+export const piers = () => MAP.buildings.filter(b => b.kind === "pier");
+
+/** Distance to the nearest road/trail/path edge (negative on it). */
+export function roadEdgeAt(x, z) { ensureHeights(); return bilinear(roadEdge, x, z); }
+
+// Local-frame helpers for rotated rectangles (Three.js yaw: local +z -> world (sin ry, cos ry)).
+const toLocal = (b, x, z) => {
+  const dx = x - b.x, dz = z - b.z, c = Math.cos(b.ry), s = Math.sin(b.ry);
+  return [dx * c - dz * s, dx * s + dz * c];
+};
+
+const bridgeDeck = {};
+function bridgeY(b) {
+  if (bridgeDeck[b.id] === undefined) {
+    const dx = Math.sin(b.ry) * b.length / 2, dz = Math.cos(b.ry) * b.length / 2;
+    const surface = waterAt(b.x, b.z)?.surfaceY ?? -Infinity;
+    bridgeDeck[b.id] = Math.max(heightAt(b.x + dx, b.z + dz), heightAt(b.x - dx, b.z - dz), surface + 0.7);
+  }
+  return bridgeDeck[b.id];
+}
+/** Deck height of a bridge (flat; computed from its two ends and the water under it). */
+export const bridgeDeckY = b => bridgeY(b);
+
+/** The pier or bridge deck at a point: { kind, id, y } or null. `inset` shrinks the deck (walking margin). */
+export function deckAt(x, z, inset = 0) {
+  for (const b of MAP.buildings) {
+    if (b.kind !== "pier") continue;
+    const [lx, lz] = toLocal(b, x, z);
+    if (Math.abs(lx) <= b.w / 2 - inset && Math.abs(lz) <= b.d / 2 - inset) return { kind: "pier", id: b.id, y: PIER_DECK_Y };
+  }
+  for (const b of MAP.bridges) {
+    const [lx, lz] = toLocal(b, x, z);
+    if (Math.abs(lx) <= b.width / 2 - inset && Math.abs(lz) <= b.length / 2 - inset) return { kind: "bridge", id: b.id, y: bridgeY(b) };
+  }
+  return null;
+}
+
+/** Height a character stands at: the deck of a pier or bridge, otherwise the ground. */
+export function standHeight(x, z) { return deckAt(x, z)?.y ?? heightAt(x, z); }
+
+/** Footstep surface: "wood" | "sand" | "path" | "grass" | "stone". */
+export function surfaceAt(x, z) {
+  if (deckAt(x, z)) return "wood";
+  if (roadEdgeAt(x, z) <= 0.1) return "path";
+  const biome = regionAt(x, z).biome;
+  if (biome === "beach" || biome === "sea") return "sand";
+  if (biome === "mountain" || slopeAt(x, z) > 0.8) return "stone";
+  return "grass";
+}
+
+// --- Scatter -------------------------------------------------------------------------------------------
+let noScatter = null; // Uint8Array SX*SZ: 1 = keep trees and rocks out (buildings, POIs, roads)
+
+function markNoScatter() {
+  noScatter = new Uint8Array(SX * SZ);
+  const mark = (x0, z0, x1, z1, test) => {
+    for (let iz = Math.max(0, Math.floor(z0 - Z0)); iz <= Math.min(SZ - 1, Math.ceil(z1 - Z0)); iz++)
+      for (let ix = Math.max(0, Math.floor(x0 - X0)); ix <= Math.min(SX - 1, Math.ceil(x1 - X0)); ix++)
+        if (test(X0 + ix + 0.5, Z0 + iz + 0.5)) noScatter[iz * SX + ix] = 1;
+  };
+  for (const b of MAP.buildings) {
+    const r = Math.hypot(b.w, b.d) / 2 + 2.5;
+    mark(b.x - r, b.z - r, b.x + r, b.z + r, (x, z) => { const [lx, lz] = toLocal(b, x, z); return Math.abs(lx) < b.w / 2 + 2 && Math.abs(lz) < b.d / 2 + 2; });
+  }
+  for (const p of MAP.pois) mark(p.x - 2.6, p.z - 2.6, p.x + 2.6, p.z + 2.6, (x, z) => Math.hypot(x - p.x, z - p.z) < 2.5);
+  for (let iz = 0; iz < SZ; iz++) for (let ix = 0; ix < SX; ix++) {
+    // Cell centre: the road edge distance of the surrounding vertices (min) is a safe bound.
+    const i = iz * NX + ix;
+    if (Math.min(roadEdge[i], roadEdge[i + 1], roadEdge[i + NX], roadEdge[i + NX + 1]) < 1.9) noScatter[iz * SX + ix] = 1;
+  }
+}
+
+function scatterOk(x, z, maxSlope) {
+  ensureHeights();
+  if (!noScatter) markNoScatter();
+  const ix = Math.floor(x - X0), iz = Math.floor(z - Z0);
+  if (ix < 1 || iz < 1 || ix >= SX - 1 || iz >= SZ - 1 || noScatter[iz * SX + ix]) return false;
+  if (waterAt(x, z) || waterAt(x + 1.2, z) || waterAt(x - 1.2, z) || waterAt(x, z + 1.2) || waterAt(x, z - 1.2)) return false;
+  if (heightAt(x, z) < -0.2) return false;
+  return slopeAt(x, z) <= maxSlope;
+}
+
+const polygonArea = poly => Math.abs(poly.reduce((s, [x, z], i) => { const [x2, z2] = poly[(i + 1) % poly.length]; return s + (x * z2 - x2 * z); }, 0)) / 2;
+
+function scatterForests() {
+  const trees = [], hash = new Map();
+  const near = (x, z, r) => {
+    const cx = Math.floor(x / 3), cz = Math.floor(z / 3);
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++)
+      for (const [tx, tz] of hash.get((cx + dx + 200) * 1000 + cz + dz + 200) ?? []) if (Math.hypot(x - tx, z - tz) < r) return true;
+    return false;
+  };
+  for (const f of MAP.forests) {
+    const rng = mulberry(hashString(f.id) ^ 0x7ee5);
+    const xs = f.poly.map(p => p[0]), zs = f.poly.map(p => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    const want = Math.round((polygonArea(f.poly) * f.density) / 100);
+    let made = 0;
+    for (let tries = 0; made < want && tries < want * 6; tries++) {
+      const x = lerp(x0, x1, rng()), z = lerp(z0, z1, rng());
+      const kind = f.kinds[Math.floor(rng() * f.kinds.length)], scale = 0.85 + rng() * 0.5;
+      if (!pointInPolygon(x, z, f.poly) || near(x, z, 1.9) || !scatterOk(x, z, 0.5)) continue;
+      trees.push([Math.round(x * 100) / 100, Math.round(z * 100) / 100, Math.round(scale * 100) / 100, kind]);
+      const key = (Math.floor(x / 3) + 200) * 1000 + Math.floor(z / 3) + 200;
+      if (!hash.has(key)) hash.set(key, []);
+      hash.get(key).push([x, z]);
+      made++;
+    }
+  }
+  return trees;
+}
+
+function scatterRocks() {
+  const rocks = [], rng = mulberry(0x20c4);
+  const odds = { forest: 0.045, mountain: 0.1, village: 0, meadow: 0.012, beach: 0.012, river: 0.03 };
+  for (let i = 0; i < 6000; i++) {
+    const x = lerp(B.minX + 2, B.maxX - 2, rng()), z = lerp(B.minZ + 2, B.maxZ - 2, rng()), roll = rng(), scale = 0.6 + rng() * 1.0;
+    if (roll > (odds[regionAt(x, z).biome] ?? 0)) continue;
+    if (!scatterOk(x, z, 0.9)) continue;
+    rocks.push([Math.round(x * 100) / 100, Math.round(z * 100) / 100, Math.round(scale * 100) / 100]);
+  }
+  return rocks;
+}
+
+/** Tree scatter from MAP.forests: [x, z, scale, kind]. Deterministic; collision and rendering share it. */
+export function trees() { ensureHeights(); return (treeList ??= scatterForests()); }
+/** Rock scatter in forests, mountains and the odd meadow: [x, z, scale]. */
+export function rocks() { ensureHeights(); return (rockList ??= scatterRocks()); }
+
+// --- Walk grid -----------------------------------------------------------------------------------------
+/** Solid scenery that is not part of MAP: the notice board and the plaza lamps (see world.js). */
+const extraSolids = { rects: [], circles: [] };
+export function setSolids(rects, circles) { extraSolids.rects = rects; extraSolids.circles = circles; walk = null; }
+
+function buildWalk() {
+  ensureHeights();
+  walk = new Uint8Array(WX * WZ);
+  const cellIndex = (x, z) => [Math.floor((x - X0) / CELL), Math.floor((z - Z0) / CELL)];
+  // Slope + border.
+  for (let iz = 0; iz < WZ; iz++) for (let ix = 0; ix < WX; ix++) {
+    const edge = ix < 2 || iz < 2 || ix >= WX - 2 || iz >= WZ - 2;
+    walk[iz * WX + ix] = edge ? BLOCK.edge : steep[(iz >> 1) * SX + (ix >> 1)] ? BLOCK.steep : 0;
+  }
+  const eachCell = (x0, z0, x1, z1, fn) => {
+    const [a, b] = cellIndex(x0, z0), [c, d] = cellIndex(x1, z1);
+    for (let iz = Math.max(0, b); iz <= Math.min(WZ - 1, d); iz++) for (let ix = Math.max(0, a); ix <= Math.min(WX - 1, c); ix++)
+      fn(ix, iz, X0 + (ix + 0.5) * CELL, Z0 + (iz + 0.5) * CELL);
+  };
+  // Water deeper than a wading depth.
+  for (const w of WATER) {
+    if (w.bbox) {
+      eachCell(...w.bbox, (ix, iz, x, z) => { if (pointInPolygon(x, z, w.poly) && w.surfaceY - bilinear(grid, x, z) > WADE) walk[iz * WX + ix] |= BLOCK.water; });
+    } else {
+      const pts = w.path.points;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+        eachCell(Math.min(ax, bx) - w.half, Math.min(az, bz) - w.half, Math.max(ax, bx) + w.half, Math.max(az, bz) + w.half, (ix, iz, x, z) => {
+          if (walk[iz * WX + ix] & BLOCK.water) return;
+          const d = nearestOnSegment(x, z, ax, az, bx, bz);
+          if (d <= w.half && riverSurface(w, i, seg.t) - bilinear(grid, x, z) > WADE) walk[iz * WX + ix] |= BLOCK.water;
+        });
+      }
+    }
+  }
+  const setRect = (b, hw, hd, flag) => {
+    const r = Math.hypot(hw, hd);
+    eachCell(b.x - r, b.z - r, b.x + r, b.z + r, (ix, iz, x, z) => { const [lx, lz] = toLocal(b, x, z); if (Math.abs(lx) <= hw && Math.abs(lz) <= hd) walk[iz * WX + ix] |= flag; });
+  };
+  const setCircle = (cx, cz, r, flag) => eachCell(cx - r, cz - r, cx + r, cz + r, (ix, iz, x, z) => { if (Math.hypot(x - cx, z - cz) <= r) walk[iz * WX + ix] |= flag; });
+  for (const b of MAP.buildings) if (b.kind !== "pier") setRect(b, b.w / 2 + 0.25, b.d / 2 + 0.25, BLOCK.building);
+  for (const r of extraSolids.rects) setRect({ x: r.x, z: r.z, ry: 0 }, r.w / 2 + 0.25, r.d / 2 + 0.25, BLOCK.prop);
+  for (const c of extraSolids.circles) setCircle(c.x, c.z, c.r, BLOCK.prop);
+  for (const [x, z, s] of trees()) setCircle(x, z, 0.5 * s + 0.3, BLOCK.tree);
+  for (const [x, z, s] of rocks()) setCircle(x, z, 0.85 * s + 0.25, BLOCK.rock);
+  // Decks are walkable over water and across the banks.
+  const clearDeck = (b, hw, hd) => {
+    const r = Math.hypot(hw, hd);
+    eachCell(b.x - r, b.z - r, b.x + r, b.z + r, (ix, iz, x, z) => {
+      const [lx, lz] = toLocal(b, x, z);
+      if (Math.abs(lx) <= hw && Math.abs(lz) <= hd) walk[iz * WX + ix] &= ~(BLOCK.water | BLOCK.steep);
+    });
+  };
+  for (const b of piers()) clearDeck(b, b.w / 2 - 0.2, b.d / 2 - 0.1);
+  for (const b of MAP.bridges) clearDeck(b, b.width / 2 - 0.15, b.length / 2);
+}
+
+/** Is the land cell under (x, z) free? (Dynamic NPC circles are checked by world.js.) */
+export function isLandWalkable(x, z) {
+  if (!walk) buildWalk();
+  const ix = Math.floor((x - X0) / CELL), iz = Math.floor((z - Z0) / CELL);
+  return ix >= 0 && iz >= 0 && ix < WX && iz < WZ && walk[iz * WX + ix] === 0;
+}
+
+/** Why a land cell is blocked (bit flags, see BLOCK), for debugging; 0 = free. */
+export function blockFlags(x, z) {
+  if (!walk) buildWalk();
+  const ix = Math.floor((x - X0) / CELL), iz = Math.floor((z - Z0) / CELL);
+  return ix >= 0 && iz >= 0 && ix < WX && iz < WZ ? walk[iz * WX + ix] : BLOCK.edge;
+}
+
+/** The raw walk grid (Uint8Array, row-major z then x) with its geometry, for tools (BFS, minimaps). */
+export function walkGrid() { if (!walk) buildWalk(); return { data: walk, cell: CELL, width: WX, height: WZ, minX: X0, minZ: Z0 }; }
+
+/** Force every lazy structure and report timings in ms. Safe to call again (returns the first timings). */
+export function buildTerrain() {
+  if (timings) return timings;
+  const t0 = performance.now();
+  ensureHeights();
+  const t1 = performance.now();
+  trees(); rocks();
+  const t2 = performance.now();
+  if (!walk) buildWalk();
+  const t3 = performance.now();
+  timings = { heightsMs: t1 - t0, scatterMs: t2 - t1, walkMs: t3 - t2, totalMs: t3 - t0, trees: treeList.length, rocks: rockList.length };
+  return timings;
+}

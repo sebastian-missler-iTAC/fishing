@@ -786,6 +786,9 @@ body.at-title :is(.hud, .hud-buttons, .action-btn, .joystick, .toasts, .finder, 
 .save-entry-text { display: grid; gap: 2px; overflow-wrap: anywhere; }
 .save-entry-progress, .save-entry-time { color: var(--ink-soft); font-size: 13px; }
 .save-entry-arrow { color: var(--wood-dark); font-size: 28px; line-height: 1; }
+.save-entry-old { grid-template-columns: auto minmax(0, 1fr); background: #efe7d6; border-style: dashed; color: var(--ink-soft); filter: grayscale(0.6); }
+.save-entry-old:hover { background: #efe7d6; border-color: #dcccaf; }
+.save-entry-old .save-entry-progress { color: #8a5a2c; font-weight: 700; }
 .game-confirm-body p { margin: 0 0 16px; line-height: 1.5; }
 .game-confirm-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; }
 .game-confirm-actions button { min-height: 44px; }

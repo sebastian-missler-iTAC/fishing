@@ -28,7 +28,7 @@ function withSway(mat, amount, base = 0.4) {
 
 // Wave model shared by the water shader and JS (boats/bobbers ride the same surface).
 // Height ramps from `near` at the shore (z <= z0) to `far` out at sea (z >= z1).
-export const SEA_WAVES = { freq: 0.42, near: 0.1, far: 0.55, z0: 17, z1: 55 };
+export const SEA_WAVES = { freq: 0.42, near: 0.1, far: 0.55, z0: 92, z1: 130 };
 // Weather multiplier on the sea swell (storms roughen it); shared by the shader and waveHeight().
 export const WAVE_GAIN = { value: 1 };
 // Deep Trench: its own rough sea with big, slower swells (its gain rises in storms).

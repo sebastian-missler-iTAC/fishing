@@ -1,19 +1,16 @@
-// Builds the static world from structured map data (js/game/world.js) into merged meshes.
+// Builds the static world. PLACEHOLDER (open-world phase 1a): a simple terrain mesh from heightAt, flat water, road
+// ribbons, the building placeholders and the shared tree/rock scatter. The rendering phase replaces all of this.
 import * as THREE from "three";
+import { MAP } from "../game/map.js";
 import { WORLD, INTERACTIONS } from "../game/world.js";
-import { REGIONS } from "../game/content.js";
-import { G, Kit, Batch, GroupSink } from "./kit.js";
+import { heightAt, regionAt, standHeight, waterAt, deckAt, trees, rocks, bridgeDeckY, PIER_DECK_Y } from "../game/terrain.js";
+import { G, Kit, Batch } from "./kit.js";
 import * as models from "./models.js";
-import { createSignTexture } from "./textures.js";
 
-export const SEA_Y = -0.35;
-export const RIVER_Y = -0.22;
-export const LAKE_Y = 0.12; // above the shore rings even in wave troughs
-
-function lcg(seed) {
-  let s = seed >>> 0;
-  return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
-}
+const OCEAN = MAP.water.find(w => w.kind === "sea");
+const POND = MAP.water.find(w => w.id === "villagePond");
+export const SEA_Y = OCEAN.surfaceY;
+export const LAKE_Y = POND.surfaceY + 0.02; // the Village Pond (other lakes and rivers take their height from waterAt)
 
 function waterMesh(geo, mat, x, y, z) {
   const m = new THREE.Mesh(geo, mat);
@@ -23,168 +20,170 @@ function waterMesh(geo, mat, x, y, z) {
   return m;
 }
 
+const COLORS = {
+  grass: new THREE.Color("#8fb56a"), grassDark: new THREE.Color("#7aa35c"), sand: new THREE.Color("#e8d3a2"), wet: new THREE.Color("#b9a578"),
+  stone: new THREE.Color("#a9a59b"), snow: new THREE.Color("#eef2f5"),
+};
+const hashColor = (ix, iz) => (Math.imul(ix, 73856093) ^ Math.imul(iz, 19349663)) >>> 0;
+
+/** One 1-unit terrain mesh from heightAt, coloured by biome, slope and height. */
+function terrainMesh() {
+  const B = MAP.bounds, nx = B.maxX - B.minX + 1, nz = B.maxZ - B.minZ + 1;
+  const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3);
+  const biomeGrid = new Map(); // 4-unit blocks of regionAt, so colouring stays cheap
+  const biome = (x, z) => {
+    const key = (Math.floor(x / 4) + 100) * 1000 + Math.floor(z / 4) + 100;
+    if (!biomeGrid.has(key)) biomeGrid.set(key, regionAt(Math.floor(x / 4) * 4 + 2, Math.floor(z / 4) * 4 + 2).biome);
+    return biomeGrid.get(key);
+  };
+  const c = new THREE.Color();
+  for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
+    const x = B.minX + ix, z = B.minZ + iz, y = heightAt(x, z), i = (iz * nx + ix) * 3;
+    pos[i] = x; pos[i + 1] = y; pos[i + 2] = z;
+    const slope = Math.hypot(heightAt(x + 1, z) - y, heightAt(x, z + 1) - y);
+    const b = biome(x, z);
+    c.copy(hashColor(ix >> 1, iz >> 1) % 3 === 0 ? COLORS.grassDark : COLORS.grass);
+    if (b === "beach" || b === "sea") c.copy(COLORS.sand);
+    if (y < SEA_Y + 0.1 && z > 60) c.copy(COLORS.wet);
+    if (b === "mountain" && y > 8) c.copy(COLORS.stone);
+    if (slope > 0.8) c.copy(COLORS.stone);
+    if (y > 26) c.copy(COLORS.snow);
+    col[i] = c.r; col[i + 1] = c.g; col[i + 2] = c.b;
+  }
+  const index = new Uint32Array((nx - 1) * (nz - 1) * 6);
+  let k = 0;
+  for (let iz = 0; iz < nz - 1; iz++) for (let ix = 0; ix < nx - 1; ix++) {
+    const a = iz * nx + ix, b = a + 1, d = a + nx, e = d + 1;
+    index.set([a, d, b, b, d, e], k); k += 6;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  geo.setIndex(new THREE.BufferAttribute(index, 1));
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 }));
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** Flat ribbons over every road, trail and path (broken where a bridge deck or water takes over). */
+function roadMesh(M) {
+  const pos = [], index = [];
+  for (const road of MAP.roads) {
+    const half = road.width / 2;
+    let prev = null;
+    for (let i = 0; i < road.points.length - 1; i++) {
+      const [ax, az] = road.points[i], [bx, bz] = road.points[i + 1], len = Math.hypot(bx - ax, bz - az);
+      const n = Math.max(1, Math.ceil(len / 1.5)), nxv = -(bz - az) / len, nzv = (bx - ax) / len;
+      for (let j = (i === 0 ? 0 : 1); j <= n; j++) {
+        const x = ax + ((bx - ax) * j) / n, z = az + ((bz - az) * j) / n;
+        if (deckAt(x, z) || waterAt(x, z)) { prev = null; continue; }
+        const l = [x + nxv * half, z + nzv * half], r = [x - nxv * half, z - nzv * half];
+        const v = pos.length / 3;
+        pos.push(l[0], heightAt(...l) + 0.07, l[1], r[0], heightAt(...r) + 0.07, r[1]);
+        if (prev !== null) index.push(prev, prev + 1, v, prev + 1, v + 1, v);
+        prev = v;
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, M.path);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** Flat water: polygons as shapes, rivers as ribbons following their falling surface. */
+function addWater(root, M) {
+  const river = new THREE.MeshStandardMaterial({ color: "#62afbc", roughness: 0.25, metalness: 0.05, transparent: true, opacity: 0.92, side: THREE.DoubleSide });
+  for (const w of MAP.water) {
+    if (w.poly) {
+      if (w.kind === "sea") {
+        root.add(waterMesh(new THREE.PlaneGeometry(330, 60, 165, 30), M.sea, 0, SEA_Y, 112)); // the open sea off the beach (z 82..142)
+        continue;
+      }
+      const shape = new THREE.Shape(w.poly.map(([x, z]) => new THREE.Vector2(x, -z)));
+      root.add(waterMesh(new THREE.ShapeGeometry(shape), M.lake, 0, w.surfaceY + 0.02, 0));
+      continue;
+    }
+    const pos = [], index = [], half = w.width / 2 + 0.3, pts = w.path;
+    pts.forEach(([x, z], i) => {
+      const [px, pz] = pts[Math.max(0, i - 1)], [qx, qz] = pts[Math.min(pts.length - 1, i + 1)];
+      const len = Math.hypot(qx - px, qz - pz), nxv = -(qz - pz) / len, nzv = (qx - px) / len, y = w.surfaceAt[i] + 0.02;
+      pos.push(x + nxv * half, y, z + nzv * half, x - nxv * half, y, z - nzv * half);
+      if (i) index.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i);
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(index);
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, river);
+    mesh.receiveShadow = true;
+    root.add(mesh);
+  }
+}
+
+const WALLS = { home: "#e9dcc3", cottage: "#f0e3cf", hut: "#d9c3a0", lodge: "#d9bd94", kiosk: "#efe2c8" };
+
 export function buildEnvironment(M) {
   const root = new THREE.Group();
   const batch = new Batch();
   const k = new Kit(batch);
-  const L = WORLD.land, lk = WORLD.lake;
-  const landX = (L.maxX - 44) / 2, landW = L.maxX + 44, landZ = (L.maxZ - 34) / 2, landD = L.maxZ + 34;
 
-  // --- Terrain ----------------------------------------------------------------------------
-  k.part(G.box(landW, 2, landD), M.grass, [landX, -1, landZ]);
-  const sandD = L.maxZ - WORLD.sandFromZ;
-  k.part(G.box(landW, 2, sandD), M.sand, [landX, -0.99, WORLD.sandFromZ + sandD / 2]);
-  k.part(G.box(landW, 0.3, 2.6), M.sandWet, [landX, -0.3, L.maxZ + 1.1], [0.26, 0, 0]);
-  k.part(G.box(30, 2, landD), M.grassDark, [WORLD.river.maxX + 15, -0.92, landZ]);
-  k.part(G.box(1.4, 0.3, landD), M.sandWet, [WORLD.river.minX + 0.35, -0.2, landZ], [0, 0, -0.35]);
-  k.part(G.box(1.4, 0.3, landD), M.sandWet, [WORLD.river.maxX - 0.35, -0.12, landZ], [0, 0, 0.35]);
-  const rnd = lcg(7);
-  // Grass colour patches for variety
-  for (let i = 0; i < 26; i++) {
-    const x = -36 + rnd() * 47, z = -24 + rnd() * 32;
-    if (Math.hypot(x - lk.x, z - lk.z) < lk.r + 2) continue;
-    k.part(G.circle(1, 9), i % 2 ? M.grassDark : M.grassLight, [x, 0.004 + i * 0.0002, z], [0, rnd() * 3, 0], [1.5 + rnd() * 2.5, 1, 1 + rnd() * 2]);
-  }
-  // Lake shore rings
-  k.part(G.circle(lk.r + 1.2, 32), M.sand, [lk.x, 0.01, lk.z]);
-  k.part(G.circle(lk.r + 0.45, 32), M.sandWet, [lk.x, 0.015, lk.z]);
-  // Paths with stone edging
-  for (const p of WORLD.paths) {
-    k.part(G.box(p.w, 0.05, p.d), M.path, [p.x, 0.0, p.z]);
-    const long = p.w > p.d ? "x" : "z", len = Math.max(p.w, p.d), n = Math.floor(len / 0.9);
-    for (let j = 0; j < n; j++) for (const s of [-1, 1]) {
-      const t = -len / 2 + 0.45 + j * 0.9;
-      const [x, z] = long === "x" ? [p.x + t, p.z + s * (p.d / 2 + 0.05)] : [p.x + s * (p.w / 2 + 0.05), p.z + t];
-      if (rnd() < 0.7) k.part(G.dodeca(0.16), rnd() < 0.5 ? M.stone : M.stoneLight, [x, 0.03, z], [0, rnd() * 3, 0], [1.2, 0.4, 1]);
-    }
-    for (let j = 0; j < n / 2; j++) k.part(G.dodeca(0.08), M.pathEdge, [p.x + (rnd() - 0.5) * p.w * 0.8, 0.03, p.z + (rnd() - 0.5) * p.d * 0.8], [0, 0, 0], [1, 0.4, 1]);
-  }
-  // Beach pebbles and driftwood
-  for (let i = 0; i < 40; i++) k.part(G.dodeca(0.1 + rnd() * 0.08), rnd() < 0.5 ? M.stoneLight : M.stone, [-36 + rnd() * 49, 0.02, 11 + rnd() * 5], [rnd(), rnd(), 0], [1, 0.5, 1]);
-  k.part(G.cyl(0.14, 0.12, 2.2, 6), M.birch, [-14, 0.1, 15.8], [0, 0.6, Math.PI / 2]);
-
-  // --- Water --------------------------------------------------------------------------------
-  root.add(waterMesh(new THREE.RingGeometry(0.01, lk.r, 48, 10), M.lake, lk.x, LAKE_Y, lk.z));
-  root.add(waterMesh(new THREE.RingGeometry(0.01, lk.r * 0.55, 32, 6), M.lakeDeep, lk.x - 0.6, LAKE_Y + 0.01, lk.z + 0.3));
-  root.add(waterMesh(new THREE.PlaneGeometry(WORLD.river.maxX - WORLD.river.minX + 1.2, landD + 6, 12, 90), M.river, (WORLD.river.minX + WORLD.river.maxX) / 2, RIVER_Y, landZ));
-  root.add(waterMesh(new THREE.PlaneGeometry(220, 160, 110, 80), M.sea, 0, SEA_Y, 90));
+  root.add(terrainMesh());
+  root.add(roadMesh(M));
+  addWater(root, M);
+  // The open sea around the offshore boat (a separate room far from the map) and a far sea that follows the player.
+  const off = WORLD.offshore;
+  root.add(waterMesh(new THREE.PlaneGeometry(220, 160, 110, 80), M.sea, off.cx, SEA_Y, off.cz));
   const farSea = waterMesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ color: "#4a9ab4", roughness: 0.4 }), 0, SEA_Y - 0.9, 200);
   root.add(farSea);
-  const seaFoam = waterMesh(new THREE.PlaneGeometry(landW + 6, 0.5), M.foam, landX, SEA_Y + 0.12, L.maxZ + 2.0);
-  const lakeFoam = waterMesh(new THREE.RingGeometry(lk.r - 0.25, lk.r + 0.05, 48), M.foam, lk.x, LAKE_Y + 0.03, lk.z);
-  root.add(seaFoam, lakeFoam);
 
-  // --- Structures -----------------------------------------------------------------------------
-  for (const w of WORLD.walkways) if (w.broken) models.brokenPier(k, M, w); else models.walkway(k, M, w, w.id === "boat_dock");
-  // Mooring bollards at the dock end
-  for (const x of [2.8, 5.2]) { k.part(G.cyl(0.14, 0.16, 0.5, 8), M.metal, [x, 0.4, 23.7]); k.part(G.cyl(0.2, 0.2, 0.08, 8), M.metal, [x, 0.66, 23.7]); }
-  for (const b of WORLD.buildings) models.building(k, M, b);
-  models.wallboardFrame(k, M, WORLD.noticeboard);
-  for (const [x, z] of WORLD.lamps) { k.push(x, 0, z); models.lampPost(k, M); k.pop(); }
-
-  // --- Vegetation & props -----------------------------------------------------------------------
-  WORLD.trees.forEach(([x, z, s], i) => { k.push(x, 0, z, i * 1.7); models.tree(k, M, i % 5 === 2 ? "birch" : i % 3 === 0 ? "pine" : "oak", s); k.pop(); });
-  const scenery = [];
-  for (let i = 0; i < 16; i++) scenery.push([21 + (i % 4) * 4.2 + (i % 3), -26 + i * 3.4, 0.9 + (i % 3) * 0.2]);
-  for (let i = 0; i < 13; i++) scenery.push([-41 + i * 4.6, -29 - (i % 2) * 2.2, 1.1 + (i % 2) * 0.3]);
-  for (let i = 0; i < 9; i++) scenery.push([-41.5 - (i % 2) * 1.8, -22 + i * 4.2, 1.0 + (i % 3) * 0.2]);
-  scenery.forEach(([x, z, s], i) => { k.push(x, 0, z, i); models.tree(k, M, i % 2 ? "pine" : "oak", s); k.pop(); });
-  WORLD.rocks.forEach(([x, z, s], i) => { k.push(x, 0, z); models.rock(k, M, s, i); k.pop(); });
-  WORLD.props.forEach(([type, x, z, ry, s], i) => {
-    k.push(x, type === "lily" ? LAKE_Y : 0, z, ry, s);
-    if (type === "bush") models.bush(k, M, 1, i);
-    else if (type === "reeds") models.reeds(k, M, i);
-    else if (type === "lily") models.lilyPad(k, M, i);
-    else if (type !== "buoy") models.prop(k, M, type, i);
+  // --- Structures ----------------------------------------------------------------------------
+  for (const b of MAP.buildings) {
+    if (b.kind === "pier") {
+      k.push(b.x, PIER_DECK_Y - 0.19, b.z, b.ry);
+      const rect = { minX: -b.w / 2, maxX: b.w / 2, minZ: -b.d / 2, maxZ: b.d / 2 };
+      if (b.broken) models.brokenPier(k, M, rect); else models.walkway(k, M, rect, true);
+      k.pop();
+      continue;
+    }
+    const half = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => heightAt(b.x + (sx * b.w) / 2, b.z + (sz * b.d) / 2));
+    k.push(b.x, Math.max(...half), b.z, b.ry);
+    models.building(k, M, { id: b.kind === "home" ? "home" : "shop", x: 0, z: 0, w: b.w, d: b.d, h: 3, wall: WALLS[b.kind] ?? "#efe2c8" });
     k.pop();
-  });
-  // Grass tufts and wild flowers on open grass
-  const blocked = (x, z) => Math.hypot(x - lk.x, z - lk.z) < lk.r + 1.5 || z > WORLD.sandFromZ - 0.3 || x > L.maxX - 0.5
-    || WORLD.paths.some(p => Math.abs(x - p.x) < p.w / 2 + 0.3 && Math.abs(z - p.z) < p.d / 2 + 0.3)
-    || WORLD.buildings.some(b => Math.abs(x - b.x) < b.w / 2 + 1 && Math.abs(z - b.z) < b.d / 2 + 1.5);
-  for (let i = 0, n = 0; i < 2000 && n < 420; i++) {
-    const x = -38 + rnd() * 51, z = -26 + rnd() * 36;
-    if (blocked(x, z)) continue;
-    n++;
-    if (n % 4 === 0) models.flower(k, M, x, z, [M.pink, M.petalWhite, M.petalYellow, M.lilac][n % 4], 0.25 + rnd() * 0.15);
-    else models.grassTuft(k, M, x, z, i);
   }
-  // Boundary fences
-  models.fenceLine(k, M, [-37.6, -25.7], [9.8, -25.7]);
-  models.fenceLine(k, M, [-38.3, -25.7], [-38.3, 10]);
-
-  root.add(batch.build({ noShadow: [M.grassLight, M.path, M.sand, M.sandWet, M.grass, M.grassDark, M.pathEdge] }));
-
-  // --- Construction barriers (hidden once a region is unlocked) -----------------------------------
-  const barriers = {};
-  for (const [id, b] of Object.entries(WORLD.barriers)) {
-    const bb = new Batch();
-    const bk = new Kit(bb);
-    models.barrierLine(bk, M, b.line[0], b.line[1], { x: b.gate.x + (id === "river" ? -1.6 : 0), z: b.gate.z + (id === "sea" ? -1.6 : 0) });
-    const group = bb.build();
-    // Painted closure sign on two posts at the gate
-    const sign = new THREE.Group();
-    const sk = new Kit(new GroupSink(sign));
-    for (const x of [-1.05, 1.05]) sk.part(G.box(0.14, 2.3, 0.14), M.woodDark, [x, 1.15, 0]);
-    const region = REGIONS[id];
-    const tex = createSignTexture([["CLOSED", 70], [region.sign, 26], [`Clear it for ${region.price} coins`, 30]]);
-    const board = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.2, 0.08), [M.woodDark, M.woodDark, M.woodDark, M.woodDark, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }), M.woodDark]);
-    board.position.set(0, 1.7, 0.08);
-    board.castShadow = true;
-    sign.add(board);
-    // Blinking warning lamp
-    const warn = new THREE.Mesh(G.sphere(0.12, 8, 6), new THREE.MeshStandardMaterial({ color: "#ffb347", emissive: "#ff8a1a", emissiveIntensity: 1 }));
-    warn.position.set(1.05, 2.4, 0);
-    sign.add(warn);
-    // Stand on the village side, angled toward the (south-east) camera so it stays readable.
-    sign.position.set(b.gate.x + (id === "river" ? -1.0 : 1.8), 0, b.gate.z + (id === "river" ? -2.3 : -0.9));
-    sign.rotation.y = id === "river" ? 0.2 : 0.35;
-    group.add(sign);
-    root.add(group);
-    barriers[id] = { group, warn };
+  for (const b of MAP.bridges) {
+    k.push(b.x, bridgeDeckY(b) - 0.19, b.z, b.ry);
+    models.walkway(k, M, { minX: -b.width / 2, maxX: b.width / 2, minZ: -b.length / 2, maxZ: b.length / 2 }, true);
+    k.pop();
   }
+  models.wallboardFrame(k, M, WORLD.noticeboard);
+  for (const [x, z] of WORLD.lamps) { k.push(x, heightAt(x, z), z); models.lampPost(k, M); k.pop(); }
 
-  // Shop sign by the entrance: painted board on two posts with a fish on top.
-  {
-    const sign = new THREE.Group();
-    const sk = new Kit(new GroupSink(sign));
-    for (const x of [-0.8, 0.8]) sk.part(G.box(0.12, 2.1, 0.12), M.woodDark, [x, 1.05, 0]);
-    sk.part(G.sphere(0.3, 10, 8), M.yellow, [0.05, 2.45, 0], [0, 0, 0], [1.9, 0.9, 0.35]);
-    sk.part(G.cone(0.26, 0.45, 4), M.yellow, [-0.7, 2.45, 0], [0, 0, Math.PI / 2], [1, 1, 0.35]);
-    sk.part(G.sphere(0.05, 6, 4), M.black, [0.45, 2.52, 0.1]);
-    const tex = createSignTexture([["TACKLE", 74], ["SHOP", 74]], { bg: "#f7efdf", border: "#5f7f5a", fg: "#4c6a48" });
-    const board = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.0, 0.08), [M.woodDark, M.woodDark, M.woodDark, M.woodDark, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }), M.woodDark]);
-    board.position.set(0, 1.55, 0.07);
-    board.castShadow = true;
-    sign.add(board);
-    sign.position.set(9.5, 0, -6.85);
-    sign.rotation.y = 0.25;
-    root.add(sign);
-  }
+  // --- Vegetation: the one deterministic scatter that the walk grid also uses ------------------------
+  trees().forEach(([x, z, s, kind], i) => { k.push(x, heightAt(x, z), z, i * 1.7); models.tree(k, M, kind, s); k.pop(); });
+  rocks().forEach(([x, z, s], i) => { k.push(x, heightAt(x, z), z); models.rock(k, M, s, i); k.pop(); });
+  root.add(batch.build({ noShadow: [M.path] }));
 
   // Fishing-spot / dock markers
   // (Spots on the boats ride with their deck: scene.js adds those.)
   const markers = INTERACTIONS.filter(i => ["fish", "dock", "trawler", "harpoon", "return", "exit"].includes(i.type) && ["land", "home"].includes(i.area)).map(it => {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 24).rotateX(-Math.PI / 2), M.spot);
-    m.position.set(it.x, 0.22, it.z);
+    m.position.set(it.x, it.area === "land" ? standHeight(it.x, it.z) + 0.12 : 0.22, it.z);
     root.add(m);
     return m;
   });
 
-  // Buoys bob individually
-  const buoys = WORLD.props.filter(p => p[0] === "buoy").map(([, x, z]) => {
-    const g = new THREE.Group();
-    const bk = new Kit(new GroupSink(g));
-    bk.part(G.sphere(0.35, 10, 8), M.red, [0, 0.1, 0], [0, 0, 0], [1, 0.8, 1]);
-    bk.part(G.cyl(0.36, 0.36, 0.12, 10), M.white, [0, 0.15, 0]);
-    bk.part(G.cyl(0.05, 0.05, 0.6, 5), M.metal, [0, 0.55, 0]);
-    bk.part(G.sphere(0.08, 6, 4), M.yellow, [0, 0.85, 0]);
-    g.position.set(x, SEA_Y, z);
-    root.add(g);
-    return g;
-  });
-
-  return { root, farSea, barriers, markers, buoys, seaFoam, lakeFoam, chimney: new THREE.Vector3(-8 - 7 / 4, 0.4 + 3 + 2.3, -10 - 0.7) };
+  const home = MAP.buildings.find(b => b.id === "home");
+  return {
+    root, farSea, markers, buoys: [],
+    chimney: new THREE.Vector3(home.x - home.w / 4, 0.4 + 3 + 2.3, home.z - 0.7), // smoke rises from the home's chimney
+    vane: new THREE.Vector3(home.x + 2, 5.9, home.z),
+  };
 }
 
 /**

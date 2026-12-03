@@ -49,10 +49,11 @@ export const HARPOON_GAME = {
   practice: { hits: 2, speed: 0.17, width: 0.28 },
 };
 
-// Construction barriers: areas that must be cleared with coins before they can be entered.
+// Fishing rights: waters that must be bought with coins before fishing there (a stand-in for permits until free
+// casting). The whole open world is walkable; only the river and sea spots ask for the price.
 export const REGIONS = {
-  river: { id: "river", name: "River bank", price: 350, sign: "River bank closed for repairs" },
-  sea: { id: "sea", name: "Beach & docks", price: 3000, sign: "Beach & docks under construction", requires: "river" },
+  river: { id: "river", name: "River", price: 350, sign: "Fishing rights for the Mountain River" },
+  sea: { id: "sea", name: "Sea shore", price: 3000, sign: "Fishing rights for the sea shore", requires: "river" },
 };
 
 // Fish bag tiers: how many sellable fish you can carry.

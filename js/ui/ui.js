@@ -583,7 +583,7 @@ export function createUI(handlers) {
     showModal(el.sleep);
   }
 
-  /** Generic confirm-purchase dialog: construction barriers, the boat at the dock. */
+  /** Generic confirm-purchase dialog: fishing rights, the boat at the dock. */
   function openPurchase(s, { title, art, text, price, confirmLabel, onConfirm, blocked, jobs, extraAction }) {
     state = s;
     purchase = { onConfirm, extraAction };
@@ -649,7 +649,7 @@ export function createUI(handlers) {
       if (!el.lakeGoal.hidden) {
         const { done, progress } = s.lakeOrder;
         const cost = REGIONS.river.price;
-        const goal = done ? (s.coins >= cost ? "River repairs funded · visit the barrier" : `River repairs · ${s.coins} / ${cost} coins`)
+        const goal = done ? (s.coins >= cost ? "River fishing rights funded · visit the Calm Eddy" : `River fishing rights · ${s.coins} / ${cost} coins`)
           : progress >= LAKE_ORDER.count ? `Collect ${LAKE_ORDER.coins} coins from Nell at the notice board`
           : `Catch ${LAKE_ORDER.count} lake fish for Nell · ${progress} / ${LAKE_ORDER.count}`;
         setText(el.lakeGoal, "lakeGoal", goal);

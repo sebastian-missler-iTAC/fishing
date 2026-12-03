@@ -1,9 +1,10 @@
 // Entry point: wires plain game state, input, UI, rendering, persistence into one rAF loop.
 import * as content from "./game/content.js";
 import { createRng } from "./game/rng.js";
-import { createState, serialize, deserialize } from "./game/state.js";
+import { createState, serialize, deserialize, isCurrentSave } from "./game/state.js";
 import { advanceTime, timeBucket, bucketProgress, sleepUntil } from "./game/time.js";
-import { PLAYER_SPEED, isWalkable, nearestInteraction, regionName, surfaceAt, TRAVEL } from "./game/world.js";
+import { PLAYER_SPEED, isWalkable, nearestInteraction, regionName, biomeAt, surfaceAt, TRAVEL } from "./game/world.js";
+import * as terrain from "./game/terrain.js";
 import * as fishing from "./game/fishing.js";
 import * as rumours from "./game/rumours.js";
 import * as economy from "./game/economy.js";
@@ -350,10 +351,21 @@ function goToSleep(bucket) {
 
 function unlockRegion(id) {
   if (!economy.unlockRegion(state, id)) return;
-  ui.toast(`The ${content.REGIONS[id].name.toLowerCase()} is open!`);
+  ui.toast(`Fishing rights bought: the ${content.REGIONS[id].name.toLowerCase()} is open!`);
   audio.play("unlock");
-  renderer.setUnlocked(state.unlocked);
   afterChange();
+}
+
+/** River and sea spots need their fishing rights first (a stand-in for permits until free casting). */
+const rightsMissing = it => it.type === "fish" && !!content.REGIONS[it.location] && !state.unlocked.includes(it.location);
+function openFishingRights(id) {
+  const region = content.REGIONS[id];
+  const needs = region.requires && !economy.regionAvailable(state, region.id) ? content.REGIONS[region.requires] : null;
+  ui.openPurchase(state, {
+    blocked: needs ? `Buy the ${needs.name.toLowerCase()} fishing rights first!` : null,
+    title: `${region.name} fishing rights`, art: "rod", price: region.price, confirmLabel: "Buy fishing rights", onConfirm: () => unlockRegion(region.id),
+    text: `${region.sign}. Pay once and every spot there is open for good.`,
+  });
 }
 
 /** Toast newly reached collection milestones and update their rewards in the world. */
@@ -429,7 +441,6 @@ function setGameState(data) {
   ui.hideCatchResult();
   renderer.setWallboard(state.discovered);
   renderer.setTrophies(state.trophies);
-  renderer.setUnlocked(state.unlocked);
   renderer.setOwned(state);
   renderer.setMilestones(milestoneEffects(state));
   input.releaseAll();
@@ -472,12 +483,14 @@ async function newGame() {
 
 /** Every saved game, the most recently saved first. */
 function savedGames() {
-  return [...games].map(([id, { save }]) => ({ id, save, savedAt: Number(save.savedAt) || 0 }))
+  return [...games].map(([id, { save }]) => ({ id, save, savedAt: Number(save.savedAt) || 0, old: !isCurrentSave(save) }))
     .sort((a, b) => b.savedAt - a.savedAt);
 }
 
+/** Saves from before the open world are listed but cannot be loaded (they stay in storage untouched). */
 function loadMenuGames() {
-  return savedGames().map(({ id, save, savedAt }) => {
+  return savedGames().map(({ id, save, savedAt, old }) => {
+    if (old) return { id, name: gameName(id), savedAt, old: true };
     const preview = deserialize(save);
     return { id, name: gameName(id), savedAt, level: skills.levelOf(preview.xp), location: regionName(preview.player) };
   });
@@ -489,7 +502,7 @@ function showLoad() {
 
 function loadGame(id) {
   const data = games.get(id)?.save;
-  if (!game.menu || game.menuBusy || !data) return;
+  if (!game.menu || game.menuBusy || !data || !isCurrentSave(data)) return;
   gameId = id;
   startGame(data);
 }
@@ -665,7 +678,8 @@ function travel(to) {
 function interact(it) {
   switch (it.type) {
     case "fish":
-      if (!fishing.locationOpen(state, it.location)) ui.toast(content.LOCATION_GATES[it.location].hint);
+      if (rightsMissing(it)) openFishingRights(it.location);
+      else if (!fishing.locationOpen(state, it.location)) ui.toast(content.LOCATION_GATES[it.location].hint);
       else if (it.mode === "harpoon" && !state.harpoonOwned) ui.toast(`Giants need a harpoon. The ${content.HARPOON.name} hangs on the rack at the old pier.`);
       else startFishing(it);
       break;
@@ -693,16 +707,6 @@ function interact(it) {
       break;
     case "harpoon": openHarpoonRack(); break;
     case "return": travel(state.player.area === "trench" ? TRAVEL.fromTrench : TRAVEL.toShore); break;
-    case "barrier": {
-      const region = content.REGIONS[it.region];
-      const needs = region.requires && !economy.regionAvailable(state, region.id) ? content.REGIONS[region.requires] : null;
-      ui.openPurchase(state, {
-        blocked: needs ? `Clear the ${needs.name.toLowerCase()} first!` : null,
-        title: region.name, art: "barrier", price: region.price, confirmLabel: "Pay the builders", onConfirm: () => unlockRegion(region.id),
-        text: region.sign + ". The builders will clear the barricades for good once they're paid.",
-      });
-      break;
-    }
   }
 }
 
@@ -711,10 +715,11 @@ function actionLabelFor(it) {
   if (it.type === "trawler" && !state.trawlerOwned) return { label: `${state.trawlerSurveyed ? "View trawler repair jobs" : "Survey the trawler wreck"}${state.boatOwned ? "" : " · needs the small boat"}`, locked: !state.boatOwned };
   if (it.type === "harpoon" && state.trawlerOwned && !state.harpoonOwned) return { label: "Harpoon rack · buy or practice", locked: false };
   if (it.type === "harpoon") return { label: "Harpoon practice", locked: !economy.canPracticeHarpoon(state) };
-  if (it.type === "barrier" && !economy.regionAvailable(state, it.region)) {
-    return { label: `${content.REGIONS[it.region].name} — clear the ${content.REGIONS[content.REGIONS[it.region].requires].name.toLowerCase()} first`, locked: true };
+  if (rightsMissing(it)) {
+    const region = content.REGIONS[it.location];
+    if (!economy.regionAvailable(state, region.id)) return { label: `${region.name} — buy the ${content.REGIONS[region.requires].name.toLowerCase()} fishing rights first`, locked: true };
+    return { label: `${region.name} — fishing rights for ${region.price} coins`, locked: state.coins < region.price };
   }
-  if (it.type === "barrier") return { label: `${content.REGIONS[it.region].name} — clear for ${content.REGIONS[it.region].price} coins`, locked: state.coins < content.REGIONS[it.region].price };
   if ((it.type === "board" || it.type === "enter") && claimable(state).length) return { label: `${it.label} · rewards to claim`, locked: false };
   if (it.type === "fish" && !fishing.locationOpen(state, it.location)) return { label: `${it.label} — needs ${fishing.missingGear(state, it.location).map(g => g.item.name).join(", ")}`, locked: true };
   if (it.type === "fish" && it.mode === "harpoon" && !state.harpoonOwned) return { label: `${it.label} — needs the ${content.HARPOON.name}`, locked: true };
@@ -862,7 +867,7 @@ function updateMovement(actions, dt) {
   for (const a of SLIDE_ANGLES) {
     const c = Math.cos(a), s = Math.sin(a);
     const nx = ox + (ux * c - uz * s) * step, nz = oz + (ux * s + uz * c) * step;
-    if (isWalkable(nx, nz, p.area, state.unlocked)) { p.x = nx; p.z = nz; break; }
+    if (isWalkable(nx, nz, p.area)) { p.x = nx; p.z = nz; break; }
   }
   if (p.x === ox && p.z === oz) { game.moveTarget = null; return; }
   p.facing = Math.atan2(mx, mz);
@@ -919,7 +924,7 @@ function frame(now) {
     const tap = actions.taps.find(t => !t.pad);
     if (tap) game.moveTarget = renderer.pickGround(tap.x, tap.y);
     updateMovement(actions, dt);
-    const it = nearestInteraction(state.player, state.unlocked) ?? tutorial.guideInteraction(state);
+    const it = nearestInteraction(state.player) ?? tutorial.guideInteraction(state);
     if (it) {
       const { label, locked } = actionLabelFor(it);
       ui.setAction(label, locked);
@@ -949,7 +954,7 @@ function frame(now) {
   if (view.lightning) audio.play("thunder");
   if (view.footstep) audio.play("step", surfaceAt(state.player.x, state.player.z, state.player.area));
   const fight = game.session?.phase === "fight" ? game.session.fight : null;
-  audio.update({ menu: game.menu, bucket, weather: wx, area: state.player.area, x: state.player.x, z: state.player.z, fightHeld: !!(active && fight && game.session.reelHeld), tension: fight ? fight.tension / fight.tensionLimit : 0 });
+  audio.update({ menu: game.menu, bucket, weather: wx, area: state.player.area, biome: biomeAt(state.player), x: state.player.x, z: state.player.z, fightHeld: !!(active && fight && game.session.reelHeld), tension: fight ? fight.tension / fight.tensionLimit : 0 });
 
   if (active && game.autosaveMs >= AUTOSAVE_MS) {
     game.autosaveMs %= AUTOSAVE_MS;
@@ -963,6 +968,7 @@ function frame(now) {
 }
 
 async function boot() {
+  terrain.buildTerrain(); // height grid, trees and walk grid up front (about 150 ms), not in the first frame
   if (game.menu) gameMenu.showTitle({ loading: true });
   let error = null;
   try {
@@ -977,7 +983,7 @@ async function boot() {
     gameMenu.showTitle({ hasSaves: games.size > 0 });
     if (error) gameMenu.setTitleStatus(error, true);
   } else {
-    const latest = savedGames()[0]; // debug boot: continue the most recently saved game
+    const latest = savedGames().find(g => !g.old); // debug boot: continue the most recently saved game
     if (latest) gameId = latest.id;
     setGameState(latest?.save);
   }
@@ -994,6 +1000,8 @@ async function boot() {
       renderInfo: () => ({ ...renderer.renderer.info.render, geometries: renderer.renderer.info.memory.geometries }),
       setTime(ms) { state.timeMs = ms; },
       teleport(x, z, area = "land") { Object.assign(state.player, { x, z, area }); },
+      terrain: { heightAt: terrain.heightAt, waterAt: terrain.waterAt, regionAt: terrain.regionAt, surfaceAt: terrain.surfaceAt, slopeAt: terrain.slopeAt, standHeight: terrain.standHeight },
+      walkable(x, z, area = "land") { return isWalkable(x, z, area); },
     };
   }
 }

@@ -1,10 +1,9 @@
 // Plain-data game state, plus (de)serialization with defensive validation for saves.
-import { STARTING_COINS, DAY_LENGTH_MS, FISH_BY_ID, GEAR, GEAR_SLOTS, RARITIES, FISH, REGIONS, BAGS, XP_FIRST_CATCH, STREAK, MILESTONES } from "./content.js";
+import { STARTING_COINS, DAY_LENGTH_MS, FISH_BY_ID, GEAR, GEAR_SLOTS, RARITIES, FISH, REGIONS, BAGS, STREAK, MILESTONES } from "./content.js";
 import { WORLD, isWalkable } from "./world.js";
-import { catchXp, sanitizeSkills } from "./skills.js";
+import { sanitizeSkills } from "./skills.js";
 import { sanitizeLakeOrder, sanitizeOrders } from "./orders.js";
 import { milestoneDone } from "./collection.js";
-import { isBetterRecord } from "./economy.js";
 import { sanitizeRumour } from "./rumours.js";
 import { sanitizeTutorial } from "./tutorial.js";
 
@@ -14,11 +13,10 @@ import { sanitizeTutorial } from "./tutorial.js";
 // v9: the balance pass: a new skill tree (all points refunded), five gear tiers.
 // v10: automatic discovery, size-first records, Nell's lake order, trawler survey and pinned rumour.
 // v11: new-game tutorial progress (older saves never get the tour).
-export const SAVE_VERSION = 11;
+// v12: the open world (320 x 440 map, new coordinates, no construction barriers). Older saves cannot be loaded: a New
+// Game is required. They are kept untouched in storage and listed as "Old version" (see isCurrentSave).
+export const SAVE_VERSION = 12;
 export const TROPHY_SLOTS = 3;
-// Coins refunded for pre-v4 purchases that no longer exist (cumulative hook tier prices, tackle prices).
-const LEGACY_HOOK_REFUND = [0, 120, 420];
-const LEGACY_TACKLE_REFUND = { tackle_float: 150, tackle_heavy_sinker: 200, tackle_spinner: 350 };
 
 export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
   return {
@@ -32,7 +30,7 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     trawlerSurveyed: false,
     trawlerOwned: false, // Ironhull Trawler: sails to the Deep Trench
     harpoonOwned: false, // harpoon for giants at the trawler's bow
-    unlocked: [], // region ids from REGIONS whose construction barrier was cleared
+    unlocked: [], // region ids from REGIONS whose fishing rights were bought (stand-in for permits until free casting)
     discovered: [], // species ids
     // Longest specimen per species, with rarity breaking size ties.
     records: {},
@@ -40,7 +38,7 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     streak: 0, // fish landed in a row (catch streak)
     trophies: Array(TROPHY_SLOTS).fill(null), // fish on the home trophy shelf (not in the bag, not sellable)
     nextFishUid: 1,
-    player: { x: WORLD.spawn.x, z: WORLD.spawn.z, facing: Math.PI, area: "land" },
+    player: { x: WORLD.spawn.x, z: WORLD.spawn.z, facing: WORLD.spawn.facing, area: "land" },
     timeMs: 20 * 1000, // start early in Dawn
     day: 0, // in-game days passed (orders refresh at dawn)
     orders: null, // { day, list } — generated on demand by orders.ensureOrders
@@ -88,10 +86,13 @@ export function serialize(state, rng) {
 
 const num = (v, fallback) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 
+/** Can this save be played? Saves from before the open world (version < 12) cannot: they need a New Game. */
+export const isCurrentSave = data => !!data && typeof data === "object" && num(data.version, 1) >= SAVE_VERSION;
+
 /** Build a valid state from possibly missing/corrupt/older save data. Never throws. */
 export function deserialize(data) {
   const s = createState();
-  if (!data || typeof data !== "object") return s;
+  if (!isCurrentSave(data)) return s; // never migrated: the old world's coordinates mean nothing here
   s.coins = Math.max(0, Math.floor(num(data.coins, s.coins)));
   if (data.gear && typeof data.gear === "object") {
     for (const slot of GEAR_SLOTS) {
@@ -110,8 +111,7 @@ export function deserialize(data) {
     const order = FISH.map(f => f.id);
     s.discovered = order.filter(id => data.discovered.includes(id));
   }
-  if (data.version === 1) s.unlocked = Object.keys(REGIONS); // v1 had every area open
-  else if (Array.isArray(data.unlocked)) s.unlocked = Object.keys(REGIONS).filter(id => data.unlocked.includes(id));
+  if (Array.isArray(data.unlocked)) s.unlocked = Object.keys(REGIONS).filter(id => data.unlocked.includes(id));
   if (data.records && typeof data.records === "object") {
     for (const id of Object.keys(data.records)) {
       const r = data.records[id];
@@ -146,14 +146,10 @@ export function deserialize(data) {
     const area = p.area === "offshore" && s.boatOwned ? "offshore" : p.area === "trench" && s.trawlerOwned ? "trench" : p.area === "home" ? "home" : "land";
     const x = num(p.x, s.player.x);
     const z = num(p.z, s.player.z);
-    if (isWalkable(x, z, area, s.unlocked) && (!["offshore", "trench"].includes(area) || s.unlocked.includes("sea"))) s.player = { x, z, facing: num(p.facing, Math.PI), area };
+    if (isWalkable(x, z, area) && (!["offshore", "trench"].includes(area) || s.unlocked.includes("sea"))) s.player = { x, z, facing: num(p.facing, Math.PI), area };
   }
-  if ((num(data.version, 1)) < 4) migrateToV4(s, data);
-  else {
-    s.xp = Math.max(0, Math.floor(num(data.xp, 0)));
-    s.skills = data.version >= 9 ? sanitizeSkills(data.skills, s.xp) : {}; // pre-v9: the tree changed, refund every point
-  }
-  if (num(data.version, 1) < 10) migrateCollection(s, kept);
+  s.xp = Math.max(0, Math.floor(num(data.xp, 0)));
+  s.skills = sanitizeSkills(data.skills, s.xp);
   s.timeMs = ((num(data.timeMs, s.timeMs) % DAY_LENGTH_MS) + DAY_LENGTH_MS) % DAY_LENGTH_MS;
   s.rngSeed = Math.floor(num(data.rngSeed, s.rngSeed)) >>> 0;
   s.day = Math.max(0, Math.floor(num(data.day, 0)));
@@ -164,7 +160,7 @@ export function deserialize(data) {
   s.weatherSeed = Math.floor(num(data.weatherSeed, Math.imul(s.rngSeed ^ 0x3c6ef372, 0x2545f491))) >>> 0; // pre-v6: derive once
   // Only known milestones that this save has actually reached (older saves start with nothing claimed).
   if (Array.isArray(data.milestonesClaimed)) s.milestonesClaimed = MILESTONES.filter(m => data.milestonesClaimed.includes(m.id) && milestoneDone(s, m)).map(m => m.id);
-  s.tutorial = num(data.version, 1) >= 11 ? sanitizeTutorial(data.tutorial) : null; // pre-v11 games are already under way
+  s.tutorial = sanitizeTutorial(data.tutorial);
   return s;
 }
 
@@ -178,24 +174,4 @@ function cleanFish(f) {
     value: Math.max(1, Math.round(num(f.value, 1))),
     ...(num(f.streakBonus, 0) > 0 ? { streakBonus: Math.min(STREAK.maxFish * STREAK.perFish, num(f.streakBonus, 0)) } : {}),
   };
-}
-
-/** Older saves may have sold discoveries or kept catches longer than the old rarity-first record. */
-function migrateCollection(state, kept) {
-  for (const { speciesId, rarity, sizeCm, value, uid } of kept) {
-    const fish = { rarity, sizeCm, value, uid, sold: false, released: false };
-    if (isBetterRecord(fish, state.records[speciesId])) state.records[speciesId] = fish;
-  }
-  const discovered = new Set([...state.discovered, ...Object.keys(state.records)]);
-  state.discovered = FISH.filter(f => discovered.has(f.id)).map(f => f.id);
-}
-
-/** Pre-v4 saves: refund the removed hook tiers and tackle as coins, grant XP for the catches already logged. */
-function migrateToV4(s, data) {
-  const hook = data.gear?.hook;
-  if (Number.isInteger(hook) && hook > 0 && hook < LEGACY_HOOK_REFUND.length) s.coins += LEGACY_HOOK_REFUND[hook];
-  if (Array.isArray(data.ownedTackle)) for (const id of new Set(data.ownedTackle)) s.coins += LEGACY_TACKLE_REFUND[id] ?? 0;
-  s.xp = Object.entries(s.records).reduce((xp, [id, r]) => xp + catchXp(FISH_BY_ID[id], r.rarity, r.sizeCm), 0)
-    + s.discovered.length * XP_FIRST_CATCH;
-  s.skills = {};
 }

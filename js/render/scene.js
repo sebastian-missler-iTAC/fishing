@@ -6,7 +6,8 @@ import { dayFraction, bucketProgress } from "../game/time.js";
 import { GUIDE, guideRoute } from "../game/tutorial.js";
 import { createMaterials, TIME, WAVE_GAIN, TRENCH_GAIN, TRENCH_WAVES, G, Kit, Batch, GroupSink, waveHeight } from "./kit.js";
 import { buildTrench } from "./trench.js";
-import { buildEnvironment, buildHome, SEA_Y, RIVER_Y, LAKE_Y } from "./environment.js";
+import { buildEnvironment, buildHome, SEA_Y, LAKE_Y } from "./environment.js";
+import { heightAt, standHeight, waterAt } from "../game/terrain.js";
 import * as models from "./models.js";
 import { createBoardTexture, createSignTexture } from "./textures.js";
 
@@ -127,23 +128,10 @@ export function createRenderer(canvas) {
     board.position.set(0, 1.75, 0.07);
     board.castShadow = true;
     forSale.add(board);
-    forSale.position.set(5.25, 0.1, 19.6);
-    forSale.rotation.y = 0.5;
+    forSale.position.set(WORLD.boatMooring.x - 1.6, 0.5, WORLD.boatMooring.z - 1);
+    forSale.rotation.y = 0.5 + Math.PI;
   }
   scene.add(forSale);
-
-  // Surf: foam strips that roll up the beach slope and fade, staggered in time.
-  const beachSlopeY = z => Math.max(SEA_Y + 0.02, -0.15 - 0.266 * (z - (WORLD.land.maxZ + 1.1)));
-  const surf = [0, 1, 2].map(i => {
-    const geo = new THREE.PlaneGeometry(WORLD.land.maxX + 44, 1, 90, 1); // beach width only
-    const pos = geo.attributes.position; // wavy, uneven wash front
-    for (let v = 0; v < pos.count; v++) pos.setY(v, pos.getY(v) + Math.sin(pos.getX(v) * 0.45 + i * 2.1) * 0.3 + Math.sin(pos.getX(v) * 1.3 + i) * 0.12);
-    const m = new THREE.Mesh(geo, M.foam.clone());
-    m.rotation.x = -Math.PI / 2 + 0.26;
-    m.position.x = (WORLD.land.maxX - 44) / 2;
-    scene.add(m);
-    return m;
-  });
 
   const off = WORLD.offshore;
   const bigBoat = models.makeBoat(M, 1.55);
@@ -173,7 +161,7 @@ export function createRenderer(canvas) {
     board.rotation.z = 0.08;
     board.castShadow = true;
     repairSign.add(board);
-    repairSign.position.set(-25.2, 0.12, 23.6);
+    repairSign.position.set(WORLD.trawlerMooring.x + 1.9, 0.4, WORLD.trawlerMooring.z - 8.6);
     repairSign.rotation.y = -0.5;
   }
   scene.add(repairSign);
@@ -189,7 +177,7 @@ export function createRenderer(canvas) {
       rk.part(G.cyl(0.03, 0.03, 1.9, 5), M.woodLight, [0.12, 0.95, z], [0, 0, -0.08]);
       rk.part(G.cone(0.06, 0.26, 4), M.metal, [0.04, 2.0, z], [0, 0, -0.08]);
     }
-    rack.position.set(WORLD.harpoonRack.x, 0.18, WORLD.harpoonRack.z);
+    rack.position.set(WORLD.harpoonRack.x - 0.6, heightAt(WORLD.harpoonRack.x, WORLD.harpoonRack.z) + 0.18, WORLD.harpoonRack.z);
   }
   scene.add(rack);
   // Markers for the spots on the boats ride with the deck (children of the boat, undoing its scale).
@@ -234,7 +222,7 @@ export function createRenderer(canvas) {
   const stuckHarpoons = Array.from({ length: 5 }, () => { const h = models.makeHarpoon(M); h.scale.setScalar(0.8); h.visible = false; scene.add(h); return h; });
   const isleBatch = new Batch();
   const ik = new Kit(isleBatch);
-  [[-14, 70, 2.5], [16, 92, 3], [-20, 96, 2], [22, 66, 1.6]].forEach(([x, z, s], i) => {
+  [[-14, 70, 2.5], [16, 92, 3], [-20, 96, 2], [22, 66, 1.6]].map(([x, z, s]) => [off.cx + x, off.cz + z - 80, s]).forEach(([x, z, s], i) => {
     ik.part(G.cyl(s, s * 1.35, 1, 9), M.sand, [x, SEA_Y, z]);
     ik.part(G.cyl(s * 0.7, s, 0.4, 9), M.grass, [x, SEA_Y + 0.6, z]);
     ik.push(x, SEA_Y + 0.7, z, i); models.tree(ik, M, i % 2 ? "pine" : "oak", 0.8); ik.pop();
@@ -251,7 +239,7 @@ export function createRenderer(canvas) {
   // Villagers: turn their heads toward the player and wave hello when they come close.
   const npcs = NPCS.map(n => {
     const rig = models.makeCharacter(models.OUTFITS[n.outfit]);
-    rig.root.position.set(n.x, n.x > 2.9 && n.z > 15 ? 0.2 : 0.02, n.z);
+    rig.root.position.set(n.x, standHeight(n.x, n.z) + 0.02, n.z);
     rig.root.rotation.y = n.facing;
     scene.add(rig.root);
     return { n, rig, near: false, waveUntil: 0, look: 0, phase: Math.random() * 6 };
@@ -344,7 +332,7 @@ export function createRenderer(canvas) {
     }
     const k = 1 - Math.exp(-dt * 8);
     if (!walking) { let df = stand.facing - guide.facing; df = Math.atan2(Math.sin(df), Math.cos(df)); guide.facing += df * k * 0.5; }
-    rig.root.position.set(guide.pos.x, 0.02, guide.pos.z);
+    rig.root.position.set(guide.pos.x, standHeight(guide.pos.x, guide.pos.z) + 0.02, guide.pos.z);
     let dr = guide.facing - rig.root.rotation.y;
     dr = Math.atan2(Math.sin(dr), Math.cos(dr));
     rig.root.rotation.y += dr * Math.min(1, dt * 10);
@@ -380,7 +368,8 @@ export function createRenderer(canvas) {
     groundArrow.visible = false;
     if (!target) return;
     const tx = target.guide ? guide.pos.x : target.x, tz = target.guide ? guide.pos.z : target.z;
-    const y = target.guide ? 3.35 : target.door ? 2.4 : 2.9;
+    const ground = (target.area ?? "land") === "land" ? standHeight(tx, tz) : 0;
+    const y = ground + (target.guide ? 3.35 : target.door ? 2.4 : 2.9);
     beacon.position.set(tx, y + Math.abs(Math.sin(elapsed * 3)) * 0.25, tz);
     beacon.scale.setScalar(0.85 + Math.sin(elapsed * 6) * 0.04);
     const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
@@ -434,33 +423,33 @@ export function createRenderer(canvas) {
 
   // Ambient life
   const ducks = [0, 1].map(() => { const d = models.makeDuck(); scene.add(d); return d; });
-  const gulls = [[-4, 26, 9, 6.5], [6, 30, 6, 7.5], [0, 80, 7, 6], [3, 76, 10, 7]].map(([cx, cz, r, h], i) => {
+  const gulls = [[-4, 106, 9, 6.5], [6, 112, 6, 7.5], [off.cx, off.cz, 7, 6], [off.cx + 3, off.cz - 4, 10, 7]].map(([cx, cz, r, h], i) => {
     const g = models.makeGull(); g.userData.orbit = { cx, cz, r, h, phase: i * 1.7 }; scene.add(g); return g;
   });
   const butterflies = ["#f2cf5b", "#e8a0b4", "#ffffff", "#9fc3ea", "#f29b5b"].map((c, i) => {
     const b = models.makeButterfly(c);
-    const home = WORLD.props.filter(p => p[0] === "flowerbed")[i % 4];
-    b.userData.home = { x: home[1], z: home[2], phase: i * 1.3 };
+    const home = [[-5.5, -5.5], [5.5, -5.5], [5.5, 5.5], [-5.5, 5.5]][i % 4]; // around the plaza
+    b.userData.home = { x: home[0], z: home[1], phase: i * 1.3 };
     scene.add(b);
     return b;
   });
   const smoke = Array.from({ length: 8 }, (_, i) => { const s = new THREE.Mesh(G.ico(0.35, 0), M.smoke.clone()); s.userData.phase = i / 8; scene.add(s); return s; });
   const flyCount = 46;
   const flyPos = new Float32Array(flyCount * 3);
-  const flySeeds = Array.from({ length: flyCount }, (_, i) => [-32 + ((i * 13.7) % 42), -20 + ((i * 7.9) % 28), i * 0.61]);
+  const flySeeds = Array.from({ length: flyCount }, (_, i) => [-14 + ((i * 13.7) % 28), -10 + ((i * 7.9) % 20), i * 0.61]); // offsets around the camera focus
   const flyGeo = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(flyPos, 3));
   const flyMat = new THREE.PointsMaterial({ color: "#ffe79a", size: 0.24, transparent: true, opacity: 0, depthWrite: false });
   const flies = new THREE.Points(flyGeo, flyMat);
   flies.frustumCulled = false;
   scene.add(flies);
 
-  // Water glints
-  const lk = WORLD.lake;
+  // Water glints (on the pond, the river by the camp and the sea off the beach)
+  const lk = WORLD.pond;
   const glintSpots = Array.from({ length: 80 }, (_, i) => {
     const kind = i % 3;
     if (kind === 0) { const a = i * 2.39, rr = ((i % 7) / 7) * (lk.r - 1); return { x: lk.x + Math.cos(a) * rr, y: LAKE_Y + 0.08, z: lk.z + Math.sin(a) * rr, phase: i * 0.77 }; }
-    if (kind === 1) return { x: WORLD.river.minX + 0.6 + ((i * 1.37) % 5), y: RIVER_Y + 0.08, z: -26 + ((i * 3.1) % 42), phase: i * 0.77, flow: true };
-    return { x: -40 + ((i * 7.3) % 70), y: SEA_Y + 0.14, z: 18 + ((i * 5.9) % 70), phase: i * 0.77 };
+    if (kind === 1) return { x: 114 + ((i * 1.37) % 4) - 2, y: -0.2 + 0.08, z: -50 + ((i * 3.1) % 40), phase: i * 0.77 };
+    return { x: -150 + ((i * 7.3) % 300), y: SEA_Y + 0.14, z: 98 + ((i * 5.9) % 40), phase: i * 0.77 };
   });
   const glints = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.5, 0.08), M.glint, glintSpots.length);
   glints.frustumCulled = false;
@@ -558,7 +547,7 @@ export function createRenderer(canvas) {
     fish.position.y = 1.2;
     vane.add(fish);
     vane.userData.fish = fish;
-    vane.position.set(-8 + 2, 5.9, -10);
+    vane.position.copy(env.vane);
     vane.visible = false;
   }
   scene.add(vane);
@@ -584,14 +573,11 @@ export function createRenderer(canvas) {
     P.materials.band.color.set(fx.goldenBand ? "#f2c24a" : "#b8433a");
   }
 
-  function setUnlocked(unlocked) {
-    for (const [id, b] of Object.entries(env.barriers)) b.group.visible = !unlocked.includes(id);
-  }
-
   function pickGround(clientX, clientY) {
     const r = canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
+    groundPlane.constant = -P.root.position.y; // flat approximation at the player's height (the terrain pass replaces this)
     const hit = new THREE.Vector3();
     return raycaster.ray.intersectPlane(groundPlane, hit) ? { x: hit.x, z: hit.z } : null;
   }
@@ -874,7 +860,7 @@ export function createRenderer(canvas) {
     TIME.value = elapsed;
     footstep = false;
     const p = state.player;
-    P.root.position.set(p.x, p.area === "offshore" ? 0.12 : p.area === "home" ? 0.07 : 0.02, p.z);
+    P.root.position.set(p.x, p.area === "offshore" ? 0.12 : p.area === "home" ? 0.07 : standHeight(p.x, p.z) + 0.02, p.z);
     let dFacing = p.facing - shownFacing;
     dFacing = Math.atan2(Math.sin(dFacing), Math.cos(dFacing));
     shownFacing += dFacing * Math.min(1, dt * 12);
@@ -896,7 +882,7 @@ export function createRenderer(canvas) {
     updateTourMarker(tour, p, elapsed);
     questMark.visible = questReady && p.area === "land";
     if (questMark.visible) {
-      questMark.position.set(courier.n.x, 3.45 + Math.abs(Math.sin(elapsed * 3)) * 0.25, courier.n.z);
+      questMark.position.set(courier.n.x, standHeight(courier.n.x, courier.n.z) + 3.45 + Math.abs(Math.sin(elapsed * 3)) * 0.25, courier.n.z);
       questMark.scale.setScalar(0.9 + Math.sin(elapsed * 6) * 0.04);
     }
     setHeldFish(result === "caught" ? session?.encounter.speciesId : null);
@@ -907,7 +893,8 @@ export function createRenderer(canvas) {
       const spot = active.spot;
       const bx = spot.x + Math.sin(spot.facing) * CAST_DISTANCE;
       const bz = spot.z + Math.cos(spot.facing) * CAST_DISTANCE;
-      const waterY = spot.location === "lake" ? LAKE_Y + 0.04 : spot.location === "river" ? RIVER_Y + 0.05 : SEA_Y + 0.1 + waveHeight(bx, bz, elapsed, spot.location === "trench" ? TRENCH_WAVES : undefined);
+      const standing = spot.location === "lake" || spot.location === "river"; // still water: the surface of whichever lake or river is there
+      const waterY = standing ? (waterAt(bx, bz)?.surfaceY ?? LAKE_Y) + 0.05 : SEA_Y + 0.1 + waveHeight(bx, bz, elapsed, spot.location === "trench" ? TRENCH_WAVES : undefined);
       const castT = active.phase === "cast" ? Math.min(1, active.t / active.castMs) : 1;
       let by = waterY + Math.sin(elapsed * 2.5) * 0.04, ox = 0, oz = 0;
       if (active.phase === "cast") by = waterY + Math.sin(castT * Math.PI) * 2.5;
@@ -938,20 +925,11 @@ export function createRenderer(canvas) {
       splash.material.opacity = splash2.material.opacity = 0;
     }
     forSale.visible = !state.boatOwned;
-    surf.forEach((m, i) => {
-      const u = (elapsed / 5.5 + i / 3) % 1, e = 1 - Math.pow(1 - u, 2);
-      const z = WORLD.land.maxZ + 3.4 - e * 2.6;
-      m.position.set(m.position.x, beachSlopeY(z) + 0.04, z);
-      m.scale.set(1, 0.5 + e * 0.9, 1);
-      m.material.opacity = Math.pow(Math.sin(Math.PI * u), 1.5) * 0.75;
-    });
     for (const m of env.markers) m.material.opacity = 0.3 + Math.sin(elapsed * 2) * 0.15;
     if (vane.visible) vane.userData.fish.rotation.y = Math.sin(elapsed * 0.4) * 0.8;
     if (carvedWhale.visible) carvedWhale.rotation.set(0, 0.5 + Math.sin(elapsed * 0.5) * 0.12, Math.sin(elapsed * 0.8) * 0.03);
     env.buoys.forEach((b, i) => { b.position.y = SEA_Y + waveHeight(b.position.x, b.position.z, elapsed); b.rotation.z = Math.sin(elapsed * 1.3 + i) * 0.18; });
     M.foam.opacity = 0.35 + Math.sin(elapsed * 1.2) * 0.2;
-    env.seaFoam.position.z = WORLD.land.maxZ + 2.0 + Math.sin(elapsed * 1.2) * 0.35;
-    for (const b of Object.values(env.barriers)) b.warn.material.emissiveIntensity = Math.sin(elapsed * 5) > 0 ? 2.2 : 0.2;
 
     // Ducks paddle around the lake; gulls circle the shore and the offshore boat.
     ducks.forEach((d, i) => {
@@ -1008,22 +986,23 @@ export function createRenderer(canvas) {
     if (flyMat.opacity > 0) {
       for (let i = 0; i < flyCount; i++) {
         const [fx, fz, ph] = flySeeds[i];
-        flyPos[i * 3] = fx + Math.sin(elapsed * 0.4 + ph) * 1.5;
-        flyPos[i * 3 + 1] = 0.8 + Math.sin(elapsed * 1.1 + ph * 3) * 0.4;
-        flyPos[i * 3 + 2] = fz + Math.cos(elapsed * 0.35 + ph) * 1.5;
+        const x = camLook.x + fx + Math.sin(elapsed * 0.4 + ph) * 1.5, z = camLook.z + fz + Math.cos(elapsed * 0.35 + ph) * 1.5;
+        flyPos[i * 3] = x;
+        flyPos[i * 3 + 1] = (p.area === "land" ? heightAt(x, z) : 0) + 0.8 + Math.sin(elapsed * 1.1 + ph * 3) * 0.4;
+        flyPos[i * 3 + 2] = z;
       }
       flyGeo.attributes.position.needsUpdate = true;
     }
     glintSpots.forEach((g, i) => {
       const s = Math.max(0, Math.sin(elapsed * 1.3 + g.phase));
-      tmp.p.set(g.x, g.y, g.flow ? -26 + ((g.z + 26 + elapsed * 1.2) % 42) : g.z);
+      tmp.p.set(g.x, g.y, g.z);
       tmp.s.set(0.2 + s, 1, 1);
       glints.setMatrixAt(i, tmp.m.compose(tmp.p, tmp.q, tmp.s));
     });
     glints.instanceMatrix.needsUpdate = true;
 
     // Camera follows the player with gentle easing (snaps when changing areas).
-    camTarget.set(p.x, 0, p.z).add(CAMERA_OFFSET);
+    camTarget.set(p.x, p.area === "land" ? P.root.position.y : 0, p.z).add(CAMERA_OFFSET);
     if (session?.mode === "harpoon" && session.phase !== "done") camTarget.add(hv.c.set(Math.sin(session.spot.facing) * 6.5, 0, Math.cos(session.spot.facing) * 6.5));
     if (!camInit || camera.position.distanceTo(camTarget) > 30) { camera.position.copy(camTarget); camInit = true; }
     else camera.position.lerp(camTarget, 1 - Math.exp(-dt * 6));
@@ -1051,11 +1030,12 @@ export function createRenderer(canvas) {
       trench.floodlight.position.set(0, bow ? 5 : 4.3, bow ? 9.5 : -2.6);
     }
     if (!inTrench) trench.beacon.intensity = trench.floodlight.intensity = 0; // lights stay in the scene: no shader recompiles
-    env.farSea.visible = !inTrench;
+    env.farSea.visible = !inTrench && (p.area === "offshore" || (p.area === "land" && p.z > 88));
+    env.farSea.position.set(p.x, SEA_Y - 0.9, p.z);
     renderer.render(scene, camera);
     return { footstep, lightning };
   }
 
   resize();
-  return { render, resize, pickGround, screenAxes, setWallboard, setTrophies, setUnlocked, setMilestones, setOwned, renderer, camera };
+  return { render, resize, pickGround, screenAxes, setWallboard, setTrophies, setMilestones, setOwned, renderer, camera };
 }

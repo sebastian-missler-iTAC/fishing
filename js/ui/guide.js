@@ -108,7 +108,7 @@ export function createGuide({ onOpened, onClosed, onSkipRequest }) {
       {
         title: "Your fishing journey",
         html: `<div class="journey" role="list">${journey}</div>
-          <p>Catch fish, sell them to Mira and pay the builders to open new waters. Later a boat and an old trawler take you out to sea.</p>`,
+          <p>Catch fish, sell them to Mira and buy fishing rights for new waters. Later a boat and an old trawler take you out to sea.</p>`,
         secondary: out, primary: { label: "Next", act: "next" },
       },
       {

@@ -298,7 +298,7 @@ export function createAudio() {
       try { SFX[name]?.(...args); } catch (err) { console.warn("sfx failed", name, err); }
     },
     /**
-     * Per-frame update. env: { menu, bucket, weather, area, x, z, fightHeld, tension (0..1) }
+     * Per-frame update. env: { menu, bucket, weather, area, biome, x, z, fightHeld, tension (0..1) }
      */
     update(env) {
       if (!ctx || ctx.state !== "running") return;
@@ -306,8 +306,12 @@ export function createAudio() {
       updateMusic(env.menu ? "menu" : env.bucket);
       // Ambience mix from surroundings
       const trench = env.area === "trench", offshore = env.area === "offshore" || trench, indoors = env.area === "home";
-      const seaNear = offshore ? 1 : indoors ? 0 : clamp01((env.z - 3) / 13);
-      const riverNear = offshore || indoors ? 0 : clamp01(1 - Math.max(0, 13.5 - env.x) / 11) * (env.z < 14 ? 1 : 0.3);
+      // Ambience follows the biome under the player (env.biome from the map's regions): surf on the beach and at sea,
+      // running water in the river strip, birds in the forest, thin wind up in the mountains.
+      const biome = env.biome;
+      const seaNear = offshore ? 1 : indoors ? 0 : biome === "sea" ? 1 : biome === "beach" ? 0.25 + 0.65 * clamp01((env.z - 62) / 24) : 0;
+      const riverNear = offshore || indoors ? 0 : biome === "river" ? 1 : 0;
+      const mountain = !offshore && !indoors && biome === "mountain";
       const swell = 0.55 + 0.45 * Math.sin((now * Math.PI * 2) / 6.5);
       amb.wave.gain.setTargetAtTime((indoors ? 0 : 0.012 + seaNear * (trench ? 0.2 : 0.1)) * swell, now, 0.25);
       amb.waveFilter.frequency.setTargetAtTime(offshore ? 380 : 560, now, 1);
@@ -315,7 +319,7 @@ export function createAudio() {
       amb.wash.gain.setTargetAtTime((trench ? 0.05 : offshore ? 0.012 : seaNear * 0.025) * wash * wash, now, 0.2);
       amb.river.gain.setTargetAtTime(riverNear * 0.045, now, 0.4);
       const storm = env.weather === "storm", wet = storm || env.weather === "rain";
-      amb.wind.gain.setTargetAtTime(((trench ? 0.2 : offshore ? 0.1 : indoors ? 0.004 : 0.03) + (storm && !indoors ? 0.09 : 0)) * (0.7 + 0.3 * Math.sin(now * 0.37)), now, 1);
+      amb.wind.gain.setTargetAtTime(((trench ? 0.2 : offshore ? 0.1 : indoors ? 0.004 : mountain ? 0.075 : biome === "forest" ? 0.04 : 0.03) + (storm && !indoors ? 0.09 : 0)) * (0.7 + 0.3 * Math.sin(now * 0.37)), now, 1);
       amb.rain.gain.setTargetAtTime(wet ? (storm ? 0.07 : 0.04) * (indoors ? 0.3 : 1) : 0, now, 2.5);
       if (prefs.muted || !prefs.ambience) return;
       if (indoors) {
@@ -326,7 +330,7 @@ export function createAudio() {
       }
       const day = env.bucket === "day" || env.bucket === "dawn";
       const night = env.bucket === "night";
-      if (!offshore && env.bucket !== "night" && now > timers.bird && !(wet && Math.random() < 0.8)) { bird(now + 0.05); timers.bird = now + (day ? rand(0.6, 3) : rand(3, 8)); }
+      if (!offshore && !mountain && biome !== "sea" && env.bucket !== "night" && now > timers.bird && !(wet && Math.random() < 0.8)) { bird(now + 0.05); timers.bird = now + (day ? rand(0.6, 3) : rand(3, 8)); }
       if (!offshore && (night || env.bucket === "dusk") && now > timers.cricket) { cricket(now + 0.05); timers.cricket = now + (night ? rand(0.5, 1.4) : rand(2, 5)); }
       if (night && !offshore && now > timers.owl) { if (timers.owl) owl(now + 0.1); timers.owl = now + rand(14, 30); }
       if (!trench && (offshore || seaNear > 0.3) && !night && !storm && now > timers.gull) { if (timers.gull) gull(now + 0.1); timers.gull = now + rand(6, 16); }
