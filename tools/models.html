@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Driftwood Cove · Vehicle models</title>
+<link rel="icon" href="../icons/icon-192.png">
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js" } }</script>
+<style>
+  :root { color-scheme: light; --paper: #e8ede1; --ink: #25372d; --muted: #465e50; --line: #bbc8b6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1440px; margin: auto; padding: 28px clamp(16px, 3.5vw, 52px); }
+  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+  h1 { margin: 0; font: 600 clamp(2rem, 3.5vw, 3rem)/1.05 Cambria, Georgia, serif; }
+  p { margin: 6px 0 0; color: var(--muted); }
+  .controls, .lighting { display: flex; align-items: center; gap: 5px; }
+  .controls { flex-wrap: wrap; gap: 10px 14px; }
+  .lighting { padding: 3px; border: 1px solid var(--line); border-radius: 9px; }
+  button, .toggle { min-height: 36px; border: 0; border-radius: 6px; padding: 6px 12px; color: var(--ink); font: inherit; }
+  button { background: transparent; cursor: pointer; }
+  button:hover, .toggle:hover { background: #d7e2d4; }
+  button[aria-pressed="true"] { background: #335b48; color: #fff; }
+  .toggle { display: inline-flex; gap: 7px; align-items: center; border: 1px solid var(--line); cursor: pointer; }
+  .toggle input { accent-color: #335b48; margin: 0; }
+  :focus-visible { outline: 2px solid #995138; outline-offset: 3px; }
+  figure { margin: 0; }
+  canvas { display: block; width: 100%; aspect-ratio: 2.15; background: #aedcee; border-radius: 10px; cursor: grab; touch-action: pan-y; }
+  canvas:active { cursor: grabbing; }
+  figcaption { display: grid; grid-template-columns: 50% 30%; text-align: center; padding-top: 12px; color: var(--muted); }
+  @media (max-width: 720px) { canvas { aspect-ratio: 1.55; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Vehicle models</h1>
+      <p id="orbit-hint">Drag or use the arrow keys to rotate.</p>
+    </div>
+    <div class="controls">
+      <div class="lighting" role="group" aria-label="Lighting">
+        <button type="button" data-light="day" aria-pressed="true">Day</button>
+        <button type="button" data-light="dusk" aria-pressed="false">Dusk</button>
+        <button type="button" data-light="night" aria-pressed="false">Night</button>
+      </div>
+      <label class="toggle"><input id="drive" type="checkbox"> Drive</label>
+      <label class="toggle"><input id="cargo" type="checkbox"> Fish cargo</label>
+    </div>
+  </header>
+  <figure>
+    <canvas id="preview" tabindex="0" aria-label="Interactive preview of the bicycle and pickup truck" aria-describedby="orbit-hint"></canvas>
+    <figcaption><span>Bicycle</span><span>Pickup truck</span></figcaption>
+  </figure>
+</main>
+<script type="module">
+  import * as THREE from "three";
+  import { Batch, createMaterials, G, Kit, TIME } from "../js/render/kit.js";
+  import { makeCharacter, makeHeldFish } from "../js/render/models.js";
+  import { animateVehicle, makeBike, makeTruck } from "../js/render/models/vehicles.js";
+
+  const canvas = document.querySelector("#preview");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color();
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50);
+  camera.position.set(0, 9.5, 15);
+  camera.lookAt(0, 0.54, 0);
+
+  const fill = new THREE.HemisphereLight();
+  const sun = new THREE.DirectionalLight();
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 6, bottom: -6, near: 0.1, far: 55 });
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.014;
+  // A soft fill keeps the silhouettes readable in the preview's moonlight.
+  const moonFill = new THREE.DirectionalLight("#bfcbf5", 0.34);
+  moonFill.position.set(6, 8, 8);
+  scene.add(fill, sun, sun.target, moonFill);
+
+  const mats = createMaterials();
+  const patch = new THREE.Shape([
+    [-4.7, -2.72], [-5.12, -1.88], [-5.22, 1.25], [-4.35, 2.51], [-2.46, 2.81],
+    [1.71, 2.79], [4.23, 2.54], [5.21, 1.71], [5.27, -1.56], [4.38, -2.58], [0.92, -2.8],
+  ].map(([x, z]) => new THREE.Vector2(x, -z)));
+  const groundGeo = new THREE.ExtrudeGeometry(patch, {
+    depth: 0.3, bevelEnabled: true, bevelSize: 0.1, bevelThickness: 0.075, bevelSegments: 1,
+  }).rotateX(-Math.PI / 2).translate(0, -0.375, 0);
+  const ground = new THREE.Mesh(groundGeo, [mats.grass, mats.soil]);
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const plants = new Batch();
+  const kit = new Kit(plants);
+  const blade = G.cone(0.064, 0.27, 3);
+  for (const [x, z, size, flower] of [
+    [-4.31, -1.71, 1.1, true], [-3.61, -2.18, 0.68], [-1.77, -2.35, 0.73], [2.28, -2.41, 0.65],
+    [4.42, -1.92, 0.85], [-4.58, 1.04, 0.75], [-3.55, 2.12, 0.95], [-2.91, 2.31, 0.55],
+    [-0.88, 2.46, 0.9, true], [2.18, 2.38, 0.62], [3.88, 2.19, 0.68], [4.47, 1.64, 1, true],
+  ]) {
+    kit.part(blade, mats.grassDark, [x, 0.13 * size, z], [0.18, x, 0.21], size);
+    kit.part(blade, mats.grassLight, [x + 0.08, 0.11 * size, z], [-0.16, z, -0.29], size * 0.9);
+    kit.part(blade, mats.grassDark, [x - 0.10, 0.09 * size, z + 0.04], [0.03, z, 0.25], size * 0.7);
+    if (flower) {
+      kit.part(G.cyl(0.014, 0.014, 0.23, 5), mats.grassDark, [x + 0.18, 0.115, z + 0.07]);
+      kit.part(G.ico(0.062), mats.petalWhite, [x + 0.18, 0.239, z + 0.07], [0, x, 0], [1, 0.5, 1]);
+      kit.part(G.ico(0.026), mats.petalYellow, [x + 0.18, 0.268, z + 0.07]);
+    }
+  }
+  scene.add(plants.build());
+
+  const bike = makeBike(mats);
+  bike.position.x = -2.86;
+  const truck = makeTruck(mats);
+  truck.position.x = 1.60;
+  scene.add(bike, truck);
+
+  const { root, legs, arms } = makeCharacter({ hat: "cap", vest: false, creel: false, rod: false,
+    colors: { cap: "#5b7252", shirt: "#e5bd80", shirtDark: "#bd965d", denim: "#5b7080" } });
+  // The character rig's hip is 0.82 units above its root.
+  root.scale.setScalar(0.55);
+  root.position.y = -0.82 * root.scale.y;
+  for (const leg of legs) leg.rotation.x = -1.15;
+  for (const { arm, fore } of arms) {
+    arm.rotation.x = -0.8;
+    fore.rotation.x = -0.4;
+  }
+  truck.userData.seat.add(root);
+
+  const fishModels = [
+    makeHeldFish({ color: "#b08e79", fin: "#ad6654" }),
+    makeHeldFish({ color: "#80a3af", fin: "#597a82" }),
+    makeHeldFish({ color: "#b5b79e", fin: "#8d9173" }),
+  ];
+  truck.userData.fishSlots.forEach((slot, i) => {
+    const fish = fishModels[i % fishModels.length].clone();
+    fish.scale.setScalar(0.34);
+    fish.rotation.x = -Math.PI / 2;
+    slot.add(fish);
+  });
+
+  const cargo = document.querySelector("#cargo");
+  function showCargo() {
+    for (const slot of truck.userData.fishSlots) slot.visible = cargo.checked;
+  }
+  cargo.addEventListener("change", showCargo);
+  showCargo();
+
+  // Palette and sun directions use the corresponding mid-day, dusk and moonlit values in scene.js.
+  const lighting = {
+    day: { sky: "#aedcee", sun: "#fff6e6", power: 2.6, direction: [9, 30, 14], upper: "#dcecf6", lower: "#7e8c58", fill: 1.05 },
+    dusk: { sky: "#f4a07a", sun: "#ff9a5a", power: 1.9, direction: [-26, 12, 10], upper: "#e0a8b6", lower: "#5e4a52", fill: 0.8 },
+    night: { sky: "#1d2850", sun: "#a8b8ff", power: 0.65, direction: [-10, 26, 14], upper: "#3a5088", lower: "#1c2234", fill: 0.65 },
+  };
+  const beam = new THREE.SpotLight("#ffcf7a", 9, 5, Math.PI / 5, 0.75);
+  beam.position.set(0, 0.99, 2.18);
+  beam.target.position.set(0, 0, 3.66);
+  truck.add(beam, beam.target);
+
+  const buttons = document.querySelectorAll("[data-light]");
+  function setLighting(time) {
+    const light = lighting[time];
+    scene.background.set(light.sky);
+    sun.color.set(light.sun);
+    sun.intensity = light.power;
+    sun.position.set(...light.direction);
+    fill.color.set(light.upper);
+    fill.groundColor.set(light.lower);
+    fill.intensity = light.fill;
+    truck.userData.headlights.material.emissiveIntensity = time === "night" ? 2 : 0;
+    beam.visible = time === "night";
+    moonFill.visible = time === "night";
+    for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.light === time));
+  }
+  for (const button of buttons) button.addEventListener("click", () => setLighting(button.dataset.light));
+  setLighting("day");
+
+  function resize(width, height) {
+    const aspect = width / height;
+    const halfHeight = Math.max(2.45, 5.65 / aspect);
+    camera.left = -halfHeight * aspect;
+    camera.right = halfHeight * aspect;
+    camera.top = halfHeight;
+    camera.bottom = -halfHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height, false);
+  }
+  resize(canvas.clientWidth, canvas.clientHeight);
+  new ResizeObserver(([{ contentRect: { width, height } }]) => resize(width, height)).observe(canvas);
+
+  const drive = document.querySelector("#drive");
+  const still = new URLSearchParams(location.search).has("still");
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let rotation = 0;
+  let lastX = 0;
+  let activePointer = null;
+  let lastFrame;
+  let driveTime = 0;
+
+  canvas.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || activePointer !== null) return;
+    lastX = event.clientX;
+    activePointer = event.pointerId;
+    canvas.setPointerCapture(activePointer);
+  });
+  canvas.addEventListener("pointermove", event => {
+    if (event.pointerId !== activePointer) return;
+    rotation += (event.clientX - lastX) * 0.012;
+    lastX = event.clientX;
+  });
+  canvas.addEventListener("lostpointercapture", event => {
+    if (event.pointerId === activePointer) activePointer = null;
+  });
+  canvas.addEventListener("keydown", event => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    rotation += event.key === "ArrowRight" ? 0.18 : -0.18;
+  });
+
+  function frame(now) {
+    const firstFrame = lastFrame === undefined;
+    const dt = firstFrame ? 0 : Math.min((now - lastFrame) / 1000, 0.05);
+    lastFrame = now;
+    if (activePointer === null && !still && !reducedMotion.matches) rotation += dt * 0.12;
+    bike.rotation.y = 1.12 + rotation;
+    truck.rotation.y = 0.86 + rotation;
+    if (drive.checked) driveTime += dt;
+    const steer = drive.checked ? 0.65 * Math.sin(driveTime * 1.7) : 0;
+    animateVehicle(bike, { speed: drive.checked ? 1.9 : 0, steer, dt });
+    animateVehicle(truck, { speed: drive.checked ? 2.6 : 0, steer, dt });
+    TIME.value = now * 0.001;
+    renderer.render(scene, camera);
+    if (firstFrame) document.body.dataset.ready = "1";
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+</script>
+</body>
+</html>
