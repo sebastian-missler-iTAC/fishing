@@ -4,7 +4,7 @@
 // A species has an ordered list of conditions ("facts") derived from its data. Ordinary water and time facts are free
 // (always known); the rest start as "?" until the species is caught, a rumour is read or pinned, a letter is read or a
 // villager or kiosk keeper gives the clue away.
-import { FISH, FISH_BY_ID, GAME_BY_ID, GEAR, HARPOON, HUNT_GROUNDS, LOCATION_LABELS, MOON, SKILLS_BY_ID, TIME_LABELS, WEAPONS, WEATHER } from "./content.js";
+import { FISH, FISH_BY_ID, GAME_BY_ID, GEAR, GROUND_NAMES, HARPOON, LOCATION_LABELS, MOON, SKILLS_BY_ID, TIME_LABELS, WEAPONS, WEATHER } from "./content.js";
 import { BAITS_BY_ID } from "./bait.js";
 
 // Game animals use "ground" (hunting ground) instead of "water" and may carry "weapon" advice.
@@ -18,15 +18,15 @@ export const isHard = f => !!(f.legendary || f.legend || f.giant || f.weather ||
 
 /** Any creature by id: fish and game animals share the clue system (their ids never overlap). */
 export const speciesById = id => (Object.hasOwn(FISH_BY_ID, id) ? FISH_BY_ID[id] : Object.hasOwn(GAME_BY_ID, id) ? GAME_BY_ID[id] : null);
-const isGame = f => !!f.grounds;
-const GROUND_NAME = Object.fromEntries(HUNT_GROUNDS.map(g => [g.id, g.name]));
+/** Game animals have hunting grounds instead of a water. */
+export const isGameSpecies = f => !!f?.grounds;
 /** Caught (fish) or hunted at least once (game). */
-const found = (state, f) => (isGame(f) ? !!state.huntLog?.[f.id] : state.discovered.includes(f.id));
+export const foundSpecies = (state, f) => (isGameSpecies(f) ? !!state.huntLog?.[f.id] : state.discovered.includes(f.id));
 
 /** Game: where it lives, when (legends only have fixed times), the weather and weapon advice. Legends hide everything. */
 function buildGame(f) {
   const legend = !!f.legend, out = [];
-  out.push({ key: "ground", free: !legend, grounds: f.grounds, label: f.grounds.map(g => GROUND_NAME[g]).join(" / ") });
+  out.push({ key: "ground", free: !legend, grounds: f.grounds, label: f.grounds.map(g => GROUND_NAMES[g]).join(" / ") });
   if (f.times) out.push({ key: "time", free: !legend, times: f.times, window: null, label: f.times.map(t => TIME_LABELS[t]).join(" / ") });
   if (f.weather) out.push({ key: "weather", free: false, weather: f.weather });
   if (f.weapon) out.push({ key: "weapon", free: false, weapon: f.weapon, label: `${WEAPONS[f.weapon].name} advised` });
@@ -40,7 +40,7 @@ const windowWord = ([a, b]) => {
 };
 
 function build(f) {
-  if (isGame(f)) return buildGame(f);
+  if (isGameSpecies(f)) return buildGame(f);
   const h = f.hunt, legend = !!f.legendary, hard = isHard(f), out = [];
   out.push({ key: "water", free: !legend, location: f.location, label: LOCATION_LABELS[f.location] });
   if (f.location === "river" && f.special) out.push({ key: "spot", free: !hard, spot: "bend", label: "Fast Bend" });
@@ -81,7 +81,7 @@ const validKeys = id => (speciesById(id) ? conditionsFor(id).map(c => c.key) : [
 
 /** Is this fact known? Free facts and everything about a caught species always are. */
 export function isKnown(state, fish, condition) {
-  return condition.free || found(state, fish) || !!state.clues?.[fish.id]?.includes(condition.key);
+  return condition.free || foundSpecies(state, fish) || !!state.clues?.[fish.id]?.includes(condition.key);
 }
 
 /** The conditions of a species with a `known` flag, in order. */
@@ -135,7 +135,7 @@ export function describeFacts(speciesId, keys) {
 }
 
 /** The kind of creature, for a toast that must not give its name away. */
-export const kindWord = f => (f.mythic ? "a myth" : f.legendary || f.legend ? "a legend" : f.giant ? "a giant" : f.special ? "an odd catch" : isGame(f) ? "an animal" : "a fish");
+export const kindWord = f => (f.mythic ? "a myth" : f.legendary || f.legend ? "a legend" : f.giant ? "a giant" : f.special ? "an odd catch" : isGameSpecies(f) ? "an animal" : "a fish");
 
 // Kiosk keepers give their local gossip when you walk up to the counter: the first line that still teaches something.
 // speaker = the shop id (see SHOPS in content.js).

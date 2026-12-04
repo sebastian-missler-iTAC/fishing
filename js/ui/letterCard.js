@@ -1,12 +1,11 @@
-import { HUNT_GROUNDS, LOCATION_LABELS } from "../game/content.js";
+import { GROUND_NAMES, LOCATION_LABELS } from "../game/content.js";
 import { LETTERS, SECRETS } from "../game/letters.js";
 import { MAP } from "../game/map.js";
 
 const svgNS = "http://www.w3.org/2000/svg";
-const GROUND_LABELS = Object.fromEntries(HUNT_GROUNDS.map(g => [g.id, g.name]));
 const KIND_LABELS = { ancient: "Ancient letter", bottle: "Bottle letter", note: "Sighting note" };
 /** Where a letter comes from: a water, or a hunting ground for sighting notes. */
-const placeOf = letter => (letter.kind === "note" ? GROUND_LABELS[letter.ground] : LOCATION_LABELS[letter.location]);
+const placeOf = letter => (letter.kind === "note" ? GROUND_NAMES[letter.ground] : LOCATION_LABELS[letter.location]);
 
 function node(tag, className, text) {
   const element = document.createElement(tag);

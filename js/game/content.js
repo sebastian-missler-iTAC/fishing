@@ -116,6 +116,7 @@ export const HUNT_GROUNDS = [
   // Open slopes and wary animals with big alert radii: within bow range they are long gone (rifle country).
   { id: "highlands", region: "highlands", name: "Highland Slopes" },
 ];
+export const GROUND_NAMES = Object.fromEntries(HUNT_GROUNDS.map(g => [g.id, g.name]));
 // Game species. body/vital are hit ellipses in the animal's frame (rx across, rz along the facing, cz forward offset) and
 // match the models in js/render/models/game.js. bodyHits = body hits that drop it (the first ones only wound); a vital
 // hit always drops it cleanly. value = coins for a clean kill at the average weight, xp = XP for picking it up.

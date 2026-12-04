@@ -9,8 +9,6 @@ const GROUND_BY_REGION = Object.fromEntries(HUNT_GROUNDS.map(g => [g.region, g.i
 /** Hunting ground id at a point on land, or null (village, beach, roads and the rest stay animal-free). */
 export const groundAt = (x, z) => GROUND_BY_REGION[regionAt(x, z).id] ?? null;
 
-export const GROUND_NAMES = Object.fromEntries(HUNT_GROUNDS.map(g => [g.id, g.name]));
-
 /**
  * May this species spawn now? Regular game always may; a legend needs its time of day and weather and shows up at most
  * once per game day (seenDay = the day it last appeared, or undefined).

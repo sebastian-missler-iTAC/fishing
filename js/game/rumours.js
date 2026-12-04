@@ -2,16 +2,13 @@ import { BUCKET_LENGTH_MS, DAY_LENGTH_MS, FISH, GAME_LEGENDS, GEAR, HUNT_TUNING,
 import { huntChecks, inHuntWindow, missingGear, moonPhase } from "./fishing.js";
 import { reachableLocations } from "./orders.js";
 import { currentWeather, weatherAt } from "./weather.js";
+import { foundSpecies, isGameSpecies } from "./clues.js";
 
 // Bait-only species cannot use the rumour guarantee until bait is playable. Game legends join once the player owns a
 // weapon: a pinned one becomes the hunt's sought species (its guarantee counts animal groups, not casts).
 const RUMOUR_SPECIES = [...FISH.filter(f => !f.bait && (f.legendary || f.special || f.weather || f.giant)), ...GAME_LEGENDS];
 const byId = new Map(RUMOUR_SPECIES.map(f => [f.id, f]));
 
-/** Game animals have hunting grounds instead of a water. */
-export const isGameSpecies = species => !!species?.grounds;
-/** Caught (fish) or hunted at least once (game). */
-export const foundSpecies = (state, species) => (isGameSpecies(species) ? !!state.huntLog?.[species.id] : state.discovered.includes(species.id));
 
 const availableAt = (state, species, locations = reachableLocations(state)) => isGameSpecies(species)
   ? state.weapons?.length > 0

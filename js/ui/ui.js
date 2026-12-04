@@ -3,7 +3,7 @@ import {
   FISH, FISH_BY_ID, TIME_LABELS, DAY_LENGTH_MS, WEATHER, LOCATION_LABELS, RARITY_LABELS, GEAR, GEAR_SLOTS, GEAR_LABELS,
   BAGS, SKILLS, SKILLS_BY_ID, SKILL_BRANCHES, TIER_POINTS, STREAK, RUMOURS,
   LOCATIONS, COLLECTION, KINDS, KIND_LABELS, kindOf, MOON, MILESTONES, LAKE_ORDER, PERMITS, PERMIT_BY_ID, FREE_WATER, VEHICLES,
-  SHOP_BY_ID, KIOSK_RATE, shopRate, itemRate, WEAPONS, GAME_BY_ID, GAME_QUALITY, GAME_SPECIES, HUNT_GROUNDS,
+  SHOP_BY_ID, KIOSK_RATE, shopRate, itemRate, WEAPONS, GAME_BY_ID, GAME_QUALITY, GAME_SPECIES, HUNT_GROUNDS, GROUND_NAMES,
 } from "../game/content.js";
 import { hunterOpen, weaponBlock } from "../game/hunt.js";
 import { priceOf, priceAt, inventoryWorth, bagCapacity, bagFull, streakBonus, permitStatus, coolerWorth } from "../game/economy.js";
@@ -12,7 +12,7 @@ import { baitIcon, baitStackBadge } from "./baitIcons.js";
 import { activeOrders, orderText, canHandIn, orderReward } from "../game/orders.js";
 import { milestoneProgress, claimable } from "../game/collection.js";
 import { moonPhase } from "../game/fishing.js";
-import { availableRumours, pinnedSpecies, rumourChecks, rumourForecast, rumourLimit, rumourSleepMs, isGameSpecies, foundSpecies } from "../game/rumours.js";
+import { availableRumours, pinnedSpecies, rumourChecks, rumourForecast, rumourLimit, rumourSleepMs } from "../game/rumours.js";
 import { sleepMs } from "../game/time.js";
 import { levelInfo, pointsFree, pointsSpent, rankOf, tierOpen, branchOpen, canLearn, respecCost, skillEffects, branchOf } from "../game/skills.js";
 import { fishSvg, rarityIcon } from "./fishArt.js";
@@ -20,7 +20,7 @@ import { ICONS } from "./icons.js";
 import { createGuide } from "./guide.js";
 import { showLetter, renderLettersTab } from "./letterCard.js";
 import { LETTERS } from "../game/letters.js";
-import { isHard } from "../game/clues.js";
+import { isHard, isGameSpecies, foundSpecies } from "../game/clues.js";
 import { clueRowsHtml, clueToastNode } from "./clueCard.js";
 
 const pct = v => `${Math.round(v * 100)}%`;
@@ -565,7 +565,7 @@ export function createUI(handlers) {
   /** Tooltip for a game slot: portrait and log once hunted; legends always list their clues. */
   function gameTipHtml(sp) {
     const log = state.huntLog[sp.id];
-    const ground = sp.grounds.map(g => HUNT_GROUNDS.find(h => h.id === g).name).join(" · ");
+    const ground = sp.grounds.map(g => GROUND_NAMES[g]).join(" · ");
     const clues = sp.legend ? clueRowsHtml(state, sp) : "";
     if (!log) return { html: sp.legend ? `<strong>Unknown legend</strong>${clues}` : `<strong>Not hunted yet</strong><span>${ground}</span>`, clues };
     const src = handlers.gamePortrait?.(sp.model);
@@ -741,7 +741,7 @@ export function createUI(handlers) {
   }
 
   function rumourPlace(f) {
-    if (isGameSpecies(f)) return f.grounds.map(g => HUNT_GROUNDS.find(h => h.id === g).name).join(" · ");
+    if (isGameSpecies(f)) return f.grounds.map(g => GROUND_NAMES[g]).join(" · ");
     return LOCATION_LABELS[f.location] + (f.harpoon ? " · Bow" : "");
   }
   function rumourArt(f, found) {

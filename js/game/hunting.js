@@ -13,7 +13,10 @@ import { WEAPONS } from "./content.js";
 export { WEAPONS };
 
 /**
- * Demo species. body/vital are ellipses in the animal's local frame (rx across, rz along the facing, cz forward offset).
+ * The hunting demo's species (tools/hunt-demo.html, tools/hunt-check.mjs, createHunt's default). Not dead code: the
+ * animal models in js/render/models/game.js are scaled to these hit ellipses. The game itself uses GAME_SPECIES in
+ * content.js; the red stag's ellipse there is a little longer (rz 0.95 vs 0.92).
+ * body/vital are ellipses in the animal's local frame (rx across, rz along the facing, cz forward offset).
  * bodyHits = body hits that drop it (the first ones only wound); a vital hit always drops it cleanly.
  */
 export const ANIMALS_DEMO = {

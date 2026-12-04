@@ -1453,7 +1453,7 @@ function stepHunt(dt, actions, wx, lifeFrame) {
 /** A game legend pinned on Nell's board is the hunt's sought species; its pity counter lives in state.rumour.misses. */
 function syncSought(hunt) {
   const pinned = rumours.pinnedSpecies(state);
-  const id = rumours.isGameSpecies(pinned) ? pinned.id : null;
+  const id = clues.isGameSpecies(pinned) ? pinned.id : null;
   if (hunt.sought !== id) hunt.setSought(id, id ? state.rumour.misses : 0);
   else if (id && hunt.pity !== state.rumour.misses) {
     state.rumour.misses = Math.min(rumours.rumourLimit(pinned), hunt.pity);
