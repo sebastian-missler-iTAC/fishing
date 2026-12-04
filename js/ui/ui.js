@@ -104,6 +104,7 @@ export function createUI(handlers) {
     castBtn: $("cast-btn"), castMeter: $("cast-meter"), castFill: $("cast-fill"), castDist: $("cast-dist"), castState: $("cast-state"),
   };
   let trophyPick = null; // shelf slot whose bag-fish picker is open
+  let bagSelection = null;
   let permitFresh = null; // permit id just stamped (its card plays the stamp animation once)
   let purchase = null;
   let coolerNearby = false;
@@ -167,11 +168,23 @@ export function createUI(handlers) {
     const b = e.target.closest("button[data-buy-bait]");
     if (b) handlers.buyBait(b.dataset.buyBait, shop.id);
   });
-  el.bagBody.addEventListener("click", e => {
+  el.bag.addEventListener("click", e => {
     const b = e.target.closest("button");
     if (!b) return;
+    if (b.dataset.bagItem !== undefined) inspectBagItem(Number(b.dataset.bagItem));
     if (b.dataset.sell) handlers.sellOne(Number(b.dataset.sell));
     if (b.dataset.sellAll !== undefined) handlers.sellAll();
+  });
+  // Tab toggles the bag, so arrows move focus between its controls.
+  el.bag.addEventListener("keydown", e => {
+    const direction = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key];
+    if (!direction || e.altKey || e.ctrlKey || e.metaKey) return;
+    const buttons = [...el.bag.querySelectorAll("button:not([hidden], :disabled)")];
+    const index = buttons.indexOf(document.activeElement);
+    const next = buttons[(index + direction + buttons.length) % buttons.length];
+    e.preventDefault();
+    next.focus();
+    if (next.dataset.bagItem !== undefined) inspectBagItem(Number(next.dataset.bagItem));
   });
   el.gear.addEventListener("click", e => {
     const b = e.target.closest("button");
@@ -509,18 +522,70 @@ export function createUI(handlers) {
       <div class="ui-slot-grid gear-grid">${cards.join("")}</div>`;
   }
 
+  function bagItemSpecies(item) {
+    return (item.kind === "game" ? GAME_BY_ID : FISH_BY_ID)[item.speciesId];
+  }
+
+  function bagCell(item) {
+    if (!item) return '<li class="ui-slot bag-cell empty" aria-hidden="true"></li>';
+    const species = bagItemSpecies(item);
+    const game = item.kind === "game";
+    const portrait = game ? handlers.gamePortrait?.(species.model) : null;
+    const art = game
+      ? portrait ? `<img src="${portrait}" alt="" draggable="false">` : ICONS[species.kind === "bird" ? "feather" : "paw"]
+      : fishSvg(species, { size: 72 });
+    const badge = game || item.rarity === "common" ? "" : `<span class="bag-rarity">${rarityHtml(item.rarity, 16)}</span>`;
+    return `<li><button type="button" class="ui-slot bag-cell" data-bag-item="${item.uid}"
+      aria-label="${species.name}" aria-pressed="false"><span class="bag-art" aria-hidden="true">${art}${badge}</span></button></li>`;
+  }
+
+  function inspectBagItem(uid) {
+    const item = state.inventory.find(f => f.uid === uid);
+    bagSelection = item?.uid ?? null;
+    for (const cell of el.bagBody.querySelectorAll("[data-bag-item]")) {
+      cell.setAttribute("aria-pressed", Number(cell.dataset.bagItem) === bagSelection);
+    }
+    const detail = $("bag-detail");
+    const sell = $("bag-sell");
+    if (sell) {
+      sell.hidden = !item;
+      if (item) sell.dataset.sell = item.uid;
+    }
+    if (!item) {
+      detail.textContent = "Select a catch to inspect it.";
+      return;
+    }
+    const meta = item.kind === "game"
+      ? `${item.weightKg} kg · ${GAME_QUALITY[item.quality]?.label ?? GAME_QUALITY.good.label} shot`
+      : `${item.sizeCm.toFixed(1)} cm · ${RARITY_LABELS[item.rarity]}`;
+    detail.innerHTML = `<strong>${bagItemSpecies(item).name}</strong><span>${meta}</span>${coinHtml(priceOf(state, item))}`;
+  }
+
   function renderBag() {
     const cap = bagCapacity(state), n = state.inventory.length, courier = skillEffects(state).fishCourier;
-    // One even segment per slot (8, 14 or 20), filling left to right under a centred count.
-    const slots = `<div class="bag-slots ${n >= cap ? "full" : ""}" style="--cap: ${cap}" role="img" aria-label="${n} of ${cap} slots used">${Array.from({ length: cap }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</div>`;
-    el.bagBody.innerHTML = `<div class="bag-head">
-        <span class="bag-count">${ICONS.bag}<b>${n}</b><span class="bag-cap">/ ${cap}</span></span>
-        ${slots}
-        <div class="bag-worth"><span>worth ${coinHtml(inventoryWorth(state))}</span>
-          ${courier && n ? `<button type="button" class="primary small" data-sell-all title="Fish Courier">${ICONS.crate} Sell all</button>` : ""}</div>
-      </div>
-      ${n >= cap ? `<p class="bag-note"><b>Bag full — ${courier ? "sell some fish here" : "sell at the shop"}.</b></p>` : ""}
-      ${n ? `<ul class="ui-slot-grid">${state.inventory.map(f => itemSlot(f, { sellable: courier })).join("")}</ul>` : `<p class="empty">Your bag is empty.</p>`}`;
+    const usage = $("bag-usage");
+    usage.textContent = `${n} / ${cap}`;
+    usage.classList.toggle("full", n >= cap);
+    usage.setAttribute("aria-label", `${n} of ${cap} slots used${n >= cap ? ", bag full" : ""}`);
+    const inspector = $("bag-inspector");
+    const retainFocus = el.bagBody.contains(document.activeElement) || inspector.contains(document.activeElement);
+    // A skill refund can shrink the bag while it still holds more than its capacity.
+    const cells = Array.from({ length: Math.max(n, cap) }, (_, i) => bagCell(state.inventory[i]));
+    el.bagBody.innerHTML = `<ul class="ui-slot-grid bag-grid" aria-label="Bag contents" role="list">${cells.join("")}</ul>`;
+    inspector.hidden = !n;
+    inspector.innerHTML = n ? `
+        <div id="bag-detail" class="bag-detail" aria-live="polite"></div>
+        ${courier ? `<div class="bag-actions">
+          <button type="button" class="secondary small" id="bag-sell" hidden>Sell</button>
+          <button type="button" class="primary small" data-sell-all title="Fish Courier">${ICONS.crate} Sell all</button>
+        </div>` : ""}` : "";
+    if (n) inspectBagItem(bagSelection);
+    else bagSelection = null;
+    if (retainFocus) {
+      const target = el.bagBody.querySelector('[aria-pressed="true"]') ?? el.bagBody.querySelector("[data-bag-item]")
+        ?? el.bag.querySelector("[data-close]");
+      target.focus({ preventScroll: true });
+    }
   }
 
   // Collection: one tab per location, split into fish / odd catches / legends & myths.
@@ -956,7 +1021,7 @@ export function createUI(handlers) {
     if (onClose) dialog.addEventListener("close", onClose, { once: true });
     showModal(dialog);
   }
-  function openBag() { renderBag(); showModal(el.bag); }
+  function openBag() { bagSelection = null; renderBag(); showModal(el.bag); }
   function openGarage(s) { state = s; setHeadPortrait($("garage-dialog").querySelector(".panel-icon"), "rosa", ICONS.truck); renderGarage(); showModal(el.garage); }
   function openCooler(s) { state = s; renderCooler(); showModal(el.cooler); }
   function openBoard() { renderBoard(); showModal(el.board); }
