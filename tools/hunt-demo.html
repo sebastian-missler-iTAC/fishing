@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hunting demo</title>
+<!-- Dev tool: standalone hunting prototype (logic in js/game/hunting.js). Not precached. -->
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js" } }</script>
+<style>
+  :root { --cream: #fbf4e4; --brown: #3b3129; --tan: #c9a274; --warm: #e2b34a; --red: #c9463d; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #aedcee; font: 13px/1.3 "Segoe UI", system-ui, sans-serif; color: var(--brown); user-select: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  .panel { position: fixed; background: rgba(251, 244, 228, 0.94); border: 2px solid var(--tan); border-radius: 14px; padding: 8px 12px; box-shadow: 0 3px 10px rgba(59, 49, 41, 0.25); }
+  .panel b { font-weight: 700; }
+  #hud { left: 12px; top: 12px; min-width: 190px; }
+  #hud .weapon { font-size: 16px; display: flex; justify-content: space-between; gap: 14px; align-items: baseline; }
+  #hud .price { color: #8a6a2a; font-size: 12px; }
+  #hud .hint { font-size: 11px; opacity: 0.7; margin-top: 2px; }
+  #aimbar { height: 6px; border-radius: 4px; background: #e6d8b8; margin: 6px 0 2px; overflow: hidden; }
+  #aimfill { height: 100%; width: 0; background: var(--warm); }
+  .row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  #windarrow { width: 26px; height: 26px; }
+  #bag { margin-top: 6px; display: flex; flex-direction: column; gap: 1px; }
+  #bag div { display: flex; justify-content: space-between; }
+  #stats { left: 12px; top: 222px; font-size: 12px; min-width: 190px; }
+  #stats div { display: flex; justify-content: space-between; gap: 12px; }
+  #log { left: 12px; bottom: 12px; min-width: 210px; font-size: 13px; }
+  #log div { padding: 1px 0; }
+  #log div:nth-child(n+2) { opacity: 0.7; }
+  #log div:nth-child(n+4) { opacity: 0.45; }
+  #log .vital { color: var(--red); font-weight: 700; }
+  #log .miss { opacity: 0.6; }
+  #tune { right: 12px; top: 12px; width: 270px; max-height: calc(100% - 40px); overflow: auto; padding: 0; }
+  #tune > summary { cursor: pointer; padding: 8px 12px; font-weight: 700; }
+  #tune .body { padding: 0 12px 10px; }
+  #tune h4 { margin: 10px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: #8a6a2a; }
+  .slider { display: grid; grid-template-columns: 1fr 44px; align-items: center; margin: 1px 0; }
+  .slider label { grid-column: 1 / 3; font-size: 11px; display: flex; justify-content: space-between; }
+  .slider input { grid-column: 1 / 3; width: 100%; accent-color: #b8794a; margin: 0; }
+  button, select { font: inherit; color: var(--brown); background: #f2e3bd; border: 2px solid var(--tan); border-radius: 10px; padding: 3px 9px; cursor: pointer; }
+  button:hover { background: #f7e9c6; }
+  #tune .buttons { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  #tune textarea { width: 100%; height: 90px; margin-top: 6px; font: 11px monospace; box-sizing: border-box; }
+  #msg { left: 50%; top: 12px; transform: translateX(-50%); font-size: 12px; opacity: 0.85; padding: 4px 12px; }
+  #toast { left: 50%; bottom: 40px; transform: translateX(-50%); font-size: 18px; padding: 6px 18px; opacity: 0; transition: opacity 0.4s; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="msg" class="panel">WASD move · Shift sneak · hold click / Space to aim, release to shoot · Q weapon · E pick up</div>
+<div id="hud" class="panel">
+  <div class="weapon"><b id="wname">Bow</b><span class="price" id="wprice"></span></div>
+  <div id="aimbar"><div id="aimfill"></div></div>
+  <div class="hint" id="wspread"></div>
+  <div class="row"><svg id="windarrow" viewBox="-13 -13 26 26"><circle r="12" fill="#f2e3bd" stroke="#c9a274" stroke-width="1.5"/><g id="windg"><path d="M0 -9 L5 2 L1.2 0.6 L1.2 9 L-1.2 9 L-1.2 0.6 L-5 2 Z" fill="#3b3129"/></g></svg><span id="windtext"></span></div>
+  <div id="bag"></div>
+</div>
+<div id="stats" class="panel"></div>
+<div id="log" class="panel"></div>
+<div id="toast" class="panel"></div>
+<details id="tune" class="panel" open><summary>Tuning</summary><div class="body" id="tunebody"></div></details>
+<script type="module" src="hunt-demo.js"></script>
+</body>
+</html>
