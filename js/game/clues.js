@@ -26,7 +26,7 @@ export const foundSpecies = (state, f) => (isGameSpecies(f) ? !!state.huntLog?.[
 /** Game: where it lives, when (legends only have fixed times), the weather and weapon advice. Legends hide everything. */
 function buildGame(f) {
   const legend = !!f.legend, out = [];
-  out.push({ key: "ground", free: !legend, grounds: f.grounds, label: f.grounds.map(g => GROUND_NAMES[g]).join(" / ") });
+  out.push({ key: "ground", free: !legend, grounds: f.grounds, label: f.grounds.map(g => GROUND_NAMES[g]).join(" / ") + (f.spawnNear === "pool" ? ", by the reed pools" : "") });
   if (f.times) out.push({ key: "time", free: !legend, times: f.times, window: null, label: f.times.map(t => TIME_LABELS[t]).join(" / ") });
   if (f.weather) out.push({ key: "weather", free: false, weather: f.weather });
   if (f.weapon) out.push({ key: "weapon", free: false, weapon: f.weapon, label: `${WEAPONS[f.weapon].name} advised` });

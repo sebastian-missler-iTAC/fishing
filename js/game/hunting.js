@@ -135,9 +135,10 @@ export function firstObstacle(obstacles, ax, az, bx, bz, heightAt = null) {
  * given, the director only spawns while the player stands in a ground, only inside that ground and only species listed
  * for it (`sp.grounds`). hunt.effects holds skill multipliers { notice, vital } (1 = none).
  * eligible(sp): may this species spawn right now (legends check their time, weather and once-a-day rule here).
+ * spawnOk(sp, x, z): may this species appear at this spot (the Golden Pheasant only at the reed edge of a pool).
  * The pity counter for a sought species only counts groups spawned while the sought one was eligible too.
  */
-export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, isWalkable = () => true, bucket = "day", sought = null, tuning = {}, obstacles = [], species = ANIMALS_DEMO, groundAt = null, eligible = () => true } = {}) {
+export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, isWalkable = () => true, bucket = "day", sought = null, tuning = {}, obstacles = [], species = ANIMALS_DEMO, groundAt = null, eligible = () => true, spawnOk = () => true } = {}) {
   const T = { spawning: true, groupBudget: 2, spawnDist: 28, spawnInterval: [20, 45], pityN: 4, vitalScale: 1, despawnDist: 45, quietAfterLoud: 60, ...tuning };
   const hunt = {
     animals: [], projectiles: [], events: [], groups: [], tuning: T, bounds,
@@ -191,22 +192,24 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
   }
 
   /** A spot out of view: at least spawnDist from the player, on the ground and walkable. */
-  function spawnSpot() {
+  function spawnSpot(sp = null) {
     for (let i = 0; i < 24; i++) {
       const ang = rng.range(0, TAU), d = T.spawnDist + 3 + rng.range(0, 12);
       const x = player.x + Math.cos(ang) * d, z = player.z + Math.sin(ang) * d;
-      if (inBounds(x, z) && isWalkable(x, z) && (!groundAt || groundAt(x, z) === hunt.ground)) return { x, z };
+      if (inBounds(x, z) && isWalkable(x, z) && (!groundAt || groundAt(x, z) === hunt.ground) && (!sp || spawnOk(sp, x, z))) return { x, z };
     }
     return null;
   }
 
   // Director spawn (counts toward the pity counter). Returns the group or null.
   function spawnNow(speciesId) {
-    const spot = spawnSpot();
+    let spot = spawnSpot();
     if (!spot) return null;
     const counts = soughtHere(); // checked before the spawn: a legend's once-a-day rule flips on its own spawn
     const id = speciesId ?? pickSpecies();
     if (!id) return null;
+    // A species with a place of its own looks again for a spot it likes; none in reach means no spawn this time.
+    if (species[id] && !spawnOk(species[id], spot.x, spot.z) && !(spot = spawnSpot(species[id]))) return null;
     const group = makeGroup(id, spot.x, spot.z);
     if (group && hunt.sought) hunt.pity = id === hunt.sought ? 0 : counts ? hunt.pity + 1 : hunt.pity;
     return group;

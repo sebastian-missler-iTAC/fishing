@@ -12,7 +12,7 @@ import { sanitizeBait } from "./bait.js";
 import { defaultParking, isVehicleWalkable } from "./vehicles.js";
 import { sanitizeLetters, sanitizeSecrets, SECRETS } from "./letters.js";
 import { sanitizeClues } from "./clues.js";
-import { cleanGame, sanitizeHuntLog, sanitizeTool, sanitizeWeapons, hunterOpen } from "./hunt.js";
+import { cleanGame, sanitizeHuntLog, sanitizeLegendSeen, sanitizeTool, sanitizeWeapons, hunterOpen } from "./hunt.js";
 
 // v2: construction-barrier unlocks + per-species best-catch records. v3: bag tier. v4: xp + skills; hook & tackle removed.
 // v5: home interior (area "home"), trophy shelf, catch streak, day counter + notice-board orders. v6: weather seed.
@@ -63,6 +63,7 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     weapons: [], // hunting weapons bought from Hugo (js/game/hunt.js)
     tool: "rod", // in hand: "rod" or a weapon id (Q switches)
     huntLog: {}, // { speciesId: { count, bestKg, clean } } game animals picked up
+    legendSeen: {}, // { legendId: game day } a game legend shows up at most once a day
     huntTour: null, // { weapon, done: [step ids] } while Hugo's hunting tour runs (js/game/huntTour.js)
     waypoint: null, // { x, z } map pin that drives the ground arrow and beacon, or null
     tutorial: null, // { done: [step ids] } while Wren's new-game tour runs (see tutorial.js); a New Game starts it
@@ -114,6 +115,7 @@ export function serialize(state, rng) {
     weapons: [...state.weapons],
     tool: state.tool,
     huntLog: structuredClone(state.huntLog),
+    legendSeen: { ...state.legendSeen },
     huntTour: state.huntTour ? { weapon: state.huntTour.weapon, done: [...state.huntTour.done] } : null,
     waypoint: state.waypoint ? { x: state.waypoint.x, z: state.waypoint.z } : null,
     rngSeed: rng ? rng.seed : state.rngSeed,
@@ -225,6 +227,7 @@ export function deserialize(data) {
   s.weapons = hunterOpen(s) ? sanitizeWeapons(data.weapons) : []; // Hugo only sells to Forest Lake permit holders
   s.tool = sanitizeTool(data.tool, s.weapons);
   s.huntLog = sanitizeHuntLog(data.huntLog);
+  s.legendSeen = sanitizeLegendSeen(data.legendSeen);
   s.huntTour = sanitizeHuntTour(data.huntTour, s.weapons);
   // After discovered and huntLog: a claim only stays if its milestone is still reached (game milestones read huntLog).
   if (Array.isArray(data.milestonesClaimed)) s.milestonesClaimed = MILESTONES.filter(m => data.milestonesClaimed.includes(m.id) && milestoneDone(s, m)).map(m => m.id);

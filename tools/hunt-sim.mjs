@@ -6,7 +6,9 @@
 // The bot sneaks toward the nearest animal, stops just outside the distance it would be noticed at (or at the weapon's
 // range when the animal is warier than that), aims fully at the vital zone with a human aim error, leads running
 // targets, chases wounded animals at walking pace and walks over to pick up what it downed. The real map has trees,
-// rocks and water in the way and animals spawn behind cover, so the result is scaled by TERRAIN.
+// rocks and water in the way and animals spawn behind cover, so the result is scaled by terrainFactor(): a base for
+// detours and cover, minus the measured share of blocked lines of fire on that ground with that weapon (LOS_BLOCKED;
+// re-measure after map changes with `node tools/hunt-sim.mjs --los`).
 import { pathToFileURL } from "node:url";
 import * as C from "../js/game/content.js";
 import { createHunt, animalZone, TIME_BUCKETS } from "../js/game/hunting.js";
@@ -16,11 +18,23 @@ import { createState } from "../js/game/state.js";
 import { perCast } from "./progression-sim.mjs";
 import { gearAt, REFERENCE_TIER } from "./balance-sim.mjs";
 
-const MINUTES = Number(process.argv[2] ?? 120);
+const MINUTES = Number(process.argv[2]) || 120;
 const DT = 0.05;
 const WALK = 6.5, SNEAK = WALK * 0.55; // u/s (main.js: speedMult 0.55 while sneaking with a weapon)
 const PICKUP_S = 2.5; // stepping onto the bundle, E, the toast
-const TERRAIN = 0.8; // blocked shots, detours around trees, rocks and pools, spawns behind cover
+const TERRAIN_BASE = 0.9; // detours around trees, rocks and pools, spawns behind cover
+const BLOCK_COST = 0.6; // share of an approach lost per blocked line of fire (stepping aside spooks many animals)
+// Share of lines of fire blocked by trees, rocks, hides and hay bales (with each weapon's real arc) between walkable
+// points of the same ground at that weapon's usual shooting distance: bow 7-11 u, longbow 10-14 u, rifle 16-22 u.
+// Measured on the real map with `--los` (2026-12-04).
+export const LOS_BLOCKED = {
+  woods: { bow: 0.10, longbow: 0.15, rifle: 0.25 },
+  heath: { bow: 0.11, longbow: 0.15, rifle: 0.28 },
+  marsh: { bow: 0.04, longbow: 0.05, rifle: 0.09 },
+  highlands: { bow: 0.21, longbow: 0.28, rifle: 0.52 },
+};
+export const terrainFactor = (ground, weaponId) => TERRAIN_BASE - BLOCK_COST * (LOS_BLOCKED[ground]?.[weaponId] ?? 0.15);
+const LOS_BANDS = { bow: [7, 11], longbow: [10, 14], rifle: [16, 22] };
 const BOUNDS = { minX: -400, maxX: 400, minZ: -400, maxZ: 400 };
 const XP_CLEAN = 1.25; // main.js pickUpBundle
 
@@ -101,7 +115,7 @@ export function huntRun(ground, weaponId, { minutes = MINUTES, seed = 11, capaci
   // Selling: a trip per full bag, at the ground's rate.
   const sale = GROUND_SALE[ground];
   const sellS = kills / capacity * (SELL_UI_S + sale.rt);
-  const mins = (t + sellS) / 60 / TERRAIN;
+  const mins = (t + sellS) / 60 / terrainFactor(ground, weaponId);
   const s = hunt.stats;
   return {
     killsPerMin: kills / mins, coinsPerMin: coins * sale.rate / mins, xpPerMin: xp / mins, coinsPerKill: kills ? coins * sale.rate / kills : 0,
@@ -136,8 +150,47 @@ export const STAGES = [
   { ground: "heath", weapon: "rifle", vs: "offshore", capacity: 14 },
 ];
 
+/** Measure LOS_BLOCKED on the real map: random walkable shooter and target points of each ground. Slow (~1 min). */
+export async function measureLos(samples = 600) {
+  const terrain = await import("../js/game/terrain.js");
+  const { isWalkable } = await import("../js/game/world.js");
+  const { groundAt } = await import("../js/game/hunt.js");
+  const { firstObstacle, shotHeight } = await import("../js/game/hunting.js");
+  // The same obstacles as main.js obstacles().
+  const obs = [
+    ...terrain.trees().map(([x, z, s]) => ({ x, z, r: 0.45 * s })),
+    ...terrain.rocks().map(([x, z, s]) => ({ x, z, r: 0.85 * s, h: 1.3 + 0.3 * s })),
+    ...terrain.decor().filter(d => d[0] === "hide" || d[0] === "haybale").map(([type, x, z, s]) => (type === "hide" ? { x, z, r: 1.1 } : { x, z, r: 0.7 * s, h: 1.2 })),
+  ];
+  const rng = createRng(5), out = {};
+  for (const g of C.HUNT_GROUNDS.map(h => h.id)) {
+    const pts = [];
+    for (let i = 0; pts.length < samples && i < 400000; i++) { const x = rng.range(-400, 400), z = rng.range(-400, 400); if (groundAt(x, z) === g && isWalkable(x, z, "land")) pts.push([x, z]); }
+    out[g] = {};
+    for (const [w, [lo, hi]] of Object.entries(LOS_BANDS)) {
+      let n = 0, blocked = 0;
+      for (const [ax, az] of pts) for (let k = 0; k < 6; k++) {
+        const ang = rng.range(0, Math.PI * 2), d = rng.range(lo, hi), bx = ax + Math.cos(ang) * d, bz = az + Math.sin(ang) * d;
+        if (groundAt(bx, bz) !== g || !isWalkable(bx, bz, "land")) continue;
+        const near = obs.filter(o => o.x > Math.min(ax, bx) - 3 && o.x < Math.max(ax, bx) + 3 && o.z > Math.min(az, bz) - 3 && o.z < Math.max(az, bz) + 3);
+        const probe = { flight: d, dist: d };
+        n++; if (firstObstacle(near, ax, az, bx, bz, u => shotHeight(probe, C.WEAPONS[w], u))) blocked++;
+      }
+      out[g][w] = n ? Math.round(blocked / n * 100) / 100 : 0;
+    }
+  }
+  return out;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === "--los") {
+  const m = await measureLos();
+  console.log("Blocked lines of fire per ground and weapon (measured | LOS_BLOCKED in this file):");
+  for (const [g, row] of Object.entries(m)) console.log(g.padEnd(10), Object.entries(row).map(([w, v]) => `${w} ${(v * 100).toFixed(0)}% | ${((LOS_BLOCKED[g]?.[w] ?? 0) * 100).toFixed(0)}%`).join("   "));
+  process.exit(0);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  console.log(`Hunting vs fishing per minute (3 x ${MINUTES} sim min per row, terrain factor ${TERRAIN}, no skills).`);
+  console.log(`Hunting vs fishing per minute (3 x ${MINUTES} sim min per row, terrain factor ${TERRAIN_BASE} - ${BLOCK_COST} x blocked lines of fire, no skills).`);
   console.log("ground     weapon    kills/min  coins/kill  hit%  clean%   coins/min   XP/min  |  fishing at          coins/min   XP/min   ratio");
   let bad = 0;
   for (const st of STAGES) {

@@ -11,7 +11,8 @@ function milestoneSpecies(m) {
 /** { have, need } for one milestone. */
 export function milestoneProgress(state, m) {
   if (m.need.game) {
-    const list = GAME_SPECIES.filter(sp => !sp.legend && (m.need.game === "all" || sp.grounds.includes(m.need.game)));
+    const list = m.need.game === "legends" ? GAME_SPECIES.filter(sp => sp.legend)
+      : GAME_SPECIES.filter(sp => !sp.legend && (m.need.game === "all" || sp.grounds.includes(m.need.game)));
     return { have: list.filter(sp => state.huntLog?.[sp.id]).length, need: list.length };
   }
   if (m.need.count) return { have: Math.min(state.discovered.length, m.need.count), need: m.need.count };
@@ -32,15 +33,16 @@ export function claimMilestone(state, id) {
   return true;
 }
 
-/** Cosmetics from the claimed milestones: golden bobber, hat band, weathervane, carved whale and the pennants at home. */
+/** Cosmetics from the claimed milestones: golden bobber, hat band, weathervane, carved whale, antlers, the legend crest and the pennants at home. */
 export function milestoneEffects(state) {
-  const fx = { goldenBobber: false, goldenBand: false, weathervane: false, carvedWhale: false, antlers: false, pennants: [] };
+  const fx = { goldenBobber: false, goldenBand: false, weathervane: false, carvedWhale: false, antlers: false, legendCrest: false, pennants: [] };
   for (const m of MILESTONES.filter(x => state.milestonesClaimed.includes(x.id))) {
     fx.goldenBobber ||= !!m.goldenBobber;
     fx.goldenBand ||= !!m.goldenBand;
     fx.weathervane ||= !!m.weathervane;
     fx.carvedWhale ||= !!m.carvedWhale;
     fx.antlers ||= !!m.antlers;
+    fx.legendCrest ||= !!m.legendCrest;
     if (m.pennant) fx.pennants.push(m.pennant);
   }
   return fx;

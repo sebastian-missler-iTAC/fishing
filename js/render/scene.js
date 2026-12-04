@@ -740,6 +740,28 @@ export function createRenderer(canvas) {
   antlers.scale.setScalar(1.35);
   antlers.visible = false;
   scene.add(antlers);
+  // Legend Hunter milestone: a crest over the fireplace, the White Stag's pale antlers on a shield ringed by five gold studs.
+  const legendCrest = new THREE.Group();
+  {
+    const lk = new Kit(new GroupSink(legendCrest));
+    lk.part(G.cyl(0.42, 0.42, 0.07, 6), M.woodDark, [0, 0, 0], [Math.PI / 2, 0, 0], [1, 1, 1.15]);
+    lk.part(G.cyl(0.34, 0.34, 0.04, 6), M.wood, [0, 0, 0.04], [Math.PI / 2, 0, 0], [1, 1, 1.15]);
+    lk.part(G.sphere(0.1, 7, 5), M.cream, [0, -0.06, 0.08], [0, 0, 0], [0.8, 1.3, 0.6]); // the stag's skull
+    for (const side of [-1, 1]) {
+      lk.part(G.cyl(0.022, 0.034, 0.46, 5), M.cream, [side * 0.16, 0.2, 0.09], [0, 0, -side * 0.6]);
+      lk.part(G.cyl(0.018, 0.024, 0.26, 5), M.cream, [side * 0.33, 0.47, 0.09], [0, 0, -side * 0.12]);
+      lk.part(G.cyl(0.016, 0.02, 0.17, 5), M.cream, [side * 0.2, 0.42, 0.09], [0, 0, side * 0.55]);
+    }
+    for (let i = 0; i < 5; i++) {
+      const a = Math.PI * (1.15 + i * 0.175);
+      lk.part(G.sphere(0.035, 6, 4), gold, [Math.cos(a) * 0.36, Math.sin(a) * 0.4, 0.07]);
+    }
+  }
+  legendCrest.position.set(WORLD.home.minX + 0.76, 2.4, WORLD.home.cz - 0.4);
+  legendCrest.rotation.y = Math.PI / 2;
+  legendCrest.scale.setScalar(1.4);
+  legendCrest.visible = false;
+  scene.add(legendCrest);
   const bobberRed = bobber.children[0].material;
   function setMilestones(fx) {
     pennants.children.filter(f => !f.userData.isString).forEach((f, i) => { f.visible = i < fx.pennants.length; if (f.visible) f.userData.mat.color.set(fx.pennants[i]); });
@@ -747,6 +769,7 @@ export function createRenderer(canvas) {
     vaneOn = fx.weathervane;
     carvedWhale.visible = fx.carvedWhale;
     antlers.visible = fx.antlers;
+    legendCrest.visible = fx.legendCrest;
     bobber.children[0].material = fx.goldenBobber ? gold : bobberRed;
     setPlayerHatBand(P, fx.goldenBand);
   }

@@ -53,7 +53,6 @@ const game = {
   speedMult: 1, // walking speed factor (sneaking with a weapon)
   hunt: null, // the hunting director and its animals (js/game/hunting.js), made on first use
   bundles: [], // downed animals waiting to be picked up: { id, x, z, speciesId, quality, until }
-  legendSeen: {}, // game legend id -> the game day it last showed up (at most once a day; not saved)
   pendingNote: null, // a sighting note waiting for the legend card to close
   bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false },
 };
@@ -701,7 +700,7 @@ function setGameState(data) {
     session: null, sessionResult: null, moveTarget: null, walking: false, travelling: false, charge: null,
     ride: { speed: 0, steer: 0 }, autosaveMs: 0, ordersSeen: false, milestoneKey: undefined, weather: null, tourLost: false,
     pendingLetter: null, reveal: null, secretBusy: false,
-    hunt: null, huntRng: null, bundles: [], legendSeen: {}, pendingNote: null, bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false }, speedMult: 1, woundTip: false,
+    hunt: null, huntRng: null, bundles: [], pendingNote: null, bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false }, speedMult: 1, woundTip: false,
   });
   queuedToasts.length = 0;
   ui.bind(state);
@@ -1318,7 +1317,8 @@ function ensureHunt() {
     bounds: WORLD.bounds, isWalkable: (x, z) => isWalkable(x, z, "land"), groundAt: huntLogic.groundAt,
     species: content.GAME_BY_ID, tuning: content.HUNT_TUNING, obstacles: obstacles(), bucket: timeBucket(state.timeMs),
     // Legends need their time and weather and come at most once per game day.
-    eligible: sp => huntLogic.legendReady(sp, { bucket: game.hunt.bucket, weather: weatherNow(), day: state.day, seenDay: game.legendSeen[sp.id] }),
+    spawnOk: huntLogic.spawnOk,
+    eligible: sp => huntLogic.legendReady(sp, { bucket: game.hunt.bucket, weather: weatherNow(), day: state.day, seenDay: state.legendSeen[sp.id] }),
   });
   return game.hunt;
 }
@@ -1412,8 +1412,8 @@ const animalName = id => content.GAME_BY_ID[id].name.toLowerCase();
 /** Sounds, texts and bundles for this frame's hunt events. */
 function handleHuntEvents(events) {
   for (const e of events) {
-    if (e.type === "spawn" && content.GAME_BY_ID[e.speciesId]?.legend && game.legendSeen[e.speciesId] !== state.day) {
-      game.legendSeen[e.speciesId] = state.day;
+    if (e.type === "spawn" && content.GAME_BY_ID[e.speciesId]?.legend && state.legendSeen[e.speciesId] !== state.day) {
+      state.legendSeen[e.speciesId] = state.day;
       ui.toast("Something rare is moving nearby. Go quietly.");
       audio.play("chime");
     } else if (e.type === "shot") {

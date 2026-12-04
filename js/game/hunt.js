@@ -1,13 +1,22 @@
 // Hunting in the world (pure: no DOM, no Three.js): weapons the player owns, the tool in hand, hunting grounds on the
 // map, game items in the bag and the hunting log. The shot and animal rules live in hunting.js.
 import { WEAPONS, GAME_BY_ID, GAME_QUALITY, HUNT_GROUNDS, HUNTER_UNLOCK } from "./content.js";
-import { regionAt } from "./terrain.js";
+import { regionAt, decor } from "./terrain.js";
 import { levelOf } from "./skills.js";
 
 const GROUND_BY_REGION = Object.fromEntries(HUNT_GROUNDS.map(g => [g.region, g.id]));
 
 /** Hunting ground id at a point on land, or null (village, beach, roads and the rest stay animal-free). */
 export const groundAt = (x, z) => GROUND_BY_REGION[regionAt(x, z).id] ?? null;
+
+const REED_EDGE = 7; // u from a bog pool's rim: where the reeds grow
+let poolList = null;
+/** May this species appear here? Species with `spawnNear: "pool"` (the Golden Pheasant) only near the marsh's bog pools. */
+export function spawnOk(sp, x, z) {
+  if (sp.spawnNear !== "pool") return true;
+  poolList ??= decor().filter(d => d[0] === "pool");
+  return poolList.some(([, px, pz, s]) => Math.hypot(x - px, z - pz) < REED_EDGE + 2.5 * s);
+}
 
 /**
  * May this species spawn now? Regular game always may; a legend needs its time of day and weather and shows up at most
@@ -104,6 +113,17 @@ export function sanitizeHuntLog(log) {
     const count = Math.max(0, Math.floor(num(e.count, 0)));
     if (!count) continue;
     out[id] = { count, bestKg: Math.max(0, num(e.bestKg, 0)), clean: Math.min(count, Math.max(0, Math.floor(num(e.clean, 0)))) };
+  }
+  return out;
+}
+
+/** Legend sightings, { legendId: game day it showed up }: at most once a day, kept across reloads. Unknown ids and bad days are dropped. */
+export function sanitizeLegendSeen(seen) {
+  const out = {};
+  if (!seen || typeof seen !== "object") return out;
+  for (const [id, day] of Object.entries(seen)) {
+    if (!GAME_BY_ID[id]?.legend || typeof day !== "number" || !Number.isFinite(day) || day < 0) continue;
+    out[id] = Math.floor(day);
   }
   return out;
 }

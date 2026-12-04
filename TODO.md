@@ -77,13 +77,20 @@ Demo: `tools/hunt-demo.html`, logic `js/game/hunting.js`, checks `node tools/hun
   - Clues are generic (`speciesById`, new facts `ground` and `weapon`): Rowan and Hazel have 2 lines each, Hugo has 4 keeper lines.
   - 8 sighting notes (letter kind `note`, a `ground` field, ruled notebook paper), rolled at 12% per picked-up animal on that ground. Every legend has a note, and `clues-check` verifies every legend fact is teachable.
   - The board's Game tab has a Legends row with clue tooltips. A legend pick-up shows the catch card (gold the first time).
-  - Gaps: Golden Pheasant has no "reed edge" spawn rule (rain + dawn instead). Legend sightings per day are not saved (a reload allows another one). There is no "all legends" milestone yet. The legend ellipses are estimates.
+  - Gaps: the legend ellipses are estimates.
 - [x] **H5.** Longbow, rifle, balance, docs.
   - Weapons get a `kind` ("bow" | "rifle"). The **Longbow** (1,800: range 15, falloff 18, aim 1.0 s) replaces the bow in the `Q` cycle and is drawn 22% taller. The **rifle** is for sale (6,000, needs level 12; the shop shows a "Lv 12" badge until then) and starts Hugo's rifle tour.
   - **Balance changed on request:** hunting is meant to earn about as much as fishing at the same stage, not less. `tools/hunt-sim.mjs` runs a bot on the real hunting rules (sneak, freeze when stared at, full aim, lead, chase wounded animals, pick up, sell trips, terrain factor 0.8) and checks each intended setup at 0.7–1.3x of fishing: woods/heath/marsh with the bow vs the Mountain River and Forest River, heath/marsh with the longbow vs the Sea Shore, highlands with the rifle vs Offshore. Today all six land at 0.85–1.03x.
-  - Game values rose about 2x (woods) to 18x (highlands), and XP 1.4x–4.5x; legends are worth 2,000–12,000.
+  - Game values rose about 2x (woods) to 18x (highlands), and XP 1.4x–4.5x; legends are worth 2,000–16,000 (after the follow-ups below).
   - Highland animals are `skittish` (they bolt on notice, no alert stare) with alert radii of 24–26, so even a sneaking hunter is noticed beyond a longbow's reach. The longbow there earns 0.4x of fishing, the rifle 0.9x.
-  - Gaps: the highlands have a lot of scree that blocks rifle shots (2 of 6 test shots hit rocks), so the sim's flat terrain factor may flatter them. Late-game fishing (the trench, ~3,000 coins/min) stays far above anything hunting pays, because hunting has no gear past the rifle. The sim plays without Hunter skills or legends.
+  - Gaps: late-game fishing (the trench, ~3,000 coins/min) stays far above anything hunting pays, because hunting has no gear past the rifle. The sim plays without Hunter skills or legends.
+
+- [x] **Hunting follow-ups** (the F list in `docs/codex-next.md`).
+  - Legend sightings are saved (`state.legendSeen`, v12 with a safe default), so a reload no longer allows a second sighting the same day.
+  - New **Legend Hunter** milestone: all 5 game legends, rewarded with a White Stag crest over the fireplace.
+  - The Golden Pheasant only spawns near the marsh's bog pools (`spawnNear: "pool"`, `spawnOk` in `hunt.js`). The pools cover about 40% of the marsh; its ground clue says "by the reed pools".
+  - `tools/hunt-sim.mjs` replaced the flat terrain factor 0.8 with 0.9 − 0.6 × the measured share of blocked lines of fire per ground and weapon (`LOS_BLOCKED`; re-measure with `--los`). In the highlands, 52% of rifle lines are blocked, against 4–28% elsewhere. The highland values were raised 1.38x to compensate (chamois 3,980, goat 4,260, ptarmigan 1,370, Silverhorn 16,000), which brings the rifle row back from 0.65x to 0.90x. The bow rows now read 1.00–1.11x and the longbow rows 0.86–0.92x.
+  - Still open, moved to the HUD work (C): the wind arrow and the neutral empty-bag text.
 
 ## 3c. UI readability (user request)
 

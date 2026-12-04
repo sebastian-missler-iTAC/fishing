@@ -158,13 +158,13 @@ export const GAME_SPECIES = [
     body: { rx: 0.22, rz: 0.3, cz: 0 }, vital: { rx: 0.1, rz: 0.1, cz: 0.12 }, height: 0.5 },
   // Highland Slopes: skittish (they bolt the moment they notice you, no alert stare) and they notice a sneaking hunter
   // beyond a longbow's reach (alert radius x 0.7 > 18): rifle country.
-  { id: "chamois", name: "Chamois", kind: "mammal", model: "chamois", grounds: ["highlands"], value: 2885, xp: 198, weightKg: [25, 45],
+  { id: "chamois", name: "Chamois", kind: "mammal", model: "chamois", grounds: ["highlands"], value: 3980, xp: 275, weightKg: [25, 45],
     weights: { dawn: 3, day: 2, dusk: 2.5, night: 0.4 }, walk: 1.4, flee: 9, alertRadius: 26, skittish: true, alertTime: 0.9, groupSize: [1, 3], bodyHits: 2, wander: 6,
     body: { rx: 0.32, rz: 0.66, cz: 0 }, vital: { rx: 0.15, rz: 0.16, cz: 0.35 }, height: 1.5 },
-  { id: "goat", name: "Mountain Goat", kind: "mammal", model: "mountain-goat", grounds: ["highlands"], value: 3090, xp: 207, weightKg: [45, 110],
+  { id: "goat", name: "Mountain Goat", kind: "mammal", model: "mountain-goat", grounds: ["highlands"], value: 4260, xp: 285, weightKg: [45, 110],
     weights: { dawn: 2, day: 3, dusk: 2, night: 0.4 }, walk: 1.2, flee: 7, alertRadius: 26, skittish: true, alertTime: 1.0, groupSize: [1, 2], bodyHits: 3, wander: 5,
     body: { rx: 0.4, rz: 0.75, cz: 0 }, vital: { rx: 0.18, rz: 0.19, cz: 0.4 }, height: 1.6 },
-  { id: "ptarmigan", name: "Ptarmigan", kind: "bird", model: "ptarmigan", grounds: ["highlands"], value: 990, xp: 90, weightKg: [0.4, 0.7],
+  { id: "ptarmigan", name: "Ptarmigan", kind: "bird", model: "ptarmigan", grounds: ["highlands"], value: 1370, xp: 125, weightKg: [0.4, 0.7],
     weights: { dawn: 2.5, day: 2.5, dusk: 2, night: 0 }, walk: 0.9, flee: 9.5, alertRadius: 24, skittish: true, alertTime: 0.7, groupSize: [1, 3], bodyHits: 1, wander: 3,
     body: { rx: 0.2, rz: 0.27, cz: 0 }, vital: { rx: 0.09, rz: 0.1, cz: 0.1 }, height: 0.45 },
   // Legends: they only show up when their conditions are met (ground, time of day, weather), at most once per game day,
@@ -182,11 +182,11 @@ export const GAME_SPECIES = [
     weights: { dawn: 0.5, dusk: 0.5 }, walk: 1.0, flee: 9.5, alertRadius: 12, alertTime: 1.2, groupSize: [1, 1], bodyHits: 1, wander: 4,
     body: { rx: 0.26, rz: 0.42, cz: 0 }, vital: { rx: 0.1, rz: 0.11, cz: 0.17 }, height: 0.75,
     flavor: "A grey goose that only comes with the fog, and leaves with it." },
-  { id: "game_golden_pheasant", name: "Golden Pheasant", kind: "bird", model: "golden-pheasant", legend: true, grounds: ["marsh"], times: ["dawn"], weather: ["rain"], value: 2600, xp: 380, weightKg: [1.2, 1.9],
+  { id: "game_golden_pheasant", name: "Golden Pheasant", kind: "bird", model: "golden-pheasant", legend: true, grounds: ["marsh"], spawnNear: "pool", times: ["dawn"], weather: ["rain"], value: 2600, xp: 380, weightKg: [1.2, 1.9],
     weights: { dawn: 0.5 }, walk: 1.0, flee: 9.5, alertRadius: 9, alertTime: 0.9, groupSize: [1, 1], bodyHits: 1, wander: 3,
     body: { rx: 0.24, rz: 0.34, cz: 0 }, vital: { rx: 0.09, rz: 0.1, cz: 0.15 }, height: 0.58,
     flavor: "Honey and copper feathers. It struts along the reeds when the rain keeps everyone else indoors." },
-  { id: "game_silverhorn", name: "Silverhorn Ram", kind: "mammal", model: "silverhorn-ram", legend: true, grounds: ["highlands"], times: ["day"], weapon: "rifle", value: 12000, xp: 800, weightKg: [100, 150],
+  { id: "game_silverhorn", name: "Silverhorn Ram", kind: "mammal", model: "silverhorn-ram", legend: true, grounds: ["highlands"], times: ["day"], weapon: "rifle", value: 16000, xp: 1000, weightKg: [100, 150],
     weights: { day: 0.5 }, walk: 1.2, flee: 7.5, alertRadius: 30, skittish: true, alertTime: 2.4, groupSize: [1, 1], bodyHits: 3, wander: 5,
     body: { rx: 0.44, rz: 0.82, cz: 0 }, vital: { rx: 0.18, rz: 0.19, cz: 0.44 }, height: 1.75,
     flavor: "Curled horns like polished silver. It watches the whole slope at once." },
@@ -457,6 +457,7 @@ export const MILESTONES = [
   // Game: progress comes from state.huntLog (every species of a hunting ground picked up at least once).
   ...HUNT_GROUNDS.map(g => ({ id: `hunter_${g.id}`, name: GROUND_TITLES[g.id], icon: "paw", need: { game: g.id }, reward: `${g.name} pennant at home`, pennant: GROUND_PENNANTS[g.id] })),
   { id: "field_guide", name: "Field Guide", icon: "bow", need: { game: "all" }, reward: "A set of antlers on your wall at home", antlers: true },
+  { id: "legend_hunter", name: "Legend Hunter", icon: "star", need: { game: "legends" }, reward: "A white stag crest over the fireplace", legendCrest: true },
 ];
 export const COLLECTION = [...FISH].sort((a, b) => LOCATIONS.indexOf(a.location) - LOCATIONS.indexOf(b.location) || KINDS.indexOf(kindOf(a)) - KINDS.indexOf(kindOf(b)));
 
