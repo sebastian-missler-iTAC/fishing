@@ -17,6 +17,7 @@ import { heightAt, standHeight, waterAt } from "../game/terrain.js";
 import * as models from "./models.js";
 import { createBoardTexture, createSignTexture } from "./textures.js";
 import { createVehicleView } from "./vehicles.js";
+import { createFlashlightView } from "./flashlight.js";
 import { animateAt, createLifeView } from "./life.js";
 import { createSecretsView } from "./secrets.js";
 import { createHuntView } from "./hunt.js";
@@ -252,6 +253,7 @@ export function createRenderer(canvas) {
   P.root.name = "Player";
   const vehicles = createVehicleView(scene, M, P);
   scene.add(P.root);
+  const flashlight = createFlashlightView(P);
   const lifeView = createLifeView(scene, M, camera); // villagers on their rounds, wildlife, wind, leaves and chimney smoke
   const heldHarpoon = models.makeHarpoon(M);
   heldHarpoon.visible = false;
@@ -1130,6 +1132,7 @@ export function createRenderer(canvas) {
     if (plopFx) { plopFx.age += dt; if (plopFx.age >= PLOP_S) plopFx = null; }
     rideBoats(p, elapsed);
     vehicles.update(state, ride, dt);
+    flashlight.update(state);
     lifeView.update({ frame: life, player: p, dt, elapsed, focus: camLook });
     wildlife.update(sampleWildlife(p, state.timeMs, weather, elapsed), p, dt, elapsed);
     npcs.forEach(n => { n.rig.root.visible = overworld; });
