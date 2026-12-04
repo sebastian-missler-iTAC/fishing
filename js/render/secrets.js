@@ -1,4 +1,4 @@
-// Hidden spots on the map: a prop per secret, a faint glint close by, the chest or dig animation when one is opened, and
+// Hidden spots on the map: a prop per secret, a glint close by, the chest or dig animation when one is opened, and
 // the bottle that rises on the line when a letter is fished up. Reads state only; nothing here changes the game.
 import * as THREE from "three";
 import { makeSecretProp, makeSparkle, makeChest, makeBottle, makeAncientTablet } from "./models/treasure.js";
@@ -22,9 +22,9 @@ export function createSecretsView(scene) {
     group.position.set(spot.x, heightAt(spot.x, spot.z), spot.z);
     group.rotation.y = (spot.x * 7.3 + spot.z * 3.1) % (Math.PI * 2);
     const prop = makeSecretProp(secret.type);
-    const sparkle = makeSparkle();
+    const sparkle = makeSparkle({ marker: true });
     sparkle.position.set(0, SPARKLE_Y[secret.type] ?? 0.9, 0.15);
-    sparkle.scale.setScalar(2.6);
+    sparkle.scale.setScalar(3.2);
     sparkle.visible = false;
     group.add(prop, sparkle);
     group.visible = false;

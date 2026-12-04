@@ -1,7 +1,7 @@
 // Clues: the conditions that make a creature hard to find, and what the player has learned about them.
 // Pure data and rules (no DOM). state.clues = { speciesId: [factKey, ...] }.
 //
-// A species has an ordered list of conditions ("facts") derived from its data. Ordinary water and time facts are free
+// A species has an ordered list of conditions ("facts") derived from its data. The water and ordinary time facts are free
 // (always known); the rest start as "?" until the species is caught, a rumour is read or pinned, a letter is read or a
 // villager or kiosk keeper gives the clue away.
 import { FISH, FISH_BY_ID, GAME_BY_ID, GEAR, GROUND_NAMES, HARPOON, LOCATION_LABELS, MOON, SKILLS_BY_ID, TIME_LABELS, WEAPONS, WEATHER } from "./content.js";
@@ -42,7 +42,7 @@ const windowWord = ([a, b]) => {
 function build(f) {
   if (isGameSpecies(f)) return buildGame(f);
   const h = f.hunt, legend = !!f.legendary, hard = isHard(f), out = [];
-  out.push({ key: "water", free: !legend, location: f.location, label: LOCATION_LABELS[f.location] });
+  out.push({ key: "water", free: true, location: f.location, label: LOCATION_LABELS[f.location] });
   if (f.location === "river" && f.special) out.push({ key: "spot", free: !hard, spot: "bend", label: "Fast Bend" });
   const times = h ? [h.bucket] : f.times;
   const when = h?.window ? windowWord(h.window) : "";

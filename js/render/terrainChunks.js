@@ -311,8 +311,8 @@ export function terrainChunk(key) {
 
 // --- Roads, trails and paths --------------------------------------------------------------------------------
 // The whole network is rasterised into the per-chunk mask above (round caps and joins, no per-road colours or
-// centre stripes), so crossings and junctions are one seamless surface. Bridges and water cut a road into runs.
-let roadRuns = null; // [{ kind, width, pts: [{ x, z, nx, nz, village }], x0, z0, x1, z1 }]
+// centre stripes), so crossings and junctions are one seamless surface. Bridge approaches end flush with the deck.
+let roadRuns = null;
 
 /** A road's centreline resampled every ~1.2 units with mitred normals: [{ x, z, nx, nz, s }]. */
 export function roadSamples(road, spacing = 1.2) {
@@ -348,19 +348,50 @@ export function roadSamples(road, spacing = 1.2) {
 
 function buildRoadRuns() {
   roadRuns = [];
+  // Tuck the paint under the boards so an eroded texture edge cannot leave a grass seam.
+  const onBridge = ({ x, z }) => deckAt(x, z, 0.35)?.kind === "bridge";
+  const stamp = p => ({ ...p, village: regionAt(p.x, p.z).biome === "village" });
+  // Refine a bridge cut between centreline samples so a flat cap reaches the deck.
+  const bridgeEdge = (outside, inside) => {
+    let a = 0, b = 1;
+    for (let i = 0; i < 8; i++) {
+      const t = (a + b) / 2;
+      if (onBridge({ x: outside.x + (inside.x - outside.x) * t, z: outside.z + (inside.z - outside.z) * t })) b = t;
+      else a = t;
+    }
+    return stamp({ ...outside, x: outside.x + (inside.x - outside.x) * b, z: outside.z + (inside.z - outside.z) * b });
+  };
   for (const road of MAP.roads) {
     let pts = [];
-    const flush = () => {
-      if (pts.length > 1 || pts.length === 1) {
-        const r = { kind: road.kind, width: road.width, pts, x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
+    let lastBridge = null;
+    let flatStart = false;
+    const flush = (flatEnd = false) => {
+      if (pts.length) {
+        const r = { kind: road.kind, width: road.width, pts, flatStart, flatEnd, x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
         for (const p of pts) { r.x0 = Math.min(r.x0, p.x); r.x1 = Math.max(r.x1, p.x); r.z0 = Math.min(r.z0, p.z); r.z1 = Math.max(r.z1, p.z); }
         roadRuns.push(r);
       }
       pts = [];
+      flatStart = false;
     };
     for (const c of roadSamples(road)) {
-      if (deckAt(c.x, c.z, -0.3) || waterAt(c.x, c.z)) { flush(); continue; }
-      pts.push({ x: c.x, z: c.z, nx: c.nx, nz: c.nz, village: regionAt(c.x, c.z).biome === "village" });
+      if (onBridge(c)) {
+        if (pts.length) pts.push(bridgeEdge(pts.at(-1), c));
+        flush(true);
+        lastBridge = c;
+        continue;
+      }
+      const deck = deckAt(c.x, c.z);
+      if (deck?.kind === "pier" || !deck && waterAt(c.x, c.z)) {
+        flush();
+      } else {
+        if (lastBridge) {
+          pts.push(bridgeEdge(c, lastBridge));
+          flatStart = true;
+        }
+        pts.push(stamp(c));
+      }
+      lastBridge = null;
     }
     flush();
   }
@@ -388,9 +419,20 @@ function roadMask(key) {
     if (pts.length === 1) g.lineTo(pts[0].x + 0.001 + pts[0].nx * off, pts[0].z + pts[0].nz * off);
   };
   // R: coverage. Trails are a little narrower than roads and paths narrower still, but the same surface.
-  g.strokeStyle = "#f00";
-  for (const r of runs) { g.lineWidth = r.width; trace(r.pts); g.stroke(); }
+  g.strokeStyle = g.fillStyle = "#f00";
+  for (const r of runs) {
+    g.lineWidth = r.width;
+    g.lineCap = r.flatStart || r.flatEnd ? "butt" : "round";
+    trace(r.pts);
+    g.stroke();
+    if (r.flatStart === r.flatEnd) continue;
+    const end = r.flatStart ? r.pts.at(-1) : r.pts[0];
+    g.beginPath();
+    g.arc(end.x, end.z, r.width / 2, 0, 2 * Math.PI);
+    g.fill();
+  }
   // G: village gravel, a soft falloff so the surface changes gradually.
+  g.lineCap = "round";
   for (const r of runs) {
     let part = [];
     const flush = () => {

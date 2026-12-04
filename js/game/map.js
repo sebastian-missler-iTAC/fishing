@@ -197,12 +197,12 @@ export const MAP = {
     { id: "homeDoor", kind: "door", x: -24, z: -12.5, label: "Your house" },
     { id: "permits", kind: "permit", x: -10, z: -20.5, label: "Permit Office" },
     { id: "store", kind: "shop", x: 20, z: -12.5, label: "Mira's General Store" },
-    { id: "tackle", kind: "shop", x: 22, z: 10.5, label: "Hook & Reel" },
+    { id: "tackle", kind: "shop", x: 25.2, z: 20.3, label: "Hook & Reel" },
     { id: "garageShop", kind: "shop", x: 44, z: -17, label: "Garage" },
     { id: "garagePark", kind: "vehiclePark", x: 52, z: -13, label: "Garage yard" },
     { id: "pondShore", kind: "fishing", x: -30, z: 12, label: "Village Pond" },
     // --- Kiosks ---
-    { id: "lodgeKiosk", kind: "kiosk", x: -61, z: -86, label: "Forest Lodge" },
+    { id: "lodgeKiosk", kind: "kiosk", x: -61.2, z: -85.3, label: "Forest Lodge" },
     { id: "lodgePark", kind: "vehiclePark", x: -56, z: -78, label: "Lodge parking" },
     { id: "campKiosk", kind: "kiosk", x: 140, z: -26, label: "River Camp" },
     { id: "campPark", kind: "vehiclePark", x: 132, z: -16, label: "Camp parking" },
@@ -253,10 +253,10 @@ export const MAP = {
     { id: "guide", name: "Wren", role: "Village guide and tour", home: [-60, 12], work: [-27, 6] },
     // Shops and services
     { id: "clerk", name: "Agnes", role: "Permit clerk at the Permit Office", home: [-16, -44], work: [-10, -19] },
-    { id: "tackler", name: "Finn", role: "Hook & Reel: rods, reels, lines, bait", home: [32, 41], work: [22, 9] },
+    { id: "tackler", name: "Finn", role: "Hook & Reel: rods, reels, lines, bait", home: [32, 41], work: [25.2, 18.3] },
     { id: "mechanic", name: "Rosa", role: "Garage: bike and truck", home: [58, 6], work: [46, -16] },
     // Kiosk keepers
-    { id: "lodgeKeeper", name: "Birch", role: "Forest Lodge kiosk", home: [-66, -90], work: [-72.9, -90] },
+    { id: "lodgeKeeper", name: "Birch", role: "Forest Lodge kiosk", home: [-66, -90], work: [-62.6, -86.7] },
     { id: "campKeeper", name: "Tomas", role: "River Camp kiosk", home: [140, -30], work: [140, -26] },
     { id: "hutKeeper", name: "Ingrid", role: "Mountain Hut kiosk", home: [30, -216], work: [30, -212.3] },
     { id: "beachKeeper", name: "Kai", role: "Beach Kiosk", home: [15, 52], work: [-28, 85.5] },
