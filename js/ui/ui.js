@@ -130,6 +130,7 @@ export function createUI(handlers) {
   $("tab-bait").insertAdjacentHTML("afterbegin", baitIcon("cricket"));
   $("btn-bag").insertAdjacentHTML("afterbegin", ICONS.bag);
   $("btn-skills").insertAdjacentHTML("afterbegin", ICONS.sprout);
+  $("btn-game-menu").innerHTML = ICONS.menu;
   $("cooler-title").insertAdjacentHTML("afterbegin", ICONS.crate);
   $("hud-streak-ico").innerHTML = ICONS.flame;
   $("hud").querySelectorAll("[data-hud-icon]").forEach(node => { node.innerHTML = ICONS[node.dataset.hudIcon]; });

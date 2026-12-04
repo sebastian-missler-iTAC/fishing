@@ -716,8 +716,6 @@ body.at-title :is(.hud, .hotbar, .hud-buttons, .action-btn, .joystick, .toasts, 
 .title-game-button.primary { min-height: 54px; font-size: 20px; }
 [data-menu-icon] { display: inline-flex; }
 [data-menu-icon] .ico { width: 20px; height: 20px; }
-.menu-lines { width: 18px; height: 14px; border-block: 2px solid currentColor; position: relative; }
-.menu-lines::after { content: ""; position: absolute; inset: 4px 0 auto; height: 2px; background: currentColor; }
 .game-menu-dialog .panel-body { touch-action: pan-y; }
 .game-menu-actions, .save-entries { display: grid; gap: 10px; }
 .game-menu-status { margin: 0; color: var(--leaf-dark); font-size: 14px; font-weight: 700; }
