@@ -367,7 +367,7 @@ export function createUI(handlers) {
       ? `<div class="list-head"><span>${inv.length} to sell · total ${coinHtml(total)}</span>
           <button type="button" class="primary" data-sell-all>Sell all</button></div>
         <ul class="ui-slot-grid">${inv.map(f => itemSlot(f, { sellable: true, rate: shopItemRate })).join("")}</ul>`
-      : `<p class="empty">${coolerNearby ? `No ${what} in your bag.` : shop.sells === "game" ? "No game to sell yet." : "No fish to sell yet. Find something to bring home!"}</p>`;
+      : `<p class="empty">${coolerNearby ? `No ${what} in your bag.` : shop.sells === "game" ? "No game to sell yet." : "No fish to sell yet."}</p>`;
     if (kept) el.market.insertAdjacentHTML("beforeend", `<p class="bag-note">${shop.keeper} doesn't buy fish: ${kept} stay in your bag.</p>`);
     if (coolerNearby) {
       el.market.insertAdjacentHTML("afterbegin", `<div class="list-head cooler-sale">
@@ -502,7 +502,7 @@ export function createUI(handlers) {
     el.bagBody.innerHTML = `<div class="list-head"><span class="bag-count">${ICONS.bag} ${n} / ${cap}</span>${slots}<span>worth ${coinHtml(inventoryWorth(state))}</span>
         ${courier && n ? `<button type="button" class="primary small" data-sell-all title="Fish Courier">${ICONS.crate} Sell all</button>` : ""}</div>
       ${n >= cap ? `<p class="bag-note"><b>Bag full — ${courier ? "sell some fish here" : "sell at the shop"}.</b></p>` : ""}
-      ${n ? `<ul class="ui-slot-grid">${state.inventory.map(f => itemSlot(f, { sellable: courier })).join("")}</ul>` : `<p class="empty">Your bag is empty. Find something to bring home!</p>`}`;
+      ${n ? `<ul class="ui-slot-grid">${state.inventory.map(f => itemSlot(f, { sellable: courier })).join("")}</ul>` : `<p class="empty">Your bag is empty.</p>`}`;
   }
 
   // Collection: one tab per location, split into fish / odd catches / legends & myths.
@@ -654,7 +654,7 @@ export function createUI(handlers) {
     }
   }
 
-  // --- Bait selector (HUD button beside the cast button + a small picker) ---------------------------
+  // --- Bait picker above the hotbar ---------------------------------------------------------------
   function closeBaitPicker() {
     if (el.baitPicker.hidden) return;
     el.baitPicker.hidden = true;
@@ -663,7 +663,6 @@ export function createUI(handlers) {
   function toggleBaitPicker() {
     if (!el.baitPicker.hidden) { closeBaitPicker(); return; }
     const owned = ownedBaits(state.bait);
-    if (owned.length < 2) { toast("Only worms in the tin. Buy bait at Hook & Reel or a kiosk."); return; }
     el.baitPicker.innerHTML = owned.map(id => {
       const bait = BAITS_BY_ID[id];
       return `<button type="button" role="menuitemradio" aria-checked="${id === state.bait.equipped}" data-bait="${id}" title="${bait.name}">${baitIcon(id)}<span class="bait-name">${bait.name}</span>${baitStackBadge(baitCount(state.bait, id))}</button>`;
