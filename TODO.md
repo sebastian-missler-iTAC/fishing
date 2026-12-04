@@ -1,59 +1,51 @@
 # To-do — Driftwood Cove
 
-Open work as of 2026-12-04 (`main` at `8469f56`, after the six Codex branches were merged). Check items off here as
+Open work as of 2026-12-04 (`main` at `d2521c0`). Check items off here as
 they land. The Codex plan for the same work is `docs/codex-next.md` (its resume list follows the order below).
 
 ## 1. UI
 
-- [ ] **NPC portraits in the UI.** `npcPortrait(outfitId)` (`js/render/npcPortraits.js`) is passed to the UI as
-  `handlers.npcPortrait`, but nothing uses it yet. Wire it into Wren's and Hugo's tour cards (replacing
-  `GUIDE_PORTRAIT` / `HUNTER_PORTRAIT` in `js/ui/guide.js`), the shop and kiosk header, the orders (Nell), permit
-  (Agnes), garage (Rosa) and boat purchase (Olsen) dialogs, and the villager chat toast. Keep the old icon when it
-  returns null, then delete the unused hand-drawn SVG portraits. The table of places and outfit ids is in
-  `docs/codex-next.md`.
-- [ ] **Verify the treasure and easter-egg reward card** (`#reward-dialog`): it must stay until closed (`E` or a click),
-  name the reward clearly (coins with the amount, a cosmetic with a picture, a new letter) and say where it went
-  (shelf, wardrobe, Letters tab).
-- [ ] **Dialogs keep one fixed size** (user request): tabbed dialogs jump in size when switching tabs (Village orders:
-  Orders and Rumours; the collection board; the shop tabs). Give each dialog type a fixed size for its largest tab and
-  let the body scroll. Not checked since the HUD redesign.
+- [ ] Agnes's portrait crops her hair at the top edge (render framing in `js/render/npcPortraits.js`).
+- [ ] The boat purchase shows Olsen's portrait instead of the boat picture; maybe show both.
+- [ ] The `O` key badge reads a little like a zero in the badge font.
+- [ ] Game items in the bag and shop show a paw or feather icon, not the animal portrait (`js/render/gamePortraits.js`
+  exists for the board).
+- [ ] Optional: an aim ring while hovering with the rod, before the mouse button is pressed.
 
 ## 2. Phase 9 — polish (Codex wave 3)
 
 - [ ] **Wren's tour for the open world** (`js/game/tutorial.js`, `js/ui/guide.js`): the new hotbar, the pond, the
   Permit Office, a kiosk, the map, the garage.
+- [ ] **Wren's tour:** decide whether the `O` key should count for the "open the board" step.
 - [ ] **The journey strip** (`JOURNEY` in `js/game/tutorial.js`) still has 5 stops (Lake, River, Sea, Boat, Trench). It
   should follow the permit chain: Pond, Forest Lake, Mountain River, Forest River, Mountain Lake, Sea, boat, trench.
-- [ ] **Full sim pass** (`node tools/balance-sim.mjs`, `node tools/progression-sim.mjs`) and update `docs/balance.md`.
 - [ ] **Docs:** `README.md` (controls, map, progression) and the divergence list in `AGENTS.md`, which lack everything
   from the Codex waves (HUD and hotbar, UI size slider, villager rounds and cyclists, map variety, vehicle lights).
 - [ ] **Performance pass.** Since every villager on screen is animated (`8469f56`), the plaza peaks at 241 of 250 draw
   calls. There is almost no room left there for more villagers or props.
-- [ ] **Final check round:** an offline reload, no console errors, 1280×720 and 1440×900, save and reload.
+- [ ] **Final check round:** an offline reload, no console errors, 1280×720 and 1440×900, save and reload; casting from
+  the boat and trawler decks; the green "!" over Nell on a new day.
 
 ## 3. Hunting
 
-- [ ] Buildings don't block shots; only trees and rocks do.
 - [ ] The hit ellipses of the 8 species added with the hunting grounds are estimates. Check them with debug lines like
   in the demo (the legends and the goose, Ghost Goose and turkey are already checked).
+- [ ] The Highland Slopes have only 3 species. Richer highlands need ground-specific animal variants in `hunting.js`
+  (a shared cheap animal lets a bow hunter earn there or drags rifle income to about 0.5x of fishing).
+- [ ] `LOS_BLOCKED` in `tools/hunt-sim.mjs` is 1 point below the new measurement (`--los`) on a few rows; refresh it.
 
 ## 4. World
 
 - [ ] **Turn the inn and the bakery to face the camera.** Their doors face north, away from the camera, so Martha and
   Pip now stand beside the door rather than in front of it (`39a71f3`). Turning a building touches paths, the walk
   grid and decor.
-- [ ] **Music:** dawn, day and night each have one new calm track shuffled with two older ones, and dusk has no new
-  track yet. Decide whether the older tracks stay.
+- [ ] **Music:** dusk has no new calm track yet (the older tracks stay in the shuffle, user decision).
+- [ ] The Village Pond is now a small starter pool: only 3 regular species at dawn and night. Watch whether it feels
+  too thin early on.
 - [ ] Check how much of the map-variety list the merged branch covers: more tree kinds, 2–3 dense forests with their
   own character, objects along the roads (fences, haystacks, carts, signposts, picnic spots, ruins, viewpoints).
 
-## 5. Open decision
-
-- [ ] **Legends and myths: always show their water in the clue card?** Today even the water is hidden until learned,
-  although the fish is already listed under its water on the collection board. Recommendation: show the water as
-  always known (`js/game/clues.js`, `js/ui/clueCard.js`).
-
-## 6. Known weak spots
+## 5. Known weak spots
 
 - [ ] The secret glint is very subtle, even after two enlargements.
 - [ ] The keeper clue chip in the shop header has not been seen working in the real game yet.
@@ -72,6 +64,17 @@ they land. The Codex plan for the same work is `docs/codex-next.md` (its resume 
   `%LOCALAPPDATA%\Temp\driftwood-combined-check`. Delete them once Codex is closed.
 
 ## Done since the last update
+
+- NPC portraits in the tour cards, shops, Nell's, Agnes's, Rosa's and Olsen's dialogs and the villager chat.
+- Buildings block shots and the aim line in hunting.
+- HUD: a day tracker, "talk of the day" rumours rotating daily, a green "!" over Nell and a toast for new orders,
+  the hotbar gap and the action button in the corner.
+- A darker light-brown UI theme, hotkey badges on the HUD buttons, the new `O` key for orders and rumours, and a
+  redesigned bag header.
+- Casting works like the bow: the mouse aims, holding the mouse button (or Space) sets the distance.
+- Balance: species per water grow with each unlock (9, 11, 12, 13, 13, 22, 22, 23), prices and XP rise per unlock
+  (`docs/balance.md`, `tools/species-table.mjs`). Already done before: fish legends always show their water, and the
+  reward card stays until closed. Dialogs already keep one size across tabs.
 
 - Truck: two headlight beams. Bike: a headlight at dusk and night. Distant vehicle shadows are culled.
 - More villagers on rounds, cyclists on the roads, villagers go home at night; the unused new villagers are placed.
