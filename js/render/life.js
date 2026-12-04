@@ -23,8 +23,23 @@ const FLEE_STATE = { marmot: "run", frog: "run", heron: "fly" };
 const ACTIVITIES = new Set(["fish", "water", "paint", "nets", "watch", "hop", "hives", "carve"]);
 const LOOKING = new Set(["paint", "watch"]);
 const SHADOWLESS = new Set(["eagle", "dragonfly", "fishJump", "songbirds"]);
-// Beyond NEAR_RANGE an actor is drawn as one frozen, merged copy (a couple of draw calls instead of ~30 with shadows).
+// Villagers on screen (plus a small margin) are animated; everyone else is drawn as one frozen, merged copy, which saves
+// the draw calls of their live props and shadows. NEAR_RANGE keeps the closest ones animated whatever the camera does.
 const NEAR_RANGE = 9;
+const SCREEN_MARGIN = 1.2; // in normalized screen units: 1 is the screen edge
+const screenPoint = new THREE.Vector3();
+
+/** Is this world point on screen (or just past its edge) for the camera as it was last rendered? */
+export function inView(camera, x, y, z) {
+  screenPoint.set(x, y + 0.9, z).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix);
+  return Math.abs(screenPoint.x) < SCREEN_MARGIN && Math.abs(screenPoint.y) < SCREEN_MARGIN;
+}
+
+/** Should a person at (x, y, z) be animated? */
+export function animateAt(camera, dist, x, y, z) {
+  return dist < NEAR_RANGE || inView(camera, x, y, z);
+}
+const ANIMAL_RANGE = 12.7; // wildlife keeps its closer switch: the full animal models cost more draw calls
 const STATIC_KINDS = new Set(["heron", "marmot", "frog"]);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const wrap = (v, size) => ((v % size) + size) % size;
@@ -98,7 +113,7 @@ function chimneyPoints() {
  * update({ frame, player, dt, elapsed, focus, weather }) with frame from game/life.js (or null to hide everything).
  * events: [{ type: "splash" | "whistle", x, z }] produced during the last update, for the audio layer.
  */
-export function createLifeView(scene, materials) {
+export function createLifeView(scene, materials, camera) {
   const root = new THREE.Group();
   root.name = "Living world";
   scene.add(root);
@@ -155,6 +170,8 @@ export function createLifeView(scene, materials) {
     }
     animatePerson(rig, 0);
     batchPerson(rig);
+    // The body's skin casts the shadow; small live props (tools, knees, shoes) skip theirs to save draw calls.
+    rig.root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.castShadow = false; });
     model.name = pose.id;
     model.visible = false;
     root.add(model, far);
@@ -169,7 +186,7 @@ export function createLifeView(scene, materials) {
     const time = t + v.phase;
     const moving = pose.moving;
     const dx = player.x - pose.x, dz = player.z - pose.z, dist = Math.hypot(dx, dz);
-    const near = dist < NEAR_RANGE;
+    const near = animateAt(camera, dist, pose.x, pose.y, pose.z);
     const node = near ? v.model : v.far;
     const wasVisible = node.visible;
     v.model.visible = near;
@@ -247,7 +264,7 @@ export function createLifeView(scene, materials) {
     const entry = acquire(pose);
     const { model, far } = entry;
     const moving = pose.behavior === "walk" || pose.behavior === "flee";
-    if (far && (pose.x - player.x) ** 2 + (pose.z - player.z) ** 2 > NEAR_RANGE * NEAR_RANGE * 1.8) {
+    if (far && (pose.x - player.x) ** 2 + (pose.z - player.z) ** 2 > ANIMAL_RANGE * ANIMAL_RANGE) {
       model.visible = false;
       far.visible = true;
       far.position.set(pose.x, pose.y + (moving ? Math.abs(Math.sin(t * 9 + pose.x)) * 0.12 : 0), pose.z);

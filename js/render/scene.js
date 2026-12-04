@@ -16,7 +16,7 @@ import { heightAt, standHeight, waterAt } from "../game/terrain.js";
 import * as models from "./models.js";
 import { createBoardTexture, createSignTexture } from "./textures.js";
 import { createVehicleView } from "./vehicles.js";
-import { createLifeView } from "./life.js";
+import { animateAt, createLifeView } from "./life.js";
 import { createSecretsView } from "./secrets.js";
 import { createHuntView } from "./hunt.js";
 import { createFaunaView } from "./fauna.js";
@@ -251,7 +251,7 @@ export function createRenderer(canvas) {
   P.root.name = "Player";
   const vehicles = createVehicleView(scene, M, P);
   scene.add(P.root);
-  const lifeView = createLifeView(scene, M); // villagers on their rounds, wildlife, wind, leaves and chimney smoke
+  const lifeView = createLifeView(scene, M, camera); // villagers on their rounds, wildlife, wind, leaves and chimney smoke
   const heldHarpoon = models.makeHarpoon(M);
   heldHarpoon.visible = false;
   heldHarpoon.scale.setScalar(1 / P.worldScale);
@@ -409,7 +409,7 @@ export function createRenderer(canvas) {
       let yaw = 0;
       if (dist < 8) { yaw = Math.atan2(dx, dz) - n.facing; yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); yaw = Math.max(-1.1, Math.min(1.1, yaw)); }
       npc.look += (yaw - npc.look) * k;
-      rig.root.visible = dist < 9;
+      rig.root.visible = dist < Infinity && animateAt(camera, dist, n.x, rig.root.position.y, n.z);
       far.visible = !rig.root.visible && p.area === "land";
       if (!rig.root.visible) continue;
       const waving = t < npc.waveUntil;
