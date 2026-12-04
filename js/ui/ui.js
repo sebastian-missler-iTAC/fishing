@@ -3,7 +3,7 @@ import {
   FISH, FISH_BY_ID, TIME_LABELS, DAY_LENGTH_MS, WEATHER, LOCATION_LABELS, RARITY_LABELS, GEAR, GEAR_SLOTS, GEAR_LABELS,
   BAGS, SKILLS, SKILLS_BY_ID, SKILL_BRANCHES, TIER_POINTS, STREAK, RUMOURS,
   LOCATIONS, COLLECTION, KINDS, KIND_LABELS, kindOf, MOON, MILESTONES, LAKE_ORDER, PERMITS, PERMIT_BY_ID, FREE_WATER, VEHICLES,
-  SHOP_BY_ID, KIOSK_RATE, shopRate, itemRate, WEAPONS, GAME_BY_ID, GAME_QUALITY,
+  SHOP_BY_ID, KIOSK_RATE, shopRate, itemRate, WEAPONS, GAME_BY_ID, GAME_QUALITY, GAME_SPECIES, HUNT_GROUNDS,
 } from "../game/content.js";
 import { hunterOpen } from "../game/hunt.js";
 import { priceOf, priceAt, inventoryWorth, bagCapacity, bagFull, streakBonus, permitStatus, coolerWorth } from "../game/economy.js";
@@ -14,7 +14,7 @@ import { milestoneProgress, claimable } from "../game/collection.js";
 import { moonPhase } from "../game/fishing.js";
 import { availableRumours, pinnedSpecies, rumourChecks, rumourForecast, rumourLimit, rumourSleepMs } from "../game/rumours.js";
 import { sleepMs } from "../game/time.js";
-import { levelInfo, pointsFree, pointsSpent, rankOf, tierOpen, canLearn, respecCost, skillEffects, branchOf } from "../game/skills.js";
+import { levelInfo, pointsFree, pointsSpent, rankOf, tierOpen, branchOpen, canLearn, respecCost, skillEffects, branchOf } from "../game/skills.js";
 import { fishSvg, rarityIcon } from "./fishArt.js";
 import { ICONS } from "./icons.js";
 import { createGuide } from "./guide.js";
@@ -307,7 +307,8 @@ export function createUI(handlers) {
     const s = SKILLS_BY_ID[id], r = rankOf(state, id), b = branchOf(s.branch);
     const now = r ? s.text(r) : "Not learned";
     const change = r >= s.max ? `<span class="detail-max">Maxed</span>` : `<span class="arrow">→</span> <b>${s.text(r + 1)}</b>`;
-    const lock = tierOpen(state, s.branch, s.tier) ? "" : `<span class="detail-lock">${ICONS.lock} Opens after ${TIER_POINTS[s.tier]} points in ${b.name}</span>`;
+    const lock = !branchOpen(state, s.branch) ? `<span class="detail-lock">${ICONS.lock} Buy a bow from Hugo at the Hunter's Lodge</span>`
+      : tierOpen(state, s.branch, s.tier) ? "" : `<span class="detail-lock">${ICONS.lock} Opens after ${TIER_POINTS[s.tier]} points in ${b.name}</span>`;
     el.skillsDetail.innerHTML = `<strong>${ICONS[s.icon]} ${s.name} <span class="muted">${r} / ${s.max}</span></strong><span class="detail-text">${now} ${change}</span>${lock}`;
   }
 
@@ -473,31 +474,62 @@ export function createUI(handlers) {
 
   // Collection: one tab per location, split into fish / odd catches / legends & myths.
   const KIND_ICONS = { fish: "fish", odd: "gem", giant: "harpoon", legend: "star", mythic: "moon" };
-  let boardTab = "lake"; // a location, "letters" or "milestones"
+  let boardTab = "fish"; // "fish", "game", "letters" or "milestones"
+  /** Is a water reachable yet (permit, boat or trawler)? Locked waters are shown dimmed on the board. */
+  const waterOpen = loc => loc === "lake" || state.permits.includes(loc) || (loc === "offshore" && state.boatOwned) || (loc === "trench" && state.trawlerOwned);
+  const boardTabHtml = (id, inner, label, extra = "") => `<button type="button" role="tab" class="board-tab ${id === boardTab ? "active" : ""} ${extra}" data-tab="${id}" aria-selected="${id === boardTab}" aria-label="${label}" title="${label}">${inner}</button>`;
+
   function renderBoard() {
     const ready = claimable(state).length;
-    el.boardCount.textContent = `${state.discovered.length} / ${FISH.length}`;
-    el.boardTabs.innerHTML = LOCATIONS.map(loc => {
-      const list = COLLECTION.filter(f => f.location === loc), n = list.filter(f => state.discovered.includes(f.id)).length;
-      return `<button type="button" role="tab" class="board-tab ${loc === boardTab ? "active" : ""} ${n === list.length ? "done" : ""}" data-tab="${loc}" aria-selected="${loc === boardTab}">
-        ${LOCATION_LABELS[loc]} <span class="tab-count">${n}/${list.length}</span></button>`;
-    }).join("") + `<button type="button" role="tab" class="board-tab ${boardTab === "letters" ? "active" : ""}" data-tab="letters" aria-selected="${boardTab === "letters"}" aria-label="Letters">${ICONS.letter} <span class="tab-count">${state.letters.length}/${LETTERS.length}</span></button>` + `<button type="button" role="tab" class="board-tab ${boardTab === "milestones" ? "active" : ""}" data-tab="milestones" aria-selected="${boardTab === "milestones"}" aria-label="Milestones">
-        ${ICONS.trophy}${ready ? `<span class="claim-badge" title="Rewards to claim">${ICONS.gift} ${ready}</span>` : ""}</button>`;
+    const regularGame = GAME_SPECIES.filter(sp => !sp.legend);
+    const gameN = regularGame.filter(sp => state.huntLog[sp.id]).length;
+    el.boardCount.textContent = boardTab === "game" ? `${gameN} / ${regularGame.length}` : `${state.discovered.length} / ${FISH.length}`;
+    el.boardTabs.innerHTML = boardTabHtml("fish", `${ICONS.fish} Fish <span class="tab-count">${state.discovered.length}/${FISH.length}</span>`, "Fish", state.discovered.length === FISH.length ? "done" : "")
+      + boardTabHtml("game", `${ICONS.paw} Game <span class="tab-count">${gameN}/${regularGame.length}</span>`, "Game", gameN === regularGame.length ? "done" : "")
+      + boardTabHtml("letters", `${ICONS.letter} <span class="tab-count">${state.letters.length}/${LETTERS.length}</span>`, "Letters")
+      + boardTabHtml("milestones", `${ICONS.trophy}${ready ? `<span class="claim-badge" title="Rewards to claim">${ICONS.gift} ${ready}</span>` : ""}`, "Milestones");
+    const hint = document.getElementById("board-hint");
+    if (hint) {
+      hint.hidden = boardTab === "milestones" || boardTab === "letters";
+      hint.textContent = boardTab === "game" ? "Hover an animal for how many you hunted and your best weight." : "Select a portrait for catch details or a silhouette for clues.";
+    }
     if (boardTab === "milestones") { el.boardBody.innerHTML = milestonesHtml(); return; }
     if (boardTab === "letters") { renderLettersTab(el.boardBody, state.letters); return; }
-    const inTab = COLLECTION.filter(f => f.location === boardTab);
-    const groups = [["fish"], ["odd"], ["giant"], ["legend", "mythic"]].map(kinds => inTab.filter(f => kinds.includes(kindOf(f)))).filter(g => g.length);
-    el.boardBody.innerHTML = groups.map(list => {
-      const kind = kindOf(list[0]), label = kind === "legend" || kind === "mythic" ? "Legends & myths" : KIND_LABELS[kind];
-      const n = list.filter(f => state.discovered.includes(f.id)).length;
-      return `<h3 class="board-section">${ICONS[KIND_ICONS[kind]]} ${label} <span class="muted">${n} / ${list.length}</span></h3><div class="board-grid">${list.map(f => {
-        const found = state.discovered.includes(f.id);
-        const rec = found && state.records[f.id];
-        return `<button type="button" class="board-slot ${found ? "found" : ""} ${f.legendary ? "legend" : ""}" data-species="${f.id}"${found ? "" : ' aria-label="Show clues for an undiscovered creature"'}>
-          <span class="slot-portrait">${fishSvg(f, { silhouette: !found, size: 142 })}</span>
-          <span class="name">${found ? f.name : "???"}</span>
-          ${rec ? `<span class="slot-measure">${rarityHtml(rec.rarity, 16)} ${rec.sizeCm.toFixed(1)} cm</span>` : ""}</button>`;
-      }).join("")}</div>`;
+    if (boardTab === "game") { el.boardBody.innerHTML = gameBoardHtml(); return; }
+    // Fish: every water on one scrolling page, grouped by water, compact slots in collection order.
+    el.boardBody.innerHTML = LOCATIONS.map(loc => {
+      const list = COLLECTION.filter(f => f.location === loc), n = list.filter(f => state.discovered.includes(f.id)).length;
+      const open = waterOpen(loc) || n > 0;
+      return `<section class="board-water ${open ? "" : "locked"}"><h3 class="board-section">${open ? ICONS.fish : ICONS.lock} ${LOCATION_LABELS[loc]} <span class="muted">${n} / ${list.length}</span></h3>
+        <div class="board-grid compact">${list.map(f => {
+          const found = state.discovered.includes(f.id);
+          const rec = found && state.records[f.id];
+          return `<button type="button" class="board-slot ${found ? "found" : ""} ${f.legendary ? "legend" : ""}" data-species="${f.id}"${found ? "" : ' aria-label="Show clues for an undiscovered creature"'}>
+            <span class="slot-portrait">${fishSvg(f, { silhouette: !found, size: 96 })}</span>
+            <span class="name">${found ? f.name : "???"}</span>
+            ${rec ? `<span class="slot-measure">${rarityHtml(rec.rarity, 14)} ${rec.sizeCm.toFixed(1)} cm</span>` : ""}</button>`;
+        }).join("")}</div></section>`;
+    }).join("");
+  }
+
+  /** Game: every species per hunting ground, a silhouette until it was picked up once; count and best weight after. */
+  function gameBoardHtml() {
+    const hunting = state.weapons.length > 0;
+    const intro = hunting ? "" : `<p class="bag-note">${ICONS.bow} Hugo at the Hunter's Lodge sells bows once you hold the Forest Lake permit.</p>`;
+    return intro + HUNT_GROUNDS.map(g => {
+      const list = GAME_SPECIES.filter(sp => !sp.legend && sp.grounds.includes(g.id));
+      const n = list.filter(sp => state.huntLog[sp.id]).length;
+      return `<section class="board-water"><h3 class="board-section">${ICONS.paw} ${g.name} <span class="muted">${n} / ${list.length}</span></h3>
+        <div class="board-grid compact">${list.map(sp => {
+          const log = state.huntLog[sp.id];
+          const src = handlers.gamePortrait?.(sp.model);
+          const art = src ? `<img src="${src}" alt="" draggable="false">` : ICONS[sp.kind === "bird" ? "feather" : "paw"];
+          const tip = log ? `${sp.name}: ${log.count} hunted, best ${log.bestKg} kg, ${log.clean} clean` : "Not hunted yet";
+          return `<div class="board-slot game-slot ${log ? "found" : ""}" title="${tip}">
+            <span class="slot-portrait ${log ? "" : "silhouette"}">${art}</span>
+            <span class="name">${log ? sp.name : "???"}</span>
+            ${log ? `<span class="slot-measure">${log.count}× · ${log.bestKg} kg</span>` : ""}</div>`;
+        }).join("")}</div></section>`;
     }).join("");
   }
 
@@ -743,10 +775,12 @@ export function createUI(handlers) {
       const tiers = TIER_POINTS.map((need, tier) => {
         const open = tierOpen(state, b.id, tier);
         const nodes = SKILLS.filter(s => s.branch === b.id && s.tier === tier).map(s => skillNode(s, open)).join("");
-        const label = open ? `<span class="tier-label">${["Tier I", "Tier II", "Capstone"][tier]}</span>` : `<span class="tier-label lock">${ICONS.lock} ${need} points in ${b.name}</span>`;
+        const label = open ? `<span class="tier-label">${["Tier I", "Tier II", "Capstone"][tier]}</span>`
+          : !branchOpen(state, b.id) ? (tier === 0 ? `<span class="tier-label lock">${ICONS.lock} Buy a bow from Hugo</span>` : "")
+            : `<span class="tier-label lock">${ICONS.lock} ${need} points in ${b.name}</span>`;
         return `<div class="skill-tier ${open ? "open" : "locked"}">${label}<div class="skill-nodes">${nodes}</div></div>`;
       }).join("");
-      return `<section class="skill-branch" style="--branch: ${b.color}" aria-label="${b.name}">
+      return `<section class="skill-branch ${branchOpen(state, b.id) ? "" : "closed"}" style="--branch: ${b.color}" aria-label="${b.name}">
         <header class="branch-head"><span class="branch-ico">${ICONS[b.icon]}</span><span class="branch-name"><b>${b.name}</b><small>${b.about}</small></span>
           <span class="branch-spent" title="Points spent in ${b.name}">${pointsSpent(state, b.id)}</span></header>${tiers}</section>`;
     }).join("");

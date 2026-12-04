@@ -64,9 +64,12 @@ Demo: `tools/hunt-demo.html`, logic `js/game/hunting.js`, checks `node tools/hun
   - Highland Slopes (western peaks): chamois, mountain goat, ptarmigan. Alert radii of 14–17 are beyond bow range, so this ground needs the rifle (H5).
   - Legends (Old One-Ear, White Stag, Ghost Goose, Golden Pheasant, Silverhorn Ram) come in H4.
   - Open: the hit ellipses of the 8 new species are estimates. Check them with debug lines like in the demo.
-- [ ] **H3 skills and board.**
-  - A 4th skill column, Hunter, on the same skill page, with 7 ranks in total: Steady Hand, Light Step, Clean Shot, Game Dealer.
-  - The collection board goes from 10 tabs to 4: Fish (all waters on one page), Game, Letters, Milestones. `state.huntLog` stays separate from `state.discovered`.
+- [x] **H3 skills and board.**
+  - The Hunter column (7 ranks) opens with the first weapon: Steady Aim (renamed from "Steady Hand", too close to the angler's Steady Hands), Light Step, Clean Shot and Game Dealer.
+  - Haggler and Trophy Hunter now raise fish prices only; game gets Game Dealer. `progression-sim` and `balance-sim` give identical results before and after.
+  - The board has 4 tabs: Fish (all waters on one page, locked waters dimmed), Game (portraits rendered from the 3D models by `js/render/gamePortraits.js`), Letters and Milestones.
+  - 5 game milestones: one pennant per hunting ground, plus Field Guide (antlers at home).
+  - Fixed along the way: the bunting only had 5 flags for 8 water pennants (now 12), and `deserialize()` checked milestone claims before `huntLog` was loaded.
 - [ ] **H4 sightings.**
   - Animal clues from Rowan, Hazel and Hugo.
   - Sighting notes from villagers as letters.

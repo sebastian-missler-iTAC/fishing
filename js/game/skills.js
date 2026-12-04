@@ -20,7 +20,9 @@ export const pointsTotal = xp => levelOf(xp) - 1;
 const spentIn = (skills, branch) => SKILLS.reduce((n, s) => n + (!branch || s.branch === branch ? skills[s.id] ?? 0 : 0), 0);
 export const pointsSpent = (state, branch) => spentIn(state.skills, branch);
 export const pointsFree = state => pointsTotal(state.xp) - pointsSpent(state);
-export const tierOpen = (state, branch, tier) => pointsSpent(state, branch) >= TIER_POINTS[tier];
+/** A branch can be learned: always, except the Hunter branch, which opens with the first weapon from Hugo. */
+export const branchOpen = (state, branch) => !SKILL_BRANCHES.find(b => b.id === branch)?.needsWeapon || (state.weapons?.length ?? 0) > 0;
+export const tierOpen = (state, branch, tier) => branchOpen(state, branch) && pointsSpent(state, branch) >= TIER_POINTS[tier];
 
 export function canLearn(state, id) {
   const s = SKILLS_BY_ID[id];
@@ -76,6 +78,10 @@ export function skillEffects(state, bucket) {
     fishCourier: r("fish_courier") > 0,
     orderMult: 1 + r("good_neighbour") * 0.25,
     trophyHunter: r("trophy_hunter") > 0,
+    aimSpeed: 1 + r("steady_aim") * 0.2, // multiplies how fast the aiming circle tightens
+    noticeMult: 1 - r("light_step") * 0.12,
+    vitalMult: 1 + r("clean_shot") * 0.15,
+    gameBonus: r("game_dealer") * 0.15,
   };
 }
 

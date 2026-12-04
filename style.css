@@ -239,6 +239,17 @@ dialog::backdrop { background: rgb(40 32 26 / 0.35); }
 .boat-row { background: #e6f0f2; }
 
 .board-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+/* One scrolling page per tab: each water (or hunting ground) is a section with small slots. */
+.board-grid.compact { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.board-grid.compact .board-slot { padding: 4px 4px 7px; }
+.board-grid.compact .name { font-size: 13px; line-height: 1.15; }
+.board-water { display: grid; gap: 6px; margin-bottom: 10px; }
+.board-water.locked { opacity: 0.55; }
+.game-slot { cursor: default; }
+.game-slot .slot-portrait { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; }
+.game-slot .slot-portrait img { width: 100%; height: 100%; object-fit: contain; }
+.game-slot .slot-portrait .ico { width: 44px; height: 44px; }
+.game-slot .slot-portrait.silhouette img { filter: brightness(0) opacity(0.32); }
 .board-tabs { display: flex; gap: 6px; padding: 12px 18px 0; flex-wrap: wrap; }
 .board-tab { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 3px solid #e2d3b4; border-radius: 999px; background: #fffaf0; font: inherit; font-weight: 800; font-size: 14px; color: var(--ink-soft); cursor: pointer; }
 .board-tab.active { background: var(--wood); border-color: var(--wood-dark); color: #fffaf0; }
@@ -535,7 +546,7 @@ dialog.panel.small { width: min(420px, calc(100vw - 24px)); }
 body.touch .finder { left: auto; right: 16px; bottom: 120px; transform: none; }
 
 /* Skill tree ----------------------------------------------------------------- */
-#skills-dialog { width: min(960px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+#skills-dialog { width: min(1180px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
 .skills-level { padding: 4px 12px; border-radius: 999px; background: var(--wood); color: #fff; font-weight: 900; font-size: 15px; }
 .skills-summary { display: flex; align-items: center; gap: 16px; padding: 10px 18px 0; font-weight: 700; }
 .skills-xp { flex: 1; display: flex; align-items: center; gap: 10px; white-space: nowrap; font-size: 14px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
@@ -543,7 +554,7 @@ body.touch .finder { left: auto; right: 16px; bottom: 120px; transform: none; }
 .xp-bar-big .bar-fill { background: linear-gradient(90deg, var(--coin), var(--legendary)); transition: width 0.3s ease; }
 .skills-points { white-space: nowrap; padding: 4px 12px; border-radius: 999px; background: var(--paper-2); color: var(--ink-soft); font-size: 14px; }
 .skills-points.has { background: #fbe9c4; color: #7a4d06; box-shadow: 0 0 0 2px #f0c46a; }
-.skills-grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: max-content; gap: 12px; padding-top: 12px; padding-bottom: 10px; }
+.skills-grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: max-content; gap: 12px; padding-top: 12px; padding-bottom: 10px; }
 .skill-branch { display: grid; align-content: start; gap: 8px; padding: 0 10px 10px; background: #fffaf0; border: 2px solid #eadcc0; border-radius: 16px; overflow: hidden; }
 .branch-head {
   display: flex; align-items: center; gap: 8px; margin: 0 -10px; padding: 8px 12px;
@@ -556,6 +567,7 @@ body.touch .finder { left: auto; right: 16px; bottom: 120px; transform: none; }
 .branch-name small { font-size: 12px; font-weight: 700; color: var(--ink-soft); }
 .branch-spent { min-width: 30px; padding: 2px 8px; border-radius: 999px; background: var(--branch); color: #fff; font-weight: 900; text-align: center; }
 .skill-tier { display: grid; gap: 4px; }
+.skill-branch.closed { filter: saturate(0.45); opacity: 0.8; } /* Hunter, before the first bow */
 .tier-label { display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--wood-dark); }
 .tier-label.lock { color: var(--ink-soft); text-transform: none; letter-spacing: 0; font-size: 12px; }
 .tier-label .ico { width: 14px; height: 14px; }
@@ -596,6 +608,9 @@ body.touch .finder { left: auto; right: 16px; bottom: 120px; transform: none; }
 .detail-lock { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--danger); }
 .respec-card { grid-template-columns: 52px 1fr auto; }
 
+@media (max-width: 1000px) and (min-width: 641px) {
+  .skills-grid { grid-template-columns: repeat(2, 1fr); }
+}
 @media (max-width: 640px) {
   .skills-grid { grid-template-columns: 1fr; }
   .skills-summary { flex-wrap: wrap; gap: 8px; }

@@ -57,9 +57,10 @@ export function addCatch(state, encounter) {
   return { discovered, fish, released, newRecord: better && !!previous };
 }
 
-/** Sell price today: fish.value (base) plus the catch streak, Haggler and Trophy Hunter bonuses. */
+/** Sell price today: fish.value (base) plus the catch streak, Haggler and Trophy Hunter bonuses. Game only gets Game Dealer. */
 export function priceOf(state, fish) {
   const fx = skillEffects(state);
+  if (fish.kind === "game") return Math.max(1, Math.round(fish.value * (1 + fx.gameBonus)));
   let mult = 1 + fx.sellBonus + (fish.streakBonus ?? 0);
   if (fx.trophyHunter) mult += fish.rarity === "legendary" ? 0.75 : fish.rarity === "rare" ? 0.35 : 0;
   return Math.max(1, Math.round(fish.value * mult));

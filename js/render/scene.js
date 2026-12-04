@@ -677,17 +677,18 @@ export function createRenderer(canvas) {
   const gold = new THREE.MeshStandardMaterial({ color: "#f2c24a", roughness: 0.3, metalness: 0.6, flatShading: true });
   const pennants = new THREE.Group();
   {
-    // Bunting across the back wall above the trophy shelf: one pennant per location completed.
+    // Bunting across the back wall above the trophy shelf: one pennant per water completed (8) and per hunting ground (4).
     const h = WORLD.home, x0 = h.cx + 1.2, x1 = h.cx + 5.2, y = 3.02, z = h.minZ + 0.3;
     const string = new THREE.Mesh(G.box(x1 - x0 + 0.4, 0.02, 0.02), M.woodDark);
     string.position.set((x0 + x1) / 2, y + 0.02, z);
     pennants.add(string);
-    for (let i = 0; i < 5; i++) {
+    const FLAGS = 12;
+    for (let i = 0; i < FLAGS; i++) {
       const mat = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.9, flatShading: true, side: THREE.DoubleSide });
-      const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.36, 0, 0), new THREE.Vector3(0.36, 0, 0), new THREE.Vector3(0, -0.5, 0)]);
+      const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.16, 0, 0), new THREE.Vector3(0.16, 0, 0), new THREE.Vector3(0, -0.34, 0)]);
       geo.computeVertexNormals();
       const flag = new THREE.Mesh(geo, mat);
-      flag.position.set(x0 + (i * (x1 - x0)) / 4, y, z);
+      flag.position.set(x0 + (i * (x1 - x0)) / (FLAGS - 1), y, z);
       flag.userData.mat = mat;
       flag.visible = false;
       pennants.add(flag);
@@ -724,12 +725,28 @@ export function createRenderer(canvas) {
   carvedWhale.position.set(WORLD.home.cx + 0.2, 2.55, WORLD.home.cz + 0.3);
   carvedWhale.visible = false;
   scene.add(carvedWhale);
+  // Field Guide milestone: antlers on a small board on the back wall, left of the collection board.
+  const antlers = new THREE.Group();
+  {
+    const ak = new Kit(new GroupSink(antlers));
+    ak.part(G.box(0.5, 0.36, 0.06), M.woodDark, [0, 0, 0]);
+    for (const side of [-1, 1]) {
+      ak.part(G.cyl(0.03, 0.045, 0.6, 5), M.cream, [side * 0.22, 0.28, 0.06], [0, 0, -side * 0.55]);
+      ak.part(G.cyl(0.022, 0.03, 0.34, 5), M.cream, [side * 0.42, 0.62, 0.06], [0, 0, -side * 0.15]);
+      ak.part(G.cyl(0.02, 0.026, 0.22, 5), M.cream, [side * 0.26, 0.58, 0.06], [0, 0, side * 0.5]);
+    }
+  }
+  antlers.position.set(WORLD.home.minX + 0.85, 2.3, WORLD.home.minZ + 0.2);
+  antlers.scale.setScalar(1.35);
+  antlers.visible = false;
+  scene.add(antlers);
   const bobberRed = bobber.children[0].material;
   function setMilestones(fx) {
     pennants.children.filter(f => !f.userData.isString).forEach((f, i) => { f.visible = i < fx.pennants.length; if (f.visible) f.userData.mat.color.set(fx.pennants[i]); });
     pennants.children[0].visible = fx.pennants.length > 0;
     vaneOn = fx.weathervane;
     carvedWhale.visible = fx.carvedWhale;
+    antlers.visible = fx.antlers;
     bobber.children[0].material = fx.goldenBobber ? gold : bobberRed;
     setPlayerHatBand(P, fx.goldenBand);
   }

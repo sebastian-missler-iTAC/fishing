@@ -414,6 +414,8 @@ const KEEPER_NAMES = {
   lake: "Village Pond Keeper", forestLake: "Forest Lake Keeper", river: "Mountain River Keeper", forestRiver: "Forest River Keeper",
   mountainLake: "Mountain Lake Keeper", sea: "Shore Keeper", offshore: "Offshore Keeper", trench: "Trench Keeper",
 };
+const GROUND_TITLES = { woods: "Woods Stalker", heath: "Heath Ranger", marsh: "Marsh Fowler", highlands: "Highland Hunter" };
+const GROUND_PENNANTS = { woods: "#6f7f3a", heath: "#9a6a8e", marsh: "#5f8a86", highlands: "#8a7a62" };
 const PENNANT_COLORS = {
   lake: "#5f8f4e", forestLake: "#ae6b43", river: "#4f86c6", forestRiver: "#3f8772",
   mountainLake: "#9b82b2", sea: "#e0a13a", offshore: "#3f6e8c", trench: "#5a4a9a",
@@ -424,6 +426,9 @@ export const MILESTONES = [
   { id: "curiosity", name: "Curiosity Cabinet", icon: "gem", need: { kinds: ["odd"] }, reward: "A golden bobber", goldenBobber: true },
   { id: "myth_hunter", name: "Myth Hunter", icon: "moon", need: { kinds: ["legend", "mythic"] }, reward: "A golden band on your hat", goldenBand: true },
   { id: "master", name: "Master of the Cove", icon: "trophy", need: { all: true }, reward: "A golden fish weathervane on your roof", weathervane: true },
+  // Game: progress comes from state.huntLog (every species of a hunting ground picked up at least once).
+  ...HUNT_GROUNDS.map(g => ({ id: `hunter_${g.id}`, name: GROUND_TITLES[g.id], icon: "paw", need: { game: g.id }, reward: `${g.name} pennant at home`, pennant: GROUND_PENNANTS[g.id] })),
+  { id: "field_guide", name: "Field Guide", icon: "bow", need: { game: "all" }, reward: "A set of antlers on your wall at home", antlers: true },
 ];
 export const COLLECTION = [...FISH].sort((a, b) => LOCATIONS.indexOf(a.location) - LOCATIONS.indexOf(b.location) || KINDS.indexOf(kindOf(a)) - KINDS.indexOf(kindOf(b)));
 
@@ -561,6 +566,8 @@ export const SKILL_BRANCHES = [
   { id: "angler", name: "Angler", icon: "rod", color: "#b8683a", about: "The fight" },
   { id: "naturalist", name: "Naturalist", icon: "leaf", color: "#5f8f4e", about: "Finding fish" },
   { id: "merchant", name: "Merchant", icon: "coin", color: "#c9962a", about: "Money" },
+  // Opens once the player owns a weapon from Hugo (skills.branchOpen). Deliberately small: hunting is a side career.
+  { id: "hunter", name: "Hunter", icon: "bow", color: "#7a5a3a", about: "The hunt", needsWeapon: true },
 ];
 
 // per: effect value per rank; text(rank) describes the total effect at that rank. skills.skillEffects applies them.
@@ -581,6 +588,10 @@ export const SKILLS = [
   { id: "extra_pockets", branch: "merchant", tier: 0, name: "Extra Pockets", icon: "bag", max: 2, per: 3, text: r => `+${r * 3} bag slots` },
   { id: "fish_courier", branch: "merchant", tier: 1, name: "Fish Courier", icon: "crate", max: 1, per: 1, text: r => (r ? "Sell fish from your bag anywhere" : "Fish are sold at the shop only") },
   { id: "good_neighbour", branch: "merchant", tier: 1, name: "Good Neighbour", icon: "gift", max: 2, per: 0.25, text: r => `Village orders pay +${r * 25}% coins and XP` },
+  { id: "steady_aim", branch: "hunter", tier: 0, name: "Steady Aim", icon: "target", max: 2, per: 0.2, text: r => `The aiming circle tightens ${r * 20}% faster` },
+  { id: "light_step", branch: "hunter", tier: 0, name: "Light Step", icon: "paw", max: 2, per: 0.12, text: r => `Animals notice you ${r * 12}% later` },
+  { id: "clean_shot", branch: "hunter", tier: 1, name: "Clean Shot", icon: "bow", max: 2, per: 0.15, text: r => `+${r * 15}% vital zone (clean kills)` },
+  { id: "game_dealer", branch: "hunter", tier: 2, name: "Game Dealer", icon: "coin", max: 1, per: 0.15, text: r => (r ? "Game sells for +15%" : "Game sells at its plain price") },
   { id: "trophy_hunter", branch: "merchant", tier: 2, name: "Trophy Hunter", icon: "trophy", max: 1, per: 1, text: r => (r ? "Rare fish sell for +35%, legendary fish for +75%" : "Every fish sells at its plain price") },
 ];
 export const SKILLS_BY_ID = Object.fromEntries(SKILLS.map(s => [s.id, s]));

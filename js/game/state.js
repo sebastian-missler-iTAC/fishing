@@ -215,7 +215,6 @@ export function deserialize(data) {
   if (s.rumour && s.discovered.includes(s.rumour.speciesId)) s.rumour = null;
   s.weatherSeed = Math.floor(num(data.weatherSeed, Math.imul(s.rngSeed ^ 0x3c6ef372, 0x2545f491))) >>> 0; // pre-v6: derive once
   // Only known milestones that this save has actually reached (older saves start with nothing claimed).
-  if (Array.isArray(data.milestonesClaimed)) s.milestonesClaimed = MILESTONES.filter(m => data.milestonesClaimed.includes(m.id) && milestoneDone(s, m)).map(m => m.id);
   s.tutorial = sanitizeTutorial(data.tutorial);
   s.waypoint = sanitizeWaypoint(data.waypoint);
   // Phase 8 fields: older v12 saves simply lack them. A found secret that handed out a letter keeps that letter.
@@ -227,6 +226,8 @@ export function deserialize(data) {
   s.tool = sanitizeTool(data.tool, s.weapons);
   s.huntLog = sanitizeHuntLog(data.huntLog);
   s.huntTour = sanitizeHuntTour(data.huntTour, s.weapons);
+  // After discovered and huntLog: a claim only stays if its milestone is still reached (game milestones read huntLog).
+  if (Array.isArray(data.milestonesClaimed)) s.milestonesClaimed = MILESTONES.filter(m => data.milestonesClaimed.includes(m.id) && milestoneDone(s, m)).map(m => m.id);
   return s;
 }
 

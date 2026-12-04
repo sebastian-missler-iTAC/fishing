@@ -22,6 +22,7 @@ import { doneMilestones, milestoneEffects, claimable, claimMilestone } from "./g
 import { createHunt, aimSpread, firstObstacle, shotHeight } from "./game/hunting.js";
 import * as huntLogic from "./game/hunt.js";
 import * as huntTour from "./game/huntTour.js";
+import { gamePortrait } from "./render/gamePortraits.js";
 import { createInput } from "./input/input.js";
 import { createUI } from "./ui/ui.js";
 import { createMapView, createMinimap } from "./ui/mapView.js";
@@ -322,6 +323,7 @@ const ui = createUI({
     afterChange();
   },
   cycleTool: () => cycleTool(),
+  gamePortrait,
 });
 
 // --- Wren's new-game tour ------------------------------------------------------
@@ -587,14 +589,15 @@ function buyPermit(id) {
 
 /** Toast newly reached collection milestones and update their rewards in the world. */
 function checkMilestones() {
-  if (game.milestoneKey === state.discovered.length) return;
+  const key = `${state.discovered.length}/${Object.keys(state.huntLog).length}`; // fish discovered, game species hunted
+  if (game.milestoneKey === key) return;
   const done = doneMilestones(state).map(m => m.id);
   if (game.milestoneKey !== undefined) {
     for (const m of doneMilestones(state)) if (!game.milestonesDone.includes(m.id)) {
       setTimeout(() => { ui.toast(`Milestone reached: ${m.name}! Claim it at the collection board at home.`); audio.play("record"); }, 1200);
     }
   }
-  game.milestoneKey = state.discovered.length;
+  game.milestoneKey = key;
   game.milestonesDone = done;
   renderer.setMilestones(milestoneEffects(state));
   renderer.setWallboard(state.discovered);
@@ -1366,7 +1369,7 @@ function updateBow(actions, dt, w) {
     if (g) { b.x = g.x; b.z = g.z; }
   } else snapReticle(w);
   if (b.mouse || b.aiming) p.facing = Math.atan2(b.x - p.x, b.z - p.z);
-  if (b.aiming) b.aimTime = game.walking ? 0 : b.aimTime + dt;
+  if (b.aiming) b.aimTime = game.walking ? 0 : b.aimTime + dt * skills.skillEffects(state).aimSpeed; // Steady Aim
   if (b.aiming && !actions.cast.held && !actions.mouseHeld) {
     b.aiming = false;
     ensureHunt().fire(w, { from: { x: p.x, z: p.z }, target: { x: b.x, z: b.z }, aimTime: b.aimTime, moving: game.walking });
@@ -1428,6 +1431,9 @@ function stepHunt(dt, actions, wx, lifeFrame) {
   }
   const hunt = ensureHunt();
   hunt.setBucket(timeBucket(state.timeMs));
+  const fx = skills.skillEffects(state);
+  hunt.effects.notice = fx.noticeMult; // Light Step
+  hunt.effects.vital = fx.vitalMult; // Clean Shot
   hunt.update(dt, { player: { x: state.player.x, z: state.player.z, moving: game.walking, sneak: !!armedWeapon() && actions.sneak }, wind: huntWind(wx, lifeFrame) });
   if (dt > 0) handleHuntEvents(hunt.events);
   game.bundles = game.bundles.filter(b => b.until > game.elapsed);
