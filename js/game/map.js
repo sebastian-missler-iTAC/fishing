@@ -430,12 +430,58 @@ export const MAP = {
       [-89, 36], [-87, 40], [-97, 64], [-108, 75], [-116, 77], [-131, 65],
       [-148, 64], [-160, 68],
       ] },
-    { id: "village_orchard", density: 0.4, kinds: ["oak"],
+    { id: "village_orchard", density: 0.4, kinds: ["fruit"],
       poly: [
       [26, -48], [30, -56], [50, -57], [53, -52], [66, -50], [68, -44],
       [65, -41], [66, -37], [59, -35], [55, -31], [46, -31], [37, -33],
       [26, -40],
       ] },
+  ],
+
+  // Dense pockets sit off the main walking and hunting lanes. A patch's glade is open at ground level.
+  // Trees can take on the local mix and a few are added inside each stand.
+  woodlandPatches: [
+    { id: "pine", kinds: ["alpine", "alpine", "alpine", "snag", "sapling"], extra: 32,
+      stands: [[-1, -216, 11, 12], [30, -203, 10, 7]], glade: [2, -223, 4], exclude: ["woods", "highlands"] },
+    { id: "birch", kinds: ["birch", "birch", "birch", "maple", "sapling"], extra: 14,
+      stands: [[-108, -119, 14, 8], [-127, -119, 6, 9]], glade: [-110, -114, 3.8] },
+    { id: "oldGrowth", kinds: ["oldOak", "oak", "oak", "snag", "maple"], extra: 14,
+      stands: [[48, -114, 15, 8], [53, -140, 11, 9]], glade: [43, -115, 4.5] },
+  ],
+
+  // Specimen trees on dry banks or verges, away from trail and dock approaches.
+  landmarkTrees: [
+    [-47.7, 27, 1.05, "willow"], [-87, -67, 0.9, "willow"], [9, -148, 0.95, "willow"],
+    [125, 73, 1.15, "willow"], [-50, -55, 1.05, "maple"], [-42, -51, 0.9, "maple"],
+    [37, -40, 0.86, "fruit"], [42, -43, 1, "fruit"], [50, -39, 0.88, "fruit"],
+  ],
+
+  // Boulders frame the turn below Mountain Hut.
+  landmarkRocks: [[33, -211, 1.65], [37, -208, 1.37]],
+
+  // Roadside furniture is shared with the walk grid: [kind, x, z, scale, yaw, width, depth].
+  roadside: [
+    ["beehive", -39.5, -36, 1, 0.35, 0.86, 0.78],
+    ["beehive", -40.6, -37.4, 0.92, -0.14, 0.86, 0.78],
+    ["beehive", -41.5, -35.6, 1.06, 0.46, 0.86, 0.78],
+    ["carvingBench", -64, -24, 1, Math.PI / 2, 1.9, 0.85],
+    ["woodpile", -65.8, -23.2, 0.85, 1.45, 1.8, 0.82],
+    ["cart", -52, -48, 1, -0.4, 1.35, 2.45],
+    ["haybale", -49.4, -48.6, 1, 0.5, 1.2, 1.25],
+    ["haybale", -48.2, -50.2, 0.82, -0.7, 1.2, 1.25],
+    ["splitFence", 46, -33, 1, -0.18, 3.2, 0.14],
+    ["splitFence", 49.3, -32.4, 1, -0.18, 3.2, 0.14],
+    ["scarecrow", 50, -43, 1, 0.35, 0.28, 0.28],
+    ["picnic", -110, -113.8, 1, 0.36, 2.1, 1.55],
+    ["bench", -138, -88, 1, Math.PI / 2, 1.7, 0.55],
+    ["campfire", 43, -115, 1, 0.8, 1.15, 1.15],
+    ["mossLog", 45.4, -113.7, 1, -0.6, 2.45, 0.64],
+    ["signpost", 57, -116, 1, -0.9, 0.18, 0.18],
+    ["mossLog", -114, -118.5, 0.9, 0.4, 2.45, 0.64],
+    ["mossLog", 2, -221, 1, -1.02, 2.45, 0.64],
+    ["ruins", -52, -201, 1, 0.46, 2.65, 1.15],
+    ["bench", -9, -197, 1, -0.52, 1.7, 0.55],
+    ["bench", 87, -211, 1, Math.PI / 2, 1.7, 0.55],
   ],
 };
 

@@ -454,6 +454,15 @@ function markNoScatter() {
   }
   mark(-9.5, -9.5, 9.5, 9.5, () => true, noDetail); // the cobbled plaza
   for (const p of MAP.pois) mark(p.x - 2.6, p.z - 2.6, p.x + 2.6, p.z + 2.6, (x, z) => Math.hypot(x - p.x, z - p.z) < 2.5);
+  for (const [, x, z, s, ry, w, d] of MAP.roadside) {
+    const r = Math.hypot(w, d) * s / 2 + 1.5;
+    const within = padding => (px, pz) => {
+      const [lx, lz] = toLocal({ x, z, ry }, px, pz);
+      return Math.abs(lx) < w * s / 2 + padding && Math.abs(lz) < d * s / 2 + padding;
+    };
+    mark(x - r, z - r, x + r, z + r, within(1.5));
+    mark(x - r, z - r, x + r, z + r, within(0.35), noDetail);
+  }
   for (let iz = 0; iz < SZ; iz++) for (let ix = 0; ix < SX; ix++) {
     // Cell centre: the road edge distance of the surrounding vertices (min) is a safe bound.
     const i = iz * NX + ix;
@@ -472,6 +481,25 @@ function scatterOk(x, z, maxSlope) {
 }
 
 const polygonArea = poly => Math.abs(poly.reduce((s, [x, z], i) => { const [x2, z2] = poly[(i + 1) % poly.length]; return s + (x * z2 - x2 * z); }, 0)) / 2;
+const rounded = n => Math.round(n * 100) / 100;
+const inStand = (x, z, [cx, cz, rx, rz]) => ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 < 1;
+const inGlade = (x, z, [cx, cz, r]) => Math.hypot(x - cx, z - cz) < r;
+
+/** Woodland profile for local understory and tree types, without changing map or hunting region boundaries. */
+export function woodlandAt(x, z) {
+  return MAP.woodlandPatches.find(p => p.stands.some(s => inStand(x, z, s))
+    && !inGlade(x, z, p.glade)
+    && !p.exclude?.includes(regionAt(x, z).id));
+}
+
+function patchTree(patch, x, z, kind, scale) {
+  if (!patch) return [scale, kind];
+  const roll = hash2(Math.round(x * 100), Math.round(z * 100), 0x7ea);
+  const localKind = patch.kinds[Math.floor(roll * patch.kinds.length)];
+  if (localKind === "sapling") return [scale * 0.53, localKind];
+  if (localKind === "oldOak") return [scale * 1.12, localKind];
+  return [scale, localKind];
+}
 
 function scatterForests() {
   const trees = [], hash = new Map();
@@ -480,6 +508,12 @@ function scatterForests() {
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++)
       for (const [tx, tz] of hash.get((cx + dx + 200) * 1000 + cz + dz + 200) ?? []) if (Math.hypot(x - tx, z - tz) < r) return true;
     return false;
+  };
+  const put = (x, z, s, kind) => {
+    trees.push([rounded(x), rounded(z), rounded(s), kind]);
+    const key = (Math.floor(x / 3) + 200) * 1000 + Math.floor(z / 3) + 200;
+    if (!hash.has(key)) hash.set(key, []);
+    hash.get(key).push([x, z]);
   };
   for (const f of MAP.forests) {
     const rng = mulberry(hashString(f.id) ^ 0x7ee5);
@@ -491,10 +525,7 @@ function scatterForests() {
       const x = lerp(x0, x1, rng()), z = lerp(z0, z1, rng());
       const kind = f.kinds[Math.floor(rng() * f.kinds.length)], scale = 0.85 + rng() * 0.5;
       if (!pointInPolygon(x, z, f.poly) || near(x, z, 1.9) || !scatterOk(x, z, 0.5)) continue;
-      trees.push([Math.round(x * 100) / 100, Math.round(z * 100) / 100, Math.round(scale * 100) / 100, kind]);
-      const key = (Math.floor(x / 3) + 200) * 1000 + Math.floor(z / 3) + 200;
-      if (!hash.has(key)) hash.set(key, []);
-      hash.get(key).push([x, z]);
+      put(x, z, ...patchTree(woodlandAt(x, z), x, z, kind, scale));
       made++;
     }
   }
@@ -504,13 +535,27 @@ function scatterForests() {
     const px = x + rng() * 5, pz = z + rng() * 5, roll = rng(), scale = 0.8 + rng() * 0.55;
     const r = regionAt(px, pz).id;
     if (r !== "mountainLake" && r !== "peaks" && r !== "highlands") continue;
-    const lakeD = waterAt(px, pz) ? 0 : 1;
-    if (roll > (r === "mountainLake" ? 0.3 : 0.24) || !lakeD || near(px, pz, 2.2) || !scatterOk(px, pz, 0.45)) continue;
+    if (roll > (r === "mountainLake" ? 0.3 : 0.24) || near(px, pz, 2.2) || !scatterOk(px, pz, 0.45)) continue;
     if (waterAt(px + 3, pz) || waterAt(px - 3, pz) || waterAt(px, pz + 3) || waterAt(px, pz - 3)) continue; // open shores
-    trees.push([Math.round(px * 100) / 100, Math.round(pz * 100) / 100, Math.round(scale * 100) / 100, "alpine"]);
-    const key = (Math.floor(px / 3) + 200) * 1000 + Math.floor(pz / 3) + 200;
-    if (!hash.has(key)) hash.set(key, []);
-    hash.get(key).push([px, pz]);
+    put(px, pz, ...patchTree(woodlandAt(px, pz), px, pz, "alpine", scale));
+  }
+  for (const [x, z, s, kind] of MAP.landmarkTrees) {
+    if (!near(x, z, 2.4) && scatterOk(x, z, 0.5)) put(x, z, s, kind);
+  }
+  // Fill the stands in place, keeping a continuous trail verge and leaving enough room between trunks.
+  for (const patch of MAP.woodlandPatches) {
+    const rng = mulberry(hashString(patch.id) ^ 0x8bee);
+    for (const [cx, cz, rx, rz] of patch.stands) {
+      const target = Math.round(patch.extra / patch.stands.length);
+      let made = 0;
+      for (let tries = 0; made < target && tries < target * 20; tries++) {
+        const x = cx + (rng() * 2 - 1) * rx, z = cz + (rng() * 2 - 1) * rz, scale = 0.82 + rng() * 0.53;
+        if (woodlandAt(x, z) !== patch || near(x, z, 2.95) || roadEdgeAt(x, z) < 2.6 || !scatterOk(x, z, 0.49)) continue;
+        if ([[-3, 0], [3, 0], [0, -3], [0, 3]].some(([dx, dz]) => waterAt(x + dx, z + dz))) continue;
+        put(x, z, ...patchTree(patch, x, z, null, scale));
+        made++;
+      }
+    }
   }
   return trees;
 }
@@ -531,6 +576,12 @@ function scatterRocks() {
     const r = regionAt(px, pz).id;
     if ((r !== "mountainLake" && r !== "peaks" && r !== "highlands") || roll > (r === "highlands" ? 0.3 : 0.2) || !scatterOk(px, pz, 0.8)) continue;
     rocks.push([Math.round(px * 100) / 100, Math.round(pz * 100) / 100, Math.round(scale * 100) / 100]);
+  }
+  for (const [x, z, s] of MAP.landmarkRocks) {
+    const clear = ([tx, tz]) => Math.hypot(tx - x, tz - z) > 2.4;
+    if (scatterOk(x, z, 0.62) && roadEdgeAt(x, z) > 2.4 && rocks.every(clear) && trees().every(clear)) {
+      rocks.push([x, z, s]);
+    }
   }
   return rocks;
 }
@@ -671,6 +722,7 @@ function buildWalk() {
   // Building walls, their decor and the plaza furniture, all from decor.js (the same data the models are drawn from).
   // The walk grid only tests a cell centre, so objects get a small margin.
   for (const r of decorSolids()) setRect(r, r.w / 2 + (r.wall ? 0.25 : 0.2), r.d / 2 + (r.wall ? 0.25 : 0.2), r.wall ? BLOCK.building : BLOCK.prop);
+  for (const [, x, z, s, ry, w, d] of MAP.roadside) setRect({ x, z, ry }, w * s / 2 + 0.18, d * s / 2 + 0.18, BLOCK.prop);
   for (const [x, z, s] of trees()) setCircle(x, z, 0.5 * s + 0.3, BLOCK.tree);
   for (const [x, z, s] of rocks()) setCircle(x, z, 0.85 * s + 0.25, BLOCK.rock);
   for (const [type, x, z, s, ry] of decor()) {

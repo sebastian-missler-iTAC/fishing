@@ -19,6 +19,57 @@ export function tree(k, M, kind, s) {
     k.part(G.cyl(0.04, 0.05, 0.9, 5), M.birch, [0.3, 2.3, 0], [0, 0, -0.8]);
     [[0, 3.1, 0, 0.95], [0.55, 2.65, 0.2, 0.7], [-0.45, 2.7, -0.2, 0.72], [0.1, 3.7, 0.1, 0.6]].forEach(([x, y, z, r], i) =>
       k.part(G.ico(1, 0), M.leaf[3 - (i % 2)], [x, y, z], [i, i * 2, 0], [r, r * 0.9, r]));
+  } else if (kind === "willow") {
+    k.part(G.cyl(0.21, 0.39, 2.45, 7), M.trunk, [0.08, 1.15, 0], [0, 0, -0.07]);
+    k.part(G.cyl(0.08, 0.19, 1.8, 6), M.trunk, [-0.39, 1.8, 0], [0, 0, 0.62]);
+    k.part(G.ico(1, 0), M.leaf[1], [0, 3.2, 0], [0.4, 0, 0], [1.32, 0.9, 1.2]);
+    for (let i = 0; i < 6; i++) {
+      const a = i * PI / 3;
+      k.part(G.ico(1, 0), M.leaf[i % 3], [Math.cos(a) * 1.05, 2.25 + (i % 3) * 0.13, Math.sin(a) * 0.91],
+        [0.16 * Math.sin(a), a, -0.24 * Math.cos(a)], [0.56, 1.19 + (i % 2) * 0.22, 0.58]);
+    }
+  } else if (kind === "snag") {
+    k.part(G.cyl(0.17, 0.35, 2.7, 7), M.woodDark, [0, 1.32, 0], [0, 0, 0.07]);
+    k.part(G.cyl(0.16, 0.16, 0.035, 7), M.woodLight, [-0.09, 2.67, 0], [0, 0, 0.19]);
+    for (const [x, y, angle, h] of [[-0.42, 1.33, 1, 1.08], [0.39, 1.88, -0.8, 1.12], [0.07, 2.6, -0.3, 0.45]]) {
+      k.part(G.cyl(0.058, 0.14, h, 5), M.trunk, [x, y, 0], [0, 0, angle]);
+    }
+    k.part(G.ico(1, 0), M.moss, [0.21, 0.37, 0.08], [0.2, 0, -0.28], [0.2, 0.4, 0.26]);
+  } else if (kind === "sapling") {
+    k.part(G.cyl(0.06, 0.17, 1.6, 6), M.trunk, [0, 0.8, 0], [0, 0, -0.09]);
+    for (let i = 0; i < 4; i++) {
+      const angle = i * 2.4;
+      k.part(G.ico(1, 0), M.leaf[1 + i % 3], [Math.cos(angle) * 0.45, 0.85 + i * 0.34, Math.sin(angle) * 0.45],
+        [angle, i, 0.6], [0.35, 0.57, 0.34]);
+    }
+  } else if (kind === "fruit") {
+    k.part(G.cyl(0.13, 0.26, 1.7, 7), M.trunk, [0, 0.82, 0], [0, 0, -0.09]);
+    k.part(G.cyl(0.07, 0.11, 0.9, 6), M.trunk, [-0.34, 1.3, 0], [0, 0, 0.9]);
+    for (const [i, x, y, z, r] of [[0, 0, 2.25, 0, 0.96], [1, -0.55, 1.77, -0.11, 0.72], [2, 0.62, 1.85, 0.17, 0.72]]) {
+      k.part(G.ico(1, 0), M.leaf[i], [x, y, z], [0.2, i, 0.4], [r, r * 0.85, r]);
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4;
+      k.part(G.ico(0.11, 0), M.red, [Math.cos(a) * (0.82 + i % 2 * 0.18), 1.7 + i % 3 * 0.32, Math.sin(a) * 0.74]);
+    }
+  } else if (kind === "maple") {
+    const autumn = [M.terracotta, M.roofRed, M.orange];
+    k.part(G.cyl(0.16, 0.27, 2.0, 7), M.trunk, [0, 0.97, 0]);
+    for (const [i, x, y, z, r] of [[0, 0, 3.35, 0, 0.98], [1, 0.6, 2.7, 0.24, 0.81], [2, -0.72, 2.72, -0.14, 0.88], [3, 0.05, 2.16, 0.67, 0.75], [4, -0.12, 2.56, -0.64, 0.8]]) {
+      k.part(G.ico(1, 0), autumn[i % 3], [x, y, z], [0.2 + i * 0.5, i, 0.4], [r, r * 0.88, r]);
+    }
+  } else if (kind === "oldOak") {
+    k.part(G.cyl(0.3, 0.54, 2.7, 8), M.woodDark, [0, 1.31, 0], [0, 0, 0.06]);
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.6;
+      k.push(0, 0, 0, a);
+      k.part(G.cyl(0.16, 0.19, 0.92, 5), M.trunk, [0.35, 0.17, 0], [0, 0, 1.16]);
+      k.part(G.cyl(0.1, 0.22, 1.65, 6), M.trunk, [0.58, 2.35 + i * 0.17, 0], [0, 0, -0.85]);
+      k.part(G.ico(1, 0), M.leaf[i % 3], [1.09, 3.17 + i * 0.16, 0.08], [0.2, i, 0.3], [1.35, 0.93, 1.05]);
+      k.pop();
+    }
+    k.part(G.ico(1, 0), M.leaf[2], [0, 4.1, -0.22], [0.2, 0.3, 0], [1.38, 0.9, 1.2]);
+    k.part(G.ico(1, 0), M.moss, [0.35, 0.31, 0.22], [0.2, 0, 0.55], [0.33, 0.4, 0.28]);
   } else {
     // Oak: flared roots, a side branch and a clustered canopy.
     k.part(G.cyl(0.2, 0.34, 1.7, 7), M.trunk, [0, 0.85, 0]);
@@ -158,6 +209,102 @@ export function prop(k, M, type, i) {
       k.part(G.cyl(0.2, 0.15, 0.32, 10), M.metal, [0, 0.16, 0]);
       k.part(G.torus(0.19, 0.01, 4, 10), M.metal, [0, 0.36, 0], [0, 0, PI / 2]);
       k.part(G.cyl(0.17, 0.17, 0.02, 10), M.lake, [0, 0.28, 0]);
+      break;
+    case "beehive":
+      for (const x of [-0.29, 0.29]) k.part(G.box(0.1, 0.32, 0.57), M.woodDark, [x, 0.14, 0]);
+      for (let j = 0; j < 3; j++) {
+        k.part(G.box(0.73, 0.22, 0.64), j === 1 ? M.plaster : M.cream, [0, 0.37 + j * 0.235, 0]);
+        k.part(G.box(0.22, 0.055, 0.04), M.woodLight, [0, 0.39 + j * 0.235, 0.336]);
+      }
+      k.part(G.box(0.86, 0.1, 0.76), i % 2 ? M.roofGreen : M.roofHome, [0, 1, 0]);
+      k.part(G.box(0.31, 0.05, 0.06), M.woodDark, [0, 0.31, 0.33]);
+      k.part(G.box(0.45, 0.055, 0.16), M.woodLight, [0, 0.27, 0.34]);
+      break;
+    case "carvingBench":
+      for (const x of [-0.73, 0.73]) for (const z of [-0.28, 0.28]) {
+        k.part(G.box(0.13, 0.89, 0.13), M.woodDark, [x, 0.39, z]);
+      }
+      k.part(G.box(1.9, 0.14, 0.83), M.woodLight, [0, 0.86, 0]);
+      k.part(G.box(1.56, 0.14, 0.1), M.wood, [0, 0.52, -0.28]);
+      k.part(G.cyl(0.11, 0.18, 0.65, 7), M.plankDark, [-0.35, 1.02, -0.09], [0, 0.2, PI / 2]);
+      k.part(G.box(0.31, 0.04, 0.055), M.metal, [0.46, 0.96, 0.12], [0, -0.55, 0]);
+      k.part(G.box(0.16, 0.065, 0.07), M.woodDark, [0.63, 0.98, 0.23], [0, -0.55, 0]);
+      break;
+    case "woodpile":
+      for (let row = 0; row < 3; row++) for (let col = 0; col < 5 - row; col++) {
+        const x = (col - (4 - row) / 2) * 0.27, y = 0.12 + row * 0.21;
+        k.part(G.cyl(0.128, 0.135, 0.8, 6), M.trunk, [x, y, 0], [PI / 2, 0, 0]);
+        k.part(G.cyl(0.1, 0.1, 0.024, 6), M.woodLight, [x, y, 0.402], [PI / 2, 0, 0]);
+      }
+      break;
+    case "cart":
+      k.part(G.box(1.2, 0.13, 1.5), M.woodDark, [0, 0.55, -0.31]);
+      for (const x of [-0.55, 0.55]) {
+        k.part(G.box(0.11, 0.38, 1.5), M.woodLight, [x, 0.72, -0.32]);
+        k.part(G.box(0.11, 0.11, 1.13), M.plankDark, [x, 0.46, 0.62], [-0.24, 0, 0]);
+      }
+      k.part(G.box(1.2, 0.38, 0.1), M.woodLight, [0, 0.72, -1.02]);
+      for (const x of [-0.63, 0.63]) {
+        k.part(G.torus(0.37, 0.055, 5, 12), M.woodDark, [x, 0.4, -0.29], [0, PI / 2, 0]);
+        for (let j = 0; j < 3; j++) k.part(G.box(0.05, 0.7, 0.04), M.woodLight, [x, 0.4, -0.29], [j * PI / 3, 0, 0]);
+      }
+      k.push(0.06, 0.6, -0.28, -0.1, 0.81);
+      prop(k, M, "crate", 1);
+      k.pop();
+      break;
+    case "splitFence":
+      for (const x of [-1.52, 1.52]) k.part(G.box(0.17, 1.15, 0.16), M.woodDark, [x, 0.49, 0], [0, 0, x * 0.04]);
+      for (const y of [0.37, 0.75]) k.part(G.box(3.12, 0.13, 0.11), M.woodLight, [0, y, 0], [0, 0, (0.55 - y) * 0.13]);
+      break;
+    case "scarecrow":
+      k.part(G.box(0.11, 1.9, 0.11), M.woodDark, [0, 0.9, 0]);
+      k.part(G.box(1.54, 0.095, 0.08), M.woodDark, [0, 1.42, 0], [0, 0, -0.12]);
+      k.part(G.cyl(0.29, 0.32, 0.63, 7), M.plaster, [0, 1.28, 0]);
+      k.part(G.box(0.21, 0.59, 0.12), M.roofHome, [-0.04, 1.28, 0.28], [0, 0, 0.16]);
+      k.part(G.box(0.74, 0.19, 0.23), M.plaster, [0, 1.46, 0], [0, 0, -0.12]);
+      k.part(G.ico(0.22, 0), M.woodLight, [0, 1.86, 0]);
+      k.part(G.cyl(0.42, 0.42, 0.065, 10), M.petalYellow, [0, 1.98, 0], [0.12, 0, -0.16]);
+      k.part(G.cyl(0.2, 0.3, 0.16, 9), M.woodLight, [0, 2.08, 0]);
+      break;
+    case "picnic":
+      for (const x of [-0.71, 0.71]) {
+        for (const z of [-0.31, 0.31]) k.part(G.box(0.1, 0.79, 0.11), M.woodDark, [x, 0.34, z], [-z, 0, x * 0.11]);
+        k.part(G.box(0.1, 0.12, 1.46), M.woodDark, [x, 0.33, 0]);
+      }
+      for (const z of [-0.25, 0, 0.25]) k.part(G.box(2.1, 0.075, 0.24), M.woodLight, [0, 0.76, z]);
+      for (const z of [-0.64, 0.64]) k.part(G.box(1.95, 0.075, 0.24), M.woodLight, [0, 0.44, z]);
+      k.part(G.box(0.78, 0.018, 0.66), M.roofRed, [-0.42, 0.81, 0], [0, 0.12, 0]);
+      k.part(G.cyl(0.14, 0.115, 0.2, 7), M.cream, [-0.55, 0.92, -0.01]);
+      k.part(G.ico(0.15, 0), M.red, [-0.2, 0.94, 0.14], [0.4, 0, 0]);
+      break;
+    case "campfire":
+      k.part(G.cyl(0.45, 0.46, 0.09, 9), M.soil, [0, 0.02, 0]);
+      for (let j = 0; j < 8; j++) {
+        const a = j * PI / 4;
+        k.part(G.dodeca(0.17), j % 3 ? M.stone : M.stoneDark, [Math.cos(a) * 0.44, 0.075, Math.sin(a) * 0.43],
+          [0.4, a * 2, 0], [1.1, 0.68, 0.92]);
+      }
+      for (const ry of [0.43, -0.54]) k.part(G.cyl(0.077, 0.095, 0.58, 6), M.woodDark, [0, 0.095, 0], [0, ry, PI / 2]);
+      break;
+    case "mossLog":
+      k.part(G.cyl(0.25, 0.34, 2.4, 8), M.woodDark, [0, 0.19, 0], [0, 0, PI / 2 - 0.06]);
+      k.part(G.cyl(0.25, 0.25, 0.025, 8), M.plankDark, [1.2, 0.26, 0], [0, 0, PI / 2]);
+      k.part(G.cyl(0.09, 0.13, 0.63, 6), M.trunk, [-0.48, 0.43, -0.13], [-0.62, 0, 0.55]);
+      for (const x of [-0.82, -0.15, 0.53]) {
+        k.part(G.ico(1, 0), M.moss, [x, 0.41, 0.1], [0.24, x, 0], [0.48, 0.13, 0.26]);
+      }
+      k.push(0.6, 0.26, 0.15, 0.3, 0.65);
+      mushrooms(k, M, i);
+      k.pop();
+      break;
+    case "ruins":
+      for (let row = 0; row < 3; row++) for (let col = 0; col < 4 - row; col++) {
+        const x = (col - 1.5) * 0.59 + row * 0.17, y = 0.17 + row * 0.32;
+        k.part(G.box(0.61, 0.32, 0.48), [M.stone, M.stoneDark, M.stoneLight][(row + col) % 3], [x, y, -0.1], [0.04, col * 0.06, -row * 0.07]);
+      }
+      k.part(G.dodeca(0.44), M.stoneDark, [1.0, 0.06, 0.26], [0.82, 0.6, 0.22], [0.86, 0.58, 0.72]);
+      k.part(G.ico(1, 0), M.moss, [-0.52, 0.92, -0.1], [0, 0.6, 0], [0.62, 0.11, 0.31]);
+      k.part(G.ico(1, 0), M.leaf[2], [-0.86, 0.44, 0.17], [-0.15, 0.4, 0.32], [0.28, 0.43, 0.24]);
       break;
   }
 }
