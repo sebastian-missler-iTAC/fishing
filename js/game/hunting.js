@@ -15,7 +15,7 @@ export { WEAPONS };
 /**
  * The hunting demo's species (tools/hunt-demo.html, tools/hunt-check.mjs, createHunt's default). Not dead code: the
  * animal models in js/render/models/game.js are scaled to these hit ellipses. The game itself uses GAME_SPECIES in
- * content.js; the red stag's ellipse there is a little longer (rz 0.95 vs 0.92).
+ * content.js; keep the shared ellipses equal (the stag here matches the red stag there).
  * body/vital are ellipses in the animal's local frame (rx across, rz along the facing, cz forward offset).
  * bodyHits = body hits that drop it (the first ones only wound); a vital hit always drops it cleanly.
  */
@@ -48,7 +48,7 @@ export const ANIMALS_DEMO = {
   stag: {
     id: "stag", name: "White stag", kind: "mammal", value: 800, weights: { dawn: 0.45, day: 0.05, dusk: 0.3, night: 0.1 },
     walk: 1.4, flee: 8.5, alertRadius: 13, alertTime: 2.2, groupSize: [1, 1], bodyHits: 2, wander: 6, rare: true,
-    body: { rx: 0.44, rz: 0.92, cz: 0 }, vital: { rx: 0.19, rz: 0.2, cz: 0.48 },
+    body: { rx: 0.44, rz: 0.95, cz: 0 }, vital: { rx: 0.19, rz: 0.2, cz: 0.5 }, // = the game's red stag (GAME_SPECIES)
   },
 };
 
