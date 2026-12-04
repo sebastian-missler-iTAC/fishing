@@ -794,7 +794,9 @@ body.at-title :is(.hud, .hotbar, .hud-buttons, .action-btn, .joystick, .toasts, 
 
 /* Phones held sideways (short landscape screens): a compact layout that fits ~360-430px of height. */
 @media (orientation: landscape) and (max-height: 500px) {
-  .hud { zoom: calc(0.82 * var(--ui-scale)); }
+  .hud { zoom: calc(0.78 * var(--ui-scale)); }
+  .hud-summary { padding-block: 6px; }
+  :is(.hud-location, .hud-row) { padding-block: 4px; }
   .hud { top: 8px; left: calc(8px + env(safe-area-inset-left)); }
   .joystick { width: 108px; height: 108px; left: calc(14px + env(safe-area-inset-left)); bottom: 14px; }
   .knob { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
@@ -1151,7 +1153,7 @@ body.at-title .minimap { visibility: hidden; }
   .map-compass svg { width: 45px; height: 45px; }
   .map-close { right: 9px; top: 9px; }
   .map-tools { right: 9px; bottom: 9px; }
-  .minimap { width: 104px; }
+  .minimap { width: min(104px, 106px / var(--hotbar-zoom)); }
 }
 /* Found correspondence and the house letters tab */
 .letter-dialog {
@@ -1426,7 +1428,7 @@ body.touch .cast-meter { right: max(12px, env(safe-area-inset-right)); bottom: c
 @media (orientation: landscape) and (max-height: 500px) {
   :root { --hotbar-slot: 48px; }
   body.touch .cast-btn { width: 64px; height: 64px; right: max(12px, env(safe-area-inset-right)); }
-  body.touch .cast-meter { bottom: calc(90px + var(--hotbar-clearance)); }
+  body.touch .cast-meter { left: 50%; right: auto; translate: -50% 0; bottom: calc(22px + var(--hotbar-clearance)); }
   body.touch .action-btn { zoom: 1; bottom: calc(14px + var(--hotbar-clearance)); right: 88px; }
   .finder { zoom: 1; }
 }
