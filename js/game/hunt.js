@@ -1,7 +1,8 @@
 // Hunting in the world (pure: no DOM, no Three.js): weapons the player owns, the tool in hand, hunting grounds on the
 // map, game items in the bag and the hunting log. The shot and animal rules live in hunting.js.
 import { WEAPONS, GAME_BY_ID, GAME_QUALITY, HUNT_GROUNDS, HUNTER_UNLOCK } from "./content.js";
-import { regionAt, decor } from "./terrain.js";
+import { regionAt, decor, trees, rocks } from "./terrain.js";
+import { decorSolids } from "./decor.js";
 import { levelOf } from "./skills.js";
 
 const GROUND_BY_REGION = Object.fromEntries(HUNT_GROUNDS.map(g => [g.region, g.id]));
@@ -126,4 +127,21 @@ export function sanitizeLegendSeen(seen) {
     out[id] = Math.floor(day);
   }
   return out;
+}
+
+let fixedList = null;
+/**
+ * Everything that catches a shot and never moves (built once; the same list feeds the shots and the aim line):
+ * trees, rocks, hides, hay bales and building walls. Walls are the oriented wall boxes of `decorSolids()` (the same
+ * footprints that block walking), so a kiosk only has its back wall and piers have none (decks are walkable).
+ * Low decor (woodpiles, crates, benches) is skipped. Walls have no height: nothing flies over a house.
+ */
+export function fixedObstacles() {
+  return (fixedList ??= [
+    ...trees().map(([x, z, s]) => ({ x, z, r: 0.45 * s })),
+    ...rocks().map(([x, z, s]) => ({ x, z, r: 0.85 * s, h: 1.3 + 0.3 * s })),
+    // Hides stand tall; hay bales are low, so a high arrow can clear them.
+    ...decor().filter(d => d[0] === "hide" || d[0] === "haybale").map(([type, x, z, s]) => (type === "hide" ? { x, z, r: 1.1 } : { x, z, r: 0.7 * s, h: 1.2 })),
+    ...decorSolids().filter(r => r.wall).map(r => ({ x: r.x, z: r.z, w: r.w, d: r.d, ry: r.ry, r: Math.hypot(r.w, r.d) / 2 })),
+  ]);
 }

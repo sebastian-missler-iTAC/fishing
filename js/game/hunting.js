@@ -114,14 +114,40 @@ export function segmentZone(a, zone, ax, az, bx, bz, vitalScale = 1) {
 }
 
 /**
- * First obstacle (trees, rocks: { x, z, r } circles) on the segment a→b, or null. Obstacles the segment starts inside
- * (the shooter standing against a trunk) are ignored. Returns { t, x, z, obstacle }.
+ * Where segment a→b first enters an oriented box obstacle { x, z, w, d, ry } (ry as in the map: world→local is
+ * lx = dx·cos − dz·sin, lz = dx·sin + dz·cos), as a fraction 0..1, or null. A segment starting inside is ignored.
+ */
+function enterBox(o, ax, az, bx, bz) {
+  const c = Math.cos(o.ry ?? 0), s = Math.sin(o.ry ?? 0);
+  const px = (ax - o.x) * c - (az - o.z) * s, pz = (ax - o.x) * s + (az - o.z) * c;
+  const dx = (bx - ax) * c - (bz - az) * s, dz = (bx - ax) * s + (bz - az) * c;
+  const hw = o.w / 2, hd = o.d / 2;
+  if (Math.abs(px) <= hw && Math.abs(pz) <= hd) return null;
+  let t0 = 0, t1 = 1;
+  for (const [p, d, h] of [[px, dx, hw], [pz, dz, hd]]) {
+    if (Math.abs(d) < 1e-12) { if (Math.abs(p) > h) return null; continue; }
+    let a = (-h - p) / d, b = (h - p) / d;
+    if (a > b) [a, b] = [b, a];
+    t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+    if (t0 > t1) return null;
+  }
+  return t0;
+}
+
+/**
+ * First obstacle on the segment a→b, or null. Obstacles are { x, z, r } circles (trees, rocks, people) or oriented
+ * boxes { x, z, w, d, ry, r } (building walls; r = bounding radius for a cheap reject). Obstacles the segment starts
+ * inside (the shooter standing against a trunk) are ignored. Returns { t, x, z, obstacle }.
  */
 export function firstObstacle(obstacles, ax, az, bx, bz, heightAt = null) {
   let best = null;
   for (const o of obstacles) {
-    if (Math.hypot(ax - o.x, az - o.z) <= o.r) continue;
-    const t = enterUnitCircle((ax - o.x) / o.r, (az - o.z) / o.r, (bx - o.x) / o.r, (bz - o.z) / o.r);
+    if (o.w !== undefined) {
+      const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz;
+      const u = L > 1e-12 ? Math.max(0, Math.min(1, ((o.x - ax) * dx + (o.z - az) * dz) / L)) : 0;
+      if (Math.hypot(ax + dx * u - o.x, az + dz * u - o.z) > o.r) continue; // segment never comes near the box
+    } else if (Math.hypot(ax - o.x, az - o.z) <= o.r) continue;
+    const t = o.w !== undefined ? enterBox(o, ax, az, bx, bz) : enterUnitCircle((ax - o.x) / o.r, (az - o.z) / o.r, (bx - o.x) / o.r, (bz - o.z) / o.r);
     // o.h = obstacle height (trees have none: the canopy catches everything). A shot above it flies over.
     if (t !== null && heightAt && o.h !== undefined && heightAt(t) > o.h) continue;
     if (t !== null && (!best || t < best.t)) best = { t, obstacle: o };

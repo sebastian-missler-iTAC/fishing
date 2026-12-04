@@ -1,7 +1,9 @@
 // Hunting sanity check: node tools/hunt-check.mjs
 // Prints hit rates per weapon/distance, then asserts the director budget and the pity guarantee.
 import { createRng } from "../js/game/rng.js";
-import { createHunt, WEAPONS, ANIMALS_DEMO, aimSpread } from "../js/game/hunting.js";
+import { createHunt, WEAPONS, ANIMALS_DEMO, aimSpread, firstObstacle } from "../js/game/hunting.js";
+import { fixedObstacles } from "../js/game/hunt.js";
+import { MAP } from "../js/game/map.js";
 
 const TRIALS = 1500;
 const DIST = [6, 10, 14, 20, 28];
@@ -110,6 +112,31 @@ for (const sought of ["stag", "boar"]) {
   let spawnedDuringQuiet = false;
   for (let t = 0; t < 50; t += 0.1) { hunt.update(0.1, { player: { x: 0, z: 0 }, wind: { dx: 0, dz: 0, speed: 0 } }); if (hunt.events.some(e => e.type === "spawn")) spawnedDuringQuiet = true; }
   check(!spawnedDuringQuiet, "no spawns during the 60 s quiet after a rifle shot");
+}
+
+// Building walls catch shots like trees and rocks (oriented boxes, no height).
+{
+  const house = { x: 0, z: 0, w: 8, d: 4, ry: 0, r: Math.hypot(8, 4) / 2 };
+  check(firstObstacle([house], -10, 0, 10, 0)?.t > 0.2 && firstObstacle([house], -10, 0, 10, 0).t < 0.4, "a shot through a building is blocked at its wall");
+  check(firstObstacle([house], -10, 5, 10, 5) === null, "a shot past a building is not blocked");
+  check(firstObstacle([house], -10, 0, -5, 0) === null, "a shot that stops short of the building is not blocked");
+  check(firstObstacle([house], 0, 0, 10, 0) === null, "a shooter inside the walls is not blocked by them");
+  check(firstObstacle([house], -10, 0, 10, 0, () => 5) !== null, "an arrow flying high still hits a wall (no height)");
+  // Rotated 90 deg: the 8 wide side now faces north-south, so a line along z at x=3 hits it, one at x=3 along the old long side misses.
+  const turned = { ...house, ry: Math.PI / 2 };
+  check(firstObstacle([turned], 3, -10, 3, 10) === null && firstObstacle([turned], 0, -10, 0, 10) !== null, "a rotated building blocks along its rotated footprint (4 wide, 8 deep)");
+  const diag = { x: 0, z: 0, w: 10, d: 2, ry: Math.PI / 4, r: Math.hypot(10, 2) / 2 };
+  check(firstObstacle([diag], -5, -5, 5, 5) !== null && firstObstacle([diag], -6, 6, 6, -6) !== null && firstObstacle([diag], -5, 5, -5, 9) === null, "a 45 deg building blocks lines through it and not past it");
+  // Real map: every wall box of the solid buildings blocks a line through its centre, and piers have none.
+  const walls = fixedObstacles().filter(o => o.w !== undefined);
+  const home = MAP.buildings.find(b => b.id === "home");
+  check(firstObstacle(walls, home.x - 15, home.z, home.x + 15, home.z) !== null, "the real map: a shot through the player's house is blocked");
+  check(!walls.some(o => MAP.buildings.some(b => b.kind === "pier" && Math.abs(b.x - o.x) < 0.1 && Math.abs(b.z - o.z) < 0.1)), "piers (walkable decks) never block shots");
+  const pier = MAP.buildings.find(b => b.id === "dock");
+  check(firstObstacle(walls, pier.x - 6, pier.z, pier.x + 6, pier.z) === null, "a shot across a pier is not blocked");
+  const kiosk = MAP.buildings.find(b => b.kind === "kiosk" && b.id === "beachKiosk");
+  const side = firstObstacle(walls, kiosk.x - 8, kiosk.z + 0.5, kiosk.x + 8, kiosk.z + 0.5);
+  check(walls.length >= 20, `${walls.length} wall boxes on the map${side ? "" : " (kiosk sides are open)"}`);
 }
 
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");

@@ -154,14 +154,9 @@ export const STAGES = [
 export async function measureLos(samples = 600) {
   const terrain = await import("../js/game/terrain.js");
   const { isWalkable } = await import("../js/game/world.js");
-  const { groundAt } = await import("../js/game/hunt.js");
+  const { groundAt, fixedObstacles } = await import("../js/game/hunt.js");
   const { firstObstacle, shotHeight } = await import("../js/game/hunting.js");
-  // The same obstacles as main.js obstacles().
-  const obs = [
-    ...terrain.trees().map(([x, z, s]) => ({ x, z, r: 0.45 * s })),
-    ...terrain.rocks().map(([x, z, s]) => ({ x, z, r: 0.85 * s, h: 1.3 + 0.3 * s })),
-    ...terrain.decor().filter(d => d[0] === "hide" || d[0] === "haybale").map(([type, x, z, s]) => (type === "hide" ? { x, z, r: 1.1 } : { x, z, r: 0.7 * s, h: 1.2 })),
-  ];
+  const obs = fixedObstacles(); // the same list main.js uses
   const rng = createRng(5), out = {};
   for (const g of C.HUNT_GROUNDS.map(h => h.id)) {
     const pts = [];
@@ -172,7 +167,7 @@ export async function measureLos(samples = 600) {
       for (const [ax, az] of pts) for (let k = 0; k < 6; k++) {
         const ang = rng.range(0, Math.PI * 2), d = rng.range(lo, hi), bx = ax + Math.cos(ang) * d, bz = az + Math.sin(ang) * d;
         if (groundAt(bx, bz) !== g || !isWalkable(bx, bz, "land")) continue;
-        const near = obs.filter(o => o.x > Math.min(ax, bx) - 3 && o.x < Math.max(ax, bx) + 3 && o.z > Math.min(az, bz) - 3 && o.z < Math.max(az, bz) + 3);
+        const near = obs.filter(o => { const m = 3 + (o.w !== undefined ? o.r : 0); return o.x > Math.min(ax, bx) - m && o.x < Math.max(ax, bx) + m && o.z > Math.min(az, bz) - m && o.z < Math.max(az, bz) + m; });
         const probe = { flight: d, dist: d };
         n++; if (firstObstacle(near, ax, az, bx, bz, u => shotHeight(probe, C.WEAPONS[w], u))) blocked++;
       }
