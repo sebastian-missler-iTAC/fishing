@@ -446,8 +446,8 @@ export function createRenderer(canvas) {
     if (!id) return;
     if (!hookBaits[id]) {
       hookBaits[id] = makeBait(id);
-      hookBaits[id].position.set(0, -0.14, 0);
-      hookBaits[id].scale.setScalar(1.7);
+      hookBaits[id].position.set(0, -0.12, 0);
+      hookBaits[id].scale.setScalar(3.0);
       bobber.add(hookBaits[id]);
     }
     hookBaits[id].visible = true;
