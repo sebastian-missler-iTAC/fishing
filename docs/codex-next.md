@@ -6,41 +6,45 @@ file if they ever disagree.
 
 ## Status: where you stopped (2026-12-04, out of tokens)
 
-Every branch is committed and clean, and nothing is merged into `main` yet. **Do not redo finished work.**
+**All six branches are merged into `main`:** people-world, fauna-world, map-variety, vehicle-lights, polish-bugs and ui-hud.
+- The only conflicts were `CACHE` numbers in `sw.js`; it is now v102.
+- Every node check passes on `main`, including the new `tools/save-check.mjs`.
+- In Playwright: no console errors, save and reload work, the offline reload works, and 1280×720 and 1440×900 look right.
+- Dusk draw calls: plaza 152, garage 93, woods 83, heath 71, marsh 103, highlands 74, sea 101 (all under 250).
 
-| Branch | Commits | State |
-|---|---|---|
-| `codex/people-world` (A) | 4 | Done: village rounds, trail visitors, a plaza cyclist, shots never hit people. |
-| `codex/fauna-world` (B) | 2 | Done: coastal, woodland and village wildlife. |
-| `codex/ui-hud` (C) | 16 | Mostly done: UI kit (`ui.css`), status HUD with a day-phase dial, hotbar, minimap, one icon set, dialogs, UI size setting. |
-| `codex/map-variety` (D) | 2 | Done. |
-| `codex/vehicle-lights` (E) | 4 | Done, including culling of distant vehicle shadows (`21ac301`). |
-| `codex/polish-bugs` (G) | 7 | Partly done (see below). |
+**Start every new branch from the current `main`.** The old `codex/*` branches are merged, so don't commit to them again. The temporary worktree `C:/Users/sebas/AppData/Local/Temp/driftwood-combined-check` is no longer needed.
 
-**Resume here, in this order:**
+**Also on `main` now, from Claude:**
+- F, the hunting follow-ups;
+- `tools/save-check.mjs`: add any new state field to its rich save;
+- bigger goose, Ghost Goose and turkey models;
+- NPC model fixes in `js/render/models/people.js` (hat bands, axe, tray, net, kite, hive, knife);
+- **NPC portraits:** `js/render/npcPortraits.js` exports `npcPortrait(outfitId)` (a PNG data URL or null), passed to the UI as `handlers.npcPortrait`. Gallery: `tools/npc-portraits.html`.
 
-1. **Finish the combined check you were in the middle of.**
-   - The temporary worktree `C:/Users/sebas/AppData/Local/Temp/driftwood-combined-check` has an older `codex/ui-hud` snapshot. Rebuild it from `main` plus all six branch tips.
-   - Re-measure the plaza and the garage at dusk: the 69 offscreen vehicle shadow draws should be gone after `21ac301`. Report draw calls at the plaza, garage, village, each lake and each hunting ground.
-   - Note any merge conflicts between the branches; don't resolve them on the branches.
-2. **C leftovers on `codex/ui-hud`:**
-   - the hunting wind arrow (section F): not done;
-   - the neutral empty-bag text: `js/ui/ui.js` still says "Your bag is empty. Go fishing!" on `codex/polish-bugs`; check `codex/ui-hud` too;
-   - the treasure and easter-egg reward card that stays until closed: verify it exists. If "Style game dialogs" didn't cover it, do it;
-   - `main` gained `tools/save-check.mjs`: rebase or merge `main` into the branch and run it.
-3. **G leftovers on `codex/polish-bugs`:**
-   - the Forest Lodge keeper standing behind his building (only Finn and Birch were moved);
+**Resume here, in this order (branch `codex/resume` from `main`):**
+
+1. **Use the NPC portraits in the UI.** Use `<img src="${handlers.npcPortrait(outfit)}" alt="" draggable="false">`, and keep today's icon or SVG when it returns null:
+
+   | Place | Where | Outfit id |
+   |---|---|---|
+   | Wren's tour | `#guide-portrait` in `js/ui/guide.js`, replacing `GUIDE_PORTRAIT` | `guide` |
+   | Hugo's hunting tour | the same element, replacing `HUNTER_PORTRAIT` | `hugo` |
+   | Shop and kiosk header plus the keeper's line | `openShop` in `js/ui/ui.js` (`.shop-keeper`, `#shop-line`) | from `shop.npc`: store `shopkeeper`, tackle `finn`, lodgeKiosk `birch`, campKiosk `tomas`, hutKiosk `ingrid`, beachKiosk `kai`, hunter `hugo` |
+   | Orders dialog (Nell) | `#orders-dialog` heading | `courier` |
+   | Permit dialog (Agnes) | `#permit-dialog` heading | `agnes` |
+   | Garage (Rosa) | `#garage-title` | `rosa` |
+   | Boat purchase (Olsen) | `#unlock-art` in the dock boat purchase | `sailor` |
+   | Villager chat toast | `case "villager"` in `js/main.js` | `it.outfit` |
+
+   Then delete the now unused hand-drawn SVG portraits.
+2. **Hunting wind arrow** (section F): a small HUD wind arrow, shown only while a bow or longbow is in hand, from `huntWind()` in `js/main.js`. Fit it into the new HUD style. (The empty-bag text is already neutral.)
+3. **Verify the treasure and easter-egg reward card:** it must stay until closed (`E` or a click), name the reward and say where it went. Build it if it's missing.
+4. **G leftovers:**
+   - the Forest Lodge keeper standing behind his building;
    - verify the keeper clue chip at a kiosk;
    - the ~101 unreachable Mountain Lake shore samples;
-   - the bait picker vs the minimap at 844×390 is now C's: check it there.
-4. **Then wave 3 (H)**, after the user has merged the branches.
-
-**Since you stopped, Claude committed on `main`:**
-- F, the hunting follow-ups (`443349e`);
-- `tools/save-check.mjs` plus two save-loading fixes (`100ebec`);
-- bigger goose, Ghost Goose and turkey models (`ca1e827`).
-
-Claude is also working on NPC model fixes in `js/render/models/people.js` and a new `js/render/npcPortraits.js`. Avoid `people.js` edits until that lands. The NPC faces in the UI (`js/ui/guide.js` portraits and others) will switch to `npcPortrait(outfitId)` after `codex/ui-hud` is merged. Don't redraw them as SVGs.
+   - the bait picker vs the minimap at 844×390.
+5. **Wave 3 (H):** Wren's tour for the open world (show the new hotbar), the journey strip, the sim pass plus `docs/balance.md`, the performance pass and the docs (README, AGENTS divergence list for everything A–G added).
 
 ## How to run this
 
