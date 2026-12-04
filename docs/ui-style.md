@@ -7,6 +7,7 @@
 - A capacity or progress meter with a fixed number of steps (bag slots) is a centred `.bag-slots` style grid of equal segments, not a wrapping row of dots.
 - Use `.ui-frame` for a framed surface, `.ui-slot` with `.ui-slot-grid` for inventory cells, and `.ui-count` for amounts. Use `aria-pressed` for a selected tool or toggle.
 - Use `.primary`, `.secondary`, or `.ui-icon-btn` for buttons. Icon-only controls need an accessible name.
+- Tabs (`.tabs`, `.ui-tab`, `.notice-tabs`, set in `ui.css`): the selected tab (`aria-selected` or `aria-pressed`) is pressed in (flat, darker, inset shadow, default cursor, no hover); unselected tabs stick out like 3D buttons with a bottom edge, lift and brighten on hover (mouse only, `@media (hover: hover)`) and sink on `:active`. Never the other way round. Keep `:focus-visible`.
 - Use `.tabs` with `aria-selected` for tab controls, `.ui-chip` for short status, and `.ui-progress` or `.bar` for progress and tension.
 - Use `dialog.panel` with a `.panel-head`, scrolling `.panel-body`, and `.panel-footer` where actions need to stay visible. Use the existing toast and tooltip patterns.
 - Apply `--ui-scale` to interface surfaces and check compact landscape at both ends of the Settings slider.

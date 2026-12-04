@@ -124,15 +124,33 @@ dialog::backdrop { background: rgb(40 32 26 / 0.35); }
   * { scrollbar-width: thin; scrollbar-color: #a98457 var(--paper-2); }
 }
 .tabs, .board-tabs { display: flex; gap: 6px; flex: none; padding: 8px 14px; }
-.tabs button, .ui-tab {
+/* Tabs: the page you are on is pressed in (flat, darker); the others stick out like buttons you can press. */
+.tabs button, .ui-tab, .notice-tabs button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 37px;
   padding: 3px 9px; border: 1px solid var(--ui-border); border-radius: 8px;
   background: var(--ui-cell); font-size: var(--ui-small); font-weight: 800; color: var(--ink-soft);
+  box-shadow: 0 3px 0 #a98457;
+  transition: transform 0.12s ease, background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
 }
 .tabs button { flex: 1; }
-.tabs button[aria-selected="true"], .ui-tab[aria-selected="true"] {
-  border-color: var(--wood); background: var(--paper-2); color: var(--ink);
-  box-shadow: inset 0 -2px 0 var(--wood);
+.notice-tabs button { min-width: 110px; }
+@media (hover: hover) {
+  .tabs button:not([aria-selected="true"], :disabled):hover, .ui-tab:not([aria-selected="true"], :disabled):hover,
+  .notice-tabs button:not([aria-pressed="true"], :disabled):hover {
+    background: #ecd9ab; border-color: var(--wood-dark); color: var(--ink);
+    transform: translateY(-2px); box-shadow: 0 5px 0 #a98457;
+  }
+}
+.tabs button:not([aria-selected="true"], :disabled):active, .ui-tab:not([aria-selected="true"], :disabled):active,
+.notice-tabs button:not([aria-pressed="true"], :disabled):active {
+  transform: translateY(2px); box-shadow: 0 1px 0 #a98457;
+}
+.tabs button[aria-selected="true"], .ui-tab[aria-selected="true"], .notice-tabs button[aria-pressed="true"] {
+  border-color: var(--wood); background: var(--paper-2); color: var(--ink); cursor: default;
+  transform: translateY(2px); box-shadow: inset 0 2px 5px rgb(60 40 20 / 0.35);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabs button, .ui-tab, .notice-tabs button { transition: none; }
 }
 
 .bar { height: 14px; border-radius: 7px; background: var(--paper-2); overflow: hidden; box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.15); }
