@@ -1302,6 +1302,7 @@ const TOUCH = () => document.body.classList.contains("touch");
 const BUNDLE_S = 180; // a downed animal waits this many seconds to be picked up
 const AIM_LINE = Array.from({ length: 24 }, () => ({ x: 0, y: 0, z: 0 }));
 let huntObstacles = null;
+let fixedObstacleCount = null;
 /** Trees, rocks, hides and hay bales catch shots (low ones can be cleared by a high arrow). The same scatter as the walk grid. */
 const obstacles = () => (huntObstacles ??= [
   ...terrain.trees().map(([x, z, s]) => ({ x, z, r: 0.45 * s })),
@@ -1439,6 +1440,10 @@ function stepHunt(dt, actions, wx, lifeFrame) {
     return [];
   }
   const hunt = ensureHunt();
+  // The reticle and projectile simulation share the obstacles. People stop shots without blocking animal paths.
+  fixedObstacleCount ??= hunt.obstacles.length;
+  hunt.obstacles.length = fixedObstacleCount;
+  if (lifeFrame) hunt.obstacles.push(...lifeFrame.villagers);
   hunt.setBucket(timeBucket(state.timeMs));
   const fx = skills.skillEffects(state);
   hunt.effects.notice = fx.noticeMult; // Light Step
