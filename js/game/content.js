@@ -620,7 +620,7 @@ export const SKILLS = [
   { id: "steady_aim", branch: "hunter", tier: 0, name: "Steady Aim", icon: "target", max: 2, per: 0.2, text: r => `The aiming circle tightens ${r * 20}% faster` },
   { id: "light_step", branch: "hunter", tier: 0, name: "Light Step", icon: "paw", max: 2, per: 0.12, text: r => `Animals notice you ${r * 12}% later` },
   { id: "clean_shot", branch: "hunter", tier: 1, name: "Clean Shot", icon: "bow", max: 2, per: 0.15, text: r => `+${r * 15}% vital zone (clean kills)` },
-  { id: "game_dealer", branch: "hunter", tier: 2, name: "Game Dealer", icon: "coin", max: 1, per: 0.15, text: r => (r ? "Game sells for +15%" : "Game sells at its plain price") },
+  { id: "game_dealer", branch: "hunter", tier: 2, name: "Animal Trader", icon: "coin", max: 1, per: 0.15, text: r => (r ? "Animals sell for +15%" : "Animals sell at their plain price") },
   { id: "trophy_hunter", branch: "merchant", tier: 2, name: "Trophy Hunter", icon: "trophy", max: 1, per: 1, text: r => (r ? "Rare fish sell for +35%, legendary fish for +75%" : "Every fish sells at its plain price") },
 ];
 export const SKILLS_BY_ID = Object.fromEntries(SKILLS.map(s => [s.id, s]));

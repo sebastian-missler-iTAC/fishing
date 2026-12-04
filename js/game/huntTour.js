@@ -2,7 +2,7 @@
 // a first hunt with the same HUD card and ground beacon as Wren's tour. Plain data + pure rules.
 // state.huntTour is { weapon, done: [step ids] } while it runs and null otherwise.
 // Hugo's lodge stands inside the Whispering Woods, so the tour starts right at the first animal.
-// Steps form a chain: an event also completes every step before it (you can't sell game you never shot).
+// Steps form a chain: an event also completes every step before it (you can't sell an animal you never shot).
 import { INTERACTIONS } from "./world.js";
 
 export const HUNTER = { name: "Hugo" };
@@ -22,13 +22,13 @@ export const HUNT_TOURS = {
     { id: "down", icon: "target", title: "Bring an animal down",
       tip: "Aim at the chest for a clean shot. Trees and rocks stop arrows, and the wind pushes them a little.",
       woundTip: "It's wounded and limping. Follow it and shoot again before it gets away!", target: "animal" },
-    { id: "pickup", icon: "bag", title: "Pick up your game", tip: { desk: "Walk over the bundle or press E. It goes into your bag like a fish.", touch: "Walk over the bundle or tap the action button. It goes into your bag like a fish." }, target: "bundle" },
-    { id: "sell", icon: "coin", title: "Sell it to Hugo", tip: "Hugo pays full price for game. Mira and the kiosks pay 90%.", target: HUNTER_SHOP },
+    { id: "pickup", icon: "bag", title: "Pick up your animal", tip: { desk: "Walk over the bundle or press E. It goes into your bag like a fish.", touch: "Walk over the bundle or tap the action button. It goes into your bag like a fish." }, target: "bundle" },
+    { id: "sell", icon: "coin", title: "Sell it to Hugo", tip: "Hugo pays full price for animals. Mira and the kiosks pay 90%.", target: HUNTER_SHOP },
   ],
   rifle: [
     { id: "long", icon: "target", title: "Take a long shot", tip: "The rifle reaches more than twice as far as a bow. Line up an animal 20 or more steps away and shoot.", target: "animal" },
     { id: "down", icon: "target", title: "Bring an animal down", tip: "Every rifle shot is loud: animals nearby flee and the area stays quiet for a minute.", woundTip: "It's wounded. Shoot again before it gets away!", target: "animal" },
-    { id: "pickup", icon: "bag", title: "Pick up your game", tip: "Walk over the bundle or press E.", target: "bundle" },
+    { id: "pickup", icon: "bag", title: "Pick up your animal", tip: "Walk over the bundle or press E.", target: "bundle" },
   ],
 };
 

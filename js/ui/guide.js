@@ -229,7 +229,7 @@ export function createGuide({ onOpened, onClosed, onSkipRequest, npcPortrait }) 
           <div class="guide-rows">
             ${row("paw", "Animals live in the hunting grounds, starting with the Whispering Woods behind the lodge.")}
             ${row("bow", touch ? "The tool button switches between rod and bow. The cast button becomes your shoot button." : `${key("Q")} switches between rod and bow. Arrows are free.`)}
-            ${row("bag", "Game goes into the same bag as your fish. I pay full price for it.")}
+            ${row("bag", "Animals go into the same bag as your fish. I pay full price for them.")}
           </div>`,
         secondary: { label: "I know how", act: "ask-skip" }, primary: { label: "Next", act: "next" },
       }, {
@@ -264,9 +264,9 @@ export function createGuide({ onOpened, onClosed, onSkipRequest, npcPortrait }) 
         html: `<p class="guide-lead">${weapon === "rifle" ? "Clean work at that distance." : "Well done, hunter! A few last words:"}</p>
           <div class="guide-rows">
             ${row("compass", "Wind drifts arrows a little, more in rain and storms. Running animals need a little lead.")}
-            ${row("target", "Clean chest shots are worth more than wounded game.")}
+            ${row("target", "Clean chest shots are worth more than wounded animals.")}
             ${row("sprout", "Hunting gives XP on the same bar as fishing.")}
-            ${row("bag", touch ? "Sell game to me at full price, or at Mira's and the kiosks for 90%." : `${key("I")} shows your bag. I pay full price for game, Mira and the kiosks 90%.`)}
+            ${row("bag", touch ? "Sell animals to me at full price, or at Mira's and the kiosks for 90%." : `${key("I")} shows your bag. I pay full price for animals, Mira and the kiosks 90%.`)}
           </div>`,
         primary: { label: "Good hunting!", act: "close" },
       }], { hunter: true });

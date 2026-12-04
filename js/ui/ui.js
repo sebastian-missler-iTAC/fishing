@@ -375,12 +375,12 @@ export function createUI(handlers) {
     const kept = state.inventory.length - inv.length;
     const total = inventoryWorth(state, shopItemRate);
     const n = state.cooler.filter(f => shopItemRate(f) > 0).length;
-    const what = shop.sells === "game" ? "game" : "fish";
+    const what = shop.sells === "game" ? "animals" : "fish";
     el.market.innerHTML = inv.length
       ? `<div class="list-head"><span>${inv.length} to sell · total ${coinHtml(total)}</span>
           <button type="button" class="primary" data-sell-all>Sell all</button></div>
         <ul class="ui-slot-grid">${inv.map(f => itemSlot(f, { sellable: true, rate: shopItemRate })).join("")}</ul>`
-      : `<p class="empty">${coolerNearby ? `No ${what} in your bag.` : shop.sells === "game" ? "No game to sell yet." : "No fish to sell yet."}</p>`;
+      : `<p class="empty">${coolerNearby ? `No ${what} in your bag.` : shop.sells === "game" ? "No animals to sell yet." : "No fish to sell yet."}</p>`;
     if (kept) el.market.insertAdjacentHTML("beforeend", `<p class="bag-note">${shop.keeper} doesn't buy fish: ${kept} stay in your bag.</p>`);
     if (coolerNearby) {
       el.market.insertAdjacentHTML("afterbegin", `<div class="list-head cooler-sale">
@@ -388,7 +388,7 @@ export function createUI(handlers) {
           <button type="button" class="primary" data-sell-cooler ${n ? "" : "disabled"}>Sell cooler</button></div>`);
     }
     if (state.inventory.some(f => f.kind === "game") && shop.sells !== "game") {
-      el.market.insertAdjacentHTML("afterbegin", `<p class="rate-note" title="Hugo at the Hunter's Lodge pays full price for game">${ICONS.paw}<b>${pct(KIOSK_RATE)}</b> for game · Hugo pays more</p>`);
+      el.market.insertAdjacentHTML("afterbegin", `<p class="rate-note" title="Hugo at the Hunter's Lodge pays full price for animals">${ICONS.paw}<b>${pct(KIOSK_RATE)}</b> for animals · Hugo pays more</p>`);
     }
     if (rate < 1) {
       el.market.insertAdjacentHTML("afterbegin", `<p class="rate-note" title="Kiosks pay ${pct(KIOSK_RATE)} of the price">${ICONS.coin}<b>${pct(rate)}</b> village shops pay more</p>`);
@@ -535,8 +535,8 @@ export function createUI(handlers) {
     const regularGame = GAME_SPECIES.filter(sp => !sp.legend);
     const gameN = regularGame.filter(sp => state.huntLog[sp.id]).length;
     el.boardCount.textContent = boardTab === "game" ? `${gameN} / ${regularGame.length}` : `${state.discovered.length} / ${FISH.length}`;
-    el.boardTabs.innerHTML = boardTabHtml("fish", `${ICONS.fish} Fish <span class="tab-count">${state.discovered.length}/${FISH.length}</span>`, "Fish", state.discovered.length === FISH.length ? "done" : "")
-      + boardTabHtml("game", `${ICONS.paw} Game <span class="tab-count">${gameN}/${regularGame.length}</span>`, "Game", gameN === regularGame.length ? "done" : "")
+    el.boardTabs.innerHTML = boardTabHtml("fish", `${ICONS.fish} Fishing <span class="tab-count">${state.discovered.length}/${FISH.length}</span>`, "Fishing", state.discovered.length === FISH.length ? "done" : "")
+      + boardTabHtml("game", `${ICONS.paw} Hunting <span class="tab-count">${gameN}/${regularGame.length}</span>`, "Hunting", gameN === regularGame.length ? "done" : "")
       + boardTabHtml("letters", `${ICONS.letter} <span class="tab-count">${state.letters.length}/${LETTERS.length}</span>`, "Letters")
       + boardTabHtml("milestones", `${ICONS.trophy}${ready ? `<span class="claim-badge" title="Rewards to claim">${ICONS.gift} ${ready}</span>` : ""}`, "Milestones");
     const hint = document.getElementById("board-hint");
@@ -829,7 +829,7 @@ export function createUI(handlers) {
       ["today", `Talk of day ${state.day + 1}`, today],
       ["legends", "Legends", species.filter(f => f.legendary && !f.mythic)],
       ["myths", "Myths", species.filter(f => f.mythic)],
-      ["game", "Game legends", species.filter(isGameSpecies)],
+      ["game", "Legendary animals", species.filter(isGameSpecies)],
       ...LOCATIONS.map(loc => [loc, `${LOCATION_LABELS[loc]} sightings`, species.filter(f => !f.legendary && f.location === loc)]),
     ];
     el.rumourList.innerHTML = groups.filter(([, , list]) => list.length).map(([id, label, list]) => {

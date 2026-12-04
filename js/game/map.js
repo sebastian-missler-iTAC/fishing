@@ -261,7 +261,7 @@ export const MAP = {
     { id: "hutKeeper", name: "Ingrid", role: "Mountain Hut kiosk", home: [30, -216], work: [30, -212.3] },
     // Work spots sit on the camera side (south or east) of their building, so the building never hides the keeper.
     { id: "beachKeeper", name: "Kai", role: "Beach Kiosk", home: [15, 52], work: [-24.4, 85.5] },
-    { id: "hunter", name: "Hugo", role: "Hunter's Lodge: bows, game", home: [10, -84], work: [5.4, -78.6] },
+    { id: "hunter", name: "Hugo", role: "Hunter's Lodge: bows, animals", home: [10, -84], work: [5.4, -78.6] },
     // Villagers
     { id: "baker", name: "Pip", role: "Baker", home: [-16, 8], work: [-11.6, 4.2] },
     { id: "innkeeper", name: "Martha", role: "Innkeeper", home: [-10, 30], work: [-3.2, 25.2] },
