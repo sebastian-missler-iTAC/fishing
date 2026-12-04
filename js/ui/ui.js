@@ -12,7 +12,7 @@ import { baitIcon, baitStackBadge } from "./baitIcons.js";
 import { activeOrders, orderText, canHandIn, orderReward } from "../game/orders.js";
 import { milestoneProgress, claimable } from "../game/collection.js";
 import { moonPhase } from "../game/fishing.js";
-import { availableRumours, pinnedSpecies, rumourChecks, rumourForecast, rumourLimit, rumourSleepMs } from "../game/rumours.js";
+import { availableRumours, dailyRumours, pinnedSpecies, rumourChecks, rumourForecast, rumourLimit, rumourSleepMs } from "../game/rumours.js";
 import { sleepMs } from "../game/time.js";
 import { levelInfo, pointsFree, pointsSpent, rankOf, tierOpen, branchOpen, canLearn, respecCost, skillEffects, branchOf } from "../game/skills.js";
 import { fishSvg, rarityIcon } from "./fishArt.js";
@@ -70,7 +70,7 @@ const SHOP_OUTFITS = { store: "shopkeeper", tackle: "finn", lodgeKiosk: "birch",
 
 export function createUI(handlers) {
   const el = {
-    moon: $("hud-moon"), coins: $("hud-coins"), time: $("hud-time"), timeChip: $("hud-time-chip"),
+    moon: $("hud-moon"), coins: $("hud-coins"), time: $("hud-time"), day: $("hud-day"), timeChip: $("hud-time-chip"),
     region: $("hud-region"), lakeGoal: $("hud-lake-goal"), lakeText: $("hud-lake-text"), bagCount: $("bag-count"),
     action: $("action-btn"), actionLabel: $("action-label"),
     fishing: $("fishing"), status: $("fishing-status"), statusIco: $("fishing-status-ico"), statusText: $("fishing-status-text"), minigame: $("minigame"),
@@ -819,14 +819,16 @@ export function createUI(handlers) {
           <span class="rumor-clue">“${note}”</span><div class="rumor-gears">${checks}</div>
         </div></article>`;
     };
+    const today = dailyRumours(state);
     const groups = [
+      ["today", `Talk of day ${state.day + 1}`, today],
       ["legends", "Legends", species.filter(f => f.legendary && !f.mythic)],
       ["myths", "Myths", species.filter(f => f.mythic)],
       ["game", "Game legends", species.filter(isGameSpecies)],
       ...LOCATIONS.map(loc => [loc, `${LOCATION_LABELS[loc]} sightings`, species.filter(f => !f.legendary && f.location === loc)]),
     ];
     el.rumourList.innerHTML = groups.filter(([, , list]) => list.length).map(([id, label, list]) => {
-      const isOpen = opened.has(id) || (firstRender && id === "legends");
+      const isOpen = opened.has(id) || (firstRender && id === (today.length ? "today" : "legends"));
       return `<details class="rumour-group" data-group="${id}" ${isOpen ? "open" : ""}>
         <summary>${label} <span class="muted">${list.filter(f => foundSpecies(state, f)).length} / ${list.length}</span></summary>
         <div class="rumors">${list.map(row).join("")}</div>
@@ -1121,6 +1123,7 @@ export function createUI(handlers) {
       state = s;
       setText(el.coins, "coins", String(s.coins));
       setText(el.time, "time", TIME_LABELS[bucket]);
+      setText(el.day, "day", `Day ${s.day + 1}`);
       if (last.bucket !== bucket) { last.bucket = bucket; el.timeChip.dataset.bucket = bucket; }
       const angle = Math.round(s.timeMs * 360 / DAY_LENGTH_MS);
       if (last.clockAngle !== angle) {

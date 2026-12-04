@@ -568,6 +568,7 @@ function goToSleep(bucket) {
     const wakingBucket = timeBucket(state.timeMs);
     const newDay = state.day > day;
     orders.ensureOrders(state);
+    if (newDay) game.ordersToastDay = state.day; // the morning toast below already says it
     progressChanged();
     setTimeout(() => {
       ui.fade(false);
@@ -1046,7 +1047,7 @@ function interact(it) {
     case "board": ui.openBoard(); tourEvent("collection"); break;
     case "trophies": ui.openTrophies(); break;
     case "bed": ui.openSleep(state); break;
-    case "quests": orders.ensureOrders(state); ui.openOrders(); tourEvent("orders"); break;
+    case "quests": orders.ensureOrders(state); state.ordersSeenDay = state.day; ui.openOrders(); tourEvent("orders"); break;
     case "guide": talkToGuide(); break;
     case "villager": {
       const { line, clue } = life.talk(it.id, state, weatherNow());
@@ -1553,9 +1554,11 @@ function frame(now) {
   if (active) {
     advanceTime(state, dt * 1000);
     if (wasActive) { game.autosaveMs += elapsedMs; unsavedMs += elapsedMs; }
-    if (orders.ensureOrders(state)) {
-      ui.refreshOpenPanels();
-      if (game.ordersSeen) ui.toast("New orders on the village notice board");
+    if (orders.ensureOrders(state)) ui.refreshOpenPanels();
+    // A new day puts up new orders and rumours: one gentle toast per day (Nell's marker stays until the board is opened).
+    if (game.ordersSeen && state.ordersSeenDay < state.day && game.ordersToastDay !== state.day) {
+      game.ordersToastDay = state.day;
+      ui.toast("New orders and rumours on the notice board");
     }
     game.ordersSeen = true;
     if (!game.travelling) { const reached = tutorial.observeTutorial(state); if (reached) tourEvent(reached); }
@@ -1670,6 +1673,7 @@ function frame(now) {
   const result = ui.catchVisible() && game.session ? (game.session.outcome === "caught" ? "caught" : "lost") : null;
   const questReady = (!state.lakeOrder.done && state.lakeOrder.progress >= content.LAKE_ORDER.count)
     || !!state.orders?.list.some(o => orders.canHandIn(state, o));
+  const ordersNew = !questReady && state.ordersSeenDay < state.day;
   const tourStep = game.menu ? null : tutorial.currentStep(state);
   const huntStep = game.menu || tourStep ? null : huntTour.currentHuntStep(state); // Wren's tour goes first
   ui.guide.updateCard(tourStep ? { step: tourStep, tip: tourTip(tourStep) }
@@ -1684,7 +1688,7 @@ function frame(now) {
     hunt: game.hunt, events: huntEvents, bundles: game.bundles, aim: bowAim, tool: state.tool,
     pose: weapon && game.bow.aiming ? (weapon.arc ? "aim" : "aim-rifle") : null, moving: game.walking, sneak: !!weapon && actions.sneak,
   };
-  const view = renderer.render({ life: lifeFrame, state, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result: game.reveal ? "caught" : result, reveal: game.reveal, questReady, weather: wx, tour, aim: game.charge ? { ...aim, charge: game.charge.value } : null, hunting });
+  const view = renderer.render({ life: lifeFrame, state, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result: game.reveal ? "caught" : result, reveal: game.reveal, questReady, ordersNew, weather: wx, tour, aim: game.charge ? { ...aim, charge: game.charge.value } : null, hunting });
   if (view.lightning) audio.play("thunder");
   if (view.footstep) audio.play("step", surfaceAt(state.player.x, state.player.z, state.player.area));
   if (view.lifeEvents.length) cueLife(view.lifeEvents);

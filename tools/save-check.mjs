@@ -18,7 +18,7 @@ const fail = (what, detail) => { failures++; if (failures <= 25) console.log(`FA
 // --- A rich save: every system in use ------------------------------------------------------------------
 function richSave() {
   const s = createState(1234);
-  s.coins = 54321; s.xp = 250000; s.day = 41; s.timeMs = 1000;
+  s.coins = 54321; s.xp = 250000; s.day = 41; s.ordersSeenDay = 40; s.timeMs = 1000;
   s.permits = C.PERMITS.map(p => p.id);
   s.boatOwned = s.trawlerSurveyed = s.trawlerOwned = s.harpoonOwned = true;
   for (const id of Object.keys(C.VEHICLES)) s.vehicles[id] = true;

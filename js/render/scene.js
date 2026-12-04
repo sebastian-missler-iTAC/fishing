@@ -269,18 +269,24 @@ export function createRenderer(canvas) {
     scene.add(rig.root, far);
     return { n, rig, far, near: false, waveUntil: 0, look: 0, phase: Math.random() * 6 };
   });
-  // "!" over Nell when an order can be handed in.
+  // "!" over Nell: gold when an order can be handed in, leaf green when a new day has put up new orders and rumours.
+  const questTex = {};
   const questMark = (() => {
-    const c = document.createElement("canvas");
-    c.width = c.height = 128;
-    const g = c.getContext("2d");
-    g.fillStyle = "#f7c748"; g.strokeStyle = "#7a4d06"; g.lineWidth = 8;
-    g.beginPath(); g.arc(64, 64, 52, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.fillStyle = "#5a3a06"; g.font = "900 84px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillText("!", 64, 70);
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+    const mark = (fill, stroke, ink) => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 128;
+      const g = c.getContext("2d");
+      g.fillStyle = fill; g.strokeStyle = stroke; g.lineWidth = 8;
+      g.beginPath(); g.arc(64, 64, 52, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = ink; g.font = "900 84px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText("!", 64, 70);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+    questTex.ready = mark("#f7c748", "#7a4d06", "#5a3a06");
+    questTex.fresh = mark("#a9cf7a", "#3f6a2c", "#2c4a1c");
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: questTex.ready, depthTest: false, transparent: true }));
     s.scale.setScalar(0.9);
     s.renderOrder = 5;
     s.visible = false;
@@ -1078,7 +1084,7 @@ export function createRenderer(canvas) {
     for (const t of [trawler, mooredTrawler]) t.userData.harpoonGun.visible = !!state.harpoonOwned;
   }
 
-  function render({ state, session, walking, dt, elapsed, result, questReady = false, weather = "clear", tour = null, aim = null, ride = null, life = null, reveal = null, hunting = null }) {
+  function render({ state, session, walking, dt, elapsed, result, questReady = false, ordersNew = false, weather = "clear", tour = null, aim = null, ride = null, life = null, reveal = null, hunting = null }) {
     TIME.value = elapsed;
     footstep = false;
     const p = state.player;
@@ -1113,8 +1119,9 @@ export function createRenderer(canvas) {
     animateNpcs(p, dt, elapsed, !!session);
     updateGuide(tour, state, dt, elapsed);
     updateTourMarker(tour, p, elapsed);
-    questMark.visible = questReady && p.area === "land";
+    questMark.visible = (questReady || ordersNew) && p.area === "land";
     if (questMark.visible) {
+      questMark.material.map = questReady ? questTex.ready : questTex.fresh;
       questMark.position.set(courier.n.x, standHeight(courier.n.x, courier.n.z) + 3.45 + Math.abs(Math.sin(elapsed * 3)) * 0.25, courier.n.z);
       questMark.scale.setScalar(0.9 + Math.sin(elapsed * 6) * 0.04);
     }

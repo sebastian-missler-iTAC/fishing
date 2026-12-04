@@ -51,19 +51,24 @@ canvas#world { position: fixed; inset: 0; width: 100vw; height: 100dvh; display:
 }
 .time-dial .weather-ico { position: relative; display: grid; place-items: center; }
 .time-dial .weather-ico .ico { width: 25px; height: 25px; }
+.time-text { display: grid; gap: 1px; line-height: 1.15; }
+.day-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 800; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.day-chip .ico { display: block; width: 14px; height: 14px; }
 .time-chip .moon-phase { width: 16px; height: 16px; margin-left: -3px; }
 /* The moon phase (it changes which fish bite) only shows while the moon is up. */
 .time-chip:is([data-bucket="dawn"], [data-bucket="day"]) .moon-phase { display: none; }
-:root { --hotbar-slot: 54px; --hotbar-zoom: var(--ui-scale); }
+:root { --hotbar-slot: 54px; --hotbar-zoom: var(--ui-scale); --cast-size: 76px; }
+/* Bottom edge gap shared by the hotbar and the cast button (both are zoomed by --hotbar-zoom), so their bottoms line up. */
+body { --hud-bottom: calc(var(--ui-edge) + env(safe-area-inset-bottom) / var(--hotbar-zoom)); --hud-right: max(var(--ui-edge), env(safe-area-inset-right)); }
 body { --hotbar-clearance: 0px; }
-body.has-hotbar { --hotbar-clearance: calc((var(--hotbar-slot) + 22px) * var(--hotbar-zoom)); }
+body.has-hotbar { --hotbar-clearance: calc((var(--hotbar-slot) + 22px + var(--hud-bottom)) * var(--hotbar-zoom)); }
 .hotbar, .hud-buttons {
   position: fixed; display: flex; padding: 5px; gap: 4px;
   zoom: var(--hotbar-zoom); z-index: var(--ui-layer-hud);
 }
 .hotbar {
   left: 50%; translate: -50% 0;
-  bottom: max(8px, env(safe-area-inset-bottom));
+  bottom: var(--hud-bottom);
 }
 .hotbar-tools { display: flex; gap: 4px; }
 .hotbar .ui-slot { width: var(--hotbar-slot); height: var(--hotbar-slot); }
@@ -1319,12 +1324,12 @@ button.letter-tile:is(:hover, :focus-visible) { background: #fffaf0; border-colo
 
 /* Free casting: the cast button and the charge meter ---------------------------------------------------------- */
 .cast-btn {
-  position: fixed; right: 24px; bottom: 28px; display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 18px 8px 12px;
+  position: fixed; right: var(--hud-right); bottom: var(--hud-bottom); zoom: var(--hotbar-zoom); display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 18px 8px 12px;
   color: var(--ink); font-weight: 800; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .cast-btn .cast-ico .ico { width: 32px; height: 32px; display: block; }
 .cast-btn:active, .cast-btn.held { transform: translateY(3px); background: var(--ui-cell); }
-body.touch .cast-btn { right: 24px; bottom: 44px; width: 76px; height: 76px; min-height: 0; padding: 0; justify-content: center; }
+body.touch .cast-btn { width: var(--cast-size); height: var(--cast-size); min-height: 0; padding: 0; justify-content: center; }
 body.touch .cast-btn .cast-ico .ico { width: 44px; height: 44px; }
 .cast-meter {
   position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
@@ -1412,10 +1417,9 @@ body.touch .cast-btn .key { display: none; }
 body.at-title .bait-picker { visibility: hidden; }
 
 .action-btn { bottom: calc(16px + var(--hotbar-clearance)); max-width: min(50vw, 440px); text-align: left; }
-.cast-btn, .cast-meter { bottom: calc(16px + var(--hotbar-clearance)); }
+.cast-meter { bottom: calc(16px + var(--hotbar-clearance)); }
 .cast-meter { left: auto; right: 132px; transform: none; }
-body.touch .cast-btn { bottom: calc(14px + var(--hotbar-clearance)); }
-body.touch .action-btn { right: max(110px, env(safe-area-inset-right)); bottom: calc(14px + var(--hotbar-clearance)); }
+body.touch .action-btn { right: var(--hud-right); bottom: calc(14px + var(--hotbar-clearance)); }
 body.touch .cast-meter { right: max(12px, env(safe-area-inset-right)); bottom: calc(104px + var(--hotbar-clearance)); }
 .finder { bottom: calc(88px + var(--hotbar-clearance)); }
 .fishing-panel, .catch-card {
@@ -1432,10 +1436,9 @@ body.touch .cast-meter { right: max(12px, env(safe-area-inset-right)); bottom: c
   .catch-card, .catch-card.golden { max-height: calc((100dvh - 48px) / (0.82 * var(--ui-scale))); }
 }
 @media (orientation: landscape) and (max-height: 500px) {
-  :root { --hotbar-slot: 48px; }
-  body.touch .cast-btn { width: 64px; height: 64px; right: max(12px, env(safe-area-inset-right)); }
+  :root { --hotbar-slot: 48px; --cast-size: 64px; }
   body.touch .cast-meter { left: 50%; right: auto; translate: -50% 0; bottom: calc(22px + var(--hotbar-clearance)); }
-  body.touch .action-btn { zoom: 1; bottom: calc(14px + var(--hotbar-clearance)); right: 88px; }
+  body.touch .action-btn { zoom: 1; bottom: calc(14px + var(--hotbar-clearance)); }
   .finder { zoom: 1; }
 }
 @media (max-width: 620px) {

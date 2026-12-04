@@ -30,7 +30,7 @@ export const RIVER_SPOTS = {
   eddy: { oddWeightMult: 0.65, fight: { fishSpeed: 0.9, hookMult: 0.95, nibbles: [0, 1] } },
   bend: { oddWeightMult: 3.2, fight: { fishSpeed: 1.13, swell: { every: [4, 4], time: 0.9, push: 0.2, direction: 1 } } },
 };
-export const RUMOURS = { legendMisses: 10, otherMisses: 15, forecastDays: 120, wakeLeadMs: 45_000 };
+export const RUMOURS = { legendMisses: 10, otherMisses: 15, forecastDays: 120, wakeLeadMs: 45_000, dailyCount: 3 };
 // A nibble: the bobber twitches but nothing is hooked. Pressing within `spookMs` of one scares the fish away.
 export const NIBBLE = { ms: 260, spookMs: 450 };
 

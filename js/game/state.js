@@ -53,6 +53,7 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     player: { x: WORLD.spawn.x, z: WORLD.spawn.z, facing: WORLD.spawn.facing, area: "land" },
     timeMs: 20 * 1000, // start early in Dawn
     day: 0, // in-game days passed (orders refresh at dawn)
+    ordersSeenDay: 0, // last day the notice-board orders were opened (a newer day marks Nell)
     orders: null, // { day, list } — generated on demand by orders.ensureOrders
     lakeOrder: { progress: 0, done: false },
     rumour: null,
@@ -104,6 +105,7 @@ export function serialize(state, rng) {
     timeMs: Math.floor(state.timeMs),
     day: state.day,
     orders: state.orders ? structuredClone(state.orders) : null,
+    ordersSeenDay: state.ordersSeenDay,
     lakeOrder: { ...state.lakeOrder },
     rumour: state.rumour ? { ...state.rumour } : null,
     weatherSeed: state.weatherSeed,
@@ -212,6 +214,8 @@ export function deserialize(data) {
   s.rngSeed = Math.floor(num(data.rngSeed, s.rngSeed)) >>> 0;
   s.day = Math.max(0, Math.floor(num(data.day, 0)));
   s.orders = sanitizeOrders(data.orders, s.day);
+  // Older v12 saves lack it: treat today's orders as seen so a loaded game does not flash a marker.
+  s.ordersSeenDay = Number.isInteger(data.ordersSeenDay) ? Math.max(0, Math.min(s.day, data.ordersSeenDay)) : s.day;
   s.lakeOrder = sanitizeLakeOrder(data.lakeOrder, s.discovered, s.permits.includes("forestLake"));
   s.rumour = sanitizeRumour(data.rumour);
   if (s.rumour && s.discovered.includes(s.rumour.speciesId)) s.rumour = null;

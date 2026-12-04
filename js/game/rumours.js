@@ -3,6 +3,7 @@ import { huntChecks, inHuntWindow, missingGear, moonPhase } from "./fishing.js";
 import { reachableLocations } from "./orders.js";
 import { currentWeather, weatherAt } from "./weather.js";
 import { foundSpecies, isGameSpecies } from "./clues.js";
+import { createRng } from "./rng.js";
 
 // Bait-only species cannot use the rumour guarantee until bait is playable. Game legends join once the player owns a
 // weapon: a pinned one becomes the hunt's sought species (its guarantee counts animal groups, not casts).
@@ -17,6 +18,17 @@ const availableAt = (state, species, locations = reachableLocations(state)) => i
 export function availableRumours(state) {
   const locations = reachableLocations(state);
   return RUMOUR_SPECIES.filter(species => availableAt(state, species, locations));
+}
+
+/**
+ * "Talk of the day": a few not-yet-found rumours Nell has heard today. Deterministic for (save seed, day, what is on the
+ * board), so it rotates with each new day and is stable within one. Pure display: pinning, forecasts and odds are unchanged.
+ */
+export function dailyRumours(state, count = RUMOURS.dailyCount) {
+  const open = availableRumours(state).filter(f => !foundSpecies(state, f));
+  const rng = createRng((state.rngSeed ^ Math.imul(state.day + 1, 0x85ebca6b)) >>> 0);
+  const keyed = open.map(f => [rng.next(), f]).sort((a, b) => a[0] - b[0]);
+  return keyed.slice(0, count).map(([, f]) => f);
 }
 
 export const rumourLimit = species => isGameSpecies(species) ? HUNT_TUNING.pityN : species.legendary ? RUMOURS.legendMisses : RUMOURS.otherMisses;
