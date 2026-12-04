@@ -11,7 +11,6 @@ export function createGameMenu(handlers) {
   const titleSettings = byId("title-settings");
   const menuButton = byId("btn-game-menu");
   const pause = byId("pause-dialog");
-  const pauseClose = byId("pause-close");
   const resume = byId("pause-resume");
   const save = byId("pause-save");
   const pauseSettings = byId("pause-settings");
@@ -39,7 +38,7 @@ export function createGameMenu(handlers) {
   titleLoad.addEventListener("click", () => handlers.onRequestLoad());
   titleSettings.addEventListener("click", () => handlers.onSettings());
   menuButton.addEventListener("click", () => handlers.onPause());
-  for (const button of [pauseClose, resume]) button.addEventListener("click", () => pause.close());
+  resume.addEventListener("click", () => pause.close());
   pause.addEventListener("close", () => {
     menuButton.setAttribute("aria-expanded", "false");
     handlers.onResume?.();
@@ -64,7 +63,7 @@ export function createGameMenu(handlers) {
   const anyDialogOpen = () => pause.open || load.open || confirmation.open || rename.open;
 
   function updateControls() {
-    for (const button of [newGame, titleSettings, menuButton, pauseClose, resume, save, pauseSettings, mainMenu, loadClose, ...loadEntries.querySelectorAll("button")]) {
+    for (const button of [newGame, titleSettings, menuButton, resume, save, pauseSettings, mainMenu, loadClose, ...loadEntries.querySelectorAll("button")]) {
       button.disabled = busy;
     }
     titleLoad.disabled = busy || !hasSaves;

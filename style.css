@@ -759,7 +759,7 @@ body.at-title :is(.hud, .hotbar, .hud-buttons, .action-btn, .joystick, .toasts, 
 .save-entry-old { grid-template-columns: auto minmax(0, 1fr); background: var(--paper-2); border-style: dashed; color: var(--ink-soft); filter: grayscale(0.6); }
 .save-entry-old:hover { background: var(--paper-2); border-color: var(--ui-border); }
 .save-entry-old .save-entry-progress { color: #8a5a2c; font-weight: 700; }
-.game-confirm-body p { margin: 0 0 16px; line-height: 1.5; }
+.game-confirm-body p { margin: 0 0 12px; line-height: 1.5; }
 .game-confirm-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; }
 .game-confirm-actions button { min-height: 44px; }
 .game-confirm-proceed { background: #b8473a; color: #fff; box-shadow: 0 3px 0 #84332d; }
@@ -921,7 +921,7 @@ body.fishing .tour-skip { display: none; }
 .journey-stop small { color: var(--leaf-dark); font-weight: 800; }
 .journey-stop .value { font-size: 12px; }
 .journey-stop .value .coin-icon { width: 12px; height: 12px; }
-.guide-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 18px 16px; }
+.guide-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .guide-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
 .guide-dots { display: inline-flex; gap: 6px; }
 .guide-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--ui-border); }
@@ -931,8 +931,7 @@ body.fishing .tour-skip { display: none; }
   .guide-body { padding-top: 8px; padding-bottom: 8px; }
   .guide-body p { margin-bottom: 6px; }
   .guide-row { padding: 5px 9px; }
-  .guide-actions { padding-bottom: 10px; }
-  .guide-actions .primary, .guide-actions .secondary { min-height: 48px; }
+  .guide-actions .primary, .guide-actions .secondary { min-height: 44px; }
 }
 
 
@@ -1190,7 +1189,7 @@ body.at-title .minimap { visibility: hidden; }
 .letter-dialog[open] { display: flex; }
 .letter-scroll { width: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; outline: none; }
 .letter-sheet { padding: clamp(8px, 2.2vw, 16px); }
-.letter-actions { display: flex; justify-content: flex-end; padding: 0 16px 14px; }
+.letter-actions { display: flex; justify-content: flex-end; padding: 0 14px 10px; }
 .letter-actions button { min-height: 44px; }
 
 .letter-paper {
@@ -1517,6 +1516,9 @@ body.touch .cast-meter { right: max(12px, env(safe-area-inset-right)); bottom: c
 
 .speech-dialog { --panel-width: 620px; inset: auto 0 max(12px, env(safe-area-inset-bottom)); margin-inline: auto; }
 .speech-dialog::backdrop { background: rgb(40 32 26 / 0.18); }
+.speech-dialog .panel-head { padding-block: 5px; }
+.speech-dialog .panel-body { padding-block: 10px 6px; }
+.speech-dialog .panel-body.speech-line, .guide-body { padding-top: 10px; }
 .speech-line, .guide-body { font-family: var(--letter-hand); font-size: 1.12rem; line-height: 1.5; }
 .guide-body .guide-lead { font: inherit; font-weight: 700; }
 .guide-row { font-size: var(--ui-base); }
