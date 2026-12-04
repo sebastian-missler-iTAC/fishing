@@ -4,6 +4,7 @@ import { deckAt, heightAt, normalAt, standHeight } from "../game/terrain.js";
 import { timeBucket } from "../game/time.js";
 import { bakeMeshes } from "./kit.js";
 import { makeHeldFish } from "./models.js";
+import { animatePerson } from "./models/people.js";
 import { animateVehicle, makeBike, makeTruck } from "./models/vehicles.js";
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -39,7 +40,13 @@ export function createVehicleView(scene, materials, player) {
   const alignment = new THREE.Quaternion();
   const normal = new THREE.Vector3();
   const offset = new THREE.Vector3();
-  const pedals = new THREE.Vector3();
+  const riderWorld = new THREE.Vector3();
+  const riderPose = {
+    kind: "bike", legScale: 1, seat: new THREE.Vector3(),
+    grips: [new THREE.Vector3(), new THREE.Vector3()],
+    feet: [new THREE.Vector3(), new THREE.Vector3()],
+  };
+  const riderOptions = { vehicle: riderPose };
   const cameraLead = new THREE.Vector3();
   let seated = false;
 
@@ -78,33 +85,31 @@ export function createVehicleView(scene, materials, player) {
   function poseRider(kind, model) {
     const bike = kind === "bike";
     // The full-size angler rides the bike, and a smaller seated pose fits the truck cab.
-    const scale = bike ? 0.9 : 0.51;
-    const { seat, handlebar } = model.userData;
+    const scale = player.worldScale * (bike ? 0.9 : 0.51);
+    const { seat, handlebar, pedals, steering } = model.userData;
     player.root.scale.setScalar(scale);
     player.root.quaternion.copy(model.quaternion);
-    offset.copy(seat.position).addScaledVector(UP, -player.legs[0].position.y * scale);
-    player.root.position.copy(offset.applyQuaternion(model.quaternion).add(model.position));
-    player.body.position.y = 0;
-    player.head.rotation.set(0, 0, 0);
-    player.torso.rotation.x = bike ? 0.33 : 0.08;
-    player.torso.scale.y = 1;
-    player.rod.visible = bike;
-
-    for (const [i, leg] of player.legs.entries()) {
-      const side = i === 0 ? -1 : 1;
+    riderPose.kind = kind;
+    riderPose.legScale = Math.min(1, 1 / scale);
+    // Keep the game camera centered around the driver's hips as before, while passing the pose exact contacts.
+    offset.copy(seat.position).addScaledVector(UP, -player.shape.waist * scale);
+    player.root.position.copy(riderWorld.copy(offset).applyQuaternion(model.quaternion).add(model.position));
+    riderPose.seat.copy(seat.position).sub(offset).divideScalar(scale);
+    for (let i = 0; i < 2; i++) {
+      const side = i * 2 - 1;
+      const hand = riderPose.grips[i];
+      const foot = riderPose.feet[i];
       if (bike) {
-        const crank = model.userData.pedals;
-        pedals.set(side * 0.158, 0, side * 0.117).applyQuaternion(crank.quaternion).add(crank.position).sub(seat.position);
-        leg.rotation.x = Math.atan2(-pedals.z, -pedals.y);
-        leg.scale.y = Math.hypot(pedals.y, pedals.z) / (0.78 * scale);
+        hand.set(side * 0.237, 0.294, -0.096).applyQuaternion(handlebar.quaternion).add(handlebar.position);
+        foot.set(side * 0.158, 0.015, side * 0.117).applyQuaternion(pedals.quaternion).add(pedals.position);
       } else {
-        leg.rotation.x = -0.95;
-        leg.scale.y = 0.75;
+        hand.set(side * 0.121, 0.058, -0.012).applyQuaternion(steering.quaternion).add(steering.position);
+        foot.set(seat.position.x + side * 0.10, 0.70, 0.56);
       }
-      const { arm, fore } = player.arms[i];
-      arm.rotation.set(bike ? -0.82 + side * handlebar.rotation.y * 0.55 : -0.65, 0, -side * (bike ? 0.15 : 0.35));
-      fore.rotation.x = bike ? -0.54 : -1;
+      hand.sub(offset).divideScalar(scale);
+      foot.sub(offset).divideScalar(scale);
     }
+    animatePerson(player, 0, "ride", riderOptions);
   }
 
   function update(state, ride, dt) {
@@ -140,8 +145,7 @@ export function createVehicleView(scene, materials, player) {
       }
     }
     if (seated && !rider) {
-      player.root.scale.setScalar(1);
-      player.legs.forEach(leg => { leg.scale.y = 1; });
+      player.root.scale.setScalar(player.worldScale);
       player.rod.visible = true;
     }
     seated = !!rider;

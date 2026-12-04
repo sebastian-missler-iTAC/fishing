@@ -338,6 +338,7 @@ export function makeCow() {
 }
 
 function bird(spec, decorate) {
+  let flight = spec.world === "gull" ? 1 : 0;
   const group = new THREE.Group();
   const body = pivot(group);
   const [coat, accents, dark] = spec.paints.map(finish);
@@ -371,7 +372,7 @@ function bird(spec, decorate) {
   }
 
   decorate?.({ head, body, tail, coat, accents, dark, wing: wings.map(part => part.wing) });
-  return stand(group, spec.states || BIRD, (_dt, t, state) => {
+  return stand(group, spec.states || BIRD, (dt, t, state) => {
     const walk = state === "walk";
     const peck = state === "peck";
     const swim = state === "swim";
@@ -384,19 +385,30 @@ function bird(spec, decorate) {
     const dip = peck ? Math.pow(Math.max(Math.sin(beat * 0.86), 0), 2) : 0;
     const breath = Math.sin(t * 3);
     const phase = ((t % 1) + 1) % 1;
-    const step = takeoff ? THREE.MathUtils.smoothstep(phase, 0.06, 0.85)
+    if (spec.world) flight += ((airborne ? 1 : 0) - flight) * (1 - Math.exp(-dt * 3.2));
+    const step = spec.world ? flight : takeoff ? THREE.MathUtils.smoothstep(phase, 0.06, 0.85)
       : land ? 1 - THREE.MathUtils.smoothstep(phase, 0.11, 0.91) : airborne ? 1 : 0;
-    body.position.set(0, swim ? -shin * 0.92 + breath * shin * 0.1 : step * (spec.air || 0.52)
-      + Math.abs(stride) * shin * 0.1, 0);
+    const eagle = spec.world === "eagle";
+    const circle = t * 0.83;
+    const orbit = eagle ? 0.92 * step : 0;
+    const lift = eagle ? 1.45 + Math.sin(circle * 1.69) * 0.18
+      : spec.world === "heron" ? 0.95 + Math.sin(t * 8.6) * 0.075 : spec.world === "gull" ? 0 : (spec.air || 0.52);
+    body.position.set(Math.sin(circle) * orbit, swim ? -shin * 0.92 + breath * shin * 0.1 : step * lift
+      + Math.abs(stride) * shin * 0.1, Math.cos(circle) * orbit);
     const clinging = spec.cling && (peck || state === "perch");
     body.rotation.set((takeoff ? -0.3 : land ? 0.22 : 0) * step + dip * (clinging ? 0.1 : 0.28)
-      + (clinging ? -0.34 : 0.019 * breath), 0, glide ? Math.sin(t * 1.9) * 0.16 : 0.037 * stride);
+      + (clinging ? -0.34 : 0.019 * breath),
+      eagle ? Math.atan2(Math.cos(circle), -Math.sin(circle)) * step : 0,
+      eagle ? (-0.26 + Math.sin(t * 1.9) * 0.05) * step : glide ? Math.sin(t * 1.9) * 0.16 : 0.037 * stride);
     head.position.y = headAt[0] - dip * Math.max(0, headAt[0] - shin) * (clinging ? 0.04 : 0.62);
     head.position.z = headAt[1] + dip * (clinging ? breast[3] * 0.19 : breast[3] * 0.21);
     head.rotation.set(0.73 * dip + 0.07 * stride, swim ? 0.06 * breath : 0.16 * breath, 0);
     tail.rotation.set(-0.15 * step + 0.065 * breath, swim ? 0.16 * Math.sin(beat * 0.6) : 0, 0);
     for (const { wing, feather, side } of wings) {
-      const open = glide ? 0.68 : Math.sin(beat * (spec.flap || 1.7)) * 0.8;
+      const open = eagle ? 0.06 + Math.sin(t * 6.5) * ((Math.sin(t * 0.85) + 1) / 2) ** 4 * 0.32
+        : spec.world === "gull" ? Math.sin(t * 7) * 0.5
+        : spec.world === "heron" ? Math.sin(t * 8.6) * 0.81
+        : glide ? 0.68 : Math.sin(beat * (spec.flap || 1.7)) * 0.8;
       wing.rotation.set(step * 0.096 * side, side * 0.99 * (1 - step), side * (open * step - 0.17 * (1 - step)));
       feather.scale.x = spec.wing[0] * (0.53 + step * 0.47);
       feather.position.x = side * spec.wing[0] * (0.42 + step * 0.32);
@@ -438,8 +450,9 @@ export function makeWoodpecker() {
   });
 }
 
-export function makeHeron() {
+export function makeHeron({ inWorld = false } = {}) {
   return bird({
+    world: inWorld ? "heron" : undefined,
     paints: ["slate", "honey", "charcoal"], hull: boot, breast: [0.329, 0.105, 0.091, 0.183],
     headAt: [0.526, 0.088], face: [0.061, 0.066, 0.075], eyes: [0.032, 0.009, 0.068, 0.014],
     bill: [-0.009, 0.127, 0.021, 0.155, 0.02], needle: true,
@@ -452,8 +465,9 @@ export function makeHeron() {
   });
 }
 
-export function makeEagle() {
+export function makeEagle({ inWorld = false } = {}) {
   return bird({
+    world: inWorld ? "eagle" : undefined,
     paints: ["espresso", "honey", "espresso"], cap: finish("cream"), hull: boot, breast: [0.265, 0.112, 0.099, 0.172],
     headAt: [0.353, 0.119], face: [0.077, 0.075, 0.082], eyes: [0.035, 0.008, 0.07, 0.015],
     bill: [-0.024, 0.074, 0.035, 0.036, 0.051], tail: [0.086, 0.044, 0.128], wing: [0.32, 0.034, 0.113],
@@ -468,8 +482,9 @@ export function makeEagle() {
   });
 }
 
-export function makeGull() {
+export function makeGull({ inWorld = false } = {}) {
   return bird({
+    world: inWorld ? "gull" : undefined,
     paints: ["cream", "honey", "slate"], breast: [0.189, 0.083, 0.079, 0.15],
     headAt: [0.251, 0.113], face: [0.058, 0.064, 0.061], eyes: [0.034, 0.009, 0.052, 0.012],
     bill: [-0.015, 0.08, 0.025, 0.021, 0.055], tail: [0.058, 0.027, 0.095],
@@ -581,7 +596,7 @@ function insectWing(parent, material, side, fore, span, chord) {
   return mesh(parent, material, geometry);
 }
 
-function insect(color, dragonfly) {
+function insect(color, dragonfly, inWorld) {
   const group = new THREE.Group();
   const flight = pivot(group);
   const dark = finish(dragonfly ? "ocean" : "bark");
@@ -601,24 +616,42 @@ function insect(color, dragonfly) {
     const glide = state === "glide";
     const height = rest ? 0.15 : state === "takeoff" ? 0.15 + phase * 0.63
       : state === "land" ? 0.78 - phase * 0.63 : 0.78;
-    flight.position.y = height + (rest ? 0.018 : 0.06) * Math.sin(t * 6.3);
-    flight.rotation.set(0.09 * Math.cos(t * 7), 0.38 * Math.sin(t * 4.3), 0.16 * Math.sin(t * 6));
+    if (inWorld && dragonfly) {
+      const course = t * 1.6;
+      flight.position.set(Math.sin(course * 1.7) * 0.58, 0.44 + Math.sin(course * 2.8) * 0.145, Math.sin(course * 0.87) * 0.43);
+      flight.rotation.set(0, Math.sin(course * 1.32) * 0.83, Math.cos(course * 1.6) * 0.19);
+    } else if (inWorld) {
+      flight.position.y = 0; // the plaza path sets the butterfly's full height
+    } else {
+      flight.position.y = height + (rest ? 0.018 : 0.06) * Math.sin(t * 6.3);
+      flight.rotation.set(0.09 * Math.cos(t * 7), 0.38 * Math.sin(t * 4.3), 0.16 * Math.sin(t * 6));
+    }
     wings.forEach((wing, i) => {
-      const flap = glide ? 0.19 : Math.sin(t * (dragonfly ? 78 : 32)) * (rest ? 0.32 : 0.89);
+      const speed = inWorld ? (dragonfly ? 73 : 22) : (dragonfly ? 78 : 32);
+      const flap = glide ? 0.19 : Math.sin(t * speed) * (rest ? 0.32 : inWorld ? 1.1 : 0.89);
       wing.rotation.z = (i ? 1 : -1) * (flap + (rest && !dragonfly ? 0.64 : 0));
     });
   });
 }
 
-export const makeDragonfly = () => insect("fog", true);
-export const makeButterfly = (color = "honey") => insect(color, false);
+export const makeDragonfly = ({ inWorld = false } = {}) => insect("fog", true, inWorld);
+export const makeButterfly = (color = "honey", { inWorld = false } = {}) => insect(color, false, inWorld);
 export const makeBlueButterfly = () => makeButterfly("ocean");
 export const makeRoseButterfly = () => makeButterfly("rose");
 
-export function makeSongbirdFlock() {
+export function makeSongbirdFlock({ inWorld = false } = {}) {
   const group = new THREE.Group();
   const [coat, cream, dark] = ["sage", "cream", "charcoal"].map(finish);
-  const birds = Array.from({ length: 5 }, (_, i) => {
+  const count = inWorld ? 8 : 5;
+  if (inWorld) {
+    for (const side of [-1, 1]) {
+      const x = side * 0.94;
+      cord(group, dark, [[x - 0.17, 0.07, 0], [x, 0.26, 0.015], [x, 0.49, 0.015]], 0.055, 4);
+      cord(group, dark, [[x, 0.42, -0.84], [x, 0.52, 0], [x, 0.62, 0.78]], 0.048, 5);
+      feature(group, coat, small, [x + side * 0.20, 0.59, 0.35], [0.19, 0.055, 0.14]);
+    }
+  }
+  const birds = Array.from({ length: count }, (_, i) => {
     const bird = pivot(group);
     feature(bird, coat, detail, [0, 0, 0], [0.046, 0.04, 0.071]);
     feature(bird, coat, detail, [0, 0.031, 0.055], [0.037, 0.037, 0.036]);
@@ -628,13 +661,37 @@ export function makeSongbirdFlock() {
       feature(wing, dark, rockFace, [side * 0.049, 0, -0.019], [0.063, 0.011, 0.042], -side * 0.14);
       return wing;
     });
-    return { bird, wings, i };
+    return { bird, wings, i, side: i < count / 2 ? -1 : 1, wait: i * 0.19, travel: 1 };
   });
-  return stand(group, BIRD, (_dt, t, state) => {
+  return stand(group, BIRD, (dt, t, state) => {
     const phase = ((t % 1) + 1) % 1;
     const moving = state !== "idle" && state !== "walk" && state !== "peck";
     const height = state === "land" ? 1 - phase : state === "takeoff" ? phase : moving ? 1 : 0.078;
-    for (const { bird, wings, i } of birds) {
+    for (const data of birds) {
+      const { bird, wings, i } = data;
+      if (inWorld) {
+        if (data.travel < 1) {
+          data.travel = Math.min(1, data.travel + dt / (1.24 + i * 0.045));
+          if (data.travel === 1) {
+            data.side *= -1;
+            data.wait = 0.82 + i * 0.11;
+          }
+        } else if (moving) {
+          data.wait -= dt;
+          if (data.wait <= 0) data.travel = 0;
+        }
+        const { side, travel } = data;
+        const flying = travel < 1;
+        const progress = flying ? THREE.MathUtils.smoothstep(travel, 0, 1) : 0;
+        const lift = flying ? Math.sin(Math.PI * travel) : 0;
+        const z = (i % 4 - 1.5) * 0.365;
+        bird.position.set(side * 0.94 * (1 - 2 * progress), 0.62 + z * 0.125 + lift * (0.58 + i % 3 * 0.12),
+          z + lift * Math.sin(i * 1.93) * 0.13);
+        bird.rotation.set(flying ? -0.27 * Math.cos(travel * Math.PI) : 0,
+          -side * (flying ? 1.57 : 0.42) + (flying ? 0 : Math.sin(t * 3 + i) * 0.28), lift * 0.09);
+        wings.forEach((wing, j) => { wing.rotation.z = (j ? 1 : -1) * (flying ? Math.sin(t * 34 + i * 1.48) * 0.87 : 0.93); });
+        continue;
+      }
       const beat = t * 11 + i * 0.82;
       const front = (i % 3) * 0.181 - Math.floor(i / 3) * 0.22;
       bird.position.set((i - 2) * 0.24 + 0.024 * Math.sin(beat / 3), height + 0.043 * Math.sin(beat / 2), front);
@@ -734,26 +791,42 @@ export function makeFishJumpSplash() {
     drop.castShadow = false;
     return { drop, angle: i * TWO_PI / 7 };
   });
-  return stand(group, ["idle", "jump", "splash"], (_dt, t, state) => {
-    const phase = ((t % 1) + 1) % 1;
-    const jump = state === "jump";
-    const active = jump || state === "splash";
-    const progress = jump ? Math.max(0, (phase - 0.63) / 0.37) : phase;
-    fish.visible = state === "idle" || jump && phase < 0.78;
-    fish.position.set(0, jump ? Math.max(0, Math.sin(phase * Math.PI / 0.78)) * 0.47 : 0.035,
-      jump ? (phase - 0.37) * 0.51 : 0);
-    fish.rotation.x = jump ? -1.19 + phase * 3.1 : 0;
-    ripple.visible = state === "idle" || active && progress > 0;
-    ripple.scale.setScalar(active ? 0.11 + 0.49 * progress : 0.19);
-    for (const { drop, angle } of droplets) {
-      const arc = Math.sin(progress * Math.PI);
-      drop.visible = active && progress > 0;
-      drop.position.set(Math.sin(angle) * progress * 0.36, Math.max(0.009, arc * (0.17 + 0.07 * Math.cos(angle))),
-        Math.cos(angle) * progress * 0.36);
-      const size = 1 - 0.62 * progress;
-      drop.scale.set(0.014 * size, 0.018 * size, 0.014 * size);
+  let age = null;
+  const airTime = 0.68, rippleTime = 0.64;
+  stand(group, ["idle", "jump", "splash"], (dt, t, state) => {
+    if (age !== null) age += dt;
+    const burst = age !== null;
+    const sample = !burst && state === "idle";
+    const jump = burst || state === "jump";
+    const elapsed = age ?? (((t % 1) + 1) % 1) * (airTime + rippleTime);
+    const landing = !jump || elapsed >= airTime;
+    const arc = Math.min(1, elapsed / airTime);
+    const rippleAge = landing && jump ? elapsed - airTime : elapsed;
+    const splashAge = landing ? rippleAge / 0.46 : -1;
+
+    fish.visible = sample || jump && !landing;
+    fish.position.set(0, sample ? 0.035 : 3.8 * arc * (1 - arc), sample ? 0 : -0.52 + arc * 1.05);
+    fish.rotation.x = sample ? 0 : -Math.atan2(3.8 * (1 - 2 * arc), 1.05);
+    ripple.visible = sample || rippleAge < rippleTime;
+    ripple.position.z = sample ? 0 : landing ? 0.53 : -0.52;
+    const progress = Math.min(1, rippleAge / rippleTime);
+    ripple.scale.setScalar(sample ? 0.19
+      : 0.035 + (1 - (1 - progress) ** 1.5) * (landing ? 0.7 : 0.45));
+    for (const [i, { drop, angle }] of droplets.entries()) {
+      drop.visible = !sample && splashAge >= 0 && splashAge < 1;
+      if (!drop.visible) continue;
+      const distance = splashAge * (0.36 + i % 3 * 0.09);
+      drop.position.set(Math.cos(angle) * distance, 1.8 * splashAge * (1 - splashAge),
+        0.53 + Math.sin(angle) * distance * 0.74);
+      drop.rotation.z = Math.cos(angle) * splashAge;
     }
+    group.done = burst && age >= airTime + rippleTime;
   });
+  group.reset = () => {
+    age = 0;
+    group.update(0, 0, "jump");
+  };
+  return group;
 }
 
 export const AMBIENT = [

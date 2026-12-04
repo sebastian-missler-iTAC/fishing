@@ -201,7 +201,7 @@ function strap(parent, material, a, b, width, depth = 0.022) {
 function addCarryBox(rig) {
   rig.carry = pivot(rig.torso, 0, rig.shape.chest - 0.1, rig.shape.depth + 0.218);
   box(rig.carry, rig.trim, rig.shape.shoulder * 1.67, 0.22, 0.19);
-  box(rig.carry, rig.dark, rig.shape.shoulder * 1.72, 0.032, 0.205, 0, 0.091);
+  if (!rig.plainCrate) box(rig.carry, rig.dark, rig.shape.shoulder * 1.72, 0.032, 0.205, 0, 0.091);
   rig.carry.visible = false;
 }
 
@@ -464,13 +464,19 @@ function paddleTool(rig, type) {
 }
 
 export function makePlayer(variant = 0) {
-  return person("regular", variant ? ["ocean", "biscuit", "espresso", "rose", "bark"] : ["ocean", "linen", "peach", "rose", "bark"], rig => {
-    cap(rig);
+  return person("regular", variant ? ["ocean", "biscuit", "espresso", "rust", "bark"] : ["ocean", "linen", "peach", "rust", "bark"], rig => {
+    const capBase = cap(rig);
+    const faceRadius = rig.shape.face[0];
+    const band = mesh(capBase, finish("rust"), new THREE.CylinderGeometry(faceRadius * 1.005, faceRadius * 1.01, 0.033, 8, 1, true), 0, 0.038, -0.023);
+    band.scale.z = 0.925;
+    rig.band = band;
+    rig.materials.band = band.material;
     canvasVest(rig);
     addRod(rig);
     addHuntingProps(rig, false);
     for (const shoe of rig.shoes) shoe.children[0].geometry = small;
     addRideLegs(rig);
+    rig.plainCrate = true;
   });
 }
 
@@ -931,35 +937,47 @@ function aim(rig, t, rifle) {
   }
 }
 
-function ride(rig, t) {
+const previewSeat = new THREE.Vector3(0, 1.025, -0.27);
+
+// Vehicle contacts are in the actor root's local coordinates, including model scale.
+function ride(rig, t, vehicle) {
   const { root, shape, body, torso, head, legs, knees, shoes, arms } = rig;
   const pedal = t * TAU * 1.35;
   const { cos, sin, acos, atan2, hypot } = Math;
-  body.position.set(0, 1.025 - shape.waist, -0.27);
-  torso.rotation.set(0.83, 0, 0.023 * sin(pedal));
-  head.rotation.x = -0.76;
+  const seat = vehicle?.seat ?? previewSeat;
+  const isTruck = vehicle?.kind === "truck";
+  const lengthScale = vehicle?.legScale ?? 1;
+  body.position.set(seat.x, seat.y - shape.waist, seat.z);
+  torso.rotation.set(isTruck ? 0.12 : 0.83, 0, vehicle ? 0 : 0.023 * sin(pedal));
+  head.rotation.x = isTruck ? -0.1 : -0.76;
   for (let i = 0; i < 2; i++) {
     const side = i * 2 - 1;
     const leg = legs[i];
     const { arm } = arms[i];
-    arm.position.z = 0.04;
+    arm.position.z = isTruck ? 0.025 : 0.04;
     // The preview uses the existing bike, with grips at the end of its curved handlebar.
-    armTarget.set(side * 0.237, 1.154, 0.424);
+    if (vehicle) armTarget.copy(vehicle.grips[i]);
+    else armTarget.set(side * 0.237, 1.154, 0.424);
     root.localToWorld(armTarget);
     torso.worldToLocal(armTarget);
     reach(rig, i, armTarget, side * 0.43, -1, -0.13);
-    const pedalY = 0.395 - side * 0.117 * sin(pedal);
-    const pedalZ = -0.11 + side * 0.117 * cos(pedal);
-    const rise = pedalY - 1.025 + 0.073;
-    const forward = pedalZ + 0.27;
-    const distance = Math.min(0.776, hypot(rise, forward));
-    const thigh = 0.412;
-    const shin = 0.367;
+    const foot = vehicle?.feet[i];
+    const pedalY = foot?.y ?? 0.395 - side * 0.117 * sin(pedal);
+    const pedalZ = foot?.z ?? -0.11 + side * 0.117 * cos(pedal);
+    const rise = pedalY - seat.y + (vehicle ? shape.waist - shape.shoeY : 0.073);
+    const forward = pedalZ - seat.z;
+    const thigh = 0.412 * lengthScale;
+    const shin = 0.367 * lengthScale;
+    const distance = Math.min(thigh + shin - 0.003, Math.max(Math.abs(thigh - shin) + 0.003, hypot(rise, forward)));
     const triangle = (a, b, c) => acos(THREE.MathUtils.clamp((a * a + b * b - c * c) / (2 * a * b), -1, 1));
     const bend = Math.PI - triangle(thigh, shin, distance);
-    leg.position.set(side * 0.158, 1.025, -0.27);
+    leg.position.set(foot?.x ?? seat.x + side * 0.158, seat.y, seat.z);
     leg.rotation.x = atan2(-forward, -rise) - triangle(thigh, distance, shin);
+    knees[i].position.y = -thigh;
     knees[i].rotation.x = bend;
+    const shinMesh = knees[i].children[0];
+    shinMesh.position.y = -shin * 0.48;
+    shinMesh.scale.y = shin * 0.56;
     knees[i].visible = true;
     knees[i].add(shoes[i]);
     shoes[i].position.set(0, -shin, 0.015);
@@ -967,8 +985,89 @@ function ride(rig, t) {
   }
 }
 
+const ANGLING = new Set(["charge", "cast", "wait", "bite", "reel", "catch", "harpoon"]);
+const ACTIVITIES = new Set(["fish", "water", "paint", "nets", "watch", "hop"]);
+const NO_POSE_OPTIONS = {};
+
+function waterPose(rig, t, state, options) {
+  const { torso, head, arms, legs, body } = rig;
+  const [left, right] = arms;
+  const { progress = 0, held = false, thrown = false } = options;
+  // These are driven by the existing fishing clock, button hold, bite and flight flags.
+  if (state === "charge" || state === "cast") {
+    const charge = state === "charge";
+    right.arm.rotation.set(charge ? -2.35 - progress * 0.53 : -2.71 + progress * 1.84, 0, 0.34);
+    right.fore.rotation.x = -0.32;
+    left.arm.rotation.set(-0.74, 0.12, -0.17);
+    left.fore.rotation.x = -0.52;
+    torso.rotation.x = charge ? 0.13 - progress * 0.12 : 0.15 - progress * 0.22;
+    head.rotation.set(0.055, 0, 0);
+    legs[0].rotation.x = charge ? 0.10 * progress : 0;
+    legs[1].rotation.x = charge ? -0.125 * progress : 0;
+    rig.handSocket.rotation.x = 1.59;
+  } else if (state === "harpoon") {
+    right.arm.rotation.set(thrown ? -1.36 : -2.89, 0, thrown ? 0.36 : 0.41);
+    right.fore.rotation.x = thrown ? -0.23 : -0.85;
+    left.arm.rotation.set(thrown ? -0.61 : -1.16, 0.14, -0.27);
+    left.fore.rotation.x = thrown ? -0.5 : -0.43;
+    torso.rotation.x = thrown ? 0.23 : -0.12;
+    head.rotation.set(thrown ? 0.09 : 0.05, 0, 0);
+    legs[0].rotation.x = thrown ? 0.34 : -0.27;
+    legs[1].rotation.x = thrown ? -0.29 : 0.33;
+  } else if (state === "catch") {
+    left.arm.rotation.set(-2.87, 0, -0.22);
+    right.arm.rotation.set(-2.52, 0, 0.35);
+    right.fore.rotation.x = left.fore.rotation.x = -0.22;
+    head.rotation.set(-0.19, 0, 0);
+    const bounce = Math.abs(Math.sin(t * 7)) * 0.164;
+    body.position.y += bounce;
+    legs.forEach(leg => { leg.position.y += bounce; });
+  } else {
+    const reeling = state === "reel";
+    const twitch = state === "bite" ? Math.sin(t * 45) * 0.08 : 0;
+    right.arm.rotation.set((reeling ? -1.11 : -0.86) + twitch + (held ? Math.sin(t * 12) * 0.115 : 0), 0, 0.29);
+    right.fore.rotation.x = reeling ? -0.56 : -0.45;
+    left.arm.rotation.set(-0.98, 0.16, -0.15);
+    left.fore.rotation.x = (reeling ? -1.02 : -0.94) + (held ? Math.sin(t * 16) * 0.45 : 0);
+    torso.rotation.x = reeling ? -0.18 : 0.06;
+    head.rotation.set(reeling ? 0.1 : 0.18, 0, 0);
+    if (reeling) {
+      legs[0].rotation.x = 0.23;
+      legs[1].rotation.x = -0.31;
+      if (held) body.position.y -= 0.02;
+    }
+  }
+}
+
+const activityPoses = {
+  fish: t => ({ right: [-1.05 + Math.sin(t * 0.7) * 0.04, -0.5], left: [-0.90, -0.75], lean: 0.05 }),
+  water: t => ({ left: [-0.80 + Math.sin(t * 0.6) * 0.18, -0.95], twist: Math.sin(t * 0.45) * 0.35 }),
+  paint: t => ({ right: [-1.05 + Math.sin(t * 1.7) * 0.22, -0.55 + Math.sin(t * 2.3) * 0.2], look: Math.sin(t * 0.55) * 0.5 }),
+  nets: t => ({ right: [-0.95, -1.10 + Math.sin(t * 3.1) * 0.28], left: [-0.95, -1.10 + Math.sin(t * 3.1 + 1.6) * 0.28], lean: 0.32 }),
+  watch: t => ({ right: [-1.38, -1.60], left: [-1.38, -1.60], look: Math.sin(t * 0.38) * 0.85 }),
+  hop: t => ({ right: [-0.5 + Math.sin(t * 4.5) * 0.5, -0.2], left: [-0.5 - Math.sin(t * 4.5) * 0.5, -0.2], hop: Math.abs(Math.sin(t * 4.5)) * 0.32 }),
+};
+
+function villagerActivity(rig, state, t, { weight = 1 } = NO_POSE_OPTIONS) {
+  const { left, right, lean, twist, look, hop } = activityPoses[state](t);
+  const { lerp } = THREE.MathUtils;
+  for (const [i, pose] of [[0, left], [1, right]]) {
+    if (!pose) continue;
+    const { arm, fore } = rig.arms[i];
+    arm.rotation.x = lerp(arm.rotation.x, pose[0], weight);
+    fore.rotation.x = lerp(fore.rotation.x, pose[1], weight);
+  }
+  if (lean) rig.torso.rotation.x = lean * weight;
+  if (twist) rig.torso.rotation.y += twist * weight;
+  if (look) rig.head.rotation.y += look * weight;
+  if (hop) {
+    rig.body.position.y += hop * weight;
+    rig.legs.forEach(leg => { leg.position.y += hop * weight; });
+  }
+}
+
 /** Time is in seconds. Every pose resets its joint transforms before applying offsets. */
-export function animatePerson(rig, t, state = "idle") {
+export function animatePerson(rig, t, state = "idle", options = NO_POSE_OPTIONS) {
   const { shape, body, torso, head, arms, legs, shoes, rod, knees, bow, rifle } = rig;
   const walking = state === "walk" || state === "run";
   const running = state === "run";
@@ -1003,14 +1102,16 @@ export function animatePerson(rig, t, state = "idle") {
     hand.rotation.set(0, 0, 0);
   }
 
-  const fishing = state === "cast" || state === "reel";
+  const fishing = ANGLING.has(state);
+  const activity = ACTIVITIES.has(state);
   const bowAim = state === "aim" && bow;
   const rifleAim = state === "aim-rifle" && rifle;
   rig.handSocket.rotation.x = 1.7;
   if (rod) {
-    const socket = fishing ? rig.handSocket : rig.backSocket;
+    const holdRod = (fishing || (state === "fish" && (options.weight ?? 1) > 0.3)) && !options.stowRod;
+    const socket = holdRod ? rig.handSocket : rig.backSocket;
     if (rod.parent !== socket) socket.add(rod);
-    rod.visible = !bowAim && !rifleAim;
+    rod.visible = !bowAim && !rifleAim && options.vehicle?.kind !== "truck" && (!rig.jobRod || holdRod);
   }
   if (bow) {
     const socket = bowAim ? arms[0].hand : rig.backSocket;
@@ -1023,9 +1124,17 @@ export function animatePerson(rig, t, state = "idle") {
   }
   if (rifle) rifle.visible = Boolean(rifleAim);
   if (rig.carry && !rig.carryAlways) rig.carry.visible = state === "carry";
-  if (rig.cane) rig.cane.visible = !fishing;
+  if (rig.cane) rig.cane.visible = !fishing && state !== "fish";
   if (rig.stool) rig.stool.visible = state === "sit";
-  for (const prop of rig.handProps ?? []) prop.visible = state !== "carry" && !fishing && !bowAim && !rifleAim;
+  for (const prop of rig.handProps ?? []) prop.visible = state !== "carry" && !fishing && !bowAim && !rifleAim && !(prop === rig.cane && state === "fish");
+  if (activity) {
+    villagerActivity(rig, state, t, options);
+    return;
+  }
+  if (fishing && options.game) {
+    waterPose(rig, t, state, options);
+    return;
+  }
 
   switch (state) {
     case "talk":
@@ -1058,7 +1167,7 @@ export function animatePerson(rig, t, state = "idle") {
       }
       break;
     case "ride":
-      if (knees) ride(rig, t);
+      if (knees) ride(rig, t, options.vehicle);
       break;
     case "cast":
       if (rod) holdCast(rig, t);
@@ -1071,6 +1180,12 @@ export function animatePerson(rig, t, state = "idle") {
         arms[0].fore.rotation.x = -0.88 + Math.cos(t * 14) * 0.24;
         rig.handSocket.rotation.x = 2.21;
       }
+      break;
+    case "sad":
+      arms[0].arm.rotation.x = 0.15;
+      arms[1].arm.rotation.x = -0.4;
+      head.rotation.set(0.4, 0, 0);
+      torso.rotation.x = 0.12;
       break;
     case "aim":
     case "aim-rifle":
@@ -1129,3 +1244,135 @@ export const PEOPLE = [
   entry("forester", "Forester", () => makeForester()),
   entry("forester-alt", "Forester · slate", () => makeForester(1)),
 ];
+
+/** In-world ids are unchanged. These heights are measured from the prior rigs, hat included. */
+export const WORLD_OUTFITS = {
+  shopkeeper: [makeMira, 1.48], courier: [makeNell, 1.474], sailor: [makeCaptainOlsen, 1.506],
+  guide: [makeWren, 1.497], agnes: [makeAgnes, 1.628], finn: [makeFinn, 1.339],
+  rosa: [makeRosa, 1.414], birch: [makeBirch, 1.543], tomas: [makeTomas, 1.364],
+  ingrid: [makeIngrid, 1.311], kai: [makeKai, 1.428], pip: [makePip, 1.522],
+  martha: [makeMartha, 1.584], otto: [makeOtto, 1.46], grandpaAbe: [makeGrandpaAbe, 1.666],
+  juniper: [makeJuniper, 1.428], toby: [makeToby, 1.489], elsie: [makeElsie, 1.451],
+  rowan: [makeRowan, 1.311], gus: [makeGus, 1.53], hazel: [makeHazel, 1.389],
+};
+
+export function makeWorldPerson(outfit) {
+  const [make, heightScale] = WORLD_OUTFITS[outfit] ?? WORLD_OUTFITS.shopkeeper;
+  const rig = make();
+  rig.root.scale.setScalar(heightScale);
+  if (outfit === "grandpaAbe") {
+    rig.jobRod = true; // tucked away until his fishing round actually starts
+    rig.rod.visible = false;
+  }
+  return rig;
+}
+
+export function makeWorldPlayer() {
+  const rig = makePlayer();
+  rig.worldScale = 1.515;
+  rig.root.scale.setScalar(rig.worldScale);
+  // Preserve the familiar in-world reach of the old rod tip. Casting distance still lives in game/casting.js.
+  rig.rod.scale.y = 2.75 / (1.44 * rig.worldScale);
+  return rig;
+}
+
+const redBand = finish("rust");
+const goldBand = new THREE.MeshStandardMaterial({ color: "#f2c24a", roughness: 0.88 });
+export function setPlayerHatBand(rig, golden) {
+  rig.band.material = rig.materials.band = golden ? goldBand : redBand;
+}
+
+const compactPaint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
+const localMatrix = new THREE.Matrix4(), localInverse = new THREE.Matrix4();
+const localNormal = new THREE.Matrix3(), vertex = new THREE.Vector3();
+
+function buildPersonMesh(rig, stationary) {
+  const { root, shoes, knees, rod, heldFish, carry, stool, bow, rifle, band, handProps } = rig;
+  const movingParts = new Set([rod, heldFish, carry, stool, bow, rifle, band, ...(handProps ?? []), ...(knees ?? []), ...(knees ? shoes : [])]);
+  const sources = [];
+  const bones = [];
+  const bindInverses = [];
+  const points = [], normals = [], colors = [], indices = [], boneIds = [], weights = [];
+  root.updateMatrixWorld(true);
+  localInverse.copy(root.matrixWorld).invert();
+  function visit(o) {
+    if (o !== root && (!o.visible || (!stationary && movingParts.has(o)))) return;
+    if (!o.isMesh) {
+      for (const child of o.children) visit(child);
+      return;
+    }
+    const { geometry, material } = o;
+    const P = geometry.attributes.position, N = geometry.attributes.normal;
+    const index = geometry.index;
+    const start = points.length / 3;
+    const boneId = bones.length;
+    localMatrix.multiplyMatrices(localInverse, o.matrixWorld);
+    localNormal.getNormalMatrix(localMatrix);
+    if (!stationary) {
+      const bone = new THREE.Bone();
+      bone.matrixWorld.copy(localMatrix);
+      bones.push(bone);
+      bindInverses.push(localMatrix.clone().invert());
+      sources.push(o);
+    }
+    for (let i = 0; i < P.count; i++) {
+      vertex.fromBufferAttribute(P, i).applyMatrix4(localMatrix);
+      points.push(vertex.x, vertex.y, vertex.z);
+      vertex.fromBufferAttribute(N, i).applyMatrix3(localNormal).normalize();
+      normals.push(vertex.x, vertex.y, vertex.z);
+      colors.push(material.color.r, material.color.g, material.color.b);
+      if (!stationary) {
+        boneIds.push(boneId, 0, 0, 0);
+        weights.push(1, 0, 0, 0);
+      }
+    }
+    for (let i = 0; i < (index?.count ?? P.count); i++) indices.push(start + (index ? index.getX(i) : i));
+  }
+  visit(root);
+  const buffer = new THREE.BufferGeometry();
+  buffer.setIndex(indices);
+  buffer.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+  buffer.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+  buffer.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  if (stationary) {
+    buffer.computeBoundingSphere();
+    const model = new THREE.Mesh(buffer, compactPaint);
+    model.name = "Distant villager";
+    model.castShadow = true;
+    model.scale.copy(root.scale);
+    model.visible = false;
+    return model;
+  }
+  buffer.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(boneIds, 4));
+  buffer.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weights, 4));
+  const skin = new THREE.SkinnedMesh(buffer, compactPaint);
+  skin.name = "Villager skin";
+  skin.bindMode = THREE.DetachedBindMode;
+  skin.bind(new THREE.Skeleton(bones, bindInverses), new THREE.Matrix4());
+  skin.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.89, 0), 1.33);
+  skin.castShadow = true;
+  for (const source of sources) source.visible = false;
+  root.add(skin);
+  rig.skinDriver = { sources, bones };
+  return skin;
+}
+
+/** One color-baked geometry for the distant idle pose, preserving the original soft normals. */
+export function freezePerson(rig) {
+  return buildPersonMesh(rig, true);
+}
+
+/** Keep the actual pose hierarchy and dynamic sockets. Draw the animated body in one skin batch. */
+export function batchPerson(rig) {
+  buildPersonMesh(rig, false);
+  return rig;
+}
+
+export function syncPerson(rig) {
+  const { root, skinDriver } = rig;
+  if (!skinDriver) return;
+  root.updateMatrixWorld(true);
+  localInverse.copy(root.matrixWorld).invert();
+  const { sources, bones } = skinDriver;
+  for (let i = 0; i < bones.length; i++) bones[i].matrixWorld.multiplyMatrices(localInverse, sources[i].matrixWorld);
+}
