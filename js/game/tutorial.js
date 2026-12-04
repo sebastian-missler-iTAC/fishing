@@ -26,7 +26,7 @@ const POND_SHORE = { x: -31.4, z: 13.4, area: "land" };
 export const TUTORIAL_STEPS = [
   {
     id: "meet", icon: "chat", title: `Say hello to ${GUIDE.name}`,
-    tip: { desk: "Walk over (WASD or click the ground) and press E.", touch: "Walk over with the joystick and tap the action button." },
+    tip: { desk: "Walk over (WASD) and press E.", touch: "Walk over with the joystick and tap the action button." },
     guide: { x: -21.4, z: -8.6, facing: 0.2 }, target: "guide",
   },
   {
@@ -46,13 +46,13 @@ export const TUTORIAL_STEPS = [
   },
   {
     id: "lake", icon: "rod", title: "Catch a fish at the Village Pond",
-    tip: { desk: "Walk to the pond bank, face the water, hold Space to cast and let go to throw!", touch: "Walk to the pond bank, face the water, hold the cast button and let go to throw!" },
+    tip: { desk: "Walk to the pond bank, aim the mouse at the water, hold the mouse button (or Space) to cast and let go to throw!", touch: "Walk to the pond bank, face the water, hold the cast button and let go to throw!" },
     phaseTips: {
       cast: "Casting…",
       wait: { desk: "Wait for the bobber to dip. Only a real bite counts!", touch: "Wait for the bobber to dip. Only a real bite counts!" },
       bite: { desk: "Now! Press Space or click!", touch: "Now! Tap!" },
       fight: { desk: "Hold Space (or the mouse) to slide the zone right, let go to drift left. Keep the fish inside!", touch: "Press and hold to slide the zone right, let go to drift left. Keep the fish inside!" },
-      lost: { desk: "It got away. No worries: hold Space and cast again.", touch: "It got away. No worries: hold the cast button and cast again." },
+      lost: { desk: "It got away. No worries: hold the mouse button and cast again.", touch: "It got away. No worries: hold the cast button and cast again." },
     },
     guide: { x: -29.4, z: 12.0, facing: -1.2 }, target: POND_SHORE,
   },
@@ -157,7 +157,7 @@ export function tipsFor(state) {
     ? `Save ${price(PERMIT_BY_ID.forestLake.price)} coins for the Forest Lake permit at the Permit Office.`
     : `Catch ${LAKE_ORDER.count} pond fish for Nell, then save ${price(PERMIT_BY_ID.forestLake.price)} coins for the Forest Lake permit.`);
   add(state.permits.includes("forestLake") && !!next, "permit", next ? `Next permit: ${next.name} for ${price(next.price)} coins at the Permit Office.` : "");
-  add(true, "rod", "Hold Space to charge a cast and let go to throw. Longer casts into deep water can bring rarer fish.");
+  add(true, "rod", "Aim with the mouse, hold the mouse button (or Space) to charge a cast and let go to throw. A longer hold throws further, and long casts into deep water can bring rarer fish.");
   add(state.permits.includes("sea") && !state.boatOwned, "boat", `Captain Olsen sells a boat at the dock for ${price(BOAT_PRICE)} coins.`);
   add(state.boatOwned && !state.trawlerOwned, "trawler", "The old pier has a wreck. Fix it up to reach the Deep Trench.");
   add(true, "rod", "Finn at Hook & Reel sells rods, reels, lines and bait. Press B to switch bait; kiosks sell it too.");

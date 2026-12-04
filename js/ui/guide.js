@@ -143,7 +143,7 @@ export function createGuide({ onOpened, onClosed, onSkipRequest, npcPortrait }) 
       {
         title: "Your fishing journey",
         html: `<div class="journey" role="list">${journey}</div>
-          <p>Hold Space to cast, sell your catch to Mira and buy fishing permits for new waters at the Permit Office. Later a boat and an old trawler take you out to sea.</p>`,
+          <p>Aim with the mouse and hold the button to cast, sell your catch to Mira and buy fishing permits for new waters at the Permit Office. Later a boat and an old trawler take you out to sea.</p>`,
         secondary: out, primary: { label: "Next", act: "next" },
       },
       {

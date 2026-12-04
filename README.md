@@ -14,11 +14,11 @@ Open http://localhost:8080/. Append `?debug` to expose a `window.cozy` test hook
 
 | Action | Desktop | Touch |
 |---|---|---|
-| Move | WASD / arrow keys, or click the ground | Virtual joystick (bottom left) |
+| Move | WASD / arrow keys (click the ground when no rod or weapon is in hand, e.g. riding) | Virtual joystick (bottom left) |
 | Interact: talk, mount/dismount, Continue, confirm/close dialogs | `E` (or `Enter`), or the action button | Action button |
 | Truck cooler (near or aboard the truck) | `C` | Cooler button (top right) |
 | Bike bell / truck horn | `H` while riding | — |
-| Cast: hold to charge, release to throw (turn with the movement keys) | Hold `Space` | Hold the cast button |
+| Cast with the rod: point the mouse where to throw, hold the mouse button (or `Space`) to charge the distance, release to throw | Hold the mouse button or `Space` | Hold the cast button |
 | Hook on a bite | `Space` or mouse click | Tap |
 | Reel (minigame) | Hold `Space` or hold the mouse button | Press & hold |
 | Switch tool (rod, bow or longbow, rifle) | `Q` | Tool button |

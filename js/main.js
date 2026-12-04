@@ -50,7 +50,7 @@ const game = {
   menu: !params.has("debug") || params.has("title"),
   menuBusy: false,
   autosaveMs: 0,
-  charge: null, // { value 0..1 } while the cast button is held
+  charge: null, // { value 0..1, mouse, byMouse } while a cast is charging
   speedMult: 1, // walking speed factor (sneaking with a weapon)
   hunt: null, // the hunting director and its animals (js/game/hunting.js), made on first use
   bundles: [], // downed animals waiting to be picked up: { id, x, z, speciesId, quality, until }
@@ -1136,7 +1136,7 @@ function startHarpoon(spot) {
   audio.play("ui");
 }
 
-// --- Free casting: hold Space (or the cast button) to charge, release to cast --------------------------------
+// --- Free casting: the mouse aims, hold the mouse button / Space (or the cast button) to charge, release to cast --------------------------------
 const SAME_AREA_TOAST = { land: "Aim at the water", offshore: "Aim off the boat, at the water", trench: "Aim off the boat, at the water" };
 
 /** Released: a tap does nothing; land plops; water without a permit is a soft no; fishable water starts the session. */
@@ -1155,6 +1155,12 @@ function releaseCast(charge) {
     ui.toast(content.LOCATION_GATES[aim.location].hint);
     audio.play("denied");
   } else startFishing(aim);
+}
+
+/** Mouse casting: the player faces the ground point under the mouse; the charge only sets the distance. */
+function aimRodAtMouse(actions) {
+  const p = state.player, g = renderer.pickGround(actions.pointer.x, actions.pointer.y);
+  if (g && Math.hypot(g.x - p.x, g.z - p.z) > 0.4) p.facing = Math.atan2(g.x - p.x, g.z - p.z);
 }
 
 /** Turn on the spot while charging: movement input only changes the facing. */
@@ -1591,6 +1597,9 @@ function frame(now) {
   }
   let finder = null, finderHunt = null, aim = null;
   const weapon = armedWeapon();
+  // With the rod a mouse click on the world is a cast (like the bow's aim), not a walk target.
+  const rodMouse = !weapon && !state.riding && state.player.area !== "home";
+  const rodClick = rodMouse && actions.taps.some(t => t.mouse && !t.pad);
   if (!weapon) game.bow.aiming = false;
   if (game.travelling || dialogOpen || game.reveal || game.secretBusy) {
     game.walking = false;
@@ -1608,13 +1617,18 @@ function frame(now) {
       game.charge = null;
       if (actions.cast.down) ui.toast("Get off first");
     } else if (actions.cast.cancel) game.charge = null;
-    else if (!game.charge && actions.cast.down && !weapon) { game.charge = { value: 0 }; game.moveTarget = null; }
+    else if (!game.charge && !weapon && (actions.cast.down || rodClick)) {
+      // The mouse sets the direction (a click-and-hold or Space while the mouse is active); the button and touch cast straight ahead.
+      const mouse = !TOUCH() && !actions.cast.viaButton && (rodClick || performance.now() - actions.pointer.at < 4000);
+      game.charge = { value: 0, mouse, byMouse: rodClick && !actions.cast.down };
+      game.moveTarget = null;
+    }
     if (game.charge) {
       game.walking = false;
       game.charge.value = Math.min(1, game.charge.value + dt * 1000 / content.CAST.chargeMs);
-      turnWhileCharging(actions);
+      if (game.charge.mouse) aimRodAtMouse(actions); else turnWhileCharging(actions);
       aim = casting.aimAt(state, state.player.facing, game.charge.value);
-      if (!actions.cast.held) { const value = game.charge.value; game.charge = null; aim = null; releaseCast(value); }
+      if (!(actions.cast.held || (game.charge.byMouse && actions.mouseHeld))) { const value = game.charge.value; game.charge = null; aim = null; releaseCast(value); }
     }
     if (game.charge) {
       ui.setAction(null);
@@ -1625,7 +1639,7 @@ function frame(now) {
         finderHunt = target?.legendary ? target : fishing.huntAt(state, aim.location, bucket, progress, wx);
       }
     } else if (!game.session) {
-      const tap = actions.taps.find(t => !t.pad && !(weapon && t.mouse)); // with a weapon a mouse click aims
+      const tap = actions.taps.find(t => !t.pad && !(rodMouse && t.mouse)); // with the rod or a weapon a mouse click casts or aims
       if (tap) game.moveTarget = renderer.pickGround(tap.x, tap.y);
       game.speedMult = weapon && actions.sneak ? 0.55 : 1;
       updateMovement(actions, dt);

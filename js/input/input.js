@@ -1,8 +1,8 @@
 // Keyboard, mouse, touch and virtual joystick normalized into the same game actions:
 //   move {x, y} (screen space, y = up), interact (E/Enter/action button, edge),
 //   hook (Space/click edge), reel (Space/pointer held), taps (screen points),
-//   cast { down (edge), held, cancel } (Space or the on-screen cast button: hold to charge, release to cast),
-//   pointer { x, y, at } (last mouse position over the world, for the hunting reticle), mouseHeld, sneak (Shift)
+//   cast { down (edge), held, cancel, viaButton } (Space or the on-screen cast button: hold to charge, release to cast; with the rod the held mouse button charges too),
+//   pointer { x, y, at } (last mouse position over the world, for the hunting reticle and the rod's cast direction), mouseHeld, sneak (Shift)
 const MOVE_KEYS = {
   KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1],
   KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
@@ -49,7 +49,7 @@ export function createInput({ canvas, joystick, knob, reelPad, castButton }) {
   });
   // Missed keyups/pointerups (alt-tab, tab switch, focus stolen) must not leave anything held.
   const releaseAll = () => {
-    castCancel = castCancel || keys.has("Space") || castPointer !== null;
+    castCancel = castCancel || keys.has("Space") || castPointer !== null || pointerReel;
     castPointer = null; castDown = false;
     keys.clear();
     pointerReel = false;
@@ -142,7 +142,7 @@ export function createInput({ canvas, joystick, knob, reelPad, castButton }) {
         hook: hookQueued || taps.length > 0,
         reel: pointerReel || keys.has("Space"),
         taps,
-        cast: { down: castDown, held: keys.has("Space") || castPointer !== null, cancel: castCancel },
+        cast: { down: castDown, held: keys.has("Space") || castPointer !== null, cancel: castCancel, viaButton: castPointer !== null },
         pointer, mouseHeld: pointerReel, sneak: keys.has("ShiftLeft") || keys.has("ShiftRight"),
       };
       castDown = castCancel = false;
