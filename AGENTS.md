@@ -71,6 +71,14 @@ Don't "fix" these back to the spec.
   - `I` opens the bag, `K` the skill tree, and `Esc` closes. There is no collection hotkey: the collection board and trophy shelf only open inside the house.
 - The user prefers icons over text in the UI and a warm, cozy look over generic styling.
 
+## Code quality
+
+- Keep an eye on code quality. When features have left slop behind (duplicated helpers, dead code, demo leftovers, files that grew too big), cleaning it up is welcome.
+- Keep refactors separate from feature work: their own commit, no behaviour change, and say what was cleaned up.
+- Check refactors the same way as features: the node checks (`hunt-check`, `hunt-sim`, `clues-check`, `balance-sim`, `progression-sim`, `check-precache`), plus a browser check and save/reload when runtime code moved.
+- Small cleanups next to the code you're touching: just do them. Larger restructuring (splitting `main.js`, changing the save shape, moving modules): propose it first.
+- Never change save data or balance numbers as part of a "cleanup".
+
 ## Git
 
 - Commit after big changes, with a clear message ending in `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
