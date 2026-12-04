@@ -64,11 +64,10 @@ const mira = MAP.npcs.find(n => n.id === "shopkeeper"), nell = MAP.npcs.find(n =
 const agnes = MAP.npcs.find(n => n.id === "clerk");
 const rosa = MAP.npcs.find(n => n.id === "mechanic"), garage = poi("garageShop");
 
-// Shop and kiosk keepers beside Mira: they stand at their counters (the MAP work point) facing the customers.
-// facing = the side the customers come from (a shop's door side is its ry), `label` is the interaction prompt.
+// The MAP work point places each keeper. Facing points toward the walk-up interaction.
 const KEEPERS = [
-  { npc: "tackler", outfit: "finn", shop: "tackle", facing: Math.PI, label: "Talk to Finn (Hook & Reel)" },
-  { npc: "lodgeKeeper", outfit: "birch", shop: "lodgeKiosk", facing: -Math.PI / 2, label: "Talk to Birch (Forest Lodge kiosk)" },
+  { npc: "tackler", outfit: "finn", shop: "tackle", facing: 0, label: "Talk to Finn (Hook & Reel)" },
+  { npc: "lodgeKeeper", outfit: "birch", shop: "lodgeKiosk", facing: Math.PI / 4, label: "Talk to Birch (Forest Lodge kiosk)" },
   { npc: "campKeeper", outfit: "tomas", shop: "campKiosk", facing: 0, label: "Talk to Tomas (River Camp kiosk)" },
   { npc: "hutKeeper", outfit: "ingrid", shop: "hutKiosk", facing: 0, label: "Talk to Ingrid (Mountain Hut kiosk)" },
   { npc: "beachKeeper", outfit: "kai", shop: "beachKiosk", facing: Math.PI, label: "Talk to Kai (Beach Kiosk)" },
