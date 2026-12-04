@@ -672,16 +672,13 @@ function mapViewData() {
     const pose = state.riding === kind ? p : state.parked[kind];
     return pose ? [{ kind, x: pose.x, z: pose.z, facing: pose.facing }] : [];
   });
-  return { player: { x: p.x, z: p.z, facing: p.facing }, vehicles, waypoint: state.waypoint, permits: permitsFor(state), secretsFound: state.secretsFound };
+  return { player: { x: p.x, z: p.z, facing: p.facing }, vehicles, waypoint: state.waypoint, permits: permitsFor(state), secretsFound: state.secretsFound, rumour: rumours.pinnedSpecies(state) };
 }
 function openMap() { input.releaseAll(); mapView.render(mapViewData()); mapView.open(); }
-let minimapAt = 0;
-function updateMinimap(now) {
+function updateMinimap() {
   const show = !game.menu && !game.session && state.player.area === "land";
   if (minimapEl.hidden === show) minimap.setVisible(show);
-  if (!show || now - minimapAt < 100) return;
-  minimapAt = now;
-  minimap.render(mapViewData());
+  if (show) minimap.render(mapViewData());
 }
 /** Clears the pin once the player walks up to it. */
 function checkWaypoint() {
@@ -1661,7 +1658,7 @@ function frame(now) {
   } else ui.setCharge(null);
   ui.setFinder(game.session ? null : finder, state.discovered, finderHunt);
   if (active && !game.travelling) checkWaypoint();
-  updateMinimap(now);
+  updateMinimap();
   if (mapView.isOpen()) mapView.render(mapViewData());
 
   ui.updateHud(state, bucket, regionName(state.player));
