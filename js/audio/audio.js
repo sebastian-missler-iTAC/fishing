@@ -13,7 +13,7 @@ const DEFAULT_PREFS = { music: 0.5, sfx: 0.5, ambience: 0.5, muted: false, scale
 
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 
-// Music playlists; a time of day alternates between its tracks. "menu" loops on the title screen.
+// Music playlists; a time of day plays its tracks in shuffled order. "menu" loops on the title screen.
 const MUSIC_DIR = "assets/music/"; // relative to the page, so it works under any sub-path
 export const PLAYLISTS = {
   menu: ["cozy-farming-village.m4a"],
@@ -50,7 +50,7 @@ export function createAudio() {
   const bus = {};
   let white, brown, reverb;
   let meterNode = null;
-  const music = { key: null, deck: null, next: {} }; // next: playlist position per key
+  const music = { key: null, deck: null, queue: {}, last: {} }; // queue: shuffled tracks left per key, last: track played last
   const timers = { crackle: 0, tick: 0, creak: 0 };
   const nature = { biome: undefined, blend: 1, last: 0 };
 
@@ -160,18 +160,32 @@ export function createAudio() {
     setTimeout(() => { deck.el.pause(); deck.el.removeAttribute("src"); deck.el.load(); deck.node.disconnect(); deck.gain.disconnect(); }, fade * 1000 + 500);
   }
 
-  /** Start the next track of a playlist, crossfading from whatever plays now. */
+  /** A random track of a playlist: every track once in shuffled order, then a fresh shuffle, never the same twice in a row. */
+  function pickTrack(key) {
+    const list = PLAYLISTS[key];
+    let queue = music.queue[key];
+    if (!queue?.length) {
+      queue = music.queue[key] = [...list];
+      for (let i = queue.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [queue[i], queue[j]] = [queue[j], queue[i]];
+      }
+      if (queue.length > 1 && queue[queue.length - 1] === music.last[key]) [queue[0], queue[queue.length - 1]] = [queue[queue.length - 1], queue[0]];
+    }
+    return (music.last[key] = queue.pop());
+  }
+
+  /** Start a random next track of a playlist, crossfading from whatever plays now. */
   function startTrack(key) {
-    const list = PLAYLISTS[key], i = music.next[key] ?? 0;
-    music.next[key] = (i + 1) % list.length;
+    const list = PLAYLISTS[key], track = pickTrack(key);
     if (music.deck) retire(music.deck);
-    const el = new Audio(MUSIC_DIR + list[i]);
+    const el = new Audio(MUSIC_DIR + track);
     el.loop = list.length === 1;
     el.preload = "auto";
     const deck = { key, el, gain: gain(0, bus.music), node: ctx.createMediaElementSource(el), retired: false };
     deck.node.connect(deck.gain);
     deck.gain.gain.setTargetAtTime(TRACK_GAIN, ctx.currentTime + 0.05, CROSSFADE / 3);
-    // Roll into the playlist's next track shortly before this one ends.
+    // Roll into another track of the playlist shortly before this one ends.
     el.addEventListener("timeupdate", () => {
       if (!deck.retired && !el.loop && el.duration - el.currentTime < CROSSFADE && music.deck === deck) startTrack(key);
     });
