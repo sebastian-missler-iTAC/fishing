@@ -663,6 +663,23 @@ export function createRenderer(canvas) {
     });
   }
 
+  /**
+   * A fish model scaled to a display length in world units. The length grows with the species' size (a 20 cm bluegill
+   * about 0.55, a metre-long pike about 0.95, capped at 1.3), so a catch reads at a glance without dwarfing the player.
+   * On a trophy plaque (about 1.3 wide) fish show a quarter larger, up to 1.15.
+   */
+  const fishBox = new THREE.Box3(), fishSize = new THREE.Vector3();
+  function displayFish(speciesId, { plaque = false } = {}) {
+    const sp = FISH_BY_ID[speciesId];
+    const f = models.makeHeldFish(sp.art);
+    fishBox.setFromObject(f, true).getSize(fishSize);
+    const cm = (sp.sizeCm[0] + sp.sizeCm[1]) / 2;
+    const hand = Math.min(1.3, 0.45 + 0.5 * cm / 100);
+    const length = plaque ? Math.min(1.15, hand * 1.25) : hand;
+    f.scale.setScalar(length / Math.max(0.01, fishSize.x, fishSize.z));
+    return f;
+  }
+
   let trophyKey = "";
   function setTrophies(trophies) {
     const key = trophies.map(t => t?.uid ?? "-").join();
@@ -671,8 +688,7 @@ export function createRenderer(canvas) {
     trophies.forEach((t, i) => {
       trophyGroups[i].clear();
       if (!t) return;
-      const f = models.makeHeldFish(FISH_BY_ID[t.speciesId].art);
-      f.scale.setScalar(2.1);
+      const f = displayFish(t.speciesId, { plaque: true });
       f.rotation.y = 0;
       trophyGroups[i].add(f);
     });
@@ -854,11 +870,11 @@ export function createRenderer(canvas) {
     heldSpecies = speciesId;
     P.heldFish.clear();
     if (speciesId) {
-      const f = models.makeHeldFish(FISH_BY_ID[speciesId].art);
+      const f = displayFish(speciesId);
+      f.scale.divideScalar(P.worldScale); // the hand sits inside the player's scaled root
       // With the arm raised the hand's -y points up: hold the fish above the hand, upright and side-on.
       f.position.set(0, -0.32 / P.worldScale, 0.05 / P.worldScale);
       f.rotation.set(0, 0, Math.PI);
-      f.scale.setScalar(1.5);
       P.heldFish.add(f);
     }
   }
