@@ -68,7 +68,7 @@ Don't "fix" these back to the spec.
   - `E` interacts everywhere (shops, doors, Agnes, the harpoon spot), including Continue and confirming or closing dialogs. `E` mounts a nearby bike or truck and dismounts while riding. `C` or the cooler button opens the truck cooler, and `H` sounds the bell or horn. Dismount before fishing or entering a building.
   - Hold `Space` (or the touch cast button) to charge a cast and release to throw; movement input only turns you while charging.
   - `Space` or mouse click hooks and reels. Catching inputs must never close the catch card.
-  - `I` opens the bag, `K` the skill tree, and `Esc` closes. There is no collection hotkey: the collection board and trophy shelf only open inside the house.
+  - `I` opens the bag, `K` the skill tree, `O` the village orders and rumours (same as Nell's board, from anywhere; marks the day's orders as seen), and `Esc` closes. HUD buttons show their key as a small badge (`data-key`, hidden in touch mode). There is no collection hotkey: the collection board and trophy shelf only open inside the house.
 - The user prefers icons over text in the UI and a warm, cozy look over generic styling.
 
 See [UI style](docs/ui-style.md) for shared tokens and components.

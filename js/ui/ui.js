@@ -511,9 +511,14 @@ export function createUI(handlers) {
 
   function renderBag() {
     const cap = bagCapacity(state), n = state.inventory.length, courier = skillEffects(state).fishCourier;
-    const slots = `<div class="bag-slots ${n >= cap ? "full" : ""}" title="${n} of ${cap} slots used">${Array.from({ length: cap }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</div>`;
-    el.bagBody.innerHTML = `<div class="list-head"><span class="bag-count">${ICONS.bag} ${n} / ${cap}</span>${slots}<span>worth ${coinHtml(inventoryWorth(state))}</span>
-        ${courier && n ? `<button type="button" class="primary small" data-sell-all title="Fish Courier">${ICONS.crate} Sell all</button>` : ""}</div>
+    // One even segment per slot (8, 14 or 20), filling left to right under a centred count.
+    const slots = `<div class="bag-slots ${n >= cap ? "full" : ""}" style="--cap: ${cap}" role="img" aria-label="${n} of ${cap} slots used">${Array.from({ length: cap }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</div>`;
+    el.bagBody.innerHTML = `<div class="bag-head">
+        <span class="bag-count">${ICONS.bag}<b>${n}</b><span class="bag-cap">/ ${cap}</span></span>
+        ${slots}
+        <div class="bag-worth"><span>worth ${coinHtml(inventoryWorth(state))}</span>
+          ${courier && n ? `<button type="button" class="primary small" data-sell-all title="Fish Courier">${ICONS.crate} Sell all</button>` : ""}</div>
+      </div>
       ${n >= cap ? `<p class="bag-note"><b>Bag full — ${courier ? "sell some fish here" : "sell at the shop"}.</b></p>` : ""}
       ${n ? `<ul class="ui-slot-grid">${state.inventory.map(f => itemSlot(f, { sellable: courier })).join("")}</ul>` : `<p class="empty">Your bag is empty.</p>`}`;
   }

@@ -668,6 +668,16 @@ const minimapEl = document.getElementById("minimap");
 const minimap = createMinimap(minimapEl);
 document.getElementById("btn-map").insertAdjacentHTML("afterbegin", ICONS.map);
 document.getElementById("btn-map").addEventListener("click", () => { if (canOpenMap()) openMap(); });
+document.getElementById("btn-orders").insertAdjacentHTML("afterbegin", ICONS.board);
+document.getElementById("btn-orders").addEventListener("click", openOrders);
+
+/** Village orders and rumours (key O or the HUD button), same as reading Nell's notice board. */
+function openOrders() {
+  if (game.menu || game.session || gameMenu.anyDialogOpen() || ui.anyDialogOpen() || mapView.isOpen()) return;
+  orders.ensureOrders(state);
+  state.ordersSeenDay = state.day;
+  ui.openOrders();
+}
 const canOpenMap = () => !game.menu && !game.travelling && !game.session && !gameMenu.anyDialogOpen() && !ui.anyDialogOpen();
 function mapViewData() {
   const p = state.player;
@@ -906,6 +916,7 @@ addEventListener("keydown", e => {
   if (e.code === "KeyM" && canOpenMap()) openMap();
   if (e.code === "KeyI") ui.openBag();
   if (e.code === "KeyK") ui.openSkills();
+  if (e.code === "KeyO") openOrders();
   if (e.code === "KeyC") openCooler();
   if (e.code === "KeyB" && !game.travelling && !state.riding && state.player.area !== "home") cycleBait();
   if (e.code === "KeyQ" && !game.travelling && !state.riding) cycleTool();
@@ -1047,7 +1058,7 @@ function interact(it) {
     case "board": ui.openBoard(); tourEvent("collection"); break;
     case "trophies": ui.openTrophies(); break;
     case "bed": ui.openSleep(state); break;
-    case "quests": orders.ensureOrders(state); state.ordersSeenDay = state.day; ui.openOrders(); tourEvent("orders"); break;
+    case "quests": openOrders(); tourEvent("orders"); break;
     case "guide": talkToGuide(); break;
     case "villager": {
       const { line, clue } = life.talk(it.id, state, weatherNow());

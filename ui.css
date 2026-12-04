@@ -1,11 +1,12 @@
 /* Shared UI tokens and components. Screen layouts live in style.css. */
 :root {
-  --paper: #f7efdf;
-  --paper-2: #efe3cb;
-  --ink: #3b3129;
-  --ink-soft: #6d5f52;
-  --wood: #a8784e;
-  --wood-dark: #7a5638;
+  --paper: #d5bf9b;
+  --paper-2: #c6ad86;
+  --paper-3: #b59b73;
+  --ink: #2e251d;
+  --ink-soft: #4b3e32;
+  --wood: #8f6340;
+  --wood-dark: #5e402a;
   --leaf: #6f9a5a;
   --leaf-dark: #4f7a44;
   --sea: #3f6e8c;
@@ -24,8 +25,8 @@
   --ui-large: 1.25rem;
   --ui-gap: 8px;
   --ui-edge: 12px;
-  --ui-border: #e2d3b4;
-  --ui-cell: #fffaf0;
+  --ui-border: #a58a62;
+  --ui-cell: #e4d4b5;
   --ui-frame-edge: var(--wood-dark);
   --ui-frame-surface: var(--paper);
   --ui-frame-shadow: 0 3px 0 rgb(78 47 30 / 0.38), var(--shadow);
@@ -50,7 +51,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px;
   border: none; border-radius: 999px; background: var(--paper); box-shadow: var(--shadow); font-weight: 700; font-size: 15px;
 }
-.pill:hover { background: #fff8ea; }
+.pill:hover { background: var(--ui-cell); }
 .badge { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--leaf); color: #fff; font-size: 13px; }
 
 .primary {
@@ -60,17 +61,17 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .primary .key { background: rgb(255 255 255 / 0.9); color: var(--leaf-dark); }
 .secondary {
   min-height: 36px; padding: 6px 14px; border: 2px solid var(--wood); border-radius: 999px;
-  background: #fff8ea; font-weight: 700;
+  background: var(--ui-cell); font-weight: 700;
 }
 
 /* Hover (mouse only, so nothing stays highlighted after a tap) */
 .primary, .secondary, .close, .save-entry, .save-tool { transition: transform 0.12s ease, filter 0.12s ease, background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease; }
 @media (hover: hover) {
   .primary:not(:disabled):hover { filter: brightness(1.09); transform: translateY(-2px); box-shadow: 0 5px 0 var(--leaf-dark); }
-  .secondary:not(:disabled, [aria-pressed="true"]):hover { background: #ffedc4; border-color: var(--wood-dark); transform: translateY(-2px); box-shadow: 0 3px 0 #c9a274; }
+  .secondary:not(:disabled, [aria-pressed="true"]):hover { background: #ecd9ab; border-color: var(--wood-dark); transform: translateY(-2px); box-shadow: 0 3px 0 #a98457; }
   .game-confirm-proceed:not(:disabled):hover { box-shadow: 0 5px 0 #84332d; }
   .close:not(:disabled):hover { background: #fff; transform: scale(1.08); }
-  .save-entry:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 3px 0 #c9a274; }
+  .save-entry:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 3px 0 #a98457; }
   .save-tool:not(:disabled):hover { transform: scale(1.1); }
 }
 .primary:not(:disabled):active, .secondary:not(:disabled):active { transform: translateY(1px); box-shadow: none; }
@@ -113,14 +114,14 @@ dialog::backdrop { background: rgb(40 32 26 / 0.35); }
 /* Scrollbars: a slim wooden handle on a paper groove, without the system arrow buttons. */
 ::-webkit-scrollbar { width: 14px; height: 14px; }
 ::-webkit-scrollbar-track { margin-block: 6px 14px; border: 3px solid transparent; border-radius: 999px; background: var(--paper-2) padding-box; }
-::-webkit-scrollbar-thumb { min-height: 44px; border: 3px solid transparent; border-radius: 999px; background: #c9a274 padding-box; }
+::-webkit-scrollbar-thumb { min-height: 44px; border: 3px solid transparent; border-radius: 999px; background: #a98457 padding-box; }
 ::-webkit-scrollbar-thumb:hover { background-color: var(--wood); }
 ::-webkit-scrollbar-thumb:active { background-color: var(--wood-dark); }
 ::-webkit-scrollbar-button { display: none; }
 ::-webkit-scrollbar-corner { background: transparent; }
 /* Firefox only: in Chrome these properties would switch off the styling above. */
 @supports not selector(::-webkit-scrollbar) {
-  * { scrollbar-width: thin; scrollbar-color: #c9a274 var(--paper-2); }
+  * { scrollbar-width: thin; scrollbar-color: #a98457 var(--paper-2); }
 }
 .tabs, .board-tabs { display: flex; gap: 6px; flex: none; padding: 8px 14px; }
 .tabs button, .ui-tab {
@@ -142,12 +143,12 @@ dialog::backdrop { background: rgb(40 32 26 / 0.35); }
 
 /* Named variants supply the palette for specialty surfaces. */
 .map-dialog {
-  --ui-frame-surface: #f0dfb7;
-  --ui-frame-edge: #a78051;
+  --ui-frame-surface: #d6bd8c;
+  --ui-frame-edge: #7f5c38;
 }
 .letter-dialog {
-  --ui-frame-surface: #f1e4cd;
-  --ui-frame-edge: #a78051;
+  --ui-frame-surface: #e9dabc;
+  --ui-frame-edge: #7f5c38;
 }
 
 .ui-frame {
@@ -164,9 +165,9 @@ dialog::backdrop { background: rgb(40 32 26 / 0.35); }
   border-radius: 10px;
 }
 .ui-slot[aria-pressed="true"], .ui-slot.selected {
-  background: #e9f1d8;
+  background: #c8d9a9;
   border-color: var(--leaf-dark);
-  box-shadow: inset 0 0 0 1px #fffaf0;
+  box-shadow: inset 0 0 0 1px var(--ui-cell);
 }
 .ui-slot.empty, .ui-slot.locked { background: var(--paper-2); }
 .ui-slot.locked { opacity: 0.65; }

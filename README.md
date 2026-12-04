@@ -24,7 +24,7 @@ Open http://localhost:8080/. Append `?debug` to expose a `window.cozy` test hook
 | Switch tool (rod, bow or longbow, rifle) | `Q` | Tool button |
 | Aim and shoot (weapon in hand): hold to steady, release to shoot | Hold the mouse button or `Space`, point with the mouse | Hold the shoot button |
 | Sneak (weapon in hand) | Hold `Shift` | Move slowly |
-| Bag / Skills / close | `I` / `K` / `Esc` | Buttons (top right) |
+| Bag / Skills / Village orders / close | `I` / `K` / `O` / `Esc` | Buttons (top right and hotbar), each shows its key |
 | Game menu (pause) | `Esc` | Menu button (top right) |
 | Cheat: +10000 coins | `X` `X` `X` (three quick presses) | — |
 

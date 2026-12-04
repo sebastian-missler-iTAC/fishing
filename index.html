@@ -73,14 +73,15 @@
 
   <nav class="hotbar ui-frame" id="hotbar" aria-label="Quick slots" hidden>
     <div class="hotbar-tools" id="hotbar-tools"></div>
-    <button type="button" class="ui-slot ui-icon-btn" data-slot id="bait-btn" aria-label="Bait" aria-haspopup="menu" aria-expanded="false"></button>
-    <button type="button" class="ui-slot ui-icon-btn" data-slot id="btn-bag" aria-label="Bag" aria-haspopup="dialog" title="Bag (I)"><span class="ui-count" id="bag-count">0</span></button>
-    <button type="button" class="ui-slot ui-icon-btn" data-slot id="btn-cooler" aria-label="Truck cooler" aria-haspopup="dialog" title="Truck cooler (C)" hidden></button>
+    <button type="button" class="ui-slot ui-icon-btn" data-slot id="bait-btn" aria-label="Bait" aria-haspopup="menu" aria-expanded="false" aria-keyshortcuts="B" data-key="B" title="Bait (B)"></button>
+    <button type="button" class="ui-slot ui-icon-btn" data-slot id="btn-bag" aria-label="Bag" aria-haspopup="dialog" aria-keyshortcuts="I" data-key="I" title="Bag (I)"><span class="ui-count" id="bag-count">0</span></button>
+    <button type="button" class="ui-slot ui-icon-btn" data-slot id="btn-cooler" aria-label="Truck cooler" aria-haspopup="dialog" aria-keyshortcuts="C" data-key="C" title="Truck cooler (C)" hidden></button>
   </nav>
   <nav class="hud-buttons ui-frame" id="hud-menus" aria-label="Menus">
-    <button type="button" id="btn-skills" class="ui-slot ui-icon-btn" aria-label="Skills" title="Skills (K)"><span class="ui-count" id="skill-points" hidden>0</span></button>
-    <button type="button" id="btn-map" class="ui-slot ui-icon-btn" aria-label="Map" aria-haspopup="dialog" aria-controls="map-dialog" title="Map (M)"></button>
-    <button type="button" id="btn-game-menu" class="ui-slot ui-icon-btn" aria-label="Menu" aria-haspopup="dialog" aria-controls="pause-dialog" aria-expanded="false" title="Menu (Esc)"></button>
+    <button type="button" id="btn-orders" class="ui-slot ui-icon-btn" aria-label="Village orders" aria-haspopup="dialog" aria-keyshortcuts="O" data-key="O" title="Village orders (O)"></button>
+    <button type="button" id="btn-skills" class="ui-slot ui-icon-btn" aria-label="Skills" aria-keyshortcuts="K" data-key="K" title="Skills (K)"><span class="ui-count" id="skill-points" hidden>0</span></button>
+    <button type="button" id="btn-map" class="ui-slot ui-icon-btn" aria-label="Map" aria-haspopup="dialog" aria-controls="map-dialog" aria-keyshortcuts="M" data-key="M" title="Map (M)"></button>
+    <button type="button" id="btn-game-menu" class="ui-slot ui-icon-btn" aria-label="Menu" aria-haspopup="dialog" aria-controls="pause-dialog" aria-expanded="false" aria-keyshortcuts="Escape" data-key="Esc" title="Menu (Esc)"></button>
   </nav>
   <div id="minimap" class="minimap ui-frame" role="img" aria-label="Minimap, north up" hidden></div>
 
