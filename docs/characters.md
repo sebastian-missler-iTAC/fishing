@@ -2,7 +2,7 @@
 
 Run `node tools/serve.mjs 8080` and open [Character Workshop](../tools/characters.html). The workshop has the game’s 19-unit orthographic framing, day, dusk and night light, and a 1.7-unit reference post. Select a model for its mesh budget and front, side and back turnaround. The phase slider pauses on a pose.
 
-Triangles include accessories and equipment. Materials are counted by the number of shared material instances each model uses. These are asset and preview rigs. Gameplay integration, tuning the interaction sockets and applying LOD policies are a later step.
+Triangles include accessories and equipment. Materials are counted by the number of shared material instances each model uses. These are asset and preview rigs. Gameplay integration and terrain contact still need an in-game pass. When the player rig is swapped in, the current hat-band tint setter needs to select a shared material preset. Cast, takeoff and landing use elapsed time in the selected pose.
 
 ## People
 
@@ -78,3 +78,39 @@ Game camera in [daylight](screens/characters/game-day.png) and at [dusk](screens
 | Fur bundle | 248 | 2 | Static | — | — | — |
 | Feather bundle | 248 | 2 | Static | — | — | — |
 | Arrow | 104 | 3 | Static | — | — | — |
+
+## Protected ambient fauna
+
+Game camera in [daylight](screens/characters/ambient-day.png) and at [dusk](screens/characters/ambient-dusk.png). Turnarounds for the [bear](screens/characters/bear-turnaround.png) and [cat](screens/characters/cat-turnaround.png). The goose pair and songbird flock counts are for the complete groups.
+
+| Model | Triangles | Materials | States |
+| --- | ---: | ---: | --- |
+| Bear | 1,432 | 3 | idle, walk, run, graze, alert, sleep |
+| Squirrel | 536 | 3 | idle, walk, run, graze, alert, sleep, climb |
+| Hedgehog | 580 | 3 | idle, walk, run, graze, alert, sleep |
+| Badger | 760 | 3 | idle, walk, run, graze, alert, sleep |
+| Owl | 516 | 3 | idle, walk, peck, takeoff, fly, glide, land, perch |
+| Woodpecker | 408 | 3 | idle, walk, peck, takeoff, fly, glide, land, perch |
+| Marmot | 508 | 3 | idle, walk, run, graze, alert, sleep, sit |
+| Heron | 436 | 3 | idle, walk, peck, takeoff, fly, glide, land, swim |
+| Otter | 736 | 3 | idle, walk, run, graze, alert, sleep, swim, float |
+| Beaver | 636 | 3 | idle, walk, run, graze, alert, sleep, swim |
+| Frog | 456 | 3 | idle, walk, run, graze, alert, sleep, swim, hop |
+| Dragonfly | 88 | 3 | idle, takeoff, fly, glide, land |
+| Fish jump splash | 284 | 2 | idle, jump, splash |
+| Songbird flock | 500 | 3 | idle, walk, peck, takeoff, fly, glide, land |
+| Honey butterfly | 88 | 3 | idle, takeoff, fly, glide, land |
+| Blue butterfly | 88 | 3 | idle, takeoff, fly, glide, land |
+| Rose butterfly | 88 | 3 | idle, takeoff, fly, glide, land |
+| Eagle | 424 | 3 | idle, walk, peck, takeoff, fly, glide, land |
+| Gull | 384 | 3 | idle, walk, peck, takeoff, fly, glide, land, swim |
+| Cat | 992 | 3 | idle, walk, run, graze, alert, sleep, sit, stretch |
+| Dog | 736 | 3 | idle, walk, run, graze, alert, sleep, sit, follow, wag |
+| Chicken | 484 | 3 | idle, walk, peck, takeoff, fly, glide, land |
+| Sheep | 1,120 | 3 | idle, walk, run, graze, alert, sleep |
+| Cow | 1,236 | 3 | idle, walk, run, graze, alert, sleep |
+| Pond mallard | 576 | 3 | idle, walk, peck, takeoff, fly, glide, land, swim |
+| Goose pair | 1,112 | 3 | idle, walk, peck, takeoff, fly, glide, land, swim |
+| Crab | 596 | 3 | idle, walk, run, graze, alert, sleep |
+| Seal | 672 | 3 | idle, walk, run, graze, alert, sleep, swim, flop |
+| Puffin | 544 | 3 | idle, walk, peck, takeoff, fly, glide, land, swim |

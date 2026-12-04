@@ -53,7 +53,7 @@ export function egg(parent, material, geometry, x, y, z, width, height, depth) {
   return part;
 }
 
-export function cord(parent, material, points, radius, segments = 5) {
+export function cord(parent, material, points, radius, segments = 5, radialSegments = 4) {
   const path = new THREE.CatmullRomCurve3(points.map(point => new THREE.Vector3(...point)));
-  return mesh(parent, material, new THREE.TubeGeometry(path, segments, radius, 4));
+  return mesh(parent, material, new THREE.TubeGeometry(path, segments, radius, radialSegments));
 }

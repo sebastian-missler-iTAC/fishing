@@ -1,5 +1,7 @@
 # Driftwood Cove NPC concepts
 
+This report records the original five concepts. The full cast, updated models and current mesh counts are in the [Character Workshop report](characters.md).
+
 Open [the preview](../tools/npc-concepts.html) from the project's dev server. The game view uses the 19-unit orthographic framing and the game's lighting presets. The clearing uses the game's grass colors, and the striped post marks 1.7 units for the player scale comparison. Select a character for a front, side and back turnaround. The phase slider pauses the animation so you can inspect a pose.
 
 | NPC | Triangles | Materials | Shape and motion |

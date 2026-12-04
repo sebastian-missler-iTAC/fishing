@@ -89,6 +89,7 @@
     <div class="control" role="tablist" aria-label="Character collections">
       <button id="people-tab" data-tab="people" role="tab" aria-selected="true" aria-controls="gallery">People</button>
       <button id="game-tab" data-tab="game" role="tab" aria-selected="false" aria-controls="gallery" tabindex="-1">Game</button>
+      <button id="ambient-tab" data-tab="ambient" role="tab" aria-selected="false" aria-controls="gallery" tabindex="-1">Ambient</button>
     </div>
   </header>
   <div class="toolbar">
@@ -128,6 +129,7 @@
   import * as THREE from "three";
   import { PEOPLE, animatePerson } from "../js/render/models/people.js";
   import { GAME } from "../js/render/models/game.js";
+  import { AMBIENT } from "../js/render/models/fauna.js";
   import { createMaterials } from "../js/render/kit.js";
   import { makeBike } from "../js/render/models/vehicles.js";
 
@@ -243,7 +245,7 @@
   const band = new THREE.CylinderGeometry(0.053, 0.053, 0.2, 10);
   for (let i = 0; i < 8; i++) part(marker, band, i % 2 ? cream : wood, 0, 0.2 + i * 0.2, 0);
   part(marker, new THREE.BoxGeometry(0.27, 0.034, 0.13), cream, 0, 1.683, 0).rotation.y = Math.atan2(9, 22);
-  const catalogs = { people: PEOPLE, game: GAME };
+  const catalogs = { people: PEOPLE, game: GAME, ambient: AMBIENT };
 
   const modelSelect = document.querySelector("#model");
   const motionButtons = document.querySelector("#motions");
@@ -282,6 +284,16 @@
   swimPool.rotation.x = -Math.PI / 2;
   scene.add(swimPool);
 
+  const perch = new THREE.Group();
+  scene.add(perch);
+  const perchLog = part(perch, new THREE.CylinderGeometry(0.13, 0.19, 1.55, 9), wood, 0, 0.73, 0.28);
+  const perchBranch = part(perch, new THREE.CylinderGeometry(0.043, 0.064, 0.86, 8), wood, 0.11, 0.43, 0);
+  perchBranch.rotation.z = Math.PI / 2;
+  const fence = new THREE.Group();
+  scene.add(fence);
+  part(fence, new THREE.BoxGeometry(0.22, 0.09, 1.25), wood, 0, 0.39, 0);
+  for (const z of [-0.47, 0.47]) part(fence, new THREE.BoxGeometry(0.125, 0.4, 0.13), wood, 0, 0.2, z);
+  const rock = part(scene, new THREE.IcosahedronGeometry(1, 1), material(0x9a8b75), 0, 0, 0, 0.40, 0.17, 0.57);
   function makeActor(entry, human) {
     const model = entry.make();
     const root = human ? model.root : model;
@@ -503,6 +515,31 @@
     }
     swimPool.visible = close && (motion === "swim" || motion === "float");
     if (swimPool.visible) swimPool.position.copy(actor.root.position).y = 0.018;
+    const species = actor.entry.name;
+    const climbing = species === "Squirrel" && motion === "climb";
+    const woodpecker = species === "Woodpecker" && ["peck", "perch"].includes(motion);
+    const owl = species === "Owl" && motion === "perch";
+    perch.visible = close && (climbing || woodpecker || owl);
+    fence.visible = close && species === "Cat" && ["sleep", "rest"].includes(motion);
+    rock.visible = close && species === "Seal" && ["idle", "rest", "sleep"].includes(motion);
+    if (perch.visible) {
+      perch.position.copy(actor.root.position);
+      perch.rotation.y = actor.root.rotation.y;
+      perchLog.visible = !owl;
+      perchBranch.visible = owl;
+      if (owl) actor.root.position.y += 0.47;
+      else if (woodpecker) actor.root.position.y += 0.56;
+    }
+    if (fence.visible) {
+      fence.position.copy(actor.root.position);
+      fence.rotation.y = actor.root.rotation.y;
+      actor.root.position.y += 0.435;
+    }
+    if (rock.visible) {
+      rock.position.copy(actor.root.position);
+      rock.rotation.y = actor.root.rotation.y;
+      actor.root.position.y += 0.14;
+    }
   }
 
   function draw(dt) {
@@ -525,9 +562,9 @@
       return;
     }
 
-    const lifts = ["fly", "glide", "soar", "takeoff", "land", "climb", "splash"].includes(motion);
+    const lifts = ["fly", "glide", "soar", "takeoff", "land", "climb", "splash", "perch"].includes(motion);
     const equipment = ["ride", "cast", "reel", "aim", "aim-rifle"].includes(motion);
-    const roomy = lifts || equipment;
+    const roomy = lifts || equipment || perch.visible || fence.visible || rock.visible;
     localCenter.copy(actor.center).applyAxisAngle(worldUp, actor.root.rotation.y).add(actor.root.position);
     if (lifts || motion === "ride") localCenter.y += motion === "ride" ? 0.28 : 0.31;
     const span = Math.max(actor.extent.x, actor.extent.z) * 1.32 + (roomy ? 0.5 : 0.14);
