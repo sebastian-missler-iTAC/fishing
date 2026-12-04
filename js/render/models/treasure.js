@@ -157,35 +157,37 @@ function moundGeometry() {
 }
 
 const MOUND = moundGeometry();
-let glintTexture;
-function sparkleTexture() {
-  if (glintTexture) return glintTexture;
+const glintTextures = new Map();
+function sparkleTexture(marker) {
+  if (glintTextures.has(marker)) return glintTextures.get(marker);
   const size = 48;
   const pixels = new Uint8Array(size * size * 4);
+  const taper = marker ? 3 : 5;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const u = Math.abs((x + 0.5) * 2 / size - 1);
       const v = Math.abs((y + 0.5) * 2 / size - 1);
-      const cross = Math.max(1 - u - 5 * v, 1 - v - 5 * u, 0);
+      const cross = Math.max(1 - u - taper * v, 1 - v - taper * u, 0);
       const halo = Math.max(0, 1 - Math.hypot(u, v) * 2);
       const offset = (y * size + x) * 4;
       pixels.set([255, 255, 255, Math.round(255 * Math.max(cross, 0.24 * halo))], offset);
     }
   }
-  glintTexture = new THREE.DataTexture(pixels, size, size);
+  const glintTexture = new THREE.DataTexture(pixels, size, size);
   glintTexture.magFilter = THREE.LinearFilter;
   glintTexture.minFilter = THREE.LinearFilter;
   glintTexture.needsUpdate = true;
+  glintTextures.set(marker, glintTexture);
   return glintTexture;
 }
 
-/** A small, depth-tested glint. Call pulse(elapsedSeconds) from the render loop. */
-export function makeSparkle() {
+/** A depth-tested glint. Call pulse(elapsedSeconds) from the render loop. */
+export function makeSparkle({ marker = false } = {}) {
   const sparkle = model("Secret glint");
   const specs = [[0, 0, 0.25, 0], [-0.108, 0.065, 0.105, 0.8], [0.108, -0.05, 0.08, 1.5]];
   const points = specs.map(([x, y]) => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-      color: "#ffe6a4", map: sparkleTexture(), transparent: true, depthWrite: false,
+      color: marker ? "#fff3c9" : "#ffe6a4", map: sparkleTexture(marker), transparent: true, depthWrite: false,
       toneMapped: false,
     }));
     sprite.position.set(x, y, 0);
@@ -196,7 +198,7 @@ export function makeSparkle() {
     for (const [i, sprite] of points.entries()) {
       const [, , size, phase] = specs[i];
       const glow = (0.5 + 0.5 * cos(seconds * 2.65 + phase)) ** 2;
-      sprite.material.opacity = 0.16 + 0.44 * glow;
+      sprite.material.opacity = marker ? 0.66 + 0.32 * glow : 0.16 + 0.44 * glow;
       sprite.scale.set(size * (0.74 + 0.26 * glow), size * (0.74 + 0.26 * glow), 1);
     }
   };
