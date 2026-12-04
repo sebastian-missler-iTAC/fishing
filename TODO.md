@@ -1,6 +1,6 @@
 # To-do — Driftwood Cove
 
-Open work as of 2026-12-04 (`main` at `d2521c0`). Check items off here as
+Open work as of 2026-12-04 (`main` at `6fc825e`). Check items off here as
 they land. The Codex plan for the same work is `docs/codex-next.md` (its resume list follows the order below).
 
 ## 1. UI
@@ -11,6 +11,9 @@ they land. The Codex plan for the same work is `docs/codex-next.md` (its resume 
 - [ ] Game items in the bag and shop show a paw or feather icon, not the animal portrait (`js/render/gamePortraits.js`
   exists for the board).
 - [ ] Optional: an aim ring while hovering with the rod, before the mouse button is pressed.
+- [ ] The toggle keys `C` (cooler) and `B` (bait picker) are untested in the browser; `C` also closes another open
+  panel when no truck is near.
+- [ ] Arrow keys still pan a zoomed map (mouse and touch drag are off).
 
 ## 2. Phase 9 — polish (Codex wave 3)
 
@@ -23,8 +26,6 @@ they land. The Codex plan for the same work is `docs/codex-next.md` (its resume 
   from the Codex waves (HUD and hotbar, UI size slider, villager rounds and cyclists, map variety, vehicle lights).
 - [ ] **Performance pass.** Since every villager on screen is animated (`8469f56`), the plaza peaks at 241 of 250 draw
   calls. There is almost no room left there for more villagers or props.
-- [ ] **Final check round:** an offline reload, no console errors, 1280×720 and 1440×900, save and reload; casting from
-  the boat and trawler decks; the green "!" over Nell on a new day.
 
 ## 3. Hunting
 
@@ -64,6 +65,12 @@ they land. The Codex plan for the same work is `docs/codex-next.md` (its resume 
   `%LOCALAPPDATA%\Temp\driftwood-combined-check`. Delete them once Codex is closed.
 
 ## Done since the last update
+
+- Dialogs: one way out (no X next to Continue/Resume/Not now), slim footers with 32px buttons on desktop.
+- Map: no drag-to-pan, the tapped waypoint lands where you tap at every UI size. Toggle keys (`I`, `K`, `O`, `C`, `M`
+  close their panel), `Tab` for the bag, wider HUD buttons with the key next to the icon, notes clear the margin line.
+- Final check round (2026-12-04): no console errors, both desktop sizes, casting at the pond, boat and trench, the new
+  day marker, save/reload, offline reload, dusk draw calls 69–194 (plaza 194 in headless software GL).
 
 - NPC portraits in the tour cards, shops, Nell's, Agnes's, Rosa's and Olsen's dialogs and the villager chat.
 - Buildings block shots and the aim line in hunting.
