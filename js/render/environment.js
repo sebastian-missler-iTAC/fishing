@@ -237,6 +237,23 @@ function queueDecor(queue, M) {
   }
 }
 
+// How each building's moving part moves: windmill sails turn, the permit office flag flutters on its pole,
+// the inn sign rocks on its bracket. Each pivot's local Z runs along the sail hub or the sign bracket.
+const TAU = Math.PI * 2;
+const DYNAMIC_MOTION = { windmill: "spin", permitOffice: "flutter", inn: "rock" };
+const motionAxis = { flutter: new THREE.Vector3(0, 1, 0), rock: new THREE.Vector3(0, 0, 1) };
+const motionTurn = new THREE.Quaternion();
+
+function animateDynamic(object, dt, elapsed, wind) {
+  const { motion, rest, phase } = object.userData;
+  if (motion === "spin") { object.rotateZ(dt * 0.45 * wind); return; }
+  const t = elapsed + phase, gust = Math.min(1.6, 0.5 + 0.5 * wind);
+  const angle = motion === "flutter"
+    ? gust * (0.22 * Math.sin(t * 2.3) + 0.08 * Math.sin(t * 5.7))
+    : gust * 0.07 * Math.sin(t * 1.6);
+  object.quaternion.copy(rest).multiply(motionTurn.setFromAxisAngle(motionAxis[motion], angle));
+}
+
 /**
  * The static world. Returns { root, farSea, offshoreSea, markers, buoys, chimney, vane, update(frame), info() }.
  * `update({ p, area, dt, elapsed, daylight, wind })` streams chunks around the player, toggles shadows and spins the windmill.
@@ -277,7 +294,13 @@ export function buildEnvironment(M) {
     k.push(0, y, 0);
     const built = buildBuilding(k, M, b);
     k.pop();
-    if (built.dynamic) ctx.dynamic.push(bakeMeshes(built.dynamic, new Set()));
+    if (built.dynamic) {
+      const object = bakeMeshes(built.dynamic, new Set());
+      object.userData.motion = DYNAMIC_MOTION[b.kind] ?? "spin";
+      object.userData.rest = object.quaternion.clone();
+      object.userData.phase = (b.x * 0.37 + b.z * 0.21) % TAU;
+      ctx.dynamic.push(object);
+    }
   });
   for (const b of MAP.bridges) queue.place(b.x, b.z, k => bridgeModel(k, M, b));
   for (const [x, z] of WORLD.lamps) queue.place(x, z, (k, batch) => { const y = heightAt(x, z); batch.ground = y; k.push(x, y, z); models.lampPost(k, M); k.pop(); });
@@ -362,7 +385,7 @@ export function buildEnvironment(M) {
     }
     frameInfo.visible = visible;
     water.update(elapsed, daylight, p);
-    for (const d of dynamics) d.object.rotateZ(dt * 0.45 * wind); // windmill sails
+    for (const { object } of dynamics) animateDynamic(object, dt, elapsed, wind);
   }
 
   return {
