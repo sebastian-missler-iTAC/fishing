@@ -323,7 +323,7 @@ const ui = createUI({
     else ui.toast(`The ${content.WEAPONS[id].name} is yours and in your hands!`);
     afterChange();
   },
-  cycleTool: () => cycleTool(),
+  selectTool,
   gamePortrait,
 });
 
@@ -893,6 +893,7 @@ addEventListener("keydown", e => {
     return;
   }
   if (e.code !== "Escape" || e.repeat || ui.anyDialogOpen()) return;
+  if (ui.closeBaitPicker()) { consume(); return; }
   if (ui.catchVisible()) closeCatchCard();
   else if (game.session?.practice) game.session = null;
   else { pauseGame(); }
@@ -901,6 +902,7 @@ addEventListener("keydown", e => {
 
 addEventListener("keydown", e => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || mapView.isOpen() || game.menu || gameMenu.anyDialogOpen() || ui.anyDialogOpen() || game.session) return;
+  if (/^Digit[1-6]$/.test(e.code) && ui.activateSlot(Number(e.code.at(-1)))) { e.preventDefault(); return; }
   if (e.code === "KeyM" && canOpenMap()) openMap();
   if (e.code === "KeyI") ui.openBag();
   if (e.code === "KeyK") ui.openSkills();
@@ -939,7 +941,7 @@ function announceWeather(wx) { ui.toast(WEATHER_NEWS[wx]); }
 
 // --- Interactions ------------------------------------------------------------
 const coolerButton = document.getElementById("btn-cooler");
-coolerButton.innerHTML = ICONS.fish;
+coolerButton.innerHTML = ICONS.crate;
 coolerButton.addEventListener("click", openCooler);
 
 function truckWithin(radius) {
@@ -1326,14 +1328,19 @@ function ensureHunt() {
 /** A weapon is in hand and can be used here (on land, on foot). */
 const armedWeapon = () => (!state.riding && state.player.area === "land" ? huntLogic.weaponInHand(state) : null);
 
-/** Q (or the tool button): rod -> bow -> ... -> rod. */
+/** Q cycles the owned tools, including the rod. */
 function cycleTool() {
   if (game.menu || game.session || game.charge) return;
   if (!state.weapons.length) {
     if (huntLogic.hunterOpen(state)) ui.toast("Hugo sells bows at the Hunter's Lodge on the mountain road.");
     return;
   }
-  const tool = huntLogic.cycleTool(state);
+  const tools = huntLogic.ownedTools(state);
+  selectTool(tools[(tools.indexOf(state.tool) + 1) % tools.length]);
+}
+function selectTool(tool) {
+  if (game.menu || game.session || game.charge || state.riding || state.tool === tool || !huntLogic.ownedTools(state).includes(tool)) return;
+  state.tool = tool;
   game.bow.aiming = false;
   ui.toast(tool === "rod" ? "Rod in hand" : `${content.WEAPONS[tool].name} in hand · hold to aim, release to shoot · Shift sneaks`);
   audio.play("ui");
@@ -1640,10 +1647,11 @@ function frame(now) {
     }
   }
   const free = !game.travelling && !game.session && !dialogOpen;
-  coolerButton.hidden = !free || !truckWithin(2.8);
-  ui.setCastButton(free && !state.riding, weapon ? state.tool : "rod");
-  ui.setBait(free && !state.riding && !game.charge && !weapon);
-  ui.setTool(free && !state.riding && state.weapons.length > 0 && state.player.area === "land", state.tool);
+  const charging = !!game.charge || game.bow.aiming;
+  ui.setHotbar({ show: free && state.player.area !== "home" && !game.secretBusy,
+    land: state.player.area === "land", riding: !!state.riding, busy: charging, cooler: truckWithin(2.8) });
+  ui.setCastButton(free && !state.riding && state.player.area !== "home", weapon ? state.tool : "rod");
+  ui.setWind(free && weapon?.kind === "bow" ? huntWind(wx, game.lastLifeFrame) : null);
   const huntEvents = active && !dialogOpen && !game.travelling ? stepHunt(dt, actions, wx, game.lastLifeFrame) : stepHunt(0, actions, wx, null);
   const bowAim = weapon && free ? aimView(weapon) : null;
   if (game.charge) ui.setCharge({ value: game.charge.value, distance: aim.distance, kind: aim.kind });

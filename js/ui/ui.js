@@ -5,7 +5,7 @@ import {
   LOCATIONS, COLLECTION, KINDS, KIND_LABELS, kindOf, MOON, MILESTONES, LAKE_ORDER, PERMITS, PERMIT_BY_ID, FREE_WATER, VEHICLES,
   SHOP_BY_ID, KIOSK_RATE, shopRate, itemRate, WEAPONS, GAME_BY_ID, GAME_QUALITY, GAME_SPECIES, HUNT_GROUNDS, GROUND_NAMES,
 } from "../game/content.js";
-import { hunterOpen, weaponBlock } from "../game/hunt.js";
+import { hunterOpen, ownedTools, weaponBlock } from "../game/hunt.js";
 import { priceOf, priceAt, inventoryWorth, bagCapacity, bagFull, streakBonus, permitStatus, coolerWorth } from "../game/economy.js";
 import { BAITS, BAITS_BY_ID, DEFAULT_BAIT, MAX_BAIT_STOCK, baitsSoldAt, ownedBaits, baitCount } from "../game/bait.js";
 import { baitIcon, baitStackBadge } from "./baitIcons.js";
@@ -77,7 +77,7 @@ export function createUI(handlers) {
     catchCard: $("catch-card"), catchArt: $("catch-art"), catchTitle: $("catch-title"), catchDetails: $("catch-details"), catchNote: $("catch-note"),
     toasts: $("toasts"), fade: $("fade"),
     shop: $("shop-dialog"), shopCoins: $("shop-coins"), market: $("shop-market"), gear: $("shop-gear"), baitPanel: $("shop-bait"), shopTitle: $("shop-title"), shopLine: $("shop-line"),
-    baitBtn: $("bait-btn"), baitPicker: $("bait-picker"), toolBtn: $("tool-btn"),
+    baitBtn: $("bait-btn"), baitPicker: $("bait-picker"), hotbar: $("hotbar"), hotbarTools: $("hotbar-tools"), coolerBtn: $("btn-cooler"),
     bag: $("bag-dialog"), bagBody: $("bag-body"),
     garage: $("garage-dialog"), garageBody: $("garage-body"), garageCoins: $("garage-coins"),
     cooler: $("cooler-dialog"), coolerBody: $("cooler-body"),
@@ -350,7 +350,7 @@ export function createUI(handlers) {
       ? `<div class="list-head"><span>${inv.length} to sell · total ${coinHtml(total)}</span>
           <button type="button" class="primary" data-sell-all>Sell all</button></div>
         <ul class="fish-list">${inv.map(f => fishRow(f, { sellable: true, rate: shopItemRate })).join("")}</ul>`
-      : `<p class="empty">${coolerNearby ? `No ${what} in your bag.` : shop.sells === "game" ? "No game to sell yet." : "No fish to sell yet. Go fishing!"}</p>`;
+      : `<p class="empty">${coolerNearby ? `No ${what} in your bag.` : shop.sells === "game" ? "No game to sell yet." : "No fish to sell yet. Find something to bring home!"}</p>`;
     if (kept) el.market.insertAdjacentHTML("beforeend", `<p class="bag-note">${shop.keeper} doesn't buy fish: ${kept} stay in your bag.</p>`);
     if (coolerNearby) {
       el.market.insertAdjacentHTML("afterbegin", `<div class="list-head cooler-sale">
@@ -485,7 +485,7 @@ export function createUI(handlers) {
     el.bagBody.innerHTML = `<div class="list-head"><span class="bag-count">${ICONS.bag} ${n} / ${cap}</span>${slots}<span>worth ${coinHtml(inventoryWorth(state))}</span>
         ${courier && n ? `<button type="button" class="primary small" data-sell-all title="Fish Courier">${ICONS.crate} Sell all</button>` : ""}</div>
       ${n >= cap ? `<p class="bag-note"><b>Bag full — ${courier ? "sell some fish here" : "sell at the shop"}.</b></p>` : ""}
-      ${n ? `<ul class="fish-list">${state.inventory.map(f => fishRow(f, { sellable: courier })).join("")}</ul>` : `<p class="empty">Your bag is empty. Go fishing!</p>`}`;
+      ${n ? `<ul class="fish-list">${state.inventory.map(f => fishRow(f, { sellable: courier })).join("")}</ul>` : `<p class="empty">Your bag is empty. Find something to bring home!</p>`}`;
   }
 
   // Collection: one tab per location, split into fish / odd catches / legends & myths.
@@ -656,12 +656,30 @@ export function createUI(handlers) {
     el.baitPicker.querySelector("[aria-checked=true]")?.focus({ preventScroll: true });
   }
   el.baitBtn.addEventListener("click", toggleBaitPicker);
-  el.toolBtn.addEventListener("click", () => handlers.cycleTool?.());
+  el.hotbarTools.addEventListener("click", e => {
+    const button = e.target.closest("button[data-tool]");
+    if (button) handlers.selectTool(button.dataset.tool);
+  });
+  el.baitPicker.addEventListener("keydown", e => {
+    if (e.code === "Escape") {
+      e.preventDefault();
+      closeBaitPicker();
+      el.baitBtn.focus({ preventScroll: true });
+      return;
+    }
+    const direction = e.code === "ArrowDown" ? 1 : e.code === "ArrowUp" ? -1 : 0;
+    if (!direction) return;
+    e.preventDefault();
+    const options = [...el.baitPicker.querySelectorAll("button")];
+    const current = options.indexOf(document.activeElement);
+    options[(current + direction + options.length) % options.length].focus({ preventScroll: true });
+  });
   el.baitPicker.addEventListener("click", e => {
     const b = e.target.closest("button[data-bait]");
     if (!b) return;
     closeBaitPicker();
     handlers.equipBait(b.dataset.bait);
+    el.baitBtn.focus({ preventScroll: true });
   });
   addEventListener("pointerdown", e => { if (!el.baitPicker.hidden && !e.target.closest("#bait-picker, #bait-btn")) closeBaitPicker(); });
 
@@ -963,24 +981,71 @@ export function createUI(handlers) {
       $("cast-meter-ico").innerHTML = icon;
       el.castBtn.setAttribute("aria-label", tool === "rod" ? "Hold to cast" : "Hold to aim, release to shoot");
     },
-    /** The equipped-bait button above the cast button: icon + remaining count (infinity for worms). */
-    setBait(show) {
-      const bait = state.bait, id = bait.equipped, count = baitCount(bait, id), key = `${show}|${id}|${count}`;
-      if (!show) closeBaitPicker();
-      if (last.baitKey === key) return;
-      last.baitKey = key;
-      el.baitBtn.hidden = !show;
-      el.baitBtn.innerHTML = `${baitIcon(id)}${baitStackBadge(count)}<span class="key">B</span>`;
-      el.baitBtn.setAttribute("aria-label", `Bait: ${BAITS_BY_ID[id].name}${count === Infinity ? "" : `, ${count} left`}`);
+    closeBaitPicker() {
+      if (el.baitPicker.hidden) return false;
+      closeBaitPicker();
+      if (!el.hotbar.hidden) el.baitBtn.focus({ preventScroll: true });
+      return true;
     },
-    /** The tool button (Q): shows what is in hand, only once a weapon is owned. */
-    setTool(show, tool) {
-      const key = `${show}|${tool}`;
-      if (last.toolKey === key) return;
-      last.toolKey = key;
-      el.toolBtn.hidden = !show;
-      el.toolBtn.innerHTML = `${ICONS[tool === "rod" ? "rod" : WEAPONS[tool]?.kind ?? "bow"]}<span class="key">Q</span>`;
-      el.toolBtn.setAttribute("aria-label", tool === "rod" ? "Rod in hand: switch tools" : `${WEAPONS[tool]?.name ?? "Weapon"} in hand: switch tools`);
+    activateSlot(index) {
+      if (el.hotbar.hidden || el.hotbar.inert) return false;
+      const slot = el.hotbar.querySelector(`[data-shortcut="${index}"]:not(:disabled)`);
+      if (!slot) return false;
+      slot.click();
+      return true;
+    },
+    setHotbar({ show, land, riding, busy, cooler }) {
+      el.hotbar.hidden = !show;
+      el.hotbar.inert = busy;
+      el.hotbar.classList.toggle("is-riding", riding);
+      document.body.classList.toggle("has-hotbar", show);
+      if (!show || busy || riding) closeBaitPicker();
+      const tools = land ? ownedTools(state) : ["rod"];
+      const mountedTool = land ? state.tool : "rod";
+      const toolList = tools.join("|");
+      if (last.hotbarTools !== toolList) {
+        last.hotbarTools = toolList;
+        el.hotbarTools.innerHTML = tools.map(id => {
+          const label = id === "rod" ? "Fishing rod" : WEAPONS[id].name;
+          return `<button type="button" class="ui-slot ui-icon-btn" aria-label="${label}" title="${label}" data-slot data-tool="${id}" aria-pressed="false">${ICONS[id] ?? ICONS[WEAPONS[id]?.kind]}</button>`;
+        }).join("");
+      }
+      const shortcutKey = `${toolList}|${riding}|${cooler}|${mountedTool}`;
+      if (last.slotShortcut !== shortcutKey) {
+        last.slotShortcut = shortcutKey;
+        el.coolerBtn.hidden = !cooler;
+        const slots = [...el.hotbar.querySelectorAll("[data-slot]")];
+        let number = 0;
+        for (const slot of slots) {
+          const id = slot.dataset.tool;
+          if (id) slot.setAttribute("aria-pressed", String(id === mountedTool));
+          slot.disabled = riding && (id !== undefined || slot === el.baitBtn);
+          const shortcut = slot.hidden ? "" : String(++number);
+          slot.dataset.shortcut = shortcut;
+          slot.setAttribute("aria-keyshortcuts", shortcut);
+        }
+      }
+      const bait = state.bait, id = bait.equipped, count = baitCount(bait, id), key = `${id}|${count}`;
+      if (last.baitKey !== key) {
+        last.baitKey = key;
+        el.baitBtn.innerHTML = `${baitIcon(id)}<span class="ui-count">${count === Infinity ? "∞" : count}</span>`;
+        const label = `Bait: ${BAITS_BY_ID[id].name}${count === Infinity ? "" : `, ${count} left`}`;
+        el.baitBtn.setAttribute("aria-label", label);
+        el.baitBtn.title = `${label} (B)`;
+      }
+    },
+    setWind(wind) {
+      const row = $("hud-wind");
+      row.hidden = !wind;
+      if (!wind) return;
+      row.style.setProperty("--wind-direction", `${Math.atan2(wind.dx, -wind.dz)}rad`);
+      const strength = wind.speed.toFixed(1), label = `Wind ${strength} · north is up`;
+      if (last.wind !== strength) {
+        last.wind = strength;
+        row.title = label;
+        row.setAttribute("aria-label", label);
+        row.querySelector(".wind-speed").textContent = strength;
+      }
     },
     /** Charge meter while holding: { value 0..1, distance, kind } or null. */
     setCharge(charge) {
