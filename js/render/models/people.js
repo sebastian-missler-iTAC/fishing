@@ -986,7 +986,7 @@ function ride(rig, t, vehicle) {
 }
 
 const ANGLING = new Set(["charge", "cast", "wait", "bite", "reel", "catch", "harpoon"]);
-const ACTIVITIES = new Set(["fish", "water", "paint", "nets", "watch", "hop"]);
+const ACTIVITIES = new Set(["fish", "water", "paint", "nets", "watch", "hop", "hives", "carve"]);
 const NO_POSE_OPTIONS = {};
 
 function waterPose(rig, t, state, options) {
@@ -1046,6 +1046,8 @@ const activityPoses = {
   nets: t => ({ right: [-0.95, -1.10 + Math.sin(t * 3.1) * 0.28], left: [-0.95, -1.10 + Math.sin(t * 3.1 + 1.6) * 0.28], lean: 0.32 }),
   watch: t => ({ right: [-1.38, -1.60], left: [-1.38, -1.60], look: Math.sin(t * 0.38) * 0.85 }),
   hop: t => ({ right: [-0.5 + Math.sin(t * 4.5) * 0.5, -0.2], left: [-0.5 - Math.sin(t * 4.5) * 0.5, -0.2], hop: Math.abs(Math.sin(t * 4.5)) * 0.32 }),
+  hives: t => ({ left: [-0.45, -1.05], right: [-0.68 + Math.sin(t * 1.8) * 0.14, -0.69], lean: 0.13 }),
+  carve: t => ({ left: [-0.74, -1.0], right: [-0.9 + Math.sin(t * 2.7) * 0.13, -0.8], lean: 0.2 }),
 };
 
 function villagerActivity(rig, state, t, { weight = 1 } = NO_POSE_OPTIONS) {
@@ -1130,6 +1132,7 @@ export function animatePerson(rig, t, state = "idle", options = NO_POSE_OPTIONS)
   for (const prop of rig.handProps ?? []) prop.visible = state !== "carry" && !fishing && !bowAim && !rifleAim && !(prop === rig.cane && state === "fish");
   if (activity) {
     villagerActivity(rig, state, t, options);
+    if (state === "fish") rig.handSocket.rotation.x = 2.8;
     return;
   }
   if (fishing && options.game) {
@@ -1255,14 +1258,19 @@ export const WORLD_OUTFITS = {
   martha: [makeMartha, 1.584], otto: [makeOtto, 1.46], grandpaAbe: [makeGrandpaAbe, 1.666],
   juniper: [makeJuniper, 1.428], toby: [makeToby, 1.489], elsie: [makeElsie, 1.451],
   rowan: [makeRowan, 1.311], gus: [makeGus, 1.53], hazel: [makeHazel, 1.389], hugo: [makeHugo, 1.52],
+  maribel: [makeBeekeeper, 1.48], lark: [makeMailCarrier, 1.47], silas: [makeWoodcarver, 1.50],
+  hiker: [makeHiker, 1.45], hikerAlt: [() => makeHiker(1), 1.45],
+  angler: [makeAngler, 1.49], anglerAlt: [() => makeAngler(1), 1.49],
+  forester: [makeForester, 1.47], cyclist: [makeCyclist, 1.30],
+  kid: [makeKid, 1.31], kidAlt: [() => makeKid(1), 1.34],
 };
 
 export function makeWorldPerson(outfit) {
   const [make, heightScale] = WORLD_OUTFITS[outfit] ?? WORLD_OUTFITS.shopkeeper;
   const rig = make();
   rig.root.scale.setScalar(heightScale);
-  if (outfit === "grandpaAbe") {
-    rig.jobRod = true; // tucked away until his fishing round actually starts
+  if (outfit === "grandpaAbe" || outfit === "angler" || outfit === "anglerAlt") {
+    rig.jobRod = true; // out only when fishing
     rig.rod.visible = false;
   }
   return rig;
@@ -1289,7 +1297,7 @@ const localNormal = new THREE.Matrix3(), vertex = new THREE.Vector3();
 
 function buildPersonMesh(rig, stationary) {
   const { root, shoes, knees, rod, heldFish, carry, stool, bow, rifle, band, handProps } = rig;
-  const movingParts = new Set([rod, heldFish, carry, stool, bow, rifle, band, ...(handProps ?? []), ...(knees ?? []), ...(knees ? shoes : [])]);
+  const movingParts = new Set([rod, heldFish, rig.carryAlways ? null : carry, stool, bow, rifle, band, ...(handProps ?? []), ...(knees ?? []), ...(knees ? shoes : [])]);
   const sources = [];
   const bones = [];
   const bindInverses = [];
