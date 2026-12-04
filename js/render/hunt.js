@@ -171,7 +171,22 @@ export function createHuntView(scene) {
 
   // --- Reticle and aim line -----------------------------------------------------------------------------------
   const ringMat = (c, opacity) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
-  const reticle = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64).rotateX(-Math.PI / 2), ringMat("#fff7e0", 0.95));
+  const reticleGeo = new THREE.RingGeometry(0.9, 1, 64).rotateX(-Math.PI / 2);
+  const reticlePos = reticleGeo.attributes.position, RETICLE_DIRS = [];
+  for (let i = 0; i < reticlePos.count; i++) {   // unit direction per vertex, so the stroke can keep a constant width at any radius
+    const x = reticlePos.getX(i), z = reticlePos.getZ(i), l = Math.hypot(x, z) || 1;
+    RETICLE_DIRS.push(x / l, z / l, l > 0.95);
+  }
+  const reticle = new THREE.Mesh(reticleGeo, ringMat("#fff7e0", 0.95));
+  const STROKE = 0.05, TOO_FAR = new THREE.Color("#a39a8a"), tint = new THREE.Color();
+  function shapeReticle(r) {
+    const inner = Math.max(0, r - Math.min(STROKE, r * 0.5));
+    for (let i = 0; i < reticlePos.count; i++) {
+      const k = RETICLE_DIRS[i * 3 + 2] ? r : inner;
+      reticlePos.setXYZ(i, RETICLE_DIRS[i * 3] * k, 0, RETICLE_DIRS[i * 3 + 1] * k);
+    }
+    reticlePos.needsUpdate = true;
+  }
   reticle.renderOrder = 30;
   const reticleDot = new THREE.Mesh(new THREE.CircleGeometry(0.06, 12).rotateX(-Math.PI / 2), ringMat("#fff7e0", 1));
   reticleDot.renderOrder = 31;
@@ -183,18 +198,23 @@ export function createHuntView(scene) {
   line.frustumCulled = false;
   for (const m of [reticle, reticleDot, rangeRing, line]) { m.visible = false; root.add(m); }
 
-  /** aim: null (hidden) or { x, z, spread, from: {x, z}, range, color, line: [{x, y, z}] | null, blocked }. */
+  /** aim: null (hidden) or { x, z, spread, fade (0..1, out of range), from: {x, z}, range, color, line: [{x, y, z}] | null, blocked }. */
   function setAim(aim) {
     const on = !!aim;
-    reticle.visible = reticleDot.visible = rangeRing.visible = on;
+    const fade = on ? (aim.fade ?? 1) : 0;
+    reticle.visible = reticleDot.visible = on && fade > 0.02;
+    rangeRing.visible = on;
     line.visible = on && !!aim.line;
     if (!on) return;
     const gy = standHeight(aim.x, aim.z);
     reticle.position.set(aim.x, gy + 0.07, aim.z);
-    reticle.scale.set(aim.spread, 1, aim.spread);
-    reticle.material.color.set(aim.color);
+    if (reticle.visible) shapeReticle(aim.spread);
+    tint.set(aim.color).lerp(TOO_FAR, 1 - fade);
+    reticle.material.color.copy(tint);
+    reticle.material.opacity = 0.95 * fade;
     reticleDot.position.set(aim.x, gy + 0.08, aim.z);
-    reticleDot.material.color.set(aim.color);
+    reticleDot.material.color.copy(tint);
+    reticleDot.material.opacity = fade;
     rangeRing.position.set(aim.from.x, standHeight(aim.from.x, aim.from.z) + 0.06, aim.from.z);
     rangeRing.scale.set(aim.range, 1, aim.range);
     if (!aim.line) return;

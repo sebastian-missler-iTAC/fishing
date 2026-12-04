@@ -1423,7 +1423,10 @@ function updateBow(actions, dt, w) {
 function aimView(w) {
   const b = game.bow, p = state.player;
   const dist = Math.hypot(b.x - p.x, b.z - p.z);
-  const spread = aimSpread(w, { aimTime: b.aiming ? b.aimTime : 0, moving: game.walking, dist });
+  const state0 = { aimTime: b.aiming ? b.aimTime : 0, moving: game.walking };
+  const far = w.range * 1.3;   // visual only: the circle stops growing and fades out between range and 1.3 x range
+  const spread = aimSpread(w, { ...state0, dist: Math.min(dist, far) });
+  const fade = dist <= w.range ? 1 : Math.max(0, 1 - (dist - w.range) / (far - w.range));
   const over = game.hunt?.animalAt(b.x, b.z, 0.35);
   let line = null;
   b.blocked = false;
@@ -1439,7 +1442,7 @@ function aimView(w) {
     line = AIM_LINE;
   }
   return {
-    x: b.x, z: b.z, spread, from: { x: p.x, z: p.z }, range: w.range, line, blocked: b.blocked,
+    x: b.x, z: b.z, spread, fade, from: { x: p.x, z: p.z }, range: w.range, line, blocked: b.blocked,
     color: over ? "#ff6a4a" : b.reload > 0 ? "#b5a98d" : "#fff7e0",
   };
 }
