@@ -10,12 +10,51 @@ import { animateVehicle, makeBike, makeTruck } from "./models/vehicles.js";
 const UP = new THREE.Vector3(0, 1, 0);
 const VEHICLE_MODELS = { bike: makeBike, truck: makeTruck };
 
-function addHeadlight(truck) {
+function addGroundLight(truck) {
   const light = new THREE.SpotLight("#ffe0a2", 0, 15, 0.39, 0.75, 2);
   light.position.set(0, 0.96, 2.26);
   light.target.position.set(0, 0, 11);
   truck.add(light, light.target);
   return light;
+}
+
+function addHeadlightBeams(model, { length, radius, drop }) {
+  const geometry = new THREE.ConeGeometry(radius, length, 16, 1, true)
+    .translate(0, -length / 2, 0)
+    .rotateX(-Math.PI / 2 + Math.atan2(drop, length));
+  const material = new THREE.ShaderMaterial({
+    uniforms: { strength: { value: 0 }, glow: { value: new THREE.Color("#ffdf9a") } },
+    vertexShader: `
+      varying vec3 viewNormal;
+      varying float alongBeam;
+      void main() {
+        viewNormal = normalMatrix * normal;
+        alongBeam = 1.0 - uv.y;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float strength;
+      uniform vec3 glow;
+      varying vec3 viewNormal;
+      varying float alongBeam;
+      void main() {
+        if (strength == 0.0) discard;
+        float side = abs(normalize(viewNormal).z);
+        float fade = 1.0 - smoothstep(0.04, 1.0, alongBeam);
+        gl_FragColor = vec4(glow, strength * side * side * fade);
+        #include <colorspace_fragment>
+      }
+    `,
+    side: THREE.DoubleSide,
+    forceSinglePass: true,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  material.customProgramCacheKey = () => "vehicle-headlight-beam";
+  for (const socket of model.userData.beamSockets) socket.add(new THREE.Mesh(geometry, material));
+  return material.uniforms.strength;
 }
 
 function bedFish(art) {
@@ -116,6 +155,8 @@ export function createVehicleView(scene, materials, player) {
     const rider = state.player.area === "land" ? state.riding : null;
     const speed = ride?.speed ?? 0;
     const steer = ride?.steer ?? 0;
+    const time = timeBucket(state.timeMs);
+    const dark = time === "dusk" || time === "night";
     for (const [kind, makeModel] of Object.entries(VEHICLE_MODELS)) {
       const mounted = rider === kind;
       const location = mounted ? state.player : state.parked?.[kind];
@@ -126,7 +167,11 @@ export function createVehicleView(scene, materials, player) {
 
       if (!models[kind]) {
         const model = makeModel(materials);
-        if (kind === "truck") model.userData.beam = addHeadlight(model);
+        const truck = kind === "truck";
+        model.userData.beamStrength = addHeadlightBeams(model, truck
+          ? { length: 8, radius: 0.74, drop: 0.76 }
+          : { length: 4.8, radius: 0.52, drop: 0.76 });
+        if (truck) model.userData.groundLight = addGroundLight(model);
         model.visible = false;
         models[kind] = model;
         scene.add(model);
@@ -135,12 +180,13 @@ export function createVehicleView(scene, materials, player) {
       place(model, location, dt);
       animateVehicle(model, { speed: mounted ? speed : 0, steer: mounted ? steer : 0, dt });
       if (mounted) poseRider(kind, model);
+      const { lens, beamStrength, groundLight } = model.userData;
+      // Uniform changes keep the same programs across the day/night switch.
+      lens.emissiveIntensity = dark ? 2.25 : 0;
+      beamStrength.value = dark ? 0.26 : 0;
 
       if (kind === "truck") {
-        const time = timeBucket(state.timeMs);
-        const dark = time === "dusk" || time === "night";
-        model.userData.headlights.material.emissiveIntensity = dark ? 2.25 : 0;
-        model.userData.beam.intensity = dark ? 72 : 0;
+        groundLight.intensity = dark ? 72 : 0;
         syncCargo(model, state.cooler ?? []);
       }
     }
