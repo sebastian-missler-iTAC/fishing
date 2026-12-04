@@ -4,6 +4,44 @@ Written 2026-12-04, after hunting H1–H5 (`main` at the commit that adds this f
 (stack, code placement, service worker, saves, controls, code quality, git) apply to every task here and win over this
 file if they ever disagree.
 
+## Status: where you stopped (2026-12-04, out of tokens)
+
+Every branch is committed and clean, and nothing is merged into `main` yet. **Do not redo finished work.**
+
+| Branch | Commits | State |
+|---|---|---|
+| `codex/people-world` (A) | 4 | Done: village rounds, trail visitors, a plaza cyclist, shots never hit people. |
+| `codex/fauna-world` (B) | 2 | Done: coastal, woodland and village wildlife. |
+| `codex/ui-hud` (C) | 16 | Mostly done: UI kit (`ui.css`), status HUD with a day-phase dial, hotbar, minimap, one icon set, dialogs, UI size setting. |
+| `codex/map-variety` (D) | 2 | Done. |
+| `codex/vehicle-lights` (E) | 4 | Done, including culling of distant vehicle shadows (`21ac301`). |
+| `codex/polish-bugs` (G) | 7 | Partly done (see below). |
+
+**Resume here, in this order:**
+
+1. **Finish the combined check you were in the middle of.**
+   - The temporary worktree `C:/Users/sebas/AppData/Local/Temp/driftwood-combined-check` has an older `codex/ui-hud` snapshot. Rebuild it from `main` plus all six branch tips.
+   - Re-measure the plaza and the garage at dusk: the 69 offscreen vehicle shadow draws should be gone after `21ac301`. Report draw calls at the plaza, garage, village, each lake and each hunting ground.
+   - Note any merge conflicts between the branches; don't resolve them on the branches.
+2. **C leftovers on `codex/ui-hud`:**
+   - the hunting wind arrow (section F): not done;
+   - the neutral empty-bag text: `js/ui/ui.js` still says "Your bag is empty. Go fishing!" on `codex/polish-bugs`; check `codex/ui-hud` too;
+   - the treasure and easter-egg reward card that stays until closed: verify it exists. If "Style game dialogs" didn't cover it, do it;
+   - `main` gained `tools/save-check.mjs`: rebase or merge `main` into the branch and run it.
+3. **G leftovers on `codex/polish-bugs`:**
+   - the Forest Lodge keeper standing behind his building (only Finn and Birch were moved);
+   - verify the keeper clue chip at a kiosk;
+   - the ~101 unreachable Mountain Lake shore samples;
+   - the bait picker vs the minimap at 844×390 is now C's: check it there.
+4. **Then wave 3 (H)**, after the user has merged the branches.
+
+**Since you stopped, Claude committed on `main`:**
+- F, the hunting follow-ups (`443349e`);
+- `tools/save-check.mjs` plus two save-loading fixes (`100ebec`);
+- bigger goose, Ghost Goose and turkey models (`ca1e827`).
+
+Claude is also working on NPC model fixes in `js/render/models/people.js` and a new `js/render/npcPortraits.js`. Avoid `people.js` edits until that lands. The NPC faces in the UI (`js/ui/guide.js` portraits and others) will switch to `npcPortrait(outfitId)` after `codex/ui-hud` is merged. Don't redraw them as SVGs.
+
 ## How to run this
 
 - Work in **parallel subagents**, one per workstream (A–H below), each in **its own git worktree and branch**
