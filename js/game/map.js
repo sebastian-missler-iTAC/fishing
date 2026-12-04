@@ -308,6 +308,12 @@ export const MAP = {
         [70, 60], [98, 66], [128, 60], [160, 64], [160, 100], [80, 100], [-10, 100],
         [-90, 100], [-160, 100],
       ] },
+    // Hunting ground: the walkable western slopes of the peaks (alpine pines, boulders, long open sightlines).
+    { id: "highlands", name: "Highland Slopes", biome: "mountain",
+      poly: [
+        [-160, -300], [-12, -300], [-12, -232], [-8, -202], [-28, -210], [-54, -220], [-80, -212],
+        [-106, -206], [-128, -202], [-144, -180], [-160, -164],
+      ] },
     { id: "peaks", name: "Northern Peaks", biome: "mountain",
       poly: [
         [-160, -300], [160, -300], [160, -148], [140, -154], [124, -180], [108, -200], [90, -208],
@@ -320,10 +326,16 @@ export const MAP = {
         [100, -130], [104, -90], [100, -62], [78, -52], [50, -58], [20, -52], [-10, -56],
         [-40, -50], [-72, -46], [-100, -52], [-130, -48], [-160, -54],
       ] },
-    { id: "farBank", name: "Far Bank Meadows", biome: "meadow",
+    { id: "farBank", name: "Far Bank Heath", biome: "meadow", // hunting ground: heather, birch clumps, hay bales, a hide
       poly: [
         [120, -206], [140, -210], [160, -204], [160, 62], [146, 66], [134, 60], [128, 34],
         [124, 0], [120, -40], [118, -84], [116, -120], [114, -160],
+      ] },
+    // Hunting ground: the wet meadows west of the village (reed beds, bog pools, a duck hide).
+    { id: "westmoor", name: "Westmoor Marsh", biome: "meadow",
+      poly: [
+        [-160, -50], [-130, -50], [-100, -52], [-74, -46], [-74, -20], [-78, 10], [-72, 36],
+        [-80, 56], [-100, 60], [-128, 64], [-160, 58],
       ] },
     { id: "meadows", name: "Cove Meadows", biome: "meadow", poly: [[-160, -300], [160, -300], [160, 140], [-160, 140]] }, // fallback
   ],
@@ -396,6 +408,16 @@ export const MAP = {
       [-81, -25], [-84, -21], [-84, -15], [-79, -10], [-67, -13], [-67, -5],
       [-84, -6], [-95, -19],
       ] },
+    // Birch clumps on Far Bank Heath: small dense islands with open heather between them (cover for stalking).
+    ...[[148, -154, 9], [138, -116, 7], [152, -70, 9], [144, -30, 7], [150, 8, 8], [146, 44, 6]].map(([x, z, r], i) => ({
+      id: `heath_birches_${i}`, density: 5, kinds: ["birch", "birch", "oak"],
+      poly: Array.from({ length: 7 }, (_, j) => [x + Math.cos(j * 0.9) * r * (1 + (j % 2) * 0.35), z + Math.sin(j * 0.9) * r * (1.2 - (j % 3) * 0.15)]),
+    })),
+    // Willow-like birch and oak stands at the marsh edges.
+    ...[[-142, -32, 8], [-118, 24, 7], [-150, 44, 6], [-98, 46, 5]].map(([x, z, r], i) => ({
+      id: `marsh_trees_${i}`, density: 3.5, kinds: ["birch", "oak"],
+      poly: Array.from({ length: 7 }, (_, j) => [x + Math.cos(j * 0.9) * r * (1 + (j % 2) * 0.3), z + Math.sin(j * 0.9) * r]),
+    })),
     { id: "far_bank_grove", density: 0.8, kinds: ["oak", "pine"],
       poly: [
       [131, -134], [137, -146], [134, -199], [153, -204], [160, -201], [160, 42],

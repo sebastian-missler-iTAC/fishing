@@ -503,7 +503,7 @@ function scatterForests() {
   for (let z = -292; z < -196; z += 5) for (let x = -156; x < 156; x += 5) {
     const px = x + rng() * 5, pz = z + rng() * 5, roll = rng(), scale = 0.8 + rng() * 0.55;
     const r = regionAt(px, pz).id;
-    if (r !== "mountainLake" && r !== "peaks") continue;
+    if (r !== "mountainLake" && r !== "peaks" && r !== "highlands") continue;
     const lakeD = waterAt(px, pz) ? 0 : 1;
     if (roll > (r === "mountainLake" ? 0.3 : 0.24) || !lakeD || near(px, pz, 2.2) || !scatterOk(px, pz, 0.45)) continue;
     if (waterAt(px + 3, pz) || waterAt(px - 3, pz) || waterAt(px, pz + 3) || waterAt(px, pz - 3)) continue; // open shores
@@ -529,13 +529,20 @@ function scatterRocks() {
   for (let z = -296; z < -200; z += 6) for (let x = -156; x < 156; x += 6) {
     const px = x + rngB() * 6, pz = z + rngB() * 6, roll = rngB(), scale = 0.7 + rngB() * 1.1;
     const r = regionAt(px, pz).id;
-    if ((r !== "mountainLake" && r !== "peaks") || roll > 0.2 || !scatterOk(px, pz, 0.8)) continue;
+    if ((r !== "mountainLake" && r !== "peaks" && r !== "highlands") || roll > (r === "highlands" ? 0.3 : 0.2) || !scatterOk(px, pz, 0.8)) continue;
     rocks.push([Math.round(px * 100) / 100, Math.round(pz * 100) / 100, Math.round(scale * 100) / 100]);
   }
   return rocks;
 }
 
 // Signposts where trails and roads meet (solid: a post you walk around).
+// Hunting hides (raised wooden blinds) in the hunting grounds: [x, z, yaw]. Placed on the nearest free, flat spot.
+const HIDES = [[146, -92, -1.2], [-128, 4, 1.4], [138, 22, -1.9]];
+// Region-specific solid decoration (overrides the biome odds): the heath has hay bales, the marsh has bog pools.
+const REGION_DECOR = {
+  farBank: { bush: 0.05, haybale: 0.08, stump: 0.004 },
+  westmoor: { bush: 0.035, pool: 0.07, log: 0.006 },
+};
 const SIGNPOSTS = [[-30, -6], [0, -168], [-36, -194], [24, -222], [-60, -82], [-118, -106], [104, -20], [136, -22], [-96, 80], [-2, 80], [7, -130], [98, -106]];
 
 /**
@@ -566,25 +573,37 @@ function scatterDecor() {
       break;
     }
   }
+  // Hides: a few steps off where they are drawn on the map, wherever the ground is free and flat.
+  for (const [hx, hz, ry] of HIDES) {
+    for (let a = 0; a < 24; a++) {
+      const r = a === 0 ? 0 : 2 + a * 0.8, x = hx + Math.cos(a * 2.4) * r, z = hz + Math.sin(a * 2.4) * r;
+      if (!scatterOk(x, z, 0.25) || !clear(x, z, 2.6) || roadEdgeAt(x, z) < 3) continue;
+      out.push(["hide", Math.round(x * 100) / 100, Math.round(z * 100) / 100, 1, ry]);
+      break;
+    }
+  }
   const odds = {
     forest: { bush: 0.12, log: 0.03, stump: 0.035 }, meadow: { bush: 0.035, log: 0, stump: 0.004 },
     village: { bush: 0.03, log: 0, stump: 0 }, river: { bush: 0.04, log: 0.01, stump: 0 }, beach: { driftwood: 0.035 }, mountain: { bush: 0.015 },
   };
   for (let z = B.minZ + 2; z < B.maxZ - 6; z += 4) for (let x = B.minX + 2; x < B.maxX - 6; x += 4) {
     const px = x + rng() * 4, pz = z + rng() * 4, roll = rng(), scale = 0.8 + rng() * 0.45, ry = Math.round(rng() * 628) / 100;
-    const o = odds[regionAt(px, pz).biome];
+    const region = regionAt(px, pz);
+    const o = REGION_DECOR[region.id] ?? odds[region.biome];
     if (!o) continue;
     let type = null, acc = 0;
     for (const [t, p] of Object.entries(o)) { acc += p; if (roll < acc) { type = t; break; } }
     if (!type) continue;
     if (type === "driftwood" && (pz < 66 || heightAt(px, pz) < 0.15)) continue;
-    if (!scatterOk(px, pz, type === "bush" ? 0.5 : 0.35) || !clear(px, pz, type === "bush" ? 1.6 : 2.2)) continue;
+    const flat = type === "bush" ? 0.5 : type === "pool" ? 0.14 : 0.35, room = type === "bush" ? 1.6 : type === "pool" ? 3.6 * scale : 2.2;
+    if (!scatterOk(px, pz, flat) || !clear(px, pz, room)) continue;
+    if (type === "pool" && (roadEdgeAt(px, pz) < 4 || !scatterOk(px + 2, pz, flat) || !scatterOk(px - 2, pz, flat) || !scatterOk(px, pz + 2, flat) || !scatterOk(px, pz - 2, flat))) continue;
     out.push([type, Math.round(px * 100) / 100, Math.round(pz * 100) / 100, Math.round(scale * 100) / 100, ry]);
   }
   return out;
 }
 let decorList = null;
-/** Solid decoration: [type, x, z, scale, yaw] with type bush | log | stump | driftwood | signpost. */
+/** Solid decoration: [type, x, z, scale, yaw] with type bush | log | stump | driftwood | signpost | haybale | pool | hide. */
 export function decor() { ensureHeights(); return (decorList ??= scatterDecor()); }
 
 /**
@@ -658,6 +677,9 @@ function buildWalk() {
     if (type === "bush") setCircle(x, z, 0.62 * s, BLOCK.prop);
     else if (type === "stump") setCircle(x, z, 0.5 * s, BLOCK.prop);
     else if (type === "signpost") setCircle(x, z, 0.3, BLOCK.prop);
+    else if (type === "haybale") setCircle(x, z, 0.75 * s, BLOCK.prop);
+    else if (type === "pool") setCircle(x, z, 1.9 * s, BLOCK.water);
+    else if (type === "hide") setCircle(x, z, 1.25, BLOCK.prop);
     else for (const t of [-0.55, 0.55]) setCircle(x + Math.cos(ry) * t * s, z - Math.sin(ry) * t * s, 0.36 * s, BLOCK.prop); // logs lie along local x
   }
   // Decks are walkable over water and across the banks.

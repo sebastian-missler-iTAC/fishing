@@ -102,6 +102,12 @@ const DETAIL = {
   mountain: { tuft: 0.13, shrub: 0.06, scree: 0.07, flower: 0.02 },
   beach: { beachGrass: 0.06, shell: 0.025, scree: 0.02 },
 };
+// Hunting grounds get their own ground detail (by region id, over the biome table).
+const REGION_DETAIL = {
+  farBank: { heather: 0.2, tuft: 0.3, flower: 0.03 },
+  westmoor: { reedClump: 0.12, tuft: 0.5, flower: 0.03 },
+  highlands: { tuft: 0.12, shrub: 0.08, scree: 0.12, flower: 0.015 },
+};
 const DCELL = 1.5;
 
 /** Walk-through ground detail of one chunk: tufts, flowers, ferns, mushrooms, shrubs, pebbles, reeds and lily pads. */
@@ -126,7 +132,7 @@ function chunkDetail(key, k, batch, M) {
       if (roll < 0.22 && detailOk(x, z, { water: 0, slope: 0.9 })) put(x, z, groundHeight(x, z), ry, sc, () => models.pebbles(k, M, i, 3));
       continue;
     }
-    const biome = regionAt(x, z).biome, odds = DETAIL[biome];
+    const region = regionAt(x, z), odds = REGION_DETAIL[region.id] ?? DETAIL[region.biome];
     if (!odds) continue;
     const nearRoad = roadEdgeAt(x, z) < 3 ? 1.3 : 1;
     let type = null, acc = 0;
@@ -140,6 +146,8 @@ function chunkDetail(key, k, batch, M) {
     else if (type === "fern") put(x, z, y, ry, sc, () => models.fern(k, M, i));
     else if (type === "mushroom") put(x, z, y, ry, 1, () => models.mushrooms(k, M, i));
     else if (type === "shrub") put(x, z, y, ry, sc, () => models.shrub(k, M, i));
+    else if (type === "heather") put(x, z, y, ry, sc, () => models.heather(k, M, i));
+    else if (type === "reedClump") put(x, z, y - 0.05, ry, sc * 0.85, () => models.reeds(k, M, i));
     else if (type === "scree") put(x, z, y, ry, sc, () => models.pebbles(k, M, i, 2 + (i % 3)));
     else if (type === "beachGrass") put(x, z, y, ry, sc, () => models.beachGrass(k, M, i));
     else if (type === "shell") put(x, z, y, ry, 0.8, () => models.prop(k, M, "shell", i));
@@ -197,6 +205,15 @@ function queueDecor(queue, M) {
     else if (type === "stump") put(x, z, ry, s, k => models.prop(k, M, "stump", i), -0.03);
     else if (type === "driftwood") put(x, z, ry, s, k => models.driftwood(k, M, i), -0.04);
     else if (type === "signpost") put(x, z, ry, 1, k => models.prop(k, M, "signpost", i));
+    else if (type === "haybale") put(x, z, ry, s, k => models.haybale(k, M), -0.08);
+    else if (type === "hide") put(x, z, ry, 1, k => models.hide(k, M), -0.05);
+    else if (type === "pool") {
+      // The water sits level at the rim's highest point; the muddy rim reaches down into the ground on the low side.
+      const r = 1.9 * s, h0 = groundHeight(x, z);
+      let top = h0;
+      for (let a = 0; a < 8; a++) top = Math.max(top, groundHeight(x + Math.cos(a * 0.785) * r, z + Math.sin(a * 0.785) * r));
+      put(x, z, ry, 1, k => models.bogPool(k, M, r, i), top - h0 + 0.02);
+    }
   });
   queueEdging(queue, M);
   // Ground detail is scattered when a chunk is built (one closure per chunk).

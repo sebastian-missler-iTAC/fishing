@@ -613,7 +613,9 @@ function paintMapRegions(ctx) {
   const colors = {
     beach: "rgb(211 163 86 / 0.22)",
     woods: "rgb(125 145 87 / 0.14)",
-    farBank: "rgb(142 158 95 / 0.16)",
+    farBank: "rgb(158 132 150 / 0.16)", // heather
+    westmoor: "rgb(102 140 128 / 0.16)", // marsh
+    highlands: "rgb(139 124 102 / 0.18)",
     village: "rgb(228 170 113 / 0.13)",
     peaks: "rgb(139 124 102 / 0.14)",
     mountainLake: "rgb(165 157 124 / 0.15)",
@@ -884,7 +886,8 @@ const MAP_ART_LABELS = {
   woods: [-66, -119, 10.1],
   forestLake: [-100, -61, 8.05],
   village: [-1, 59, 10.3],
-  meadows: [-112, -15, 7.7],
+  westmoor: [-118, -8, 7.7],
+  highlands: [-92, -246, 8.1],
   beach: [48, 89.5, 8.6],
   ocean: [-7, 126, 10.2],
   farBank: [143, -90, 8.1, -Math.PI / 2],

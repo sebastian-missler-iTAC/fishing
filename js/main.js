@@ -1297,10 +1297,12 @@ const TOUCH = () => document.body.classList.contains("touch");
 const BUNDLE_S = 180; // a downed animal waits this many seconds to be picked up
 const AIM_LINE = Array.from({ length: 24 }, () => ({ x: 0, y: 0, z: 0 }));
 let huntObstacles = null;
-/** Trees and rocks catch shots (rocks are low: a high arrow can clear them). The same scatter as the walk grid. */
+/** Trees, rocks, hides and hay bales catch shots (low ones can be cleared by a high arrow). The same scatter as the walk grid. */
 const obstacles = () => (huntObstacles ??= [
   ...terrain.trees().map(([x, z, s]) => ({ x, z, r: 0.45 * s })),
   ...terrain.rocks().map(([x, z, s]) => ({ x, z, r: 0.85 * s, h: 1.3 + 0.3 * s })),
+  // Hides stand tall; hay bales are low, so a high arrow can clear them.
+  ...terrain.decor().filter(d => d[0] === "hide" || d[0] === "haybale").map(([type, x, z, s]) => (type === "hide" ? { x, z, r: 1.1 } : { x, z, r: 0.7 * s, h: 1.2 })),
 ]);
 
 function ensureHunt() {

@@ -109,15 +109,19 @@ export const HUNT_TUNING = { groupBudget: 2, spawnDist: 28, spawnInterval: [20, 
 // Hunting grounds: map regions where game animals live. Everywhere else stays animal-free.
 export const HUNT_GROUNDS = [
   { id: "woods", region: "woods", name: "Whispering Woods" },
+  { id: "heath", region: "farBank", name: "Far Bank Heath" },
+  { id: "marsh", region: "westmoor", name: "Westmoor Marsh" },
+  // Open slopes and wary animals with big alert radii: within bow range they are long gone (rifle country).
+  { id: "highlands", region: "highlands", name: "Highland Slopes" },
 ];
 // Game species. body/vital are hit ellipses in the animal's frame (rx across, rz along the facing, cz forward offset) and
 // match the models in js/render/models/game.js. bodyHits = body hits that drop it (the first ones only wound); a vital
 // hit always drops it cleanly. value = coins for a clean kill at the average weight, xp = XP for picking it up.
 export const GAME_SPECIES = [
-  { id: "hare", name: "Hare", kind: "mammal", model: "hare", grounds: ["woods"], value: 22, xp: 14, weightKg: [2.5, 5],
+  { id: "hare", name: "Hare", kind: "mammal", model: "hare", grounds: ["woods", "heath", "marsh"], value: 22, xp: 14, weightKg: [2.5, 5],
     weights: { dawn: 3, day: 3, dusk: 3, night: 1 }, walk: 1.4, flee: 8.5, alertRadius: 7, alertTime: 1.2, groupSize: [1, 1], bodyHits: 1, wander: 4,
     body: { rx: 0.25, rz: 0.42, cz: 0 }, vital: { rx: 0.11, rz: 0.12, cz: 0.2 }, height: 0.59 },
-  { id: "pheasant", name: "Pheasant", kind: "bird", model: "pheasant", grounds: ["woods"], value: 30, xp: 16, weightKg: [0.9, 1.6],
+  { id: "pheasant", name: "Pheasant", kind: "bird", model: "pheasant", grounds: ["woods", "heath"], value: 30, xp: 16, weightKg: [0.9, 1.6],
     weights: { dawn: 3, day: 2, dusk: 2, night: 0 }, walk: 1.0, flee: 9, alertRadius: 6, alertTime: 0.9, groupSize: [1, 2], bodyHits: 1, wander: 3,
     body: { rx: 0.24, rz: 0.34, cz: 0 }, vital: { rx: 0.1, rz: 0.11, cz: 0.15 }, height: 0.58 },
   { id: "woodcock", name: "Woodcock", kind: "bird", model: "woodcock", grounds: ["woods"], value: 38, xp: 20, weightKg: [0.25, 0.45],
@@ -129,9 +133,36 @@ export const GAME_SPECIES = [
   { id: "boar", name: "Wild Boar", kind: "mammal", model: "wild-boar", grounds: ["woods"], value: 110, xp: 36, weightKg: [50, 110],
     weights: { dawn: 1, day: 1, dusk: 2, night: 3 }, walk: 1.3, flee: 6.5, alertRadius: 8, alertTime: 3, groupSize: [1, 3], bodyHits: 3, wander: 5,
     body: { rx: 0.5, rz: 0.88, cz: 0 }, vital: { rx: 0.2, rz: 0.22, cz: 0.45 }, height: 1.35 },
-  { id: "fox", name: "Red Fox", kind: "mammal", model: "fox", grounds: ["woods"], value: 90, xp: 32, weightKg: [5, 9],
+  { id: "fox", name: "Red Fox", kind: "mammal", model: "fox", grounds: ["woods", "heath"], value: 90, xp: 32, weightKg: [5, 9],
     weights: { dawn: 1.2, day: 0.4, dusk: 3, night: 3 }, walk: 1.6, flee: 9, alertRadius: 9, alertTime: 1.3, groupSize: [1, 1], bodyHits: 1, wander: 7, lookBack: true,
     body: { rx: 0.27, rz: 0.55, cz: 0 }, vital: { rx: 0.12, rz: 0.13, cz: 0.28 }, height: 0.88 },
+  // Far Bank Heath
+  { id: "stag", name: "Red Stag", kind: "mammal", model: "red-stag", grounds: ["heath"], value: 150, xp: 42, weightKg: [90, 190],
+    weights: { dawn: 3, day: 0.8, dusk: 3, night: 0.6 }, walk: 1.5, flee: 8.5, alertRadius: 12, alertTime: 2.2, groupSize: [1, 2], bodyHits: 3, wander: 7,
+    body: { rx: 0.44, rz: 0.95, cz: 0 }, vital: { rx: 0.19, rz: 0.2, cz: 0.5 }, height: 2.3 },
+  { id: "turkey", name: "Wild Turkey", kind: "bird", model: "wild-turkey", grounds: ["heath"], value: 64, xp: 24, weightKg: [4, 10],
+    weights: { dawn: 3, day: 2.5, dusk: 1.5, night: 0 }, walk: 1.1, flee: 7.5, alertRadius: 8, alertTime: 1.4, groupSize: [1, 3], bodyHits: 2, wander: 4,
+    body: { rx: 0.3, rz: 0.42, cz: 0 }, vital: { rx: 0.13, rz: 0.13, cz: 0.18 }, height: 0.95 },
+  // Westmoor Marsh
+  { id: "mallard", name: "Mallard", kind: "bird", model: "mallard", grounds: ["marsh"], value: 34, xp: 16, weightKg: [0.8, 1.5],
+    weights: { dawn: 3, day: 2, dusk: 3, night: 0.3 }, walk: 0.9, flee: 9.5, alertRadius: 7, alertTime: 0.9, groupSize: [1, 3], bodyHits: 1, wander: 3,
+    body: { rx: 0.2, rz: 0.3, cz: 0 }, vital: { rx: 0.09, rz: 0.1, cz: 0.12 }, height: 0.5 },
+  { id: "goose", name: "Greylag Goose", kind: "bird", model: "greylag-goose", grounds: ["marsh"], value: 58, xp: 22, weightKg: [2.5, 4.5],
+    weights: { dawn: 3, day: 1.5, dusk: 2.5, night: 0.3 }, walk: 1.0, flee: 9, alertRadius: 9, alertTime: 1.1, groupSize: [2, 3], bodyHits: 1, wander: 4,
+    body: { rx: 0.26, rz: 0.42, cz: 0 }, vital: { rx: 0.11, rz: 0.12, cz: 0.17 }, height: 0.75 },
+  { id: "grouse", name: "Grouse", kind: "bird", model: "grouse", grounds: ["marsh"], value: 42, xp: 18, weightKg: [0.5, 0.9],
+    weights: { dawn: 3, day: 2, dusk: 2, night: 0 }, walk: 0.9, flee: 9.5, alertRadius: 5.5, alertTime: 0.7, groupSize: [1, 2], bodyHits: 1, wander: 3,
+    body: { rx: 0.22, rz: 0.3, cz: 0 }, vital: { rx: 0.1, rz: 0.1, cz: 0.12 }, height: 0.5 },
+  // Highland Slopes: alert radii beyond the bow's range (12): stalk them with a rifle.
+  { id: "chamois", name: "Chamois", kind: "mammal", model: "chamois", grounds: ["highlands"], value: 140, xp: 44, weightKg: [25, 45],
+    weights: { dawn: 3, day: 2, dusk: 2.5, night: 0.4 }, walk: 1.4, flee: 9, alertRadius: 17, alertTime: 2, groupSize: [1, 3], bodyHits: 2, wander: 6,
+    body: { rx: 0.32, rz: 0.66, cz: 0 }, vital: { rx: 0.15, rz: 0.16, cz: 0.35 }, height: 1.5 },
+  { id: "goat", name: "Mountain Goat", kind: "mammal", model: "mountain-goat", grounds: ["highlands"], value: 150, xp: 46, weightKg: [45, 110],
+    weights: { dawn: 2, day: 3, dusk: 2, night: 0.4 }, walk: 1.2, flee: 7, alertRadius: 16, alertTime: 2.6, groupSize: [1, 2], bodyHits: 3, wander: 5,
+    body: { rx: 0.4, rz: 0.75, cz: 0 }, vital: { rx: 0.18, rz: 0.19, cz: 0.4 }, height: 1.6 },
+  { id: "ptarmigan", name: "Ptarmigan", kind: "bird", model: "ptarmigan", grounds: ["highlands"], value: 48, xp: 20, weightKg: [0.4, 0.7],
+    weights: { dawn: 2.5, day: 2.5, dusk: 2, night: 0 }, walk: 0.9, flee: 9.5, alertRadius: 14, alertTime: 0.9, groupSize: [1, 3], bodyHits: 1, wander: 3,
+    body: { rx: 0.2, rz: 0.27, cz: 0 }, vital: { rx: 0.09, rz: 0.1, cz: 0.1 }, height: 0.45 },
 ];
 export const GAME_BY_ID = Object.fromEntries(GAME_SPECIES.map(s => [s.id, s]));
 // A clean (vital) kill keeps the full value; a kill after body hits is worth less.

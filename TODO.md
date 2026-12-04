@@ -57,12 +57,13 @@ Demo: `tools/hunt-demo.html`, logic `js/game/hunting.js`, checks `node tools/hun
   - `Q` switches between rod and bow. The mouse reticle aims; holding Space or the mouse button draws, and releasing shoots.
   - Pick up a bundle with `E`; it goes into the same bag as fish (the cooler too).
   - XP goes on the shared bar. Arrows are unlimited, and there are no hunting permits.
-- [ ] **H2 grounds (new biomes in the empty map areas):**
-  - Whispering Woods (exists): roe, boar, fox, woodcock, pheasant; legend Old One-Ear.
-  - Far Bank Heath, east: hare, red stag, fox, turkey; legend White Stag.
-  - Westmoor Marsh, west meadow: mallard, goose, grouse; legends Ghost Goose and Golden Pheasant.
-  - Highland Slopes, north: chamois, goat, ptarmigan; legend Silverhorn Ram, practically rifle-only.
-  - ⚠️ Check draw calls at dusk.
+- [x] **H2 grounds.** Done: `HUNT_GROUNDS` in `content.js`, regions `farBank` (renamed), `westmoor` and `highlands` in `map.js`. Regional props in `terrain.js` (`REGION_DECOR`, `HIDES`) and `environment.js` (`REGION_DETAIL`). Dusk: at most 111 draw calls and 292k triangles (marsh).
+  - Whispering Woods: roe, boar, fox, woodcock, pheasant, hare.
+  - Far Bank Heath (east bank): hare, pheasant, fox, red stag, wild turkey. Heather, birch clumps, hay bales, 2 hides.
+  - Westmoor Marsh (west meadows): hare, mallard, greylag goose, grouse. Reed beds, bog pools (not fishable, they block walking), 1 hide.
+  - Highland Slopes (western peaks): chamois, mountain goat, ptarmigan. Alert radii of 14–17 are beyond bow range, so this ground needs the rifle (H5).
+  - Legends (Old One-Ear, White Stag, Ghost Goose, Golden Pheasant, Silverhorn Ram) come in H4.
+  - Open: the hit ellipses of the 8 new species are estimates. Check them with debug lines like in the demo.
 - [ ] **H3 skills and board.**
   - A 4th skill column, Hunter, on the same skill page, with 7 ranks in total: Steady Hand, Light Step, Clean Shot, Game Dealer.
   - The collection board goes from 10 tabs to 4: Fish (all waters on one page), Game, Letters, Milestones. `state.huntLog` stays separate from `state.discovered`.

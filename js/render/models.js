@@ -789,3 +789,47 @@ export function flowerCluster(k, M, i = 0) {
   const n = 1 + (i % 3);
   for (let j = 0; j < n; j++) flower(k, M, Math.cos(j * 2.1 + i) * 0.22 * (j ? 1 : 0), Math.sin(j * 2.1 + i) * 0.22 * (j ? 1 : 0), colors[(i + j * 2) % colors.length], 0.26 + ((i + j) % 3) * 0.06);
 }
+
+// --- Hunting grounds (Far Bank Heath, Westmoor Marsh) ------------------------------------------------------------
+/** A heather mound: low dark shrub dotted with purple blossoms. */
+export function heather(k, M, i = 0) {
+  [[0, 0.1, 0, 0.36], [0.28, 0.08, 0.14, 0.26], [-0.24, 0.07, -0.12, 0.28]].forEach(([x, y, z, r], j) =>
+    k.part(G.ico(1, 0), M.shrub, [x, y, z], [j, i + j, 0], [r, r * 0.5, r]));
+  for (let j = 0; j < 7; j++) {
+    const a = j * 2.2 + i, r = 0.1 + (j % 3) * 0.12;
+    k.part(G.ico(0.065, 0), j % 3 ? M.heather : M.lilac, [Math.cos(a) * r, 0.2 + (j % 2) * 0.04, Math.sin(a) * r]);
+  }
+}
+
+/** A round straw bale lying on its side (local x is the axis). */
+export function haybale(k, M) {
+  k.part(G.cyl(0.62, 0.62, 1.15, 10), M.woodLight, [0, 0.6, 0], [0, 0, PI / 2]);
+  for (const x of [-0.58, 0.58]) k.part(G.cyl(0.54, 0.54, 0.03, 10), M.path, [x, 0.6, 0], [0, 0, PI / 2]);
+  for (const x of [-0.25, 0.25]) k.part(G.cyl(0.635, 0.635, 0.05, 10), M.rope, [x, 0.6, 0], [0, 0, PI / 2]);
+}
+
+/** A bog pool: dark water in a muddy rim, ringed by reeds. r = water radius. */
+export function bogPool(k, M, r, i = 0) {
+  k.part(G.cyl(r + 0.35, r + 0.45, 0.7, 11), M.soil, [0, -0.33, 0]);
+  k.part(G.cyl(r, r, 0.04, 11), M.lake, [0, 0.03, 0]);
+  for (let j = 0; j < 6; j++) {
+    const a = j * 1.15 + i, d = r + 0.15;
+    k.push(Math.cos(a) * d, 0, Math.sin(a) * d, a);
+    reeds(k, M, i + j);
+    k.pop();
+  }
+  if (i % 2) k.part(G.cyl(0.22, 0.22, 0.02, 7), M.lily, [r * 0.35, 0.06, -r * 0.2]);
+}
+
+/** A raised wooden hunting hide: four legs, a ladder, a little cabin with a slit window and a green roof. */
+export function hide(k, M) {
+  for (const [x, z] of [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) k.part(G.box(0.14, 2.2, 0.14), M.woodDark, [x, 1.1, z], [x * 0.06, 0, -z * 0.06]);
+  k.part(G.box(1.8, 0.1, 1.8), M.plank, [0, 2.2, 0]);
+  k.part(G.box(1.6, 1.0, 1.6), M.wood, [0, 2.75, 0]);
+  k.part(G.box(1.2, 0.18, 0.04), M.black, [0, 2.95, 0.81]);
+  k.part(G.box(2.0, 0.08, 1.15), M.roofGreen, [0, 3.45, 0.42], [0.45, 0, 0]);
+  k.part(G.box(2.0, 0.08, 1.15), M.roofGreenDark, [0, 3.45, -0.42], [-0.45, 0, 0]);
+  // Ladder: from the ground at z = -1.6 up to the platform edge at z = -0.9 (leaning 0.31 rad).
+  for (const x of [-0.25, 0.25]) k.part(G.box(0.07, 2.31, 0.07), M.woodLight, [x, 1.1, -1.25], [0.31, 0, 0]);
+  for (let j = 0; j < 6; j++) { const y = 0.3 + j * 0.34; k.part(G.box(0.55, 0.05, 0.06), M.woodLight, [0, y, -1.6 + (y / 2.2) * 0.7]); }
+}
