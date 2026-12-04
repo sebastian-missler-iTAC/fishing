@@ -49,3 +49,32 @@ Game camera in [daylight](screens/characters/people-day.png) and at [dusk](scree
 | Forester · slate | 1,396 | 5 | idle, walk, run, talk, sit, wave, carry |
 | Bow | 64 | 2 | Static |
 | Rifle | 56 | 2 | Static |
+
+## Game animals and props
+
+Game camera in [daylight](screens/characters/game-day.png) and at [dusk](screens/characters/game-dusk.png). Turnarounds for the [red stag](screens/characters/red-stag-turnaround.png) and [fox](screens/characters/fox-turnaround.png). Hit ellipses are local to the model. Each tuple gives (rx, rz, cz) in game units. Height bounds the vertical range.
+
+| Model | Triangles | Materials | States | Body ellipse | Vital ellipse | Height |
+| --- | ---: | ---: | --- | --- | --- | ---: |
+| Hare | 500 | 3 | idle, walk, run, graze, alert, sleep, rest, wounded, down | (0.1, 0.191, 0) | (0.052, 0.072, 0.07) | 0.25 |
+| Red fox | 984 | 3 | idle, walk, run, graze, alert, sleep, rest, wounded, down | (0.108, 0.198, 0) | (0.061, 0.072, 0.094) | 0.34 |
+| Roe deer | 1,032 | 3 | idle, walk, run, graze, alert, sleep, rest, wounded, down | (0.275, 0.58, 0) | (0.164, 0.21, 0.222) | 1.28 |
+| Red stag | 1,388 | 3 | idle, walk, run, graze, alert, sleep, rest, wounded, down | (0.34, 0.672, 0) | (0.209, 0.263, 0.26) | 1.5 |
+| Wild boar | 1,184 | 3 | idle, walk, run, graze, alert, sleep, rest, wounded, down | (0.35, 0.61, 0) | (0.219, 0.228, 0.214) | 0.99 |
+| Chamois | 1,004 | 3 | idle, walk, run, graze, alert, sleep, rest, wounded, down | (0.218, 0.452, 0) | (0.131, 0.165, 0.175) | 1.03 |
+| Mountain goat | 1,012 | 3 | idle, walk, run, graze, alert, sleep, rest, wounded, down | (0.278, 0.491, 0) | (0.175, 0.181, 0.185) | 1.06 |
+| Pheasant | 572 | 3 | idle, walk, peck, takeoff, fly, glide, land, down | (0.087, 0.156, 0) | (0.05045999999999999, 0.054599999999999996, 0.045239999999999995) | 0.23685 |
+| Wild turkey | 572 | 3 | idle, walk, peck, takeoff, fly, glide, land, down | (0.139, 0.184, 0) | (0.08062, 0.0644, 0.05336) | 0.29373 |
+| Mallard | 576 | 3 | idle, walk, peck, takeoff, fly, glide, land, swim, down | (0.102, 0.169, 0) | (0.05915999999999999, 0.05915, 0.04901) | 0.19569999999999999 |
+| Greylag goose | 556 | 3 | idle, walk, peck, takeoff, fly, glide, land, swim, down | (0.139, 0.242, 0) | (0.08062, 0.0847, 0.07017999999999999) | 0.27027999999999996 |
+| Grouse | 560 | 3 | idle, walk, peck, takeoff, fly, glide, land, down | (0.125, 0.119, 0) | (0.0725, 0.04164999999999999, 0.03451) | 0.21215 |
+| Ptarmigan | 480 | 2 | idle, walk, peck, takeoff, fly, glide, land, down | (0.125, 0.119, 0) | (0.0725, 0.04164999999999999, 0.03451) | 0.21215 |
+| Woodcock | 532 | 3 | idle, walk, peck, takeoff, fly, glide, land, down | (0.092, 0.124, 0) | (0.05336, 0.043399999999999994, 0.03596) | 0.21903999999999998 |
+| White Stag | 1,388 | 3 | idle, walk, run, graze, alert, sleep, rest, wounded, down | (0.34, 0.672, 0) | (0.209, 0.263, 0.26) | 1.5 |
+| Old One-Ear | 1,184 | 3 | idle, walk, run, graze, alert, sleep, rest, wounded, down | (0.407, 0.734, 0) | (0.246, 0.257, 0.294) | 1.2 |
+| Silverhorn Ram | 1,260 | 3 | idle, walk, run, graze, alert, sleep, rest, wounded, down | (0.312, 0.562, 0) | (0.185, 0.22, 0.212) | 1.12 |
+| Golden Pheasant | 512 | 3 | idle, walk, peck, takeoff, fly, glide, land, down | (0.087, 0.156, 0) | (0.05045999999999999, 0.054599999999999996, 0.045239999999999995) | 0.23685 |
+| Ghost Goose | 556 | 3 | idle, walk, peck, takeoff, fly, glide, land, swim, down | (0.139, 0.242, 0) | (0.08062, 0.0847, 0.07017999999999999) | 0.27027999999999996 |
+| Fur bundle | 248 | 2 | Static | — | — | — |
+| Feather bundle | 248 | 2 | Static | — | — | — |
+| Arrow | 104 | 3 | Static | — | — | — |

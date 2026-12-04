@@ -88,6 +88,7 @@
     <div><div class="cove">Driftwood Cove</div><h1>Character Workshop</h1></div>
     <div class="control" role="tablist" aria-label="Character collections">
       <button id="people-tab" data-tab="people" role="tab" aria-selected="true" aria-controls="gallery">People</button>
+      <button id="game-tab" data-tab="game" role="tab" aria-selected="false" aria-controls="gallery" tabindex="-1">Game</button>
     </div>
   </header>
   <div class="toolbar">
@@ -126,6 +127,7 @@
 <script type="module">
   import * as THREE from "three";
   import { PEOPLE, animatePerson } from "../js/render/models/people.js";
+  import { GAME } from "../js/render/models/game.js";
   import { createMaterials } from "../js/render/kit.js";
   import { makeBike } from "../js/render/models/vehicles.js";
 
@@ -241,7 +243,7 @@
   const band = new THREE.CylinderGeometry(0.053, 0.053, 0.2, 10);
   for (let i = 0; i < 8; i++) part(marker, band, i % 2 ? cream : wood, 0, 0.2 + i * 0.2, 0);
   part(marker, new THREE.BoxGeometry(0.27, 0.034, 0.13), cream, 0, 1.683, 0).rotation.y = Math.atan2(9, 22);
-  const catalogs = { people: PEOPLE };
+  const catalogs = { people: PEOPLE, game: GAME };
 
   const modelSelect = document.querySelector("#model");
   const motionButtons = document.querySelector("#motions");
