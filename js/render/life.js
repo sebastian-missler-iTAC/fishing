@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { G, WIND, bakeMeshes } from "./kit.js";
 import * as models from "./models.js";
 import { animatePerson, batchPerson, freezePerson, makeWorldPerson, syncPerson } from "./models/people.js";
-import { makeDragonfly, makeEagle, makeFishJumpSplash, makeFrog, makeHeron, makeMarmot, makeSongbirdFlock } from "./models/fauna.js";
+import { makeDragonfly, makeFishJumpSplash, makeFrog, makeSongbirdFlock } from "./models/fauna.js";
 import { animateVehicle, makeBike } from "./models/vehicles.js";
 import { MAP } from "../game/map.js";
 import { heightAt, normalAt, regionAt } from "../game/terrain.js";
@@ -14,15 +14,14 @@ import { cottageVariant, worldPoint } from "../game/decor.js";
 const SHOW_RANGE = 55;
 const TAU = Math.PI * 2;
 const MAKERS = {
-  heron: () => makeHeron({ inWorld: true }), marmot: () => makeMarmot(), eagle: () => makeEagle({ inWorld: true }),
   songbirds: () => makeSongbirdFlock({ inWorld: true, perches: false }), frog: () => makeFrog(), dragonfly: () => makeDragonfly({ inWorld: true }),
   fishJump: () => makeFishJumpSplash(),
 };
-// Startled animals: ground animals run, the heron and the rest take to the air. (Game animals live in render/hunt.js.)
-const FLEE_STATE = { marmot: "run", frog: "run", heron: "fly" };
+// Startled animals: the frog hops off, the rest take to the air. (Everything huntable lives in render/hunt.js.)
+const FLEE_STATE = { frog: "run" };
 const ACTIVITIES = new Set(["fish", "water", "paint", "nets", "watch", "hop", "hives", "carve"]);
 const LOOKING = new Set(["paint", "watch"]);
-const SHADOWLESS = new Set(["eagle", "dragonfly", "fishJump", "songbirds"]);
+const SHADOWLESS = new Set(["dragonfly", "fishJump", "songbirds"]);
 // Villagers on screen (plus a small margin) are animated; everyone else is drawn as one frozen, merged copy, which saves
 // the draw calls of their live props and shadows. NEAR_RANGE keeps the closest ones animated whatever the camera does.
 const NEAR_RANGE = 9;
@@ -40,7 +39,7 @@ export function animateAt(camera, dist, x, y, z) {
   return dist < NEAR_RANGE || inView(camera, x, y, z);
 }
 const ANIMAL_RANGE = 12.7; // wildlife keeps its closer switch: the full animal models cost more draw calls
-const STATIC_KINDS = new Set(["heron", "marmot", "frog"]);
+const STATIC_KINDS = new Set(["frog"]);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const wrap = (v, size) => ((v % size) + size) % size;
 const UP = new THREE.Vector3(0, 1, 0);

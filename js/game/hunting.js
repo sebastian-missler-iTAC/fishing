@@ -4,6 +4,7 @@
 // and a pity counter for a "sought" species. Coordinates are the ground plane (x, z); facing 0 looks along +z.
 
 const TAU = Math.PI * 2;
+const DRIFT_SPEED = 1.4; // u/s: a downed animal on the water drifts to the nearest shore
 const clamp = (x, min = 0, max = 1) => Math.max(min, Math.min(max, x));
 
 export const TIME_BUCKETS = ["dawn", "day", "dusk", "night"];
@@ -21,32 +22,32 @@ export { WEAPONS };
  */
 export const ANIMALS_DEMO = {
   hare: {
-    id: "hare", name: "Hare", kind: "mammal", value: 30, weights: { dawn: 3, day: 3, dusk: 3, night: 1 },
+    id: "hare", size: "small", name: "Hare", kind: "mammal", value: 30, weights: { dawn: 3, day: 3, dusk: 3, night: 1 },
     walk: 1.4, flee: 8.5, alertRadius: 7, alertTime: 1.2, groupSize: [1, 1], bodyHits: 1, wander: 4,
     body: { rx: 0.25, rz: 0.42, cz: 0 }, vital: { rx: 0.11, rz: 0.12, cz: 0.2 },
   },
   pheasant: {
-    id: "pheasant", name: "Pheasant", kind: "bird", value: 45, weights: { dawn: 3, day: 2, dusk: 2, night: 0 },
+    id: "pheasant", size: "small", name: "Pheasant", kind: "bird", value: 45, weights: { dawn: 3, day: 2, dusk: 2, night: 0 },
     walk: 1.0, flee: 9, alertRadius: 6, alertTime: 0.9, groupSize: [1, 2], bodyHits: 1, wander: 3,
     body: { rx: 0.24, rz: 0.34, cz: 0 }, vital: { rx: 0.1, rz: 0.11, cz: 0.15 },
   },
   roe: {
-    id: "roe", name: "Roe deer", kind: "mammal", value: 110, weights: { dawn: 4, day: 1.5, dusk: 4, night: 1 },
+    id: "roe", size: "big", name: "Roe deer", kind: "mammal", value: 110, weights: { dawn: 4, day: 1.5, dusk: 4, night: 1 },
     walk: 1.5, flee: 8, alertRadius: 10, alertTime: 2.4, groupSize: [1, 3], bodyHits: 2, wander: 6,
     body: { rx: 0.38, rz: 0.8, cz: 0 }, vital: { rx: 0.17, rz: 0.18, cz: 0.42 },
   },
   boar: {
-    id: "boar", name: "Wild boar", kind: "mammal", value: 160, weights: { dawn: 1, day: 1, dusk: 2, night: 3 },
+    id: "boar", size: "big", name: "Wild boar", kind: "mammal", value: 160, weights: { dawn: 1, day: 1, dusk: 2, night: 3 },
     walk: 1.3, flee: 6.5, alertRadius: 8, alertTime: 3, groupSize: [1, 3], bodyHits: 3, wander: 5,
     body: { rx: 0.5, rz: 0.88, cz: 0 }, vital: { rx: 0.2, rz: 0.22, cz: 0.45 },
   },
   fox: {
-    id: "fox", name: "Red fox", kind: "mammal", value: 120, weights: { dawn: 1.2, day: 0.4, dusk: 3, night: 3 },
+    id: "fox", size: "big", name: "Red fox", kind: "mammal", value: 120, weights: { dawn: 1.2, day: 0.4, dusk: 3, night: 3 },
     walk: 1.6, flee: 9, alertRadius: 9, alertTime: 1.3, groupSize: [1, 1], bodyHits: 1, wander: 7, lookBack: true,
     body: { rx: 0.27, rz: 0.55, cz: 0 }, vital: { rx: 0.12, rz: 0.13, cz: 0.28 },
   },
   stag: {
-    id: "stag", name: "White stag", kind: "mammal", value: 800, weights: { dawn: 0.45, day: 0.05, dusk: 0.3, night: 0.1 },
+    id: "stag", size: "big", name: "White stag", kind: "mammal", value: 800, weights: { dawn: 0.45, day: 0.05, dusk: 0.3, night: 0.1 },
     walk: 1.4, flee: 8.5, alertRadius: 13, alertTime: 2.2, groupSize: [1, 1], bodyHits: 2, wander: 6, rare: true,
     body: { rx: 0.44, rz: 0.95, cz: 0 }, vital: { rx: 0.19, rz: 0.2, cz: 0.5 }, // = the game's red stag (GAME_SPECIES)
   },
@@ -160,12 +161,16 @@ export function firstObstacle(obstacles, ax, az, bx, bz, heightAt = null) {
  * species: { id: species } table (the demo's by default). groundAt(x, z): the hunting ground id at a point, or null; when
  * given, the director only spawns while the player stands in a ground, only inside that ground and only species listed
  * for it (`sp.grounds`). hunt.effects holds skill multipliers { notice, vital } (1 = none).
+ * placeAt(x, z): { ground, tags, wet } for a point where animals may live, or null (village, open plain). When given it
+ * replaces the ground rule: the director spawns anywhere a species lives (`sp.grounds` or `sp.habitats` tags), also
+ * away from the grounds. swimOk(x, z): water a swimming animal (`sp.swims`, spawned on water) may move on.
+ * wetAt(x, z): any water (a downed animal there drifts to shore: shoreOf(x, z) is the nearest dry point or null).
  * eligible(sp): may this species spawn right now (legends check their time, weather and once-a-day rule here).
  * spawnOk(sp, x, z): may this species appear at this spot (the Golden Pheasant only at the reed edge of a pool).
  * The pity counter for a sought species only counts groups spawned while the sought one was eligible too.
  */
-export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, isWalkable = () => true, bucket = "day", sought = null, tuning = {}, obstacles = [], species = ANIMALS_DEMO, groundAt = null, eligible = () => true, spawnOk = () => true } = {}) {
-  const T = { spawning: true, groupBudget: 2, spawnDist: 28, spawnInterval: [20, 45], pityN: 4, vitalScale: 1, despawnDist: 45, quietAfterLoud: 60, ...tuning };
+export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, isWalkable = () => true, bucket = "day", sought = null, tuning = {}, obstacles = [], species = ANIMALS_DEMO, groundAt = null, eligible = () => true, spawnOk = () => true, placeAt = null, swimOk = () => false, wetAt = () => false, shoreOf = null, groundTuning = {} } = {}) {
+  const T = { spawning: true, groupBudget: 4, spawnDist: 24, spawnInterval: [9, 22], pityN: 4, vitalScale: 1, despawnDist: 50, quietAfterLoud: 60, bigKillChance: 0.8, scentMult: 1.5, ...tuning };
   const hunt = {
     animals: [], projectiles: [], events: [], groups: [], tuning: T, bounds,
     bucket, sought, pity: 0, quiet: 0, time: 0, spawnTimer: 2, nextId: 1,
@@ -180,7 +185,9 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
   const alive = a => a.state !== "down";
 
   // ---- spawning --------------------------------------------------------------------------------------------
-  function makeGroup(speciesId, x, z, count) {
+  /** May this animal stand here? Swimmers that spawned on water stay on water, everything else on walkable ground. */
+  const canStand = (a, x, z) => inBounds(x, z) && (a.wet ? swimOk(x, z) : isWalkable(x, z));
+  function makeGroup(speciesId, x, z, count, wet = false) {
     const sp = species[speciesId];
     if (!sp) return null;
     const n = count ?? sp.groupSize[0] + Math.floor(rng.next() * (sp.groupSize[1] - sp.groupSize[0] + 1));
@@ -188,10 +195,11 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     for (let i = 0; i < n; i++) {
       const ang = rng.range(0, TAU), r = i ? rng.range(1.2, 3) : 0;
       const px = x + Math.cos(ang) * r, pz = z + Math.sin(ang) * r;
+      const ok = i === 0 || (inBounds(px, pz) && (!wet || swimOk(px, pz)));
       const a = {
-        id: hunt.nextId++, speciesId, sp, group, x: inBounds(px, pz) ? px : x, z: inBounds(px, pz) ? pz : z, y: 0, facing: rng.range(0, TAU),
+        id: hunt.nextId++, speciesId, sp, group, x: ok ? px : x, z: ok ? pz : z, y: 0, facing: rng.range(0, TAU),
         state: "graze", timer: rng.range(1, 6), home: { x, z }, target: null, threat: { x: 0, z: 0 },
-        hits: 0, limp: false, flying: false, flyT: 0, fleeT: 0, calmUntil: 0, dist: 0, panic: false, born: hunt.time,
+        hits: 0, limp: false, flying: false, flyT: 0, fleeT: 0, calmUntil: 0, dist: 0, panic: false, born: hunt.time, wet,
       };
       group.members.push(a);
       animals.push(a);
@@ -201,44 +209,57 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     return group;
   }
 
+  // Where a species lives. With placeAt: the spot's ground or habitat tags; without: the player's ground (old rule).
+  const livesAt = (sp, place) => (placeAt
+    ? !!place && (sp.grounds?.includes(place.ground) || !!sp.habitats?.some(t => place.tags.includes(t)))
+    : !hunt.ground || !sp.grounds || sp.grounds.includes(hunt.ground)) && eligible(sp);
   const livesHere = sp => (!hunt.ground || !sp.grounds || sp.grounds.includes(hunt.ground)) && eligible(sp);
   const soughtHere = () => !!hunt.sought && !!species[hunt.sought] && livesHere(species[hunt.sought]);
-  function pickSpecies() {
-    if (soughtHere() && hunt.pity >= T.pityN) return hunt.sought;
-    const table = Object.values(species).filter(livesHere);
+  /** Weighted pick among the species that live at this place (null: nothing lives here at this time of day). */
+  function pickSpecies(place = null) {
+    const table = Object.values(species).filter(sp => livesAt(sp, place));
+    const weight = sp => (sp.weights[hunt.bucket] ?? 0) * (placeAt && !sp.grounds?.includes(place.ground) ? sp.habitatMult ?? 1 : 1);
     let total = 0;
-    for (const sp of table) total += sp.weights[hunt.bucket] ?? 0;
+    for (const sp of table) total += weight(sp);
     if (total <= 0) return null;
     let roll = rng.next() * total;
     for (const sp of table) {
-      roll -= sp.weights[hunt.bucket] ?? 0;
+      roll -= weight(sp);
       if (roll <= 0) return sp.id;
     }
     return table[table.length - 1].id;
   }
 
-  /** A spot out of view: at least spawnDist from the player, on the ground and walkable. */
-  function spawnSpot(sp = null) {
+  /** A spot out of view: at least spawnDist from the player. With placeAt anywhere animals may live, else in the player's ground. */
+  function spawnSpot() {
     for (let i = 0; i < 24; i++) {
       const ang = rng.range(0, TAU), d = T.spawnDist + 3 + rng.range(0, 12);
       const x = player.x + Math.cos(ang) * d, z = player.z + Math.sin(ang) * d;
-      if (inBounds(x, z) && isWalkable(x, z) && (!groundAt || groundAt(x, z) === hunt.ground) && (!sp || spawnOk(sp, x, z))) return { x, z };
+      if (!inBounds(x, z)) continue;
+      if (placeAt) { const place = placeAt(x, z); if (place) return { x, z, place }; continue; }
+      if (isWalkable(x, z) && (!groundAt || groundAt(x, z) === hunt.ground)) return { x, z, place: null };
     }
     return null;
   }
 
-  // Director spawn (counts toward the pity counter). Returns the group or null.
+  // Director spawn (counts toward the pity counter when it lands in the player's ground). Returns the group or null.
   function spawnNow(speciesId) {
-    let spot = spawnSpot();
-    if (!spot) return null;
     const counts = soughtHere(); // checked before the spawn: a legend's once-a-day rule flips on its own spawn
-    const id = speciesId ?? pickSpecies();
-    if (!id) return null;
-    // A species with a place of its own looks again for a spot it likes; none in reach means no spawn this time.
-    if (species[id] && !spawnOk(species[id], spot.x, spot.z) && !(spot = spawnSpot(species[id]))) return null;
-    const group = makeGroup(id, spot.x, spot.z);
-    if (group && hunt.sought) hunt.pity = id === hunt.sought ? 0 : counts ? hunt.pity + 1 : hunt.pity;
-    return group;
+    const forced = speciesId ?? (counts && hunt.pity >= T.pityN ? hunt.sought : null);
+    for (let tries = 0; tries < 6; tries++) {
+      const spot = spawnSpot();
+      if (!spot) return null;
+      const place = spot.place;
+      const id = forced ?? pickSpecies(place);
+      if (!id || !species[id]) continue;
+      // A species with a place of its own (or a legend, which only lives in its ground) looks again for another spot.
+      if (!spawnOk(species[id], spot.x, spot.z)) continue;
+      if (forced && place && place.ground !== hunt.ground) continue;
+      const group = makeGroup(id, spot.x, spot.z, undefined, !!place?.wet && !!species[id].swims);
+      if (group && hunt.sought && (!place || place.ground === hunt.ground)) hunt.pity = id === hunt.sought ? 0 : counts ? hunt.pity + 1 : hunt.pity;
+      return group;
+    }
+    return null;
   }
 
   const activeGroups = () => groups.filter(g => g.members.some(alive)).length;
@@ -247,8 +268,9 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     hunt.quiet = Math.max(0, hunt.quiet - dt);
     hunt.spawnTimer -= dt;
     if (hunt.spawnTimer > 0) return;
-    if (!T.spawning || hunt.quiet > 0 || activeGroups() >= T.groupBudget || (groundAt && !hunt.ground)) { hunt.spawnTimer = 1; return; }
-    hunt.spawnTimer = spawnNow() ? rng.range(T.spawnInterval[0], T.spawnInterval[1]) : 1.5;
+    const local = groundTuning[hunt.ground] ?? {}, budget = local.groupBudget ?? T.groupBudget, interval = local.spawnInterval ?? T.spawnInterval;
+    if (!T.spawning || hunt.quiet > 0 || activeGroups() >= budget || (groundAt && !placeAt && !hunt.ground)) { hunt.spawnTimer = 1; return; }
+    hunt.spawnTimer = spawnNow() ? rng.range(interval[0], interval[1]) : 1.5;
   }
 
   // ---- animal behaviour ------------------------------------------------------------------------------------
@@ -263,7 +285,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     for (const off of [0, 0.5, -0.5, 1, -1, 1.6, -1.6]) {
       const c = Math.cos(off), s = Math.sin(off), vx = ux * c - uz * s, vz = ux * s + uz * c;
       const nx = a.x + vx * step, nz = a.z + vz * step;
-      if (free || (inBounds(nx, nz) && isWalkable(nx, nz))) {
+      if (free || canStand(a, nx, nz)) {
         a.x = nx; a.z = nz;
         turnTo(a, Math.atan2(vx, vz), dt);
         return true;
@@ -276,8 +298,11 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     return a.sp.alertRadius * (player.sneak ? 0.7 : player.moving ? 1.25 : 1) * hunt.effects.notice;
   }
 
-  /** Start fleeing from a point; wounded animals keep their limp. Group mates follow after a short beat. */
-  function startFlee(a, from, spread = true) {
+  /**
+   * Start fleeing from a point; wounded animals keep their limp. Group mates follow after a short beat.
+   * cause ("noise" | "scent" | null) says what scared an unhurt animal; the flee event carries it for the scare tip.
+   */
+  function startFlee(a, from, spread = true, cause = null) {
     if (!alive(a) || a.state === "flee" || a.state === "wounded") return;
     a.threat.x = from.x; a.threat.z = from.z;
     a.chase = from === player;
@@ -285,24 +310,32 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     a.limp = a.hits > 0;
     a.fleeT = 0; a.flyT = 0;
     a.flying = a.sp.kind === "bird";
-    emit({ type: "flee", id: a.id, speciesId: a.speciesId, x: a.x, z: a.z });
+    emit({ type: "flee", id: a.id, speciesId: a.speciesId, x: a.x, z: a.z, cause: a.hits > 0 ? null : cause });
     if (!spread) return;
     for (const m of a.group.members) {
       if (m === a || !alive(m) || m.state === "flee" || m.state === "wounded" || m.state === "alert") continue;
-      if (Math.hypot(m.x - a.x, m.z - a.z) < 16) { m.state = "alert"; m.timer = rng.range(0.1, 0.4); m.panic = true; m.threat.x = from.x; m.threat.z = from.z; }
+      if (Math.hypot(m.x - a.x, m.z - a.z) < 16) { m.state = "alert"; m.timer = rng.range(0.1, 0.4); m.panic = true; m.cause = cause; m.threat.x = from.x; m.threat.z = from.z; }
     }
   }
 
   // Alert is over: foxes trot off and glance back once before bolting, everything else runs.
-  function spook(a) {
+  function spook(a, cause = "noise") {
     if (a.sp.lookBack && !a.looked) { a.looked = true; a.state = "trot"; a.timer = 1.1; a.limp = false; return; }
-    startFlee(a, player);
+    startFlee(a, player, true, cause);
   }
 
-  function startAlert(a, toward) {
+  function startAlert(a, toward, cause = "noise") {
     if (a.state !== "graze" && a.state !== "walk") return;
-    a.state = "alert"; a.timer = a.sp.alertTime * rng.range(0.85, 1.15); a.panic = false;
+    a.state = "alert"; a.timer = a.sp.alertTime * rng.range(0.85, 1.15); a.panic = false; a.cause = cause;
     a.threat.x = toward.x; a.threat.z = toward.z;
+  }
+
+  /** Wind carries scent from the player to the animal when the animal is downwind of them (inside a ~60 degree cone). */
+  const scentRadius = a => a.sp.alertRadius * T.scentMult;
+  function scentReaches(a, d) {
+    const w = hunt.wind, wl = Math.hypot(w.dx, w.dz);
+    if (a.sp.skittish || w.speed < 0.2 || wl < 1e-6 || d >= scentRadius(a) || d < 1e-6) return false;
+    return ((a.x - player.x) * w.dx + (a.z - player.z) * w.dz) / (d * wl) > 0.5;
   }
 
   function removeAnimal(a, reason) {
@@ -326,20 +359,27 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     a.dist = d;
     if (a.state === "down") {
       a.timer -= dt;
-      if (a.timer <= 0) removeAnimal(a, "down");
+      if (a.drift) {
+        const gx = a.drift.x - a.x, gz = a.drift.z - a.z, left = Math.hypot(gx, gz);
+        if (left > 0.05) { const step = Math.min(left, DRIFT_SPEED * dt); a.x += gx / left * step; a.z += gz / left * step; }
+      }
+      if (a.timer <= 0) { if (a.drift) { a.x = a.drift.x; a.z = a.drift.z; } removeAnimal(a, "down"); }
       return;
     }
     if (d > T.despawnDist) { removeAnimal(a, a.hits > 0 ? "escaped" : "far"); return; }
 
     if (a.state === "graze" || a.state === "walk") {
       // Skittish animals (open mountain slopes) skip the stare and bolt the moment they notice you.
-      if (d < noticeRadius(a) && hunt.time >= a.calmUntil) { if (sp.skittish) startFlee(a, player); else startAlert(a, player); return; }
+      if (hunt.time >= a.calmUntil) {
+        if (d < noticeRadius(a)) { if (sp.skittish) startFlee(a, player, true, "noise"); else startAlert(a, player, "noise"); return; }
+        if (scentReaches(a, d)) { startAlert(a, player, "scent"); return; }
+      }
       a.timer -= dt;
       if (a.state === "graze") {
         if (a.timer <= 0) {
           const ang = rng.range(0, TAU), r = rng.range(1, sp.wander);
           const tx = a.home.x + Math.cos(ang) * r, tz = a.home.z + Math.sin(ang) * r;
-          if (inBounds(tx, tz) && isWalkable(tx, tz)) { a.target = { x: tx, z: tz }; a.state = "walk"; a.timer = 12; }
+          if (canStand(a, tx, tz)) { a.target = { x: tx, z: tz }; a.state = "walk"; a.timer = 12; }
           else a.timer = 1;
         }
       } else {
@@ -354,10 +394,11 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       turnTo(a, Math.atan2(player.x - a.x, player.z - a.z), dt, 6);
       a.timer -= dt;
       const radius = noticeRadius(a);
-      if (a.panic) { if (a.timer <= 0) { a.panic = false; startFlee(a, a.threat, false); } return; }
-      if (d < radius * 0.6) spook(a);
+      if (a.panic) { if (a.timer <= 0) { a.panic = false; startFlee(a, a.threat, false, a.cause ?? "noise"); } return; }
+      if (d < radius * 0.6) spook(a, "noise");
       else if (a.timer <= 0) {
-        if (d < radius * 0.85) spook(a);
+        if (d < radius * 0.85) spook(a, "noise");
+        else if (a.cause === "scent" && scentReaches(a, d)) spook(a, "scent"); // still upwind of it: it has your scent
         else { a.state = "graze"; a.timer = rng.range(2, 5); a.calmUntil = hunt.time + 3; }
       }
       return;
@@ -401,6 +442,13 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
   // ---- shots -----------------------------------------------------------------------------------------------
   function drop(a, quality) {
     a.state = "down"; a.timer = 1.1; a.quality = quality; a.flying = false; a.y = 0;
+    // Dead on the water: it drifts to the nearest shore (the bundle appears there) and floats meanwhile.
+    a.floating = !!wetAt(a.x, a.z);
+    a.drift = null;
+    if (a.floating && shoreOf) {
+      const shore = shoreOf(a.x, a.z);
+      if (shore) { a.drift = shore; a.timer = Math.min(40, Math.hypot(shore.x - a.x, shore.z - a.z) / DRIFT_SPEED + 0.8); }
+    }
     hunt.stats.kills++;
     emit({ type: "down", id: a.id, speciesId: a.speciesId, quality, value: a.sp.value, x: a.x, z: a.z });
   }
@@ -418,10 +466,17 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
         hunt.stats.vital++;
         emit({ type: "hit", zone: "vital", quality: "clean", id: a.id, speciesId: a.speciesId, weapon: p.wid, x: a.x, z: a.z });
         drop(a, "clean");
+      } else if (a.sp.size === "small") {
+        // Small animals drop from any hit, cleanly.
+        hunt.stats.body++;
+        emit({ type: "hit", zone: "body", quality: "clean", id: a.id, speciesId: a.speciesId, weapon: p.wid, x: a.x, z: a.z });
+        drop(a, "clean");
       } else {
         hunt.stats.body++;
+        // A body hit on a big animal drops it with bigKillChance; otherwise it is wounded (the second hit, or third, drops it).
+        const lucky = rng.next() < T.bigKillChance;
         a.hits++;
-        if (a.hits >= a.sp.bodyHits) {
+        if (lucky || a.hits >= a.sp.bodyHits) {
           emit({ type: "hit", zone: "body", quality: "good", id: a.id, speciesId: a.speciesId, weapon: p.wid, x: a.x, z: a.z });
           drop(a, "good");
         } else {
@@ -444,7 +499,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       const fromShooter = Math.hypot(a.x - shooter.x, a.z - shooter.z), fromImpact = Math.hypot(a.x - p.x, a.z - p.z);
       if (w.loud ? fromShooter < w.noise : (fromImpact < 3.5 || a.id === p.targetId) && !best) {
         const before = a.state;
-        startFlee(a, shooter);
+        startFlee(a, shooter, true, "noise");
         if (a.state !== before) scared++;
       } else if (!w.loud && fromShooter < w.noise) startAlert(a, shooter);
     }
@@ -533,7 +588,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
   }
 
   Object.assign(hunt, {
-    obstacles, update, fire, spawnNow, aimSpread, spawn: (speciesId, x, z, count) => makeGroup(speciesId, x, z, count),
+    obstacles, update, fire, spawnNow, aimSpread, spawn: (speciesId, x, z, count, wet = false) => makeGroup(speciesId, x, z, count, wet),
     setBucket(b) { if (TIME_BUCKETS.includes(b)) hunt.bucket = b; },
     setSought(id, pity = 0) { hunt.sought = species[id] ? id : null; hunt.pity = hunt.sought ? Math.max(0, pity | 0) : 0; },
     setTuning(partial) { Object.assign(T, partial); },

@@ -15,7 +15,6 @@ const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const within = (a, b, r = RANGE) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 <= r * r;
 const point = ([x, z]) => ({ x, z });
-const poi = id => MAP.pois.find(p => p.id === id);
 const bucketSeconds = BUCKET_LENGTH_MS / 1000;
 const daySeconds = DAY_LENGTH_MS / 1000;
 const nightfall = bucketSeconds * 3;
@@ -370,11 +369,8 @@ function habitat(id, kind, anchor, offsets = [[0, 0]], options = {}) {
   });
 }
 
-// Only small creatures are ambient: every deer, fox, hare and goat is game (js/game/hunt.js), so none roam here unhuntable.
-habitat("heron", "heron", poi("wild_heron"), [[9.4, 0.5]]);
-habitat("marmot", "marmot", poi("wild_marmots"), [[-2.6, -1], [2.4, 3]]);
-habitat("eagle", "eagle", poi("wild_marmots"), [[-3.1, -3.2]]);
-habitat("eagle-bend", "eagle", poi("view_eagle_bend"), [[1.8, -4.2]]);
+// Only tiny creatures are ambient (songbirds, frogs, dragonflies, jumping fish): every other wild animal is huntable
+// game (js/game/hunt.js), so none roam here unshootable.
 habitat("songbirds-village", "songbirds", { x: -29, z: 20 });
 habitat("songbirds-woods", "songbirds", { x: -23, z: -99 });
 habitat("songbirds-lake", "songbirds", { x: -82, z: -69 });
@@ -404,8 +400,6 @@ for (const area of ["offshore", "trench"]) {
 }
 
 const animalRules = {
-  heron: { scared: 7.2, stroll: 0.65, radius: 3, idle: [10, 23] },
-  marmot: { scared: 5.3, stroll: 1.12, sprint: 4.65, radius: 5, idle: [7, 17] },
   frog: { scared: 2.8, stroll: 1.25, sprint: 2.4, radius: 4, idle: [3, 11] },
 };
 
@@ -417,18 +411,15 @@ function makeAnimal(habitat, seed, index) {
 
 function activityIn(kind, bucket, weather) {
   if (kind === "frog" || kind === "dragonfly") return bucket === "day" && (kind === "frog" || weather !== "storm");
-  if (kind === "songbirds" || kind === "eagle") return bucket !== "night" && weather !== "storm";
+  if (kind === "songbirds") return bucket !== "night" && weather !== "storm";
   return bucket !== "night" || kind === "fishJump";
 }
 
-function groundHeight(actor) {
-  if (actor.kind === "heron") return (waterAt(actor.pose.x, actor.pose.z)?.surfaceY ?? heightAt(actor.pose.x, actor.pose.z)) - 0.09;
-  return standHeight(actor.pose.x, actor.pose.z);
-}
+const groundHeight = actor => standHeight(actor.pose.x, actor.pose.z);
 
 function animalHome(actor) {
   const original = { x: actor.x, z: actor.z };
-  return actor.kind === "heron" || actor.kind === "eagle" || actor.kind === "dragonfly" ? original : nearbyLand(original);
+  return actor.kind === "dragonfly" ? original : nearbyLand(original);
 }
 
 function wakeAnimal(actor) {
@@ -439,9 +430,6 @@ function wakeAnimal(actor) {
   actor.behavior = "idle";
   actor.timer = actor.delay;
   actor.target = null;
-  if (actor.kind === "marmot" && !actor.burrow) {
-    actor.burrow = chooseGround(actor, 3.7, 6.4) ?? actor.home;
-  }
 }
 
 function chooseGround(actor, min, max, away = null) {
@@ -453,8 +441,7 @@ function chooseGround(actor, min, max, away = null) {
     const center = away ? actor.pose : actor.home;
     const p = { x: center.x + Math.cos(angle) * d, z: center.z + Math.sin(angle) * d };
     if (away && !within(p, actor.home, max + 8)) continue;
-    const dry = actor.kind === "heron" ? waterAt(p.x, p.z)?.location === "river" : landLine(actor.pose, p);
-    if (!dry) continue;
+    if (!landLine(actor.pose, p)) continue;
     if (!away) return p;
     const score = distance(p, away);
     if (score > bestScore) { best = p; bestScore = score; }
@@ -473,58 +460,23 @@ function approach(pose, target, step) {
   return ratio === 1;
 }
 
-function landAnimal(actor, dt, player, vehicle, events) {
+function landAnimal(actor, dt, player, vehicle) {
   const rules = animalRules[actor.kind], pose = actor.pose;
   const scareDistance = rules.scared * (vehicle ? 1.55 : 1);
   const startled = within(pose, player, scareDistance);
   actor.timer -= dt;
-  if (actor.behavior === "hidden") {
-    if (actor.timer > 0 || startled) return false;
-    wakeAnimal(actor);
-    return true;
-  }
-  if (actor.behavior === "alert") {
-    if (actor.timer > 0) return true;
-    actor.target = actor.burrow;
-    actor.behavior = "flee";
-  } else if (startled && !["flee", "return"].includes(actor.behavior)) {
-    if (actor.kind === "marmot") {
-      actor.behavior = "alert";
-      actor.timer = 0.48;
-      pose.behavior = "idle";
-      pose.facing = Math.atan2(player.x - pose.x, player.z - pose.z);
-      if (within(pose, player, 18)) events.push({ type: "whistle", x: pose.x, z: pose.z });
-      return true;
-    }
-    // The heron leaves the water before running its flight leg downstream.
-    if (actor.kind === "heron") {
-      const direction = player.z > pose.z ? -1 : 1;
-      actor.flightFromY = pose.y;
-      actor.target = { x: pose.x + (player.x > pose.x ? -6 : 6), z: pose.z + direction * 24 };
-      actor.timer = 2.75;
-    } else {
-      actor.target = chooseGround(actor, 6, vehicle ? 17 : 12, player);
-      if (!actor.target) actor.target = chooseGround(actor, 1.7, 5.8, player);
-    }
+  if (startled && !["flee", "return"].includes(actor.behavior)) {
+    actor.target = chooseGround(actor, 6, vehicle ? 17 : 12, player);
+    if (!actor.target) actor.target = chooseGround(actor, 1.7, 5.8, player);
     if (actor.target) actor.behavior = "flee";
-  }
-  if (actor.behavior === "flee" && actor.kind === "heron") {
-    pose.behavior = "flee";
-    approach(pose, actor.target, dt * 10);
-    pose.y = Math.max(actor.flightFromY, heightAt(pose.x, pose.z) + 0.12) + (2.75 - actor.timer) * 2.65;
-    if (actor.timer > 0) return true;
-    actor.behavior = "hidden";
-    actor.timer = 22;
-    return false;
   }
   if (actor.behavior === "flee") {
     pose.behavior = "flee";
     const arrived = approach(pose, actor.target, dt * rules.sprint);
     pose.y = groundHeight(actor);
     if (arrived) {
-      actor.behavior = actor.kind === "marmot" ? "hidden" : "rest";
+      actor.behavior = "rest";
       actor.timer = actor.rng.range(5, 12);
-      return actor.behavior !== "hidden";
     }
     return true;
   }
@@ -555,15 +507,13 @@ function airAnimal(actor, seconds, player) {
     pose.behavior = within(actor.home, player, 6) || Math.sin(seconds * 0.39 + actor.phase) > 0.45 ? "fly" : "idle";
     return;
   }
-  const eagle = actor.kind === "eagle";
-  const a = seconds * (eagle ? 0.24 : 1.25) + actor.phase;
-  const radius = eagle ? 6.3 : 1.7;
-  pose.x = actor.x + Math.sin(a) * radius;
-  pose.z = actor.z + Math.cos(a) * radius;
+  const a = seconds * 1.25 + actor.phase;
+  pose.x = actor.x + Math.sin(a) * 1.7;
+  pose.z = actor.z + Math.cos(a) * 1.7;
   pose.facing = Math.atan2(Math.cos(a), -Math.sin(a));
   pose.behavior = "fly";
   const surface = waterAt(pose.x, pose.z)?.surfaceY ?? heightAt(pose.x, pose.z);
-  pose.y = surface + (eagle ? 4.5 + Math.sin(a * 2) * 0.7 : 0.34 + Math.sin(a * 1.4) * 0.19);
+  pose.y = surface + 0.34 + Math.sin(a * 1.4) * 0.19;
 }
 
 function fishJump(actor, seconds, bucket, seed) {
@@ -676,7 +626,7 @@ export function createLife() {
       } else {
         if (!actor.active) wakeAnimal(actor);
         actor.active = true;
-        if (animalRules[actor.kind]) visible = landAnimal(actor, dt, player, vehicle, frame.events);
+        if (animalRules[actor.kind]) visible = landAnimal(actor, dt, player, vehicle);
         else airAnimal(actor, now, player);
       }
       if (visible && within(player, actor.pose)) frame.wildlife.push(actor.pose);

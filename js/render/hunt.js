@@ -1,9 +1,10 @@
 // Hunting view: game animals, flying arrows, the aim reticle and line, puffs, stuck arrows and bundles to pick up.
 // Reads the hunt (js/game/hunting.js) and the aim the main loop computes; owns no game rules.
 import * as THREE from "three";
-import { G } from "./kit.js";
+import { G, bakeMeshes } from "./kit.js";
 import { GAME, makeArrow, makeFurBundle, makeFeatherBundle } from "./models/game.js";
-import { standHeight } from "../game/terrain.js";
+import { WILD_BY_ID, makeWild } from "./models/wild.js";
+import { standHeight, waterAt } from "../game/terrain.js";
 import { GAME_BY_ID, WEAPONS } from "../game/content.js";
 const isBow = id => WEAPONS[id]?.kind === "bow";
 
@@ -20,24 +21,51 @@ export function createHuntView(scene) {
   scene.add(root);
 
   // --- Animals ------------------------------------------------------------------------------------------------
-  const views = new Map();
+  const views = new Map(), warned = new Set();
+  const makeFallback = () => { const g = new THREE.Group(); g.update = () => {}; return g; };
   const tumble = new THREE.Box3();
+  /** A fresh articulated model of a species: wildlife from models/wild.js, the classic game animals from models/game.js. */
+  function buildModel(sp) {
+    const make = MAKERS[sp.model];
+    if (WILD_BY_ID[sp.model]) return makeWild(sp.model);
+    if (typeof make !== "function") { // a species without a model: log once, show a stand-in instead of throwing every frame
+      if (!warned.has(sp.id)) { warned.add(sp.id); console.error(`hunt view: no model "${sp.model}" for species "${sp.id}"`); }
+      return makeFallback();
+    }
+    return sp.kind === "bird" ? make({ raiseInFlight: false }) : make();
+  }
+  // Animals that are not among the closest show a baked, static copy of their pose (a few draw calls instead of ~30 each), shared
+  // per species and pose; the close ones stay articulated.
+  const NEAR_DIST = 13, NEAR_MAX = 3, templates = new Map(); // only the 3 closest animals within 13 u stay articulated
+  function farCopy(sp, pose) {
+    const key = `${sp.id}:${pose}`;
+    let t = templates.get(key);
+    if (!t) {
+      t = buildModel(sp);
+      t.update?.(0, 0.4, pose);
+      t = bakeMeshes(t) ?? t;
+      templates.set(key, t);
+    }
+    return t.clone();
+  }
   function createView(a) {
     const sp = GAME_BY_ID[a.speciesId];
-    const make = MAKERS[sp.model];
-    const model = sp.kind === "bird" ? make({ raiseInFlight: false }) : make();
+    const model = buildModel(sp);
     const wrap = new THREE.Group(), inner = new THREE.Group();
     inner.add(model);
     wrap.add(inner);
     root.add(wrap);
-    const v = { wrap, inner, model, downT: 0, phase: Math.random() * 10 };
+    const v = { wrap, inner, model, far: null, farKey: null, pose: WILD_BY_ID[sp.model]?.pose ?? (sp.kind === "bird" ? BIRD_ANIM_OF : ANIM_OF), downT: 0, phase: Math.random() * 10 };
     views.set(a.id, v);
     return v;
   }
   function syncAnimals(hunt, dt, t) {
+    const near = new Set(hunt.animals.filter(a => a.state !== "down" && a.dist <= NEAR_DIST).sort((p, q) => p.dist - q.dist).slice(0, NEAR_MAX).map(a => a.id));
     for (const a of hunt.animals) {
       const v = views.get(a.id) ?? createView(a);
-      v.wrap.position.set(a.x, standHeight(a.x, a.z) + a.y, a.z);
+      // Swimmers ride the water surface; a downed animal floats there while it drifts to the shore.
+      const water = (a.wet && !a.flying) || a.floating ? waterAt(a.x, a.z) : null;
+      v.wrap.position.set(a.x, (water ? water.surfaceY + 0.045 : standHeight(a.x, a.z)) + a.y, a.z);
       v.wrap.rotation.y = a.facing;
       if (a.state === "down") {
         v.downT += dt;
@@ -48,8 +76,22 @@ export function createHuntView(scene) {
         if (settle < 1) v.inner.position.y = v.wrap.position.y - tumble.setFromObject(v.inner, true).min.y;
         continue;
       }
-      const poses = a.sp.kind === "bird" ? BIRD_ANIM_OF : ANIM_OF;
-      v.model.update(dt, t + v.phase, poses[a.state] ?? "idle");
+      const swimming = a.wet && !a.flying && !!water;
+      const pose = swimming ? "swim" : v.pose[a.state] ?? "idle";
+      if (!near.has(a.id) && a.dist !== undefined) {
+        const key = `${a.speciesId}:${pose}`;
+        if (v.farKey !== key) {
+          if (v.far) v.inner.remove(v.far);
+          v.far = farCopy(GAME_BY_ID[a.speciesId], pose);
+          v.farKey = key;
+          v.inner.add(v.far);
+        }
+        v.model.visible = false; v.far.visible = true;
+        continue;
+      }
+      if (v.far) v.far.visible = false;
+      v.model.visible = true;
+      v.model.update(dt, t + v.phase, pose);
     }
     if (views.size === hunt.animals.length) return;
     const alive = new Set(hunt.animals.map(a => a.id));

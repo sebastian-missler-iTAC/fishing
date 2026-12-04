@@ -107,86 +107,137 @@ export const WEAPONS = {
 };
 export const HUNTER_UNLOCK = "forestLake"; // permit that opens the Hunter's Lodge
 // The encounter director: few animals at a time, spawned out of view, and a quiet spell after a loud shot.
-export const HUNT_TUNING = { groupBudget: 2, spawnDist: 28, spawnInterval: [20, 45], pityN: 4, despawnDist: 45, quietAfterLoud: 60 };
+// bigKillChance: a body hit on a "big" animal drops it with this chance (vital hits always do; "small" animals always drop).
+// scentMult: a player upwind of an animal within alertRadius x this alerts it by scent (and spooks it if it stays).
+export const HUNT_TUNING = { groupBudget: 4, spawnDist: 24, spawnInterval: [9, 22], pityN: 4, despawnDist: 50, quietAfterLoud: 60, bigKillChance: 0.8, scentMult: 1.5 };
 // Hunting grounds: map regions where game animals live. Everywhere else stays animal-free.
 export const HUNT_GROUNDS = [
   { id: "woods", region: "woods", name: "Whispering Woods" },
   { id: "heath", region: "farBank", name: "Far Bank Heath" },
   { id: "marsh", region: "westmoor", name: "Westmoor Marsh" },
-  // Open slopes and wary animals with big alert radii: within bow range they are long gone (rifle country).
-  { id: "highlands", region: "highlands", name: "Highland Slopes" },
+  // Open slopes and wary animals with big alert radii: within bow range they are long gone (rifle country). `tuning` overrides
+  // the director here: the slopes stay sparse, so the rifle's pricey animals do not become easy money.
+  { id: "highlands", region: "highlands", name: "Highland Slopes", tuning: { groupBudget: 2, spawnInterval: [20, 45] } },
 ];
 export const GROUND_NAMES = Object.fromEntries(HUNT_GROUNDS.map(g => [g.id, g.name]));
+// Habitats: places outside the four grounds where small game lives (see habitatsAt in hunt.js). A species lists the ground
+// ids it lives in (`grounds`, may be empty) and the habitat tags it lives at (`habitats`). Tags: trees = forest edges (any
+// spot near a few trees), lake / river = on the water itself (a water id such as mountainLake works too), shore = land beside
+// fresh water, coast = the beach by the sea, mountain = the Mountain Lake plateau and the peaks.
+export const HABITAT_NAMES = { trees: "Forest edges", lake: "Lakes", mountainLake: "Mountain Lake", river: "Rivers", shore: "Lake and river banks", coast: "Sea shore", mountain: "Mountain rocks" };
+/** Where a game species lives, as readable names (grounds first, then habitats). */
+export const speciesPlaces = sp => [...sp.grounds.map(g => GROUND_NAMES[g]), ...(sp.habitats ?? []).map(h => HABITAT_NAMES[h])].filter(Boolean);
 // Game species. body/vital are hit ellipses in the animal's frame (rx across, rz along the facing, cz forward offset) and
 // match the models in js/render/models/game.js. bodyHits = body hits that drop it (the first ones only wound); a vital
 // hit always drops it cleanly. value = coins for a clean kill at the average weight, xp = XP for picking it up.
+// size: "small" (all birds, hare, squirrel, hedgehog, marmot) drops from any hit, cleanly; "big" (fox-sized and up, legends)
+// drops from a body hit with HUNT_TUNING.bigKillChance, else it is wounded (bodyHits). swims: moves on water when it
+// spawns on it (otter, beaver, ducks, geese). habitatMult scales its weight outside its grounds.
 export const GAME_SPECIES = [
-  { id: "hare", name: "Hare", kind: "mammal", model: "hare", grounds: ["woods", "marsh"], value: 65, xp: 22, weightKg: [2.5, 5],
+  { id: "hare", name: "Hare", kind: "mammal", size: "small", model: "hare", grounds: ["woods", "marsh"], value: 65, xp: 22, weightKg: [2.5, 5],
     weights: { dawn: 3, day: 3, dusk: 3, night: 1 }, walk: 1.4, flee: 8.5, alertRadius: 7, alertTime: 1.2, groupSize: [1, 1], bodyHits: 1, wander: 4,
     body: { rx: 0.25, rz: 0.42, cz: 0 }, vital: { rx: 0.11, rz: 0.12, cz: 0.2 }, height: 0.59 },
-  { id: "pheasant", name: "Pheasant", kind: "bird", model: "pheasant", grounds: ["woods", "heath"], value: 90, xp: 24, weightKg: [0.9, 1.6],
+  { id: "pheasant", name: "Pheasant", kind: "bird", size: "small", model: "pheasant", grounds: ["woods", "heath"], value: 90, xp: 24, weightKg: [0.9, 1.6],
     weights: { dawn: 3, day: 2, dusk: 2, night: 0 }, walk: 1.0, flee: 9, alertRadius: 6, alertTime: 0.9, groupSize: [1, 2], bodyHits: 1, wander: 3,
     body: { rx: 0.24, rz: 0.34, cz: 0 }, vital: { rx: 0.1, rz: 0.11, cz: 0.15 }, height: 0.58 },
-  { id: "woodcock", name: "Woodcock", kind: "bird", model: "woodcock", grounds: ["marsh"], value: 75, xp: 28, weightKg: [0.25, 0.45],
+  { id: "woodcock", name: "Woodcock", kind: "bird", size: "small", model: "woodcock", grounds: ["marsh"], value: 75, xp: 28, weightKg: [0.25, 0.45],
     weights: { dawn: 2.5, day: 0.6, dusk: 2.5, night: 0.4 }, walk: 0.9, flee: 9.5, alertRadius: 5.5, alertTime: 0.8, groupSize: [1, 1], bodyHits: 1, wander: 3,
     body: { rx: 0.223, rz: 0.3, cz: 0 }, vital: { rx: 0.129, rz: 0.105, cz: 0.087 }, height: 0.53 },
-  { id: "roe", name: "Roe Deer", kind: "mammal", model: "roe-deer", grounds: ["woods"], value: 160, xp: 42, weightKg: [15, 30],
+  { id: "roe", name: "Roe Deer", kind: "mammal", size: "big", model: "roe-deer", grounds: ["woods"], value: 160, xp: 42, weightKg: [15, 30],
     weights: { dawn: 4, day: 1.5, dusk: 4, night: 1 }, walk: 1.5, flee: 8, alertRadius: 10, alertTime: 2.4, groupSize: [1, 3], bodyHits: 2, wander: 6,
     body: { rx: 0.38, rz: 0.8, cz: 0 }, vital: { rx: 0.17, rz: 0.18, cz: 0.42 }, height: 1.74 },
-  { id: "boar", name: "Wild Boar", kind: "mammal", model: "wild-boar", grounds: ["woods", "heath"], value: 220, xp: 50, weightKg: [50, 110],
+  { id: "boar", name: "Wild Boar", kind: "mammal", size: "big", model: "wild-boar", grounds: ["woods", "heath"], value: 220, xp: 50, weightKg: [50, 110],
     weights: { dawn: 1, day: 1, dusk: 2, night: 3 }, walk: 1.3, flee: 6.5, alertRadius: 8, alertTime: 3, groupSize: [1, 3], bodyHits: 3, wander: 5,
     body: { rx: 0.5, rz: 0.88, cz: 0 }, vital: { rx: 0.2, rz: 0.22, cz: 0.45 }, height: 1.35 },
-  { id: "fox", name: "Red Fox", kind: "mammal", model: "fox", grounds: ["heath"], value: 270, xp: 48, weightKg: [5, 9],
+  { id: "fox", name: "Red Fox", kind: "mammal", size: "big", model: "fox", grounds: ["heath"], value: 170, xp: 48, weightKg: [5, 9],
     weights: { dawn: 1.2, day: 0.4, dusk: 3, night: 3 }, walk: 1.6, flee: 9, alertRadius: 9, alertTime: 1.3, groupSize: [1, 1], bodyHits: 1, wander: 7, lookBack: true,
     body: { rx: 0.27, rz: 0.55, cz: 0 }, vital: { rx: 0.12, rz: 0.13, cz: 0.28 }, height: 0.88 },
   // Far Bank Heath
-  { id: "stag", name: "Red Stag", kind: "mammal", model: "red-stag", grounds: ["heath"], value: 780, xp: 95, weightKg: [90, 190],
+  { id: "stag", name: "Red Stag", kind: "mammal", size: "big", model: "red-stag", grounds: ["heath"], value: 420, xp: 95, weightKg: [90, 190],
     weights: { dawn: 3, day: 0.8, dusk: 3, night: 0.6 }, walk: 1.5, flee: 8.5, alertRadius: 12, alertTime: 2.2, groupSize: [1, 2], bodyHits: 3, wander: 7,
     body: { rx: 0.44, rz: 0.95, cz: 0 }, vital: { rx: 0.19, rz: 0.2, cz: 0.5 }, height: 2.3 },
-  { id: "turkey", name: "Wild Turkey", kind: "bird", model: "wild-turkey", grounds: ["heath"], value: 330, xp: 54, weightKg: [4, 10],
+  { id: "turkey", name: "Wild Turkey", kind: "bird", size: "small", model: "wild-turkey", grounds: ["heath"], value: 230, xp: 54, weightKg: [4, 10],
     weights: { dawn: 3, day: 2.5, dusk: 1.5, night: 0 }, walk: 1.1, flee: 7.5, alertRadius: 8, alertTime: 1.4, groupSize: [1, 3], bodyHits: 2, wander: 4,
     body: { rx: 0.3, rz: 0.42, cz: 0 }, vital: { rx: 0.13, rz: 0.13, cz: 0.18 }, height: 0.95 },
   // Westmoor Marsh
-  { id: "mallard", name: "Mallard", kind: "bird", model: "mallard", grounds: ["marsh"], value: 545, xp: 72, weightKg: [0.8, 1.5],
+  { id: "mallard", name: "Mallard", kind: "bird", size: "small", model: "mallard", grounds: ["marsh"], habitats: ["lake"], habitatMult: 0.3, swims: true, value: 400, xp: 72, weightKg: [0.8, 1.5],
     weights: { dawn: 3, day: 2, dusk: 3, night: 0.3 }, walk: 0.9, flee: 9.5, alertRadius: 7, alertTime: 0.9, groupSize: [1, 3], bodyHits: 1, wander: 3,
     body: { rx: 0.2, rz: 0.3, cz: 0 }, vital: { rx: 0.09, rz: 0.1, cz: 0.12 }, height: 0.5 },
-  { id: "goose", name: "Greylag Goose", kind: "bird", model: "greylag-goose", grounds: ["marsh"], value: 930, xp: 99, weightKg: [2.5, 4.5],
+  { id: "goose", name: "Greylag Goose", kind: "bird", size: "small", model: "greylag-goose", grounds: ["marsh"], habitats: ["mountainLake"], habitatMult: 0.5, swims: true, value: 650, xp: 99, weightKg: [2.5, 4.5],
     weights: { dawn: 3, day: 1.5, dusk: 2.5, night: 0.3 }, walk: 1.0, flee: 9, alertRadius: 9, alertTime: 1.1, groupSize: [2, 3], bodyHits: 1, wander: 4,
     body: { rx: 0.26, rz: 0.42, cz: 0 }, vital: { rx: 0.11, rz: 0.12, cz: 0.17 }, height: 0.75 },
-  { id: "grouse", name: "Grouse", kind: "bird", model: "grouse", grounds: ["marsh"], value: 680, xp: 81, weightKg: [0.5, 0.9],
+  { id: "grouse", name: "Grouse", kind: "bird", size: "small", model: "grouse", grounds: ["marsh"], value: 500, xp: 81, weightKg: [0.5, 0.9],
     weights: { dawn: 3, day: 2, dusk: 2, night: 0 }, walk: 0.9, flee: 9.5, alertRadius: 5.5, alertTime: 0.7, groupSize: [1, 2], bodyHits: 1, wander: 3,
     body: { rx: 0.22, rz: 0.3, cz: 0 }, vital: { rx: 0.1, rz: 0.1, cz: 0.12 }, height: 0.5 },
   // Highland Slopes: skittish (they bolt the moment they notice you, no alert stare) and they notice a sneaking hunter
   // beyond a longbow's reach (alert radius x 0.7 > 18): rifle country.
-  { id: "chamois", name: "Chamois", kind: "mammal", model: "chamois", grounds: ["highlands"], value: 3980, xp: 275, weightKg: [25, 45],
+  { id: "chamois", name: "Chamois", kind: "mammal", size: "big", model: "chamois", grounds: ["highlands"], value: 3980, xp: 275, weightKg: [25, 45],
     weights: { dawn: 3, day: 2, dusk: 2.5, night: 0.4 }, walk: 1.4, flee: 9, alertRadius: 26, skittish: true, alertTime: 0.9, groupSize: [1, 3], bodyHits: 2, wander: 6,
     body: { rx: 0.32, rz: 0.66, cz: 0 }, vital: { rx: 0.15, rz: 0.16, cz: 0.35 }, height: 1.5 },
-  { id: "goat", name: "Mountain Goat", kind: "mammal", model: "mountain-goat", grounds: ["highlands"], value: 4260, xp: 285, weightKg: [45, 110],
+  { id: "goat", name: "Mountain Goat", kind: "mammal", size: "big", model: "mountain-goat", grounds: ["highlands"], value: 4260, xp: 285, weightKg: [45, 110],
     weights: { dawn: 2, day: 3, dusk: 2, night: 0.4 }, walk: 1.2, flee: 7, alertRadius: 26, skittish: true, alertTime: 1.0, groupSize: [1, 2], bodyHits: 3, wander: 5,
     body: { rx: 0.4, rz: 0.75, cz: 0 }, vital: { rx: 0.18, rz: 0.19, cz: 0.4 }, height: 1.6 },
-  { id: "ptarmigan", name: "Ptarmigan", kind: "bird", model: "ptarmigan", grounds: ["highlands"], value: 1370, xp: 125, weightKg: [0.4, 0.7],
+  { id: "ptarmigan", name: "Ptarmigan", kind: "bird", size: "small", model: "ptarmigan", grounds: ["highlands"], value: 1370, xp: 125, weightKg: [0.4, 0.7],
     weights: { dawn: 2.5, day: 2.5, dusk: 2, night: 0 }, walk: 0.9, flee: 9.5, alertRadius: 24, skittish: true, alertTime: 0.7, groupSize: [1, 3], bodyHits: 1, wander: 3,
     body: { rx: 0.2, rz: 0.27, cz: 0 }, vital: { rx: 0.09, rz: 0.1, cz: 0.1 }, height: 0.45 },
+  // Small game and wildlife (once ambient and unshootable): they live at forest edges, on lakes and rivers, on the banks, on
+  // the beach and on the mountain rocks as well as in the grounds. Cheap on purpose: running around should show animals.
+  { id: "squirrel", name: "Red Squirrel", kind: "mammal", size: "small", model: "squirrel", grounds: ["woods"], habitats: ["trees"], value: 20, xp: 8, weightKg: [0.3, 0.6],
+    weights: { dawn: 3, day: 3, dusk: 2, night: 0 }, walk: 1.0, flee: 7, alertRadius: 5, alertTime: 0.6, groupSize: [1, 1], bodyHits: 1, wander: 3,
+    body: { rx: 0.22, rz: 0.46, cz: -0.09 }, vital: { rx: 0.11, rz: 0.14, cz: 0.17 }, height: 0.95 },
+  { id: "hedgehog", name: "Hedgehog", kind: "mammal", size: "small", model: "hedgehog", grounds: ["woods"], habitats: ["trees"], value: 15, xp: 7, weightKg: [0.6, 1.1],
+    weights: { dawn: 1, day: 0.3, dusk: 3, night: 2 }, walk: 0.5, flee: 3, alertRadius: 3.5, alertTime: 0.8, groupSize: [1, 1], bodyHits: 1, wander: 2,
+    body: { rx: 0.26, rz: 0.32, cz: 0.04 }, vital: { rx: 0.13, rz: 0.1, cz: 0.22 }, height: 0.55 },
+  { id: "badger", name: "Badger", kind: "mammal", size: "big", model: "badger", grounds: ["woods"], habitats: ["trees"], value: 140, xp: 34, weightKg: [8, 14],
+    weights: { dawn: 1.5, day: 0.2, dusk: 3, night: 3 }, walk: 1.1, flee: 6.5, alertRadius: 8, alertTime: 1.6, groupSize: [1, 2], bodyHits: 2, wander: 5,
+    body: { rx: 0.27, rz: 0.54, cz: 0.04 }, vital: { rx: 0.14, rz: 0.16, cz: 0.33 }, height: 0.52 },
+  { id: "woodpecker", name: "Woodpecker", kind: "bird", size: "small", model: "woodpecker", grounds: ["woods"], habitats: ["trees"], value: 22, xp: 9, weightKg: [0.1, 0.2],
+    weights: { dawn: 1.5, day: 3, dusk: 0.5, night: 0 }, walk: 0.8, flee: 9, alertRadius: 5, alertTime: 0.5, groupSize: [1, 1], bodyHits: 1, wander: 2,
+    body: { rx: 0.22, rz: 0.33, cz: -0.05 }, vital: { rx: 0.11, rz: 0.1, cz: 0.13 }, height: 0.55 },
+  { id: "owl", name: "Tawny Owl", kind: "bird", size: "small", model: "owl", grounds: ["woods"], habitats: ["trees"], value: 50, xp: 20, weightKg: [0.4, 1.0],
+    weights: { dawn: 1, day: 0.1, dusk: 1.5, night: 2.5 }, walk: 0.6, flee: 8, alertRadius: 7, alertTime: 1.4, groupSize: [1, 1], bodyHits: 1, wander: 2,
+    body: { rx: 0.25, rz: 0.23, cz: -0.04 }, vital: { rx: 0.13, rz: 0.1, cz: 0.09 }, height: 0.64 },
+  { id: "marmot", name: "Alpine Marmot", kind: "mammal", size: "small", model: "marmot", grounds: [], habitats: ["mountain"], value: 35, xp: 12, weightKg: [3, 5.5],
+    weights: { dawn: 2, day: 3, dusk: 1.5, night: 0 }, walk: 1.1, flee: 5.5, alertRadius: 8, alertTime: 0.9, groupSize: [1, 2], bodyHits: 1, wander: 4,
+    body: { rx: 0.19, rz: 0.38, cz: -0.02 }, vital: { rx: 0.1, rz: 0.11, cz: 0.19 }, height: 0.49 },
+  { id: "eagle", name: "Golden Eagle", kind: "bird", size: "small", model: "eagle", grounds: [], habitats: ["mountain"], value: 260, xp: 60, weightKg: [3, 6],
+    weights: { dawn: 1, day: 1.5, dusk: 0.8, night: 0 }, walk: 0.7, flee: 9, alertRadius: 14, alertTime: 1.0, groupSize: [1, 1], bodyHits: 1, wander: 3,
+    body: { rx: 0.36, rz: 0.41, cz: -0.06 }, vital: { rx: 0.18, rz: 0.12, cz: 0.17 }, height: 0.68 },
+  { id: "otter", name: "River Otter", kind: "mammal", size: "big", model: "otter", grounds: [], habitats: ["lake", "river"], swims: true, value: 100, xp: 36, weightKg: [5, 12],
+    weights: { dawn: 2, day: 3, dusk: 2, night: 0.3 }, walk: 0.9, flee: 5, alertRadius: 9, alertTime: 1.2, groupSize: [1, 2], bodyHits: 2, wander: 5,
+    body: { rx: 0.23, rz: 0.69, cz: -0.19 }, vital: { rx: 0.11, rz: 0.21, cz: 0.19 }, height: 0.52 },
+  { id: "beaver", name: "Beaver", kind: "mammal", size: "big", model: "beaver", grounds: [], habitats: ["lake"], swims: true, value: 120, xp: 40, weightKg: [16, 30],
+    weights: { dawn: 3, day: 1, dusk: 3, night: 0.3 }, walk: 0.7, flee: 4.5, alertRadius: 9, alertTime: 1.3, groupSize: [1, 2], bodyHits: 2, wander: 4,
+    body: { rx: 0.26, rz: 0.54, cz: -0.14 }, vital: { rx: 0.13, rz: 0.16, cz: 0.16 }, height: 0.56 },
+  { id: "heron", name: "Grey Heron", kind: "bird", size: "small", model: "heron", grounds: [], habitats: ["shore"], value: 130, xp: 38, weightKg: [1.4, 2.2],
+    weights: { dawn: 3, day: 2, dusk: 2.5, night: 0.2 }, walk: 0.7, flee: 8, alertRadius: 10, alertTime: 1.2, groupSize: [1, 1], bodyHits: 1, wander: 3,
+    body: { rx: 0.3, rz: 0.37, cz: 0.02 }, vital: { rx: 0.15, rz: 0.11, cz: 0.22 }, height: 0.83 },
+  { id: "puffin", name: "Puffin", kind: "bird", size: "small", model: "puffin", grounds: [], habitats: ["coast"], value: 45, xp: 16, weightKg: [0.4, 0.6],
+    weights: { dawn: 2, day: 3, dusk: 1, night: 0 }, walk: 0.8, flee: 8, alertRadius: 5, alertTime: 0.6, groupSize: [1, 2], bodyHits: 1, wander: 2,
+    body: { rx: 0.24, rz: 0.26, cz: 0.01 }, vital: { rx: 0.12, rz: 0.1, cz: 0.15 }, height: 0.53 },
+  { id: "seal", name: "Grey Seal", kind: "mammal", size: "big", model: "seal", grounds: [], habitats: ["coast"], value: 150, xp: 40, weightKg: [60, 120],
+    weights: { dawn: 2, day: 2, dusk: 1, night: 0.2 }, walk: 0.8, flee: 3.5, alertRadius: 7, alertTime: 1.6, groupSize: [1, 2], bodyHits: 2, wander: 2,
+    body: { rx: 0.5, rz: 0.69, cz: -0.1 }, vital: { rx: 0.25, rz: 0.21, cz: 0.28 }, height: 0.55 },
   // Legends: they only show up when their conditions are met (ground, time of day, weather), at most once per game day,
   // and they are warier than their kin. `weapon` is advice only (a clue fact), never a hard lock. Nell's rumour board
   // can pin one: its spawn is then guaranteed after HUNT_TUNING.pityN other groups that met the conditions.
-  { id: "game_old_one_ear", name: "Old One-Ear", kind: "mammal", model: "old-one-ear", legend: true, grounds: ["woods"], times: ["night"], value: 2000, xp: 320, weightKg: [150, 210],
+  { id: "game_old_one_ear", name: "Old One-Ear", kind: "mammal", size: "big", model: "old-one-ear", legend: true, grounds: ["woods"], times: ["night"], value: 2000, xp: 320, weightKg: [150, 210],
     weights: { night: 0.5 }, walk: 1.2, flee: 7, alertRadius: 11, alertTime: 2.6, groupSize: [1, 1], bodyHits: 4, wander: 5,
     body: { rx: 0.6, rz: 1.05, cz: 0 }, vital: { rx: 0.21, rz: 0.23, cz: 0.54 }, height: 1.6,
     flavor: "The oldest boar of the woods. One ear folded, both eyes sharp." },
-  { id: "game_white_stag", name: "White Stag", kind: "mammal", model: "white-stag", legend: true, grounds: ["heath"], times: ["dawn"], weather: ["clear"], value: 5000, xp: 500, weightKg: [140, 210],
+  { id: "game_white_stag", name: "White Stag", kind: "mammal", size: "big", model: "white-stag", legend: true, grounds: ["heath"], times: ["dawn"], weather: ["clear"], value: 5000, xp: 500, weightKg: [140, 210],
     weights: { dawn: 0.5 }, walk: 1.5, flee: 9, alertRadius: 15, alertTime: 2, groupSize: [1, 1], bodyHits: 3, wander: 7,
     body: { rx: 0.44, rz: 0.95, cz: 0 }, vital: { rx: 0.18, rz: 0.19, cz: 0.5 }, height: 2.3,
     flavor: "Pale as frost on the heather. Most people only ever see where it stood." },
-  { id: "game_ghost_goose", name: "Ghost Goose", kind: "bird", model: "ghost-goose", legend: true, grounds: ["marsh"], times: ["dawn", "dusk"], weather: ["fog"], value: 3200, xp: 420, weightKg: [4, 6],
+  { id: "game_ghost_goose", name: "Ghost Goose", kind: "bird", size: "small", model: "ghost-goose", legend: true, grounds: ["marsh"], times: ["dawn", "dusk"], weather: ["fog"], value: 3200, xp: 420, weightKg: [4, 6],
     weights: { dawn: 0.5, dusk: 0.5 }, walk: 1.0, flee: 9.5, alertRadius: 12, alertTime: 1.2, groupSize: [1, 1], bodyHits: 1, wander: 4,
     body: { rx: 0.26, rz: 0.42, cz: 0 }, vital: { rx: 0.1, rz: 0.11, cz: 0.17 }, height: 0.75,
     flavor: "A grey goose that only comes with the fog, and leaves with it." },
-  { id: "game_golden_pheasant", name: "Golden Pheasant", kind: "bird", model: "golden-pheasant", legend: true, grounds: ["marsh"], spawnNear: "pool", times: ["dawn"], weather: ["rain"], value: 2600, xp: 380, weightKg: [1.2, 1.9],
+  { id: "game_golden_pheasant", name: "Golden Pheasant", kind: "bird", size: "small", model: "golden-pheasant", legend: true, grounds: ["marsh"], spawnNear: "pool", times: ["dawn"], weather: ["rain"], value: 2600, xp: 380, weightKg: [1.2, 1.9],
     weights: { dawn: 0.5 }, walk: 1.0, flee: 9.5, alertRadius: 9, alertTime: 0.9, groupSize: [1, 1], bodyHits: 1, wander: 3,
     body: { rx: 0.24, rz: 0.34, cz: 0 }, vital: { rx: 0.09, rz: 0.1, cz: 0.15 }, height: 0.58,
     flavor: "Honey and copper feathers. It struts along the reeds when the rain keeps everyone else indoors." },
-  { id: "game_silverhorn", name: "Silverhorn Ram", kind: "mammal", model: "silverhorn-ram", legend: true, grounds: ["highlands"], times: ["day"], weapon: "rifle", value: 16000, xp: 1000, weightKg: [100, 150],
+  { id: "game_silverhorn", name: "Silverhorn Ram", kind: "mammal", size: "big", model: "silverhorn-ram", legend: true, grounds: ["highlands"], times: ["day"], weapon: "rifle", value: 16000, xp: 1000, weightKg: [100, 150],
     weights: { day: 0.5 }, walk: 1.2, flee: 7.5, alertRadius: 30, skittish: true, alertTime: 2.4, groupSize: [1, 1], bodyHits: 3, wander: 5,
     body: { rx: 0.44, rz: 0.82, cz: 0 }, vital: { rx: 0.18, rz: 0.19, cz: 0.44 }, height: 1.75,
     flavor: "Curled horns like polished silver. It watches the whole slope at once." },

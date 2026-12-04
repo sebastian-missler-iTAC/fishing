@@ -2,15 +2,10 @@
 import * as THREE from "three";
 import { PUFFIN_LEDGE } from "../game/fauna.js";
 import { Batch, G, Kit, bakeMeshes } from "./kit.js";
-import {
-  makeBeaver, makeButterfly, makeCat, makeChicken, makeCrab, makeDog, makeGoosePair, makeHedgehog,
-  makeOtter, makeOwl, makePuffin, makeSeal, makeSquirrel, makeWoodpecker,
-} from "./models/fauna.js";
+import { makeButterfly, makeCat, makeChicken, makeCrab, makeDog } from "./models/fauna.js";
 
 const MAKERS = {
-  squirrel: makeSquirrel, hedgehog: makeHedgehog, owl: makeOwl, woodpecker: makeWoodpecker,
-  otter: makeOtter, beaver: makeBeaver, goosePair: makeGoosePair, crab: makeCrab, seal: makeSeal,
-  puffin: makePuffin, cat: makeCat, dog: makeDog, chicken: makeChicken,
+  crab: makeCrab, cat: makeCat, dog: makeDog, chicken: makeChicken,
   blueButterfly: () => makeButterfly("ocean", { inWorld: true }),
   roseButterfly: () => makeButterfly("rose", { inWorld: true }),
 };

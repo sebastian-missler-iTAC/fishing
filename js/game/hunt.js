@@ -1,7 +1,7 @@
 // Hunting in the world (pure: no DOM, no Three.js): weapons the player owns, the tool in hand, hunting grounds on the
 // map, game items in the bag and the hunting log. The shot and animal rules live in hunting.js.
 import { WEAPONS, GAME_BY_ID, GAME_QUALITY, HUNT_GROUNDS, HUNTER_UNLOCK } from "./content.js";
-import { regionAt, decor, trees, rocks } from "./terrain.js";
+import { regionAt, decor, trees, rocks, waterAt } from "./terrain.js";
 import { decorSolids } from "./decor.js";
 import { levelOf } from "./skills.js";
 
@@ -9,6 +9,72 @@ const GROUND_BY_REGION = Object.fromEntries(HUNT_GROUNDS.map(g => [g.region, g.i
 
 /** Hunting ground id at a point on land, or null (village, beach, roads and the rest stay animal-free). */
 export const groundAt = (x, z) => GROUND_BY_REGION[regionAt(x, z).id] ?? null;
+
+// --- Where animals live ---------------------------------------------------------------------------------------------
+// Beyond the four grounds, small game lives at habitats (HABITAT_NAMES in content.js): forest edges, lakes, rivers, the
+// banks, the beach and the mountain rocks. The Driftwood Village is animal-free: nothing spawns or walks in there.
+const freshWater = w => !!w && w.kind !== "sea" && w.kind !== "pond"; // the village pond is in the village anyway
+const MOUNTAIN_REGIONS = new Set(["mountainLake", "peaks"]);
+const TREE_CELL = 8, TREE_NEAR = 6, TREES_NEEDED = 3;
+let treeGrid = null;
+function nearTrees(x, z) {
+  if (!treeGrid) {
+    treeGrid = new Map();
+    for (const [tx, tz] of trees()) {
+      const key = `${Math.floor(tx / TREE_CELL)},${Math.floor(tz / TREE_CELL)}`;
+      (treeGrid.get(key) ?? treeGrid.set(key, []).get(key)).push([tx, tz]);
+    }
+  }
+  let n = 0;
+  const cx = Math.floor(x / TREE_CELL), cz = Math.floor(z / TREE_CELL);
+  for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) {
+    for (const [tx, tz] of treeGrid.get(`${i},${j}`) ?? []) if (Math.hypot(tx - x, tz - z) < TREE_NEAR && ++n >= TREES_NEEDED) return true;
+  }
+  return false;
+}
+/** Is fresh water within r of this land point (8 directions)? */
+function nearFreshWater(x, z, r) {
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    if (freshWater(waterAt(x + Math.cos(a) * r, z + Math.sin(a) * r)) || freshWater(waterAt(x + Math.cos(a) * r * 0.5, z + Math.sin(a) * r * 0.5))) return true;
+  }
+  return false;
+}
+
+/**
+ * Terrain queries for the hunt (main.js hands them to createHunt). isWalkable(x, z) is the world's land walkability.
+ * placeAt: { ground, tags, wet } where animals may live, or null. landOk / swimOk: where an animal may walk or swim.
+ * wetAt: any water. shoreOf: the nearest dry point to a point on the water (a downed animal drifts there).
+ */
+export function huntPlaces(isWalkable) {
+  const village = (x, z) => regionAt(x, z).id === "village";
+  const landOk = (x, z) => isWalkable(x, z) && !village(x, z);
+  const swimOk = (x, z) => freshWater(waterAt(x, z)) && !village(x, z);
+  const wetAt = (x, z) => !!waterAt(x, z);
+  function placeAt(x, z) {
+    const region = regionAt(x, z).id;
+    if (region === "village") return null;
+    const w = waterAt(x, z);
+    if (w) return freshWater(w) ? { ground: null, tags: [w.kind === "river" ? "river" : "lake", w.id], wet: true } : null;
+    if (!isWalkable(x, z)) return null;
+    const ground = groundAt(x, z), tags = [];
+    if (nearTrees(x, z)) tags.push("trees");
+    if (nearFreshWater(x, z, 4)) tags.push("shore");
+    if (region === "beach") tags.push("coast");
+    if (MOUNTAIN_REGIONS.has(region)) tags.push("mountain");
+    return ground || tags.length ? { ground, tags, wet: false } : null;
+  }
+  function shoreOf(x, z) {
+    for (let r = 1; r <= 40; r += 1) {
+      for (let i = 0; i < 16; i++) {
+        const a = i * Math.PI / 8 + r * 0.7, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+        if (!waterAt(px, pz) && landOk(px, pz)) return { x: px, z: pz };
+      }
+    }
+    return null;
+  }
+  return { placeAt, landOk, swimOk, wetAt, shoreOf };
+}
 
 const REED_EDGE = 7; // u from a bog pool's rim: where the reeds grow
 let poolList = null;

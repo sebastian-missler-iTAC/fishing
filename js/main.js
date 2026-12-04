@@ -710,7 +710,7 @@ function setGameState(data) {
     session: null, sessionResult: null, moveTarget: null, walking: false, travelling: false, charge: null,
     ride: { speed: 0, steer: 0 }, autosaveMs: 0, ordersSeen: false, milestoneKey: undefined, weather: null, tourLost: false,
     pendingLetter: null, reveal: null, secretBusy: false,
-    hunt: null, huntRng: null, bundles: [], pendingNote: null, bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false }, speedMult: 1, woundTip: false,
+    hunt: null, huntRng: null, bundles: [], pendingNote: null, bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false }, speedMult: 1, woundTip: false, scareTips: { n: 0, last: -Infinity },
   });
   queuedToasts.length = 0;
   ui.bind(state);
@@ -1344,12 +1344,14 @@ const obstacles = () => (huntObstacles ??= huntLogic.fixedObstacles());
 function ensureHunt() {
   if (game.hunt) return game.hunt;
   game.huntRng = createRng((state.rngSeed ^ 0x6a09e667) >>> 0); // its own stream: hunting never shifts the fishing rolls
+  const places = huntLogic.huntPlaces((x, z) => isWalkable(x, z, "land")); // grounds, habitats, water and shores
   game.hunt = createHunt(game.huntRng, {
-    bounds: WORLD.bounds, isWalkable: (x, z) => isWalkable(x, z, "land"), groundAt: huntLogic.groundAt,
+    bounds: WORLD.bounds, isWalkable: places.landOk, groundAt: huntLogic.groundAt, placeAt: places.placeAt, swimOk: places.swimOk, wetAt: places.wetAt, shoreOf: places.shoreOf,
+    groundTuning: Object.fromEntries(content.HUNT_GROUNDS.filter(g => g.tuning).map(g => [g.id, g.tuning])),
     species: content.GAME_BY_ID, tuning: content.HUNT_TUNING, obstacles: obstacles(), bucket: timeBucket(state.timeMs),
-    // Legends need their time and weather and come at most once per game day.
+    // Legends need their time and weather and come at most once per game day; they only show up for hunters with a weapon.
     spawnOk: huntLogic.spawnOk,
-    eligible: sp => huntLogic.legendReady(sp, { bucket: game.hunt.bucket, weather: weatherNow(), day: state.day, seenDay: state.legendSeen[sp.id] }),
+    eligible: sp => !sp.legend || (state.weapons.length > 0 && huntLogic.legendReady(sp, { bucket: game.hunt.bucket, weather: weatherNow(), day: state.day, seenDay: state.legendSeen[sp.id] })),
   });
   return game.hunt;
 }
@@ -1468,12 +1470,22 @@ function handleHuntEvents(events) {
     else if (e.type === "despawn" && e.reason === "down") {
       game.bundles.push({ id: e.id, x: e.x, z: e.z, speciesId: e.speciesId, quality: e.quality, until: game.elapsed + BUNDLE_S });
     } else if (e.type === "despawn" && e.reason === "escaped") ui.toast(`The wounded ${animalName(e.speciesId)} got away.`);
+    else if (e.type === "flee" && e.cause) scareTip(e.cause);
   }
+}
+
+const SCARE_TIPS = { noise: "Heard you. Sneak closer.", scent: "Caught your scent. Come from downwind." };
+/** A short hint when an animal ran because of you (not because it was hit): the first few times, then once a minute. */
+function scareTip(cause) {
+  const t = game.scareTips;
+  if (!state.weapons.length || game.elapsed - t.last < (t.n < 3 ? 6 : 60)) return;
+  t.n++; t.last = game.elapsed;
+  ui.toast(SCARE_TIPS[cause]);
 }
 
 /** Run the hunt for this frame. Animals only live while the player owns a weapon and is out on land. */
 function stepHunt(dt, actions, wx, lifeFrame) {
-  if (!state.weapons.length || state.player.area !== "land") {
+  if (state.player.area !== "land") { // wild animals live on land, with or without a weapon
     if (game.hunt?.animals.length || game.hunt?.projectiles.length) game.hunt.reset();
     return [];
   }
@@ -1728,7 +1740,7 @@ function frame(now) {
   // Villagers and animals stand still while a dialog or the menu is open.
   const lifeFrame = game.menu ? null : life.update(active && !dialogOpen && !game.travelling ? dt : 0, state, { weather: wx, vehicle: !!state.riding });
   game.lastLifeFrame = lifeFrame;
-  const hunting = game.menu || !state.weapons.length && !game.bundles.length ? null : {
+  const hunting = game.menu ? null : {
     hunt: game.hunt, events: huntEvents, bundles: game.bundles, aim: bowAim, tool: state.tool,
     pose: weapon && game.bow.aiming ? (weapon.arc ? "aim" : "aim-rifle") : null, moving: game.walking, sneak: !!weapon && actions.sneak,
   };

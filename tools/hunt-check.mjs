@@ -3,6 +3,8 @@
 import { createRng } from "../js/game/rng.js";
 import { createHunt, WEAPONS, ANIMALS_DEMO, aimSpread, firstObstacle } from "../js/game/hunting.js";
 import { fixedObstacles } from "../js/game/hunt.js";
+import { GAME_BY_ID } from "../js/game/content.js";
+import { animalZone } from "../js/game/hunting.js";
 import { MAP } from "../js/game/map.js";
 
 const TRIALS = 1500;
@@ -82,7 +84,41 @@ for (const budget of [1, 2, 3, 5]) {
     maxGroups = Math.max(maxGroups, hunt.activeGroups());
   }
   check(maxGroups <= budget, `director budget ${budget}: max ${maxGroups} groups, ${spawned} animals in 30 min, closest spawn ${minSpawnDist.toFixed(1)} u`);
-  check(minSpawnDist >= 27.5, `spawns stay out of view (>= ${hunt.tuning.spawnDist - 0.5} u)`);
+  check(minSpawnDist >= hunt.tuning.spawnDist - 0.5 && hunt.tuning.spawnDist >= 22, `spawns stay out of view (>= ${hunt.tuning.spawnDist - 0.5} u)`);
+}
+
+// Kills: small animals drop from any hit (cleanly), big ones from a body hit with HUNT_TUNING.bigKillChance, a vital hit always drops cleanly.
+{
+  const killRng = createRng(21);
+  const tally = species => {
+    const out = { body: 0, bodyDown: 0, bodyClean: 0, vital: 0, vitalClean: 0 };
+    for (let i = 0; i < 3000; i++) {
+      const hunt = createHunt(killRng, { bounds: BOUNDS, tuning: { spawning: false }, species: GAME_BY_ID });
+      const a = hunt.spawn(species, 6, 0, 1).members[0];
+      a.frozen = true; a.facing = killRng.range(0, Math.PI * 2);
+      const zone = i % 2 ? "vital" : "body"; // aim at the chest or at the middle of the body
+      const t = animalZone(a, zone === "vital" ? "vital" : "body");
+      hunt.fire("rifle", { from: { x: 0, z: 0 }, target: { x: t.x, z: t.z }, aimTime: 5, moving: false });
+      let hitZone = null, down = null;
+      for (let k = 0; k < 200 && (hunt.projectiles.length || !hitZone); k++) {
+        hunt.update(0.01, { player: { x: 0, z: 0 }, wind: { dx: 0, dz: 0, speed: 0 } });
+        for (const e of hunt.events) { if (e.type === "hit") hitZone = e.zone; if (e.type === "down") down = e.quality; }
+        if (!hunt.projectiles.length) break;
+      }
+      for (const e of hunt.events) { if (e.type === "hit") hitZone = hitZone ?? e.zone; if (e.type === "down") down = e.quality; }
+      if (hitZone === "body") { out.body++; if (down) out.bodyDown++; if (down === "clean") out.bodyClean++; }
+      if (hitZone === "vital") { out.vital++; if (down === "clean") out.vitalClean++; }
+    }
+    return out;
+  };
+  for (const id of ["hare", "squirrel", "mallard", "turkey", "woodcock"]) {
+    const r = tally(id);
+    check(r.body > 100 && r.bodyDown === r.body && r.bodyClean === r.body, `small ${id}: ${r.bodyDown}/${r.body} body hits drop it, ${r.bodyClean} cleanly`);
+  }
+  for (const id of ["roe", "boar", "fox", "stag", "badger", "otter"]) {
+    const r = tally(id), share = r.bodyDown / r.body, want = GAME_BY_ID[id].bodyHits === 1 ? 1 : 0.8; // one-hit species drop on any hit
+    check(r.body > 100 && Math.abs(share - want) < 0.04 && r.vital > 100 && r.vitalClean === r.vital, `big ${id}: ${(share * 100).toFixed(0)}% of ${r.body} body hits drop it (want ~${want * 100}%), ${r.vitalClean}/${r.vital} vital hits clean`);
+  }
 }
 
 // Pity: sought species must appear within N + 1 groups.
@@ -137,6 +173,50 @@ for (const sought of ["stag", "boar"]) {
   const kiosk = MAP.buildings.find(b => b.kind === "kiosk" && b.id === "beachKiosk");
   const side = firstObstacle(walls, kiosk.x - 8, kiosk.z + 0.5, kiosk.x + 8, kiosk.z + 0.5);
   check(walls.length >= 20, `${walls.length} wall boxes on the map${side ? "" : " (kiosk sides are open)"}`);
+}
+
+// Scent: a player upwind of a grazing animal within 1.5 x its alert radius gets it spooked by scent; downwind is safe.
+{
+  const run = (px) => {
+    const hunt = createHunt(createRng(9), { bounds: BOUNDS, tuning: { spawning: false } });
+    const a = hunt.spawn("roe", 0, 0, 1).members[0];
+    a.state = "graze"; a.timer = 99;
+    let cause = null;
+    for (let t = 0; t < 8; t += 0.1) {
+      hunt.update(0.1, { player: { x: px, z: 0, sneak: true }, wind: { dx: 1, dz: 0, speed: 1 } }); // wind blows toward +x
+      for (const e of hunt.events) if (e.type === "flee") cause = e.cause;
+    }
+    return cause;
+  };
+  // roe: alert radius 10, sneak noise radius 7, scent radius 15. At 12 u only the scent can reach it.
+  check(run(-12) === "scent", "upwind at 12 u (beyond the noise radius): the roe flees with cause 'scent'");
+  check(run(12) === null, "downwind at 12 u: the roe never notices");
+  check(run(-4) === "noise", "at 4 u it hears you (cause 'noise')");
+}
+// A downed animal on the water drifts to the nearest shore and the bundle appears there.
+{
+  const water = (x, z) => x < 0; // water for x < 0, shore at x = 0
+  const hunt = createHunt(createRng(4), { bounds: BOUNDS, tuning: { spawning: false }, species: GAME_BY_ID, swimOk: water, wetAt: water, shoreOf: () => ({ x: 1, z: 0 }), isWalkable: (x) => x >= 0 });
+  const otter = hunt.spawn("otter", -6, 0, 1, true).members[0];
+  otter.frozen = false; otter.state = "graze"; otter.timer = 99;
+  hunt.fire("rifle", { from: { x: -16, z: 0 }, target: { x: otter.x, z: otter.z }, aimTime: 5, moving: false });
+  let down = null;
+  for (let t = 0; t < 30 && !down; t += 0.05) {
+    hunt.update(0.05, { player: { x: -16, z: 0 }, wind: { dx: 0, dz: 0, speed: 0 } });
+    for (const e of hunt.events) if (e.type === "despawn" && e.reason === "down") down = e;
+  }
+  check(down && Math.abs(down.x - 1) < 0.1, `an otter shot on the water drifts to the shore (bundle at x ${down ? down.x.toFixed(1) : "none"})`);
+}
+
+// Every species has a model on the render side (models/game.js GAME or models/wild.js WILD): read from the sources, as
+// those modules need Three.js. A missing one would break the hunt view.
+{
+  const { readFileSync } = await import("node:fs");
+  const src = f => readFileSync(new URL(`../js/render/models/${f}`, import.meta.url), "utf8");
+  const models = new Set([...src("game.js").matchAll(/\{ id: "([a-z-]+)", name:/g), ...src("wild.js").matchAll(/\{ id: "([a-z-]+)", scale:/g)].map(m => m[1]));
+  const { GAME_SPECIES } = await import("../js/game/content.js");
+  const missing = GAME_SPECIES.filter(sp => !models.has(sp.model)).map(sp => `${sp.id} (${sp.model})`);
+  check(!missing.length, `every one of ${GAME_SPECIES.length} species has a render model${missing.length ? ": missing " + missing.join(", ") : ""}`);
 }
 
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");

@@ -3,7 +3,7 @@ import {
   FISH, FISH_BY_ID, TIME_LABELS, DAY_LENGTH_MS, WEATHER, LOCATION_LABELS, RARITY_LABELS, GEAR, GEAR_SLOTS, GEAR_LABELS,
   BAGS, SKILLS, SKILLS_BY_ID, SKILL_BRANCHES, TIER_POINTS, STREAK, RUMOURS,
   LOCATIONS, COLLECTION, KINDS, KIND_LABELS, kindOf, MOON, MILESTONES, LAKE_ORDER, PERMITS, PERMIT_BY_ID, FREE_WATER, VEHICLES,
-  SHOP_BY_ID, KIOSK_RATE, shopRate, itemRate, WEAPONS, GAME_BY_ID, GAME_QUALITY, GAME_SPECIES, HUNT_GROUNDS, GROUND_NAMES,
+  SHOP_BY_ID, KIOSK_RATE, shopRate, itemRate, WEAPONS, GAME_BY_ID, GAME_QUALITY, GAME_SPECIES, HUNT_GROUNDS, speciesPlaces,
 } from "../game/content.js";
 import { hunterOpen, ownedTools, weaponBlock } from "../game/hunt.js";
 import { priceOf, priceAt, inventoryWorth, bagCapacity, bagFull, streakBonus, permitStatus, coolerWorth } from "../game/economy.js";
@@ -567,8 +567,11 @@ export function createUI(handlers) {
   function gameBoardHtml() {
     const hunting = state.weapons.length > 0;
     const intro = hunting ? "" : `<p class="bag-note">${ICONS.bow} Hugo at the Hunter's Lodge sells bows once you hold the Forest Lake permit.</p>`;
-    return intro + HUNT_GROUNDS.map(g => {
-      const list = GAME_SPECIES.filter(sp => !sp.legend && sp.grounds.includes(g.id));
+    // The four grounds, then wildlife that only lives at lakes, rivers, banks, the beach and the mountain rocks.
+    const groups = [...HUNT_GROUNDS.map(g => ({ name: g.name, list: GAME_SPECIES.filter(sp => !sp.legend && sp.grounds.includes(g.id)) })),
+      { name: "Waters, Shores and Rocks", list: GAME_SPECIES.filter(sp => !sp.legend && !sp.grounds.length) }];
+    return intro + groups.map(g => {
+      const list = g.list;
       const n = list.filter(sp => state.huntLog[sp.id]).length;
       return `<section class="board-water"><h3 class="board-section">${ICONS.paw} ${g.name} <span class="muted">${n} / ${list.length}</span></h3>
         <div class="board-grid compact">${list.map(sp => {
@@ -601,7 +604,7 @@ export function createUI(handlers) {
   /** Tooltip for a game slot: portrait and log once hunted; legends always list their clues. */
   function gameTipHtml(sp) {
     const log = state.huntLog[sp.id];
-    const ground = sp.grounds.map(g => GROUND_NAMES[g]).join(" · ");
+    const ground = speciesPlaces(sp).join(" · ");
     const clues = sp.legend ? clueRowsHtml(state, sp) : "";
     if (!log) return { html: sp.legend ? `<strong>Unknown legend</strong>${clues}` : `<strong>Not hunted yet</strong><span>${ground}</span>`, clues };
     const src = handlers.gamePortrait?.(sp.model);
@@ -794,7 +797,7 @@ export function createUI(handlers) {
   }
 
   function rumourPlace(f) {
-    if (isGameSpecies(f)) return f.grounds.map(g => GROUND_NAMES[g]).join(" · ");
+    if (isGameSpecies(f)) return speciesPlaces(f).join(" · ");
     return LOCATION_LABELS[f.location] + (f.harpoon ? " · Bow" : "");
   }
   function rumourArt(f, found) {

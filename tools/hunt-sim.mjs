@@ -45,17 +45,27 @@ export const GROUND_SALE = {
   heath: { rate: C.KIOSK_RATE, rt: 55 },
   marsh: { rate: C.KIOSK_RATE, rt: 55 },
   highlands: { rate: C.KIOSK_RATE, rt: 45 },
+  // Habitats outside the grounds (informational rows): the nearest kiosk or the village.
+  lake: { rate: C.KIOSK_RATE, rt: 45 },
+  shore: { rate: C.KIOSK_RATE, rt: 45 },
+  coast: { rate: C.KIOSK_RATE, rt: 40 },
+  mountain: { rate: C.KIOSK_RATE, rt: 50 },
 };
 const SELL_UI_S = 15;
 
+const WIND = { dx: 1, dz: 0 }; // the wind blows toward +x
 const gauss = rng => Math.sqrt(-2 * Math.log(1 - rng.next())) * Math.cos(2 * Math.PI * rng.next());
 
 /** Play `minutes` of hunting on a ground with a weapon. Returns per-minute rates and shot stats. */
 export function huntRun(ground, weaponId, { minutes = MINUTES, seed = 11, capacity = 14, legends = false } = {}) {
   const weapon = C.WEAPONS[weaponId];
-  const species = Object.fromEntries(C.GAME_SPECIES.filter(sp => sp.grounds.includes(ground) && (legends || !sp.legend)).map(sp => [sp.id, sp]));
+  // A ground's species, or a habitat's (their weights are scaled by habitatMult there, as in the director).
+  const species = Object.fromEntries(C.GAME_SPECIES.filter(sp => (sp.grounds.includes(ground) || sp.habitats?.includes(ground)) && (legends || !sp.legend))
+    .map(sp => [sp.id, sp.grounds.includes(ground) || sp.habitatMult === undefined ? sp : { ...sp, weights: Object.fromEntries(Object.entries(sp.weights).map(([k, w]) => [k, w * sp.habitatMult])) }]));
   const rng = createRng(seed), aimRng = createRng(seed * 7 + 1);
-  const hunt = createHunt(rng, { bounds: BOUNDS, species, tuning: C.HUNT_TUNING, bucket: "dawn" });
+  const groundTuning = Object.fromEntries(C.HUNT_GROUNDS.filter(g => g.tuning).map(g => [g.id, g.tuning]));
+  const hunt = createHunt(rng, { bounds: BOUNDS, species, tuning: C.HUNT_TUNING, bucket: "dawn", groundTuning });
+  if (C.GROUND_NAMES[ground]) hunt.ground = ground; // habitats (lake, shore...) have no ground
   const me = { x: 0, z: 0 };
   let t = 0, coins = 0, xp = 0, kills = 0, clean = 0, walkS = 0;
   let aim = 0, reload = 0, target = null, last = new Map();
@@ -84,7 +94,12 @@ export function huntRun(ground, weaponId, { minutes = MINUTES, seed = 11, capaci
       const bolting = alert && d < notice * 0.85;
       if (!alert && d > want) {
         const step = (chasing ? WALK : SNEAK) * DT;
-        me.x += (target.x - me.x) / d * step; me.z += (target.z - me.z) / d * step;
+        // Come in from downwind: the wind carries your scent to an animal that is downwind of you (WIND below).
+        let gx = target.x, gz = target.z;
+        const side = ((me.x - target.x) * WIND.dx + (me.z - target.z) * WIND.dz) / d;
+        if (!chasing && side < 0.3 && d > want * 1.2) { gx += WIND.dx * want * 0.9; gz += WIND.dz * want * 0.9; }
+        const gd = Math.hypot(gx - me.x, gz - me.z) || 1;
+        me.x += (gx - me.x) / gd * step; me.z += (gz - me.z) / gd * step;
         moving = true; sneak = !chasing; aim = 0; walkS += DT;
       } else if (d <= Math.max(weapon.range * 1.05, want + 0.5)) {
         aim += DT; // standing still steadies the aim, also while it stares
@@ -100,7 +115,7 @@ export function huntRun(ground, weaponId, { minutes = MINUTES, seed = 11, capaci
       }
     }
     for (const a of hunt.animals) last.set(a.id, { x: a.x, z: a.z });
-    hunt.update(DT, { player: { x: me.x, z: me.z, moving, sneak }, wind: { dx: 1, dz: 0, speed: 0.6 } });
+    hunt.update(DT, { player: { x: me.x, z: me.z, moving, sneak }, wind: { ...WIND, speed: 0.6 } });
     t += DT;
     for (const e of hunt.events) {
       if (e.type !== "down") continue;
@@ -143,6 +158,11 @@ export const STAGES = [
   { ground: "heath", weapon: "longbow", vs: "sea", capacity: 14, check: true, note: "longbow: around the Mountain Lake and Sea Shore" },
   { ground: "marsh", weapon: "longbow", vs: "sea", capacity: 14, check: true },
   { ground: "highlands", weapon: "rifle", vs: "offshore", capacity: 14, check: true, note: "rifle: level 12, around the boat" },
+  // Habitats outside the grounds (informational): small game at lakes, banks, the beach and the mountain rocks.
+  { ground: "lake", weapon: "bow", vs: "forestLake", capacity: 8, note: "habitats outside the grounds, for comparison" },
+  { ground: "shore", weapon: "bow", vs: "forestLake", capacity: 8 },
+  { ground: "coast", weapon: "bow", vs: "sea", capacity: 8 },
+  { ground: "mountain", weapon: "longbow", vs: "mountainLake", capacity: 14 },
   // Off-stage (informational): the early woods later on, the highlands without a rifle (meant to be poor), the rifle
   // on open heath (its noise empties the area for a minute after every shot).
   { ground: "woods", weapon: "longbow", vs: "mountainLake", capacity: 14, note: "off-stage, for comparison" },
@@ -187,13 +207,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   console.log(`Hunting vs fishing per minute (3 x ${MINUTES} sim min per row, terrain factor ${TERRAIN_BASE} - ${BLOCK_COST} x blocked lines of fire, no skills).`);
   console.log("ground     weapon    kills/min  coins/kill  hit%  clean%   coins/min   XP/min  |  fishing at          coins/min   XP/min   ratio");
-  let bad = 0;
+  let bad = 0, rifleCoins = Infinity;
   for (const st of STAGES) {
     if (st.note) console.log(`-- ${st.note}`);
     const h = average([11, 23, 37].map(seed => huntRun(st.ground, st.weapon, { capacity: st.capacity, seed })));
     const f = fishingRate(st.vs, st.weapon === "bow" ? {} : { bike: true });
     const ratio = h.coinsPerMin / f.coinsPerMin;
-    const flag = st.check ? (ratio < 0.7 || ratio > 1.3 ? "  <-- off" : "") : st.poor && ratio > 0.6 ? "  <-- should be poor" : "";
+    if (st.weapon === "rifle" && st.check) rifleCoins = h.coinsPerMin;
+    // Without a rifle the highlands stay clearly worse than with one (most animals notice you beyond a bow's reach).
+    const flag = st.check ? (ratio < 0.7 || ratio > 1.3 ? "  <-- off" : "") : st.poor && h.coinsPerMin > 0.5 * rifleCoins ? "  <-- should be poor" : "";
     if (flag) bad++;
     console.log(`${st.ground.padEnd(10)} ${st.weapon.padEnd(8)} ${h.killsPerMin.toFixed(2).padStart(9)}  ${h.coinsPerKill.toFixed(0).padStart(10)}  ${(h.hitRate * 100).toFixed(0).padStart(4)}  ${(h.clean * 100).toFixed(0).padStart(6)}  ${h.coinsPerMin.toFixed(0).padStart(10)}  ${h.xpPerMin.toFixed(0).padStart(7)}  |  ${C.LOCATION_LABELS[st.vs].padEnd(16)} ${f.coinsPerMin.toFixed(0).padStart(9)}  ${f.xpPerMin.toFixed(0).padStart(7)}  ${ratio.toFixed(2).padStart(6)}${flag}`);
   }

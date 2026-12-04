@@ -2,6 +2,7 @@
 // a small offscreen canvas (its own short-lived WebGL context, released right after) and kept as a PNG data URL.
 import * as THREE from "three";
 import { GAME } from "./models/game.js";
+import { WILD, makeWild } from "./models/wild.js";
 
 const W = 192, H = 144;
 let cache = null;
@@ -22,9 +23,8 @@ function renderAll() {
   scene.add(sun);
   const camera = new THREE.PerspectiveCamera(26, W / H, 0.05, 100);
   const box = new THREE.Box3(), size = new THREE.Vector3(), center = new THREE.Vector3();
-  for (const g of GAME) {
-    if (!g.states.length) continue; // bundles and the arrow
-    const model = g.make(g.states.includes("peck") ? { raiseInFlight: false } : undefined);
+  for (const g of [...GAME.filter(g => g.states.length), ...WILD]) { // GAME also has bundles and the arrow: no states
+    const model = g.states ? g.make(g.states.includes("peck") ? { raiseInFlight: false } : undefined) : makeWild(g.id);
     model.update?.(0, 0.4, "idle");
     model.rotation.y = -0.65; // three-quarter view, head to the left
     scene.add(model);

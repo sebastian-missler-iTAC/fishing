@@ -28,7 +28,7 @@ function richSave() {
   let uid = 1;
   const fish = (f, i) => ({ uid: uid++, speciesId: f.id, rarity: C.RARITIES[i % 3], sizeCm: f.sizeCm[0] + 1, value: 100 + i, ...(i % 4 ? {} : { streakBonus: 0.05 }) });
   const animal = sp => ({ uid: uid++, kind: "game", speciesId: sp.id, quality: "clean", weightKg: sp.weightKg[0], rarity: "common", value: 1 });
-  s.inventory = [...C.FISH.slice(0, 6).map(fish), ...C.GAME_SPECIES.slice(0, 4).map(animal)];
+  s.inventory = [...C.FISH.slice(0, 6).map(fish), ...C.GAME_SPECIES.slice(0, 4).map(animal), animal(C.GAME_BY_ID.otter)];
   s.cooler = [...C.FISH.slice(10, 16).map(fish), animal(C.GAME_SPECIES[5])];
   s.trophies = [fish(C.FISH[20], 2), null, fish(C.FISH[21], 1)];
   for (const f of C.FISH.slice(0, 30)) s.records[f.id] = { rarity: "rare", sizeCm: f.sizeCm[1], value: 300, uid: null, sold: true, soldFor: 280, released: false };
