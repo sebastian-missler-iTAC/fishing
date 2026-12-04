@@ -1,7 +1,22 @@
-// Hand-written service worker: precache the app shell, cache-first for precached same-origin GETs.
-const CACHE = "driftwood-cove-v104";
+// Hand-written service worker: precache the app shell, cache-first for precached same-origin GETs. Music beyond the
+// title track is cached the first time it plays (MUSIC, its own cache), so a first visit doesn't download every track.
+const CACHE = "driftwood-cove-v105";
+// Music lives in its own cache that survives app updates; rename a file when its content changes.
+const MUSIC_CACHE = "driftwood-cove-music-v1";
+const MUSIC = [
+  "assets/music/sunlit-turnip-path.m4a",
+  "assets/music/sunlit-turnip-path-2.m4a",
+  "assets/music/breakfast-in-the-orchard.m4a",
+  "assets/music/the-winding-garden-path.m4a",
+  "assets/music/cedar-hearth-loop.m4a",
+  "assets/music/cedar-hearth-loop-2.m4a",
+  "assets/music/glowspore-cavern.m4a",
+  "assets/music/glowspore-cavern-2.m4a",
+  "assets/music/after-the-candle-fades.m4a",
+];
 // Paths are relative to this file, so the game works at a domain root or under a sub-path (e.g. GitHub Pages).
 const PRECACHE = [
+  "assets/music/cozy-farming-village.m4a",
   "./",
   "index.html",
   "style.css",
@@ -56,16 +71,6 @@ const PRECACHE = [
   "js/audio/audio.js",
   "js/audio/worldAudio.js",
   "tools/audio.html",
-  "assets/music/cozy-farming-village.mp3",
-  "assets/music/sunlit-turnip-path.mp3",
-  "assets/music/sunlit-turnip-path-2.mp3",
-  "assets/music/cedar-hearth-loop.mp3",
-  "assets/music/cedar-hearth-loop-2.mp3",
-  "assets/music/glowspore-cavern.mp3",
-  "assets/music/glowspore-cavern-2.mp3",
-  "assets/music/breakfast-in-the-orchard.mp3",
-  "assets/music/the-winding-garden-path.mp3",
-  "assets/music/after-the-candle-fades.mp3",
   "js/render/scene.js",
   "js/render/vehicles.js",
   "js/render/trench.js",
@@ -92,6 +97,8 @@ const PRECACHE = [
 ];
 
 const PRECACHE_PATHS = new Set(PRECACHE.map(p => new URL(p, location).pathname));
+const MUSIC_PATHS = new Set(MUSIC.map(p => new URL(p, location).pathname));
+const musicLoading = new Map(); // path -> the download that fills the music cache
 const ROOT = new URL("./", location).pathname;
 const INDEX = new URL("index.html", location).pathname;
 
@@ -100,7 +107,10 @@ self.addEventListener("install", event =>
 
 self.addEventListener("activate", event =>
   event.waitUntil(caches.keys().then(keys =>
-    Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))));
+    Promise.all(keys.filter(key => key !== CACHE && key !== MUSIC_CACHE).map(key => caches.delete(key))))
+    .then(() => caches.open(MUSIC_CACHE))
+    .then(cache => cache.keys().then(reqs => Promise.all(reqs  // drop tracks that left the playlists
+      .filter(r => !MUSIC_PATHS.has(new URL(r.url).pathname)).map(r => cache.delete(r)))))));
 
 self.addEventListener("fetch", event => {
   const { request } = event;
@@ -111,13 +121,33 @@ self.addEventListener("fetch", event => {
     event.respondWith(caches.match(INDEX).then(cached => cached ?? fetch(request)));
     return;
   }
-  if (!PRECACHE_PATHS.has(url.pathname)) return;
   const range = request.headers.get("range");
+  if (MUSIC_PATHS.has(url.pathname)) {
+    event.respondWith(music(request, url.pathname, range, event));
+    return;
+  }
+  if (!PRECACHE_PATHS.has(url.pathname)) return;
   event.respondWith(caches.match(url.pathname).then(cached => {
     if (!cached) return fetch(request);
     return range ? partial(cached, range, url.pathname) : cached;
   }));
 });
+
+// A track: from the music cache once it has been played, otherwise from the network while the whole file is cached
+// in the background for next time (and for offline play).
+async function music(request, path, range, event) {
+  const cached = await caches.match(path, { cacheName: MUSIC_CACHE });
+  if (cached) return range ? partial(cached, range, path) : cached;
+  if (!musicLoading.has(path)) {
+    const load = caches.open(MUSIC_CACHE)
+      .then(cache => fetch(path, { cache: "reload" }).then(res => (res.ok ? cache.put(path, res) : null)))
+      .catch(() => null)
+      .finally(() => musicLoading.delete(path));
+    musicLoading.set(path, load);
+  }
+  event.waitUntil(musicLoading.get(path));
+  return fetch(request);
+}
 
 // Media elements ask for byte ranges (music); answer them from the cached file with a 206.
 async function partial(response, range, path) {
@@ -129,7 +159,7 @@ async function partial(response, range, path) {
   return new Response(buf.slice(start, end + 1), {
     status: 206,
     headers: {
-      "Content-Type": path.endsWith(".mp3") ? "audio/mpeg" : response.headers.get("Content-Type") ?? "application/octet-stream",
+      "Content-Type": path.endsWith(".m4a") ? "audio/mp4" : response.headers.get("Content-Type") ?? "application/octet-stream",
       "Content-Range": `bytes ${start}-${end}/${buf.byteLength}`,
       "Content-Length": String(end - start + 1),
       "Accept-Ranges": "bytes",

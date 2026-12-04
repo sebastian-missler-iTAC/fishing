@@ -18,7 +18,7 @@ module.exports = function selftest(win) {
         if (window.cozy && cozy.saveNow) { await cozy.saveNow(); }
         out.idb = indexedDB.databases ? (await indexedDB.databases()).map((d) => d.name) : null;
         out.lsKeys = ls;
-        const r = await fetch("assets/music/cedar-hearth-loop.mp3", { headers: { Range: "bytes=0-99" } });
+        const r = await fetch("assets/music/cedar-hearth-loop.m4a", { headers: { Range: "bytes=0-99" } });
         out.rangeStatus = r.status; out.contentRange = r.headers.get("content-range"); out.type = r.headers.get("content-type");
         out.saves = await new Promise((res) => { const q = indexedDB.open("cozy-fishing"); q.onsuccess = () => { const db = q.result; const o = {}; const names = [...db.objectStoreNames]; let n = names.length; if (!n) return res(o); names.forEach((nm) => { const c = db.transaction(nm).objectStore(nm).count(); c.onsuccess = () => { o[nm] = c.result; if (--n === 0) res(o); }; }); }; q.onerror = () => res("err"); });
         out.track = window.cozy && cozy.audio && cozy.audio.track;

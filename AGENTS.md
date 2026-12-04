@@ -61,7 +61,7 @@ Don't "fix" these back to the spec.
   - Rendering (`js/render/`) only reads state.
   - UI (`js/ui/`) calls handlers wired in `js/main.js`.
 - **Art:**
-  - All art is procedural: low-poly meshes (`js/render/models.js`, `kit.js`), SVG fish portraits (`js/ui/fishArt.js`), SVG icons (`js/ui/icons.js`) and Web Audio sound (`js/audio/audio.js`). There are no asset files except the music: recorded MP3s in `assets/music/`, one playlist per time of day plus the title-screen loop (`PLAYLISTS` in `js/audio/audio.js`). They are precached in `sw.js`, which answers the media element's byte-range requests from the cache (206) so music works offline; a new or renamed track must go in `PLAYLISTS` and `PRECACHE`, then bump `CACHE`.
+  - All art is procedural: low-poly meshes (`js/render/models.js`, `kit.js`), SVG fish portraits (`js/ui/fishArt.js`), SVG icons (`js/ui/icons.js`) and Web Audio sound (`js/audio/audio.js`). There are no asset files except the music: recorded tracks in `assets/music/` as AAC `.m4a` at 96 kbps (`ffmpeg -i in.mp3 -c:a aac -b:a 96k -movflags +faststart out.m4a`), one playlist per time of day plus the title-screen loop (`PLAYLISTS` in `js/audio/audio.js`). Only the title track is in `PRECACHE`; every other track is listed in `MUSIC` in `sw.js` and cached in its own cache (`MUSIC_CACHE`) the first time it plays, so a first visit doesn't download all music. The worker answers the media element's byte-range requests from the cache (206), so heard tracks play offline. A new track goes in `PLAYLISTS` and `MUSIC` (`check-precache` verifies both match); a changed track gets a new file name.
   - Static scenery is batched by material.
   - Custom shaders need a unique `customProgramCacheKey`.
 - **Controls the user asked for:**

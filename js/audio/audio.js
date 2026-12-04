@@ -1,4 +1,4 @@
-// Web Audio: recorded music (assets/music/*.mp3, one playlist per time of day plus the title-screen loop),
+// Web Audio: recorded music (assets/music/*.m4a, AAC 96 kbps, one playlist per time of day plus the title-screen loop),
 // procedural nature ambience that follows the player's surroundings and the time of day, and synthesized sound
 // effects. Volumes are tiny preferences in localStorage.
 
@@ -16,11 +16,11 @@ const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 // Music playlists; a time of day alternates between its tracks. "menu" loops on the title screen.
 const MUSIC_DIR = "assets/music/"; // relative to the page, so it works under any sub-path
 export const PLAYLISTS = {
-  menu: ["cozy-farming-village.mp3"],
-  dawn: ["breakfast-in-the-orchard.mp3", "sunlit-turnip-path-2.mp3", "sunlit-turnip-path.mp3"],
-  day: ["the-winding-garden-path.mp3", "sunlit-turnip-path.mp3", "sunlit-turnip-path-2.mp3"],
-  dusk: ["cedar-hearth-loop.mp3", "cedar-hearth-loop-2.mp3"],
-  night: ["after-the-candle-fades.mp3", "glowspore-cavern.mp3", "glowspore-cavern-2.mp3"],
+  menu: ["cozy-farming-village.m4a"],
+  dawn: ["breakfast-in-the-orchard.m4a", "sunlit-turnip-path-2.m4a", "sunlit-turnip-path.m4a"],
+  day: ["the-winding-garden-path.m4a", "sunlit-turnip-path.m4a", "sunlit-turnip-path-2.m4a"],
+  dusk: ["cedar-hearth-loop.m4a", "cedar-hearth-loop-2.m4a"],
+  night: ["after-the-candle-fades.m4a", "glowspore-cavern.m4a", "glowspore-cavern-2.m4a"],
 };
 const BIOME_FADE = 3; // seconds to cross from one biome's ambience into the next
 const NATURE_BIOMES = new Set(["village", "forest", "mountain", "river", "beach", "sea", "pond", "meadow", "home"]);
