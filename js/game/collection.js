@@ -33,6 +33,11 @@ export function claimMilestone(state, id) {
   return true;
 }
 
+/** The deer represented by the entry on the hunting mantel. */
+export function mantelDeer(log) {
+  return ["game_white_stag", "stag", "roe"].find(id => log[id]) ?? null;
+}
+
 /** Cosmetics from the claimed milestones: golden bobber, hat band, weathervane, carved whale, antlers, the legend crest and the pennants at home. */
 export function milestoneEffects(state) {
   const fx = { goldenBobber: false, goldenBand: false, weathervane: false, carvedWhale: false, antlers: false, legendCrest: false, pennants: [] };

@@ -10,7 +10,7 @@ import { priceOf, priceAt, inventoryWorth, bagCapacity, bagFull, streakBonus, pe
 import { BAITS, BAITS_BY_ID, DEFAULT_BAIT, MAX_BAIT_STOCK, baitsSoldAt, ownedBaits, baitCount } from "../game/bait.js";
 import { baitIcon, baitStackBadge } from "./baitIcons.js";
 import { activeOrders, orderText, canHandIn, orderReward } from "../game/orders.js";
-import { milestoneProgress, claimable } from "../game/collection.js";
+import { mantelDeer, milestoneProgress, claimable } from "../game/collection.js";
 import { moonPhase } from "../game/fishing.js";
 import { availableRumours, dailyRumours, pinnedSpecies, rumourChecks, rumourForecast, rumourLimit, rumourSleepMs } from "../game/rumours.js";
 import { sleepMs } from "../game/time.js";
@@ -19,7 +19,8 @@ import { fishSvg, rarityIcon } from "./fishArt.js";
 import { ICONS } from "./icons.js";
 import { createGuide } from "./guide.js";
 import { showLetter, renderLettersTab } from "./letterCard.js";
-import { LETTERS } from "../game/letters.js";
+import { LETTERS, LETTER_BY_ID, SECRETS } from "../game/letters.js";
+import { MAP } from "../game/map.js";
 import { isHard, isGameSpecies, foundSpecies } from "../game/clues.js";
 import { clueRowsHtml, clueToastNode } from "./clueCard.js";
 
@@ -84,7 +85,7 @@ export function createUI(handlers) {
     bag: $("bag-dialog"), bagBody: $("bag-body"),
     garage: $("garage-dialog"), garageBody: $("garage-body"), garageCoins: $("garage-coins"),
     cooler: $("cooler-dialog"), coolerBody: $("cooler-body"),
-    board: $("board-dialog"), boardBody: $("board-body"), boardTabs: $("board-tabs"), boardCount: $("board-count"), boardTip: $("board-tip"),
+    board: $("board-dialog"), boardBody: $("board-body"), boardTabs: $("board-tabs"),
     unlock: $("unlock-dialog"), unlockTitle: $("unlock-title"), unlockText: $("unlock-text"), unlockPrice: $("unlock-price"), unlockHave: $("unlock-have"), unlockPay: $("unlock-pay"),
     unlockJobs: $("unlock-jobs"), unlockCost: $("unlock-cost"), unlockExtra: $("unlock-extra"),
     catchExtra: $("catch-extra"), catchXp: $("catch-xp"),
@@ -221,64 +222,6 @@ export function createUI(handlers) {
   el.hpExit.addEventListener("pointerdown", e => e.stopPropagation());
   el.hpExit.addEventListener("click", () => handlers.onAction());
 
-  // The showroom pairs each portrait with the longest recorded catch.
-  function showTip(slot) {
-    if (slot.dataset.game) {
-      const { html, clues } = gameTipHtml(GAME_BY_ID[slot.dataset.game]);
-      placeTip(slot, html, clues);
-      return;
-    }
-    const f = FISH_BY_ID[slot.dataset.species];
-    const found = state.discovered.includes(f.id);
-    const rec = state.records[f.id];
-    let html;
-    // Unfound creatures and hard-to-find ones list what it takes: known facts show their value, unknown ones a "?" and where to learn them.
-    const clues = isHard(f) || !found ? clueRowsHtml(state, f) : "";
-    if (!found) {
-      html = `<strong>Undiscovered</strong>${clues}`;
-    } else if (!rec) {
-      html = `<strong>${f.name}</strong><span>Catch another one to record its length.</span>${clues}`;
-    } else {
-      const worth = coinHtml(priceOf(state, { ...rec, speciesId: f.id }));
-      const fate = rec.sold ? `Sold for ${coinHtml(rec.soldFor ?? rec.value)}`
-        : rec.released ? `Released · worth ${worth}`
-        : state.trophies.some(fish => fish?.uid === rec.uid) ? "On the trophy shelf"
-        : state.inventory.some(fish => fish.uid === rec.uid) ? `In your bag · worth ${worth}` : "";
-      html = `<div class="tip-art">${fishSvg(f, { size: 200 })}</div>
-        <strong>${f.name} ${rarityHtml(rec.rarity, 22)}</strong>
-        ${f.flavor ? `<em class="tip-flavor">${f.flavor}</em>` : ""}
-        <span class="tip-label">Longest catch</span>
-        <span class="tip-stat">${rec.sizeCm.toFixed(1)} cm · ${RARITY_LABELS[rec.rarity]}</span>
-        ${fate ? `<span>${fate}</span>` : ""}${clues}`;
-    }
-    placeTip(slot, html, clues);
-  }
-  function placeTip(slot, html, clues) {
-    el.boardTip.classList.toggle("tip-clues", !!clues);
-    el.boardTip.innerHTML = html;
-    el.boardTip.hidden = false;
-    const r = slot.getBoundingClientRect(), t = el.boardTip.getBoundingClientRect();
-    const scale = Number(getComputedStyle(el.board).zoom) || 1;
-    let x = r.left + r.width / 2 - t.width / 2, y = r.top - t.height - 8;
-    if (y < 8) y = r.bottom + 8;
-    x = Math.max(8, Math.min(innerWidth - t.width - 8, x));
-    y = Math.max(8, Math.min(innerHeight - t.height - 8, y));
-    el.boardTip.style.left = `${x / scale}px`;
-    el.boardTip.style.top = `${y / scale}px`;
-  }
-  const hideTip = () => { el.boardTip.hidden = true; };
-  el.boardBody.addEventListener("pointerover", e => { const slot = e.target.closest(".board-slot"); if (slot) showTip(slot); });
-  el.boardBody.addEventListener("pointerleave", hideTip);
-  el.boardBody.addEventListener("focusin", e => { const slot = e.target.closest(".board-slot"); if (slot) showTip(slot); });
-  el.boardBody.addEventListener("focusout", hideTip);
-  el.boardBody.addEventListener("click", e => {
-    const claim = e.target.closest("[data-claim]");
-    if (claim) { handlers.claimMilestone(claim.dataset.claim); return; }
-    const slot = e.target.closest(".board-slot");
-    if (slot) showTip(slot); else hideTip();
-  });
-  el.board.addEventListener("close", hideTip);
-
   // Settings: icons, sliders and mute toggle
   el.settings.querySelectorAll("[data-icon]").forEach(n => { n.innerHTML = ICONS[n.dataset.icon]; });
   for (const name of ["music", "sfx", "ambience"]) {
@@ -334,7 +277,7 @@ export function createUI(handlers) {
     const b = e.target.closest("button");
     if (!b || b.disabled) return;
     if (b.dataset.pick !== undefined) { trophyPick = trophyPick === Number(b.dataset.pick) ? null : Number(b.dataset.pick); renderTrophies(); }
-    if (b.dataset.mount) { handlers.mountTrophy(Number(b.dataset.mount), trophyPick); trophyPick = null; }
+    if (b.dataset.mount) { const slot = trophyPick; trophyPick = null; handlers.mountTrophy(Number(b.dataset.mount), slot); }
     if (b.dataset.unmount !== undefined) handlers.unmountTrophy(Number(b.dataset.unmount));
   });
   el.permitBody.addEventListener("click", e => { const b = e.target.closest("[data-buy-permit]"); if (b && !b.disabled) handlers.buyPermit(b.dataset.buyPermit); });
@@ -588,27 +531,106 @@ export function createUI(handlers) {
     }
   }
 
-  // Collection: one tab per location, split into fish / odd catches / legends & myths.
-  const KIND_ICONS = { fish: "fish", odd: "gem", giant: "harpoon", legend: "star", mythic: "moon" };
-  let boardTab = "fish"; // "fish", "game", "letters" or "milestones"
-  /** Is a water reachable yet (permit, boat or trawler)? Locked waters are shown dimmed on the board. */
+  let boardTab = "fish";
+  let exhibit = null;
+  let boardScroll = 0;
+  let boardOrigin = null;
   const waterOpen = loc => loc === "lake" || state.permits.includes(loc) || (loc === "offshore" && state.boatOwned) || (loc === "trench" && state.trawlerOwned);
-  const boardTabHtml = (id, inner, label, extra = "") => `<button type="button" role="tab" class="ui-tab board-tab ${id === boardTab ? "active" : ""} ${extra}" data-tab="${id}" aria-selected="${id === boardTab}" aria-label="${label}" title="${label}">${inner}</button>`;
+  const boardTabHtml = (id, icon, label, count = "") => `<button type="button" class="ui-tab board-tab ${id === boardTab ? "active" : ""}" data-tab="${id}" aria-pressed="${id === boardTab}">
+    ${ICONS[icon]} <span>${label}</span>${count ? `<span class="tab-count">${count}</span>` : ""}</button>`;
+
+  // Keep the inspection open until the player goes back or chooses another section.
+  el.boardBody.addEventListener("click", e => {
+    const button = e.target.closest("button");
+    if (!button) return;
+    if (button.dataset.claim) {
+      handlers.claimMilestone(button.dataset.claim);
+      el.boardBody.querySelector("[data-claim]")?.focus({ preventScroll: true });
+    } else if (button.dataset.secretLetter) {
+      showLetter(LETTER_BY_ID.get(button.dataset.secretLetter));
+    } else if (button.hasAttribute("data-gallery-back")) {
+      exhibit = null;
+      renderBoard();
+      el.boardBody.scrollTop = boardScroll;
+      el.boardBody.querySelectorAll(".board-slot")[boardOrigin]?.focus({ preventScroll: true });
+    } else if (button.matches(".board-slot")) {
+      boardScroll = el.boardBody.scrollTop;
+      boardOrigin = [...el.boardBody.querySelectorAll(".board-slot")].indexOf(button);
+      exhibit = { ...button.dataset };
+      renderBoard();
+      el.boardBody.scrollTop = 0;
+      el.boardBody.querySelector("h3").focus({ preventScroll: true });
+    }
+  });
+
+  function exhibitHtml() {
+    const fish = FISH_BY_ID[exhibit.species];
+    const game = GAME_BY_ID[exhibit.game];
+    const species = fish ?? game;
+    const known = fish ? state.discovered.includes(fish.id) : !!state.huntLog[game.id];
+    const name = known ? species.name : game && !game.legend ? "Unrecorded wildlife" : "Undiscovered";
+    const photo = game && handlers.gamePortrait?.(game.model);
+    const art = fish ? fishSvg(fish, { size: 360, silhouette: !known })
+      : photo ? `<img class="${known ? "" : "silhouette-img"}" src="${photo}" alt="" draggable="false">` : ICONS.paw;
+    const rec = fish && state.records[fish.id];
+    let detail = "";
+    if (known && fish) {
+      if (rec) {
+        const worth = coinHtml(priceOf(state, { ...rec, speciesId: fish.id }));
+        const fate = rec.sold ? `Sold for ${coinHtml(rec.soldFor ?? rec.value)}`
+          : rec.released ? `Released · worth ${worth}`
+          : state.trophies.some(item => item?.uid === rec.uid) ? "On the trophy wall"
+          : state.inventory.some(item => item.uid === rec.uid) ? `In your bag · worth ${worth}`
+          : state.cooler.some(item => item.uid === rec.uid) ? "In the truck cooler" : "";
+        detail = `<dl class="exhibit-stats"><div><dt>Longest catch</dt><dd>${rec.sizeCm.toFixed(1)} cm</dd></div>
+          <div><dt>Rarity</dt><dd>${rarityHtml(rec.rarity, 20)} ${RARITY_LABELS[rec.rarity]}</dd></div></dl>${fate ? `<p>${fate}</p>` : ""}`;
+      } else detail = "<p>Catch another one to record its length.</p>";
+    } else if (known) {
+      const log = state.huntLog[game.id];
+      detail = `<dl class="exhibit-stats"><div><dt>Best weight</dt><dd>${log.bestKg} kg</dd></div>
+        <div><dt>Collected</dt><dd>${log.count}</dd></div><div><dt>Clean shots</dt><dd>${log.clean}</dd></div></dl>`;
+    }
+    const clues = (fish && (!known || isHard(fish))) || game?.legend ? clueRowsHtml(state, species) : "";
+    const place = known && fish ? LOCATION_LABELS[fish.location] : game && (known || !game.legend) ? speciesPlaces(game).join(" · ") : "";
+    return `<button type="button" class="secondary small gallery-back" data-gallery-back>‹ Back to ${fish ? "fishing" : "hunting"}</button>
+      <article class="gallery-exhibit">
+        <div class="exhibit-art" aria-hidden="true">${art}</div>
+        <div class="exhibit-caption">
+          <h3 tabindex="-1">${name}</h3>
+          ${place ? `<p class="muted">${place}</p>` : ""}
+          ${known && species.flavor ? `<p><em>${species.flavor}</em></p>` : ""}
+          ${detail}${clues}
+        </div>
+      </article>`;
+  }
+
+  function keepsakesHtml() {
+    const found = SECRETS.filter(secret => state.secretsFound.includes(secret.id));
+    if (!found.length) return `<p class="empty cabinet-empty">${ICONS.gem} Hidden places you discover around the cove will be recorded here.</p>`;
+    return `<ul class="cabinet-list">${found.map(({ id, reward }) => {
+      const place = MAP.pois.find(poi => poi.id === id).label;
+      const letter = LETTER_BY_ID.get(reward.letterId);
+      return `<li class="cabinet-entry">
+        <span class="cabinet-emblem" aria-hidden="true">${ICONS[reward.cosmetic ? "gem" : letter ? "letter" : "coin"]}</span>
+        <div><h3>${reward.cosmetic?.name ?? place}</h3>
+          ${reward.cosmetic ? `<p class="muted">${place}</p>` : ""}<p>${reward.text}</p>
+          ${reward.coins ? `<p class="cabinet-coins">Found ${coinHtml(reward.coins)}</p>` : ""}
+          ${letter ? `<button type="button" class="secondary small" data-secret-letter="${letter.id}">${ICONS.letter} Read ${letter.title}</button>` : ""}
+        </div>
+      </li>`;
+    }).join("")}</ul>`;
+  }
 
   function renderBoard() {
     const ready = claimable(state).length;
-    const regularGame = GAME_SPECIES.filter(sp => !sp.legend);
-    const gameN = regularGame.filter(sp => state.huntLog[sp.id]).length;
-    el.boardCount.textContent = boardTab === "game" ? `${gameN} / ${regularGame.length}` : `${state.discovered.length} / ${FISH.length}`;
-    el.boardTabs.innerHTML = boardTabHtml("fish", `${ICONS.fish} Fishing <span class="tab-count">${state.discovered.length}/${FISH.length}</span>`, "Fishing", state.discovered.length === FISH.length ? "done" : "")
-      + boardTabHtml("game", `${ICONS.paw} Hunting <span class="tab-count">${gameN}/${regularGame.length}</span>`, "Hunting", gameN === regularGame.length ? "done" : "")
-      + boardTabHtml("letters", `${ICONS.letter} <span class="tab-count">${state.letters.length}/${LETTERS.length}</span>`, "Letters")
-      + boardTabHtml("milestones", `${ICONS.trophy}${ready ? `<span class="claim-badge" title="Rewards to claim">${ICONS.gift} ${ready}</span>` : ""}`, "Milestones");
-    const hint = document.getElementById("board-hint");
-    if (hint) {
-      hint.hidden = boardTab === "milestones" || boardTab === "letters";
-      hint.textContent = boardTab === "game" ? "Select an animal for your tally, or a legend's silhouette for clues." : "Select a portrait for catch details or a silhouette for clues.";
-    }
+    const gameN = GAME_SPECIES.filter(sp => state.huntLog[sp.id]).length;
+    el.boardTabs.innerHTML = boardTabHtml("fish", "fish", "Fishing", `${state.discovered.length}/${FISH.length}`)
+      + boardTabHtml("game", "paw", "Hunting", `${gameN}/${GAME_SPECIES.length}`)
+      + boardTabHtml("keepsakes", "gem", "Keepsakes", `${state.secretsFound.length}/${SECRETS.length}`)
+      + boardTabHtml("letters", "letter", "Letters", `${state.letters.length}/${LETTERS.length}`)
+      + boardTabHtml("milestones", "trophy", "Milestones", ready ? `${ready} ready` : "");
+    if (exhibit) { el.boardBody.innerHTML = exhibitHtml(); return; }
+    if (boardTab === "keepsakes") { el.boardBody.innerHTML = keepsakesHtml(); return; }
     if (boardTab === "milestones") { el.boardBody.innerHTML = milestonesHtml(); return; }
     if (boardTab === "letters") { renderLettersTab(el.boardBody, state.letters); return; }
     if (boardTab === "game") { el.boardBody.innerHTML = gameBoardHtml(); return; }
@@ -630,12 +652,15 @@ export function createUI(handlers) {
 
   /** Game: every species per hunting ground, a silhouette until it was picked up once; count and best weight after. */
   function gameBoardHtml() {
+    const deer = GAME_BY_ID[mantelDeer(state.huntLog)];
+    const featured = deer ? `<button type="button" class="board-slot mantel-record" data-game="${deer.id}">
+      ${ICONS.paw}<span><b>${deer.name} antlers</b><small>Inspect the mantel trophy</small></span></button>` : "";
     const hunting = state.weapons.length > 0;
     const intro = hunting ? "" : `<p class="bag-note">${ICONS.bow} Hugo at the Hunter's Lodge sells bows once you hold the Forest Lake permit.</p>`;
     // The four grounds, then wildlife that only lives at lakes, rivers, banks, the beach and the mountain rocks.
     const groups = [...HUNT_GROUNDS.map(g => ({ name: g.name, list: GAME_SPECIES.filter(sp => !sp.legend && sp.grounds.includes(g.id)) })),
       { name: "Waters, Shores and Rocks", list: GAME_SPECIES.filter(sp => !sp.legend && !sp.grounds.length) }];
-    return intro + groups.map(g => {
+    return featured + intro + groups.map(g => {
       const list = g.list;
       const n = list.filter(sp => state.huntLog[sp.id]).length;
       return `<section class="board-water"><h3 class="board-section">${ICONS.paw} ${g.name} <span class="muted">${n} / ${list.length}</span></h3>
@@ -666,22 +691,9 @@ export function createUI(handlers) {
       }).join("")}</div></section>`;
   }
 
-  /** Tooltip for a game slot: portrait and log once hunted; legends always list their clues. */
-  function gameTipHtml(sp) {
-    const log = state.huntLog[sp.id];
-    const ground = speciesPlaces(sp).join(" · ");
-    const clues = sp.legend ? clueRowsHtml(state, sp) : "";
-    if (!log) return { html: sp.legend ? `<strong>Unknown legend</strong>${clues}` : `<strong>Not hunted yet</strong><span>${ground}</span>`, clues };
-    const src = handlers.gamePortrait?.(sp.model);
-    return { clues, html: `${src ? `<div class="tip-art"><img src="${src}" alt="" draggable="false"></div>` : ""}
-      <strong>${sp.name}</strong>${sp.flavor ? `<em class="tip-flavor">${sp.flavor}</em>` : ""}
-      <span class="tip-label">${ground}</span>
-      <span class="tip-stat">${log.count} hunted · best ${log.bestKg} kg · ${log.clean} clean</span>${clues}` };
-  }
-
   // Milestones tab: cosmetic rewards, claimed here once reached.
   function milestonesHtml() {
-    return `<h3 class="board-section">${ICONS.trophy} Milestones <span class="muted">cosmetic rewards for your collection</span></h3><div class="milestones">${MILESTONES.map(m => {
+    return `<div class="milestones">${MILESTONES.map(m => {
       const p = milestoneProgress(state, m), done = p.have >= p.need, claimed = state.milestonesClaimed.includes(m.id);
       const end = claimed ? `<span class="ms-count">${ICONS.check}</span>`
         : done ? `<button type="button" class="ms-claim" data-claim="${m.id}" aria-label="Claim ${m.name}">${ICONS.gift} Claim</button>`
@@ -693,7 +705,10 @@ export function createUI(handlers) {
     const tab = e.target.closest("[data-tab]");
     if (!tab) return;
     boardTab = tab.dataset.tab;
+    exhibit = null;
     renderBoard();
+    el.boardBody.scrollTop = 0;
+    el.boardTabs.querySelector('[aria-pressed="true"]').focus();
   });
 
   /** Harpoon round: the giant surfacing along the lane, the swinging aim, where the last harpoon landed and the count. */
@@ -919,7 +934,7 @@ export function createUI(handlers) {
       }
       const f = FISH_BY_ID[t.speciesId];
       return `<article class="trophy-plaque ${t.rarity}"><div class="trophy-art">${fishSvg(f, { size: 120 })}</div>
-        <strong>${rarityHtml(t.rarity, 20)} ${f.name}</strong><span class="meta">${t.sizeCm.toFixed(1)} cm · worth ${coinHtml(priceOf(state, t))}</span>
+        <strong>${rarityHtml(t.rarity, 20)} ${f.name}</strong><span class="meta">${LOCATION_LABELS[f.location]}</span><span class="meta">${t.sizeCm.toFixed(1)} cm · worth ${coinHtml(priceOf(state, t))}</span>
         <div class="trophy-actions">
           <button type="button" class="secondary small" data-pick="${i}" ${bagFish.length ? "" : "disabled"}>Swap</button>
           <button type="button" class="secondary small" data-unmount="${i}" ${full ? "disabled title=\"Your bag is full\"" : ""}>Take down</button>
@@ -1024,7 +1039,13 @@ export function createUI(handlers) {
   function openBag() { bagSelection = null; renderBag(); showModal(el.bag); }
   function openGarage(s) { state = s; setHeadPortrait($("garage-dialog").querySelector(".panel-icon"), "rosa", ICONS.truck); renderGarage(); showModal(el.garage); }
   function openCooler(s) { state = s; renderCooler(); showModal(el.cooler); }
-  function openBoard() { renderBoard(); showModal(el.board); }
+  function openBoard(section = "fish") {
+    boardTab = section;
+    exhibit = null;
+    renderBoard();
+    el.boardBody.scrollTop = 0;
+    showModal(el.board);
+  }
   function openOrders(which = "orders") { setHeadPortrait($("orders-dialog").querySelector(".panel-icon"), "courier", ICONS.pin); renderOrders(); selectNotice(which); showModal(el.orders); }
   function openTrophies() { trophyPick = null; renderTrophies(); showModal(el.trophy); }
   function openSkills() { renderSkills(); el.skillsDetail.textContent = SKILL_HINT; showModal(el.skills); }

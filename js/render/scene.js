@@ -1,6 +1,7 @@
 // Three.js view of the game state. Holds no gameplay rules; reads plain state each frame.
 import * as THREE from "three";
 import { WORLD, NPCS, INTERACTIONS } from "../game/world.js";
+import { mantelDeer } from "../game/collection.js";
 import { FISH_BY_ID, BOAT_PRICE, TRAWLER, HARPOON_GAME, NIBBLE, WEAPONS } from "../game/content.js";
 import { dayFraction, bucketProgress } from "../game/time.js";
 import { createFauna } from "../game/fauna.js";
@@ -663,8 +664,10 @@ export function createRenderer(canvas) {
     const h = WORLD.home;
     list.forEach((k, i) => {
       const item = makeKeepsake(k.id);
-      item.position.set(h.cx + 1.55 + i * 0.56, 1.26, h.minZ + 0.26);
-      item.rotation.y = -0.25 + (i % 3) * 0.25;
+      const upper = i < 4;
+      item.position.set(h.minX + (upper ? 0.36 : 0.81), upper ? 1.70 : 1.08, h.cz - 2.95 + (upper ? i - 1.5 : i - 5) * 0.61);
+      item.rotation.y = Math.PI / 2 + (i % 3 - 1) * 0.15;
+      item.scale.setScalar(1.08);
       keepsakeGroup.add(item);
     });
   }
@@ -675,11 +678,11 @@ export function createRenderer(canvas) {
    * On a trophy plaque (about 1.3 wide) fish show a quarter larger, up to 1.15.
    */
   const fishBox = new THREE.Box3(), fishSize = new THREE.Vector3();
-  function displayFish(speciesId, { plaque = false } = {}) {
+  function displayFish(speciesId, { plaque = false, sizeCm } = {}) {
     const sp = FISH_BY_ID[speciesId];
     const f = models.makeHeldFish(sp.art);
     fishBox.setFromObject(f, true).getSize(fishSize);
-    const cm = (sp.sizeCm[0] + sp.sizeCm[1]) / 2;
+    const cm = sizeCm ?? (sp.sizeCm[0] + sp.sizeCm[1]) / 2;
     const hand = Math.min(1.3, 0.45 + 0.5 * cm / 100);
     const length = plaque ? Math.min(1.15, hand * 1.25) : hand;
     f.scale.setScalar(length / Math.max(0.01, fishSize.x, fishSize.z));
@@ -688,14 +691,13 @@ export function createRenderer(canvas) {
 
   let trophyKey = "";
   function setTrophies(trophies) {
-    const key = trophies.map(t => t?.uid ?? "-").join();
+    const key = trophies.map(t => t ? `${t.uid}:${t.sizeCm}` : "-").join();
     if (key === trophyKey) return;
     trophyKey = key;
     trophies.forEach((t, i) => {
       trophyGroups[i].clear();
       if (!t) return;
-      const f = displayFish(t.speciesId, { plaque: true });
-      f.rotation.y = 0;
+      const f = displayFish(t.speciesId, { plaque: true, sizeCm: t.sizeCm });
       trophyGroups[i].add(f);
     });
   }
@@ -752,7 +754,7 @@ export function createRenderer(canvas) {
   carvedWhale.position.set(WORLD.home.cx + 0.2, 2.55, WORLD.home.cz + 0.3);
   carvedWhale.visible = false;
   scene.add(carvedWhale);
-  // Field Guide milestone: antlers on a small board on the back wall, left of the collection board.
+  // Field Guide milestone: a small antler plaque between the two back-wall displays.
   const antlers = new THREE.Group();
   {
     const ak = new Kit(new GroupSink(antlers));
@@ -763,8 +765,8 @@ export function createRenderer(canvas) {
       ak.part(G.cyl(0.02, 0.026, 0.22, 5), M.cream, [side * 0.26, 0.58, 0.06], [0, 0, side * 0.5]);
     }
   }
-  antlers.position.set(WORLD.home.minX + 0.85, 2.3, WORLD.home.minZ + 0.2);
-  antlers.scale.setScalar(1.35);
+  antlers.position.set(WORLD.home.cx + 0.38, 2.22, WORLD.home.minZ + 0.2);
+  antlers.scale.setScalar(0.7);
   antlers.visible = false;
   scene.add(antlers);
   // Legend Hunter milestone: a crest over the fireplace, the White Stag's pale antlers on a shield ringed by five gold studs.
@@ -789,6 +791,20 @@ export function createRenderer(canvas) {
   legendCrest.scale.setScalar(1.4);
   legendCrest.visible = false;
   scene.add(legendCrest);
+  // The mantel displays the most distinctive deer the player has recorded.
+  // The gold-studded Legend Hunter crest takes this spot once claimed.
+  const deerMount = antlers.clone();
+  deerMount.position.copy(legendCrest.position).add(new THREE.Vector3(0, -0.19, 0));
+  deerMount.rotation.y = legendCrest.rotation.y;
+  scene.add(deerMount);
+  let deerDisplayed = false;
+  function setHuntExhibit(log) {
+    const deer = mantelDeer(log);
+    deerDisplayed = !!deer;
+    deerMount.scale.setScalar({ game_white_stag: 1.02, stag: 0.88, roe: 0.68 }[deer] ?? 1);
+    deerMount.visible = deerDisplayed && !legendCrest.visible;
+  }
+
   const bobberRed = bobber.children[0].material;
   function setMilestones(fx) {
     pennants.children.filter(f => !f.userData.isString).forEach((f, i) => { f.visible = i < fx.pennants.length; if (f.visible) f.userData.mat.color.set(fx.pennants[i]); });
@@ -797,6 +813,7 @@ export function createRenderer(canvas) {
     carvedWhale.visible = fx.carvedWhale;
     antlers.visible = fx.antlers;
     legendCrest.visible = fx.legendCrest;
+    deerMount.visible = deerDisplayed && !fx.legendCrest;
     bobber.children[0].material = fx.goldenBobber ? gold : bobberRed;
     setPlayerHatBand(P, fx.goldenBand);
   }
@@ -1250,7 +1267,6 @@ export function createRenderer(canvas) {
     }
     home.fireLight.intensity = indoors ? 7 + Math.sin(elapsed * 9) * 1.2 + Math.sin(elapsed * 23) * 0.6 : 0;
     home.fire.emissiveIntensity = 1.4 + Math.sin(elapsed * 11) * 0.3;
-    trophyGroups.forEach((g, i) => { g.rotation.z = Math.sin(elapsed * 0.8 + i) * 0.03; });
     butterflies.forEach((b, i) => {
       const h = b.userData.home;
       b.visible = lamps < 0.3 && overworld;
@@ -1334,5 +1350,5 @@ export function createRenderer(canvas) {
   }
 
   resize();
-  return { hunt: huntView, render, resize, plop, pickGround, screenAxes, setWallboard, setTrophies, setMilestones, setOwned, setKeepsakes, secrets, renderer, camera, scene, env, lifeView };
+  return { hunt: huntView, render, resize, plop, pickGround, screenAxes, setWallboard, setTrophies, setMilestones, setOwned, setKeepsakes, setHuntExhibit, secrets, renderer, camera, scene, env, lifeView };
 }

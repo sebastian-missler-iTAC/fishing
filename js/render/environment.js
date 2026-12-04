@@ -11,7 +11,7 @@ import * as models from "./models.js";
 import { buildBuilding } from "./models/buildings.js";
 import { NXC, NZC, CHUNK, chunkOf, chunkBox, terrainChunk, groundHeight, shoreDistance, roadSamples } from "./terrainChunks.js";
 import { buildWater, SEA_Y } from "./waterBodies.js";
-import { createCobbleTexture } from "./textures.js";
+import { createCobbleTexture, createSignTexture } from "./textures.js";
 
 export { SEA_Y };
 const POND = MAP.water.find(w => w.id === "villagePond");
@@ -409,7 +409,8 @@ export function buildHome(M) {
   const k = new Kit(batch);
   const h = WORLD.home, W = h.maxX - h.minX, D = h.maxZ - h.minZ, WH = 3.2;
   const std = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, flatShading: true });
-  const wallpaper = std("#e9d4b0"), wainscot = std("#b98a58"), rugA = std("#b8564a"), rugB = std("#e8c070"), quilt = std("#6f9fc4"), quiltB = std("#f2e6cc");
+  const wallpaper = std("#e7ceaa"), wainscot = std("#45635f"), rugA = std("#486964"), rugB = std("#dfb579");
+  const quilt = std("#738f86"), quiltB = std("#f2e6cc"), brass = std("#cfab63"), felt = std("#294744");
   const fire = new THREE.MeshStandardMaterial({ color: "#ffb347", emissive: "#ff7a1a", emissiveIntensity: 1.6, roughness: 1 });
   k.push(h.cx, 0, h.cz);
   // Dark void around the room so the outside world never shows.
@@ -424,17 +425,21 @@ export function buildHome(M) {
   k.part(G.box(W + 0.5, 0.22, 0.4), M.woodDark, [0, WH, -D / 2 - 0.1]);
   k.part(G.box(0.4, 0.22, D + 0.4), M.woodDark, [-W / 2 - 0.1, WH, 0]);
   for (const x of [-W / 2 + 0.1, 0.45, W / 2]) k.part(G.box(0.22, WH, 0.22), M.woodDark, [x, WH / 2, -D / 2 + 0.02]);
+  k.part(G.box(W + 0.35, 0.12, 0.4), M.wood, [0, 0.92, -D / 2 - 0.11]);
+  k.part(G.box(0.4, 0.12, D + 0.28), M.wood, [-W / 2 - 0.11, 0.92, 0]);
   // Low east and front walls (sills), with the door gap in front
   k.part(G.box(0.3, 0.55, D + 0.3), wainscot, [W / 2 + 0.15, 0.27, 0]);
   for (const s of [-1, 1]) k.part(G.box(W / 2 - 0.9, 0.55, 0.3), wainscot, [s * (W / 4 + 0.45), 0.27, D / 2 + 0.15]);
   for (const s of [-1, 1]) k.part(G.box(0.2, 2.3, 0.3), M.woodDark, [s * 0.9, 1.15, D / 2 + 0.15]);
   k.part(G.box(1.6, 0.05, 0.9), M.stoneLight, [0, 0.07, D / 2 - 0.35]); // door mat stone
   k.part(G.box(1.2, 0.03, 0.7), std("#8c6c40"), [0, 0.1, D / 2 - 0.4]);
-  // West wall window (warm daylight) and a cushioned bench under it
+  // West wall window
   k.push(-W / 2 + 0.02, 1.8, 2.6, Math.PI / 2);
   k.part(G.box(1.5, 1.2, 0.1), M.white, [0, 0, 0]);
   k.part(G.box(1.3, 1.0, 0.06), M.window, [0, 0, 0.05]);
   k.part(G.box(0.06, 1.0, 0.08), M.white, [0, 0, 0.08]);
+  k.part(G.box(1.3, 0.06, 0.08), M.white, [0, 0, 0.08]);
+  k.part(G.box(1.65, 0.1, 0.23), M.woodLight, [0, -0.62, 0.08]);
   k.pop();
   // Fireplace on the west wall
   k.push(-W / 2 + 0.55, 0, -0.4);
@@ -448,10 +453,17 @@ export function buildHome(M) {
   k.part(G.box(0.2, 0.25, 0.2), M.red, [0.1, 1.76, -0.7]); // mantel jar
   k.part(G.box(0.14, 0.4, 0.14), M.lampGlass, [0.1, 1.83, 0.7]); // candle
   k.pop();
-  // Round rug, table with stools, bed, plants, lamp
-  k.part(G.cyl(2.3, 2.3, 0.04, 20), rugA, [0.2, 0.08, 0.3]);
-  k.part(G.cyl(1.7, 1.7, 0.05, 20), rugB, [0.2, 0.09, 0.3]);
-  k.part(G.cyl(1.1, 1.1, 0.06, 20), rugA, [0.2, 0.1, 0.3]);
+  // Woven runner leaves a clear aisle between the door and display wall.
+  k.part(G.box(3.55, 0.035, 5.45), rugA, [0.2, 0.08, 0.32]);
+  for (const x of [-1.4, 1.8]) k.part(G.box(0.06, 0.01, 5.22), rugB, [x, 0.1, 0.32]);
+  for (const z of [-2.26, 2.9]) {
+    k.part(G.box(3.24, 0.01, 0.07), rugB, [0.2, 0.1, z]);
+    for (let i = 0; i < 17; i++) k.part(G.box(0.045, 0.017, 0.2), rugB, [-1.36 + i * 0.195, 0.079, z + Math.sign(z) * 0.17]);
+  }
+  for (const z of [-1.1, 0.32, 1.74]) {
+    k.part(G.box(0.74, 0.012, 0.74), rugB, [0.2, 0.10, z], [0, Math.PI / 4, 0]);
+    k.part(G.box(0.47, 0.014, 0.47), rugA, [0.2, 0.11, z], [0, Math.PI / 4, 0]);
+  }
   k.push(-3.2, 0, 2.2);
   k.part(G.cyl(0.75, 0.75, 0.1, 12), M.woodLight, [0, 0.85, 0]);
   k.part(G.cyl(0.1, 0.16, 0.8, 8), M.woodDark, [0, 0.42, 0]);
@@ -470,21 +482,47 @@ export function buildHome(M) {
     k.part(G.cyl(0.3, 0.24, 0.5, 8), M.terracotta, [x, 0.3, z]);
     for (let i = 0; i < 5; i++) k.part(G.ico(0.28, 0), M.leafStill, [x + Math.cos(i * 1.3) * 0.18, 0.75 + i * 0.1, z + Math.sin(i * 1.3) * 0.18]);
   }
-  // Collection board frame and trophy shelf on the back wall
+  // Framed field guide and the three felt-backed fish mounts.
   k.part(G.box(4.8, 2.7, 0.14), M.woodDark, [-2.6, 1.95, -D / 2 + 0.06]);
-  k.part(G.box(4.2, 0.12, 0.5), M.woodDark, [3.2, 1.2, -D / 2 + 0.25]);
-  for (const x of [1.4, 5.0]) k.part(G.box(0.1, 0.4, 0.4), M.woodDark, [x, 1.0, -D / 2 + 0.2]);
-  for (let i = 0; i < 3; i++) k.part(G.cyl(0.62, 0.62, 0.08, 12), M.wood, [1.8 + i * 1.4, 2.1, -D / 2 + 0.06], [Math.PI / 2, 0, 0], [1.1, 1, 0.85]);
-  k.part(G.box(4.3, 0.34, 0.06), std("#e2b34a"), [3.2, 2.95, -D / 2 + 0.05]); // brass plate
+  k.part(G.box(4.64, 2.56, 0.065), brass, [-2.6, 1.95, -D / 2 + 0.112]);
+  k.part(G.box(4.6, 1.72, 0.13), M.woodDark, [3.2, 1.93, -D / 2 + 0.065]);
+  k.part(G.box(4.42, 1.54, 0.1), felt, [3.2, 1.93, -D / 2 + 0.13]);
+  k.part(G.box(4.72, 0.11, 0.29), M.wood, [3.2, 1.1, -D / 2 + 0.14]);
+  for (const x of [1.8, 3.2, 4.6]) {
+    k.part(G.cyl(0.62, 0.62, 0.08, 12), M.wood, [x, 2.04, -D / 2 + 0.195], [Math.PI / 2, 0, 0], [1.02, 1, 0.7]);
+    k.part(G.box(0.46, 0.13, 0.035), brass, [x, 1.44, -D / 2 + 0.2]);
+  }
+
+  // Open cabinet on the west wall, with cubbies sized for the seven keepsakes.
+  k.push(-W / 2 + 0.06, 0, -2.95, Math.PI / 2);
+  k.part(G.box(2.84, 1.64, 0.12), M.woodDark, [0, 1.78, 0]);
+  k.part(G.box(2.7, 1.48, 0.08), felt, [0, 1.78, 0.08]);
+  // The lower ledge projects forward so both rows can be seen from above.
+  k.part(G.box(2.86, 0.12, 0.96), M.wood, [0, 1.02, 0.49]);
+  k.part(G.box(2.86, 0.1, 0.52), M.wood, [0, 1.65, 0.28]);
+  k.part(G.box(2.86, 0.08, 0.14), brass, [0, 2.58, 0.05]);
+  for (const x of [-1.38, 1.38]) k.part(G.box(0.1, 1.56, 0.17), M.wood, [x, 1.8, 0.09]);
+  k.pop();
   k.pop();
   root.add(batch.build({ noShadow: [M.plank, M.plankDark] }));
+
+  function label(text, x, y, z, turn = 0) {
+    const map = createSignTexture([[text, 70]], { width: 640, height: 128, bg: "#35534d", fg: "#fff1d2", border: "#a7814e" });
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 0.47), new THREE.MeshStandardMaterial({ map, transparent: true }));
+    sign.position.set(h.cx + x, y, h.cz + z);
+    sign.rotation.y = turn;
+    root.add(sign);
+  }
+  label("Mounted catches", 3.2, 0.87, -4.25);
+  label("Keepsakes", -5.86, 2.45, -2.95, Math.PI / 2);
+  label("Hunting records", -4.87, 1.54, -0.4, Math.PI / 2);
 
   const fireLight = new THREE.PointLight("#ffa050", 8, 9, 1.4);
   fireLight.position.set(h.cx - W / 2 + 1.3, 1.1, h.cz - 0.4);
   root.add(fireLight);
   return {
     root, fireLight, fire,
-    boardPos: new THREE.Vector3(h.cx - 2.6, 1.95, h.minZ + 0.15),
-    trophySlots: [0, 1, 2].map(i => new THREE.Vector3(h.cx + 1.8 + i * 1.4, 2.1, h.minZ + 0.3)),
+    boardPos: new THREE.Vector3(h.cx - 2.6, 1.95, h.minZ + 0.153),
+    trophySlots: [0, 1, 2].map(i => new THREE.Vector3(h.cx + 1.8 + i * 1.4, 2.04, h.minZ + 0.32)),
   };
 }

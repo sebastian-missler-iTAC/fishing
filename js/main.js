@@ -613,6 +613,7 @@ function afterChange() {
   ui.refreshOpenPanels();
   renderer.setWallboard(state.discovered);
   renderer.setTrophies(state.trophies);
+  renderer.setHuntExhibit(state.huntLog);
   progressChanged();
 }
 
@@ -717,6 +718,7 @@ function setGameState(data) {
   ui.hideCatchResult();
   renderer.setWallboard(state.discovered);
   renderer.setTrophies(state.trophies);
+  renderer.setHuntExhibit(state.huntLog);
   renderer.setOwned(state);
   renderer.setMilestones(milestoneEffects(state));
   renderer.setKeepsakes(secretsLogic.keepsakes(state));
@@ -1071,7 +1073,7 @@ function interact(it) {
       ui.openShop(state, { shop: it.shop, coolerNearby: truckCanSell(), line: keeperLine(it.shop) });
       if (!state.inventory.length && it.shop === "store") tourEvent("shop"); // nothing to sell: seeing the shop is enough
       break;
-    case "board": ui.openBoard(); tourEvent("collection"); break;
+    case "board": ui.openBoard(it.section); tourEvent("collection"); break;
     case "trophies": ui.openTrophies(); break;
     case "bed": ui.openSleep(state); break;
     case "quests": openOrders(); tourEvent("orders"); break;
