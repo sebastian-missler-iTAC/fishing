@@ -17,10 +17,10 @@ const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 const MUSIC_DIR = "assets/music/"; // relative to the page, so it works under any sub-path
 export const PLAYLISTS = {
   menu: ["cozy-farming-village.mp3"],
-  dawn: ["sunlit-turnip-path-2.mp3", "sunlit-turnip-path.mp3"],
-  day: ["sunlit-turnip-path.mp3", "sunlit-turnip-path-2.mp3"],
+  dawn: ["breakfast-in-the-orchard.mp3", "sunlit-turnip-path-2.mp3", "sunlit-turnip-path.mp3"],
+  day: ["the-winding-garden-path.mp3", "sunlit-turnip-path.mp3", "sunlit-turnip-path-2.mp3"],
   dusk: ["cedar-hearth-loop.mp3", "cedar-hearth-loop-2.mp3"],
-  night: ["glowspore-cavern.mp3", "glowspore-cavern-2.mp3"],
+  night: ["after-the-candle-fades.mp3", "glowspore-cavern.mp3", "glowspore-cavern-2.mp3"],
 };
 const BIOME_FADE = 3; // seconds to cross from one biome's ambience into the next
 const NATURE_BIOMES = new Set(["village", "forest", "mountain", "river", "beach", "sea", "pond", "meadow", "home"]);
