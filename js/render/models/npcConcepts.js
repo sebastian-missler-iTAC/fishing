@@ -4,6 +4,7 @@ const palette = {
   honey: 0xd4a15b, linen: 0xe7d2a4, ocean: 0x578897, leather: 0xa36946,
   fern: 0x70834f, oat: 0xe6d9bb, peach: 0xeabc98, umber: 0xb77f60,
   rose: 0xc48171, clay: 0x9b5849, bark: 0x514037,
+  chestnut: 0x9a6a47, biscuit: 0xd4ac7f, russet: 0xc47144, cream: 0xf0ddbe,
 };
 
 const sphere = new THREE.SphereGeometry(1, 18, 8);
@@ -206,6 +207,10 @@ export function makeRanger() {
 
 /** Pose a rig in place. Gameplay can translate/turn root independently. t is in seconds. */
 export function animateConcept(rig, t, state = "idle") {
+  if (rig.quadruped) {
+    animateQuadruped(rig, t, state === "walk");
+    return;
+  }
   const { shape, body, torso, head, arms, legs, stick } = rig;
   const walking = state === "walk";
   const cycle = t * Math.PI * 2 * shape.pace;
@@ -227,5 +232,155 @@ export function animateConcept(rig, t, state = "idle") {
   }
   if (stick) {
     stick.rotation.set(-torso.rotation.x - arms[1].arm.rotation.x - arms[1].fore.rotation.x, 0, -0.22);
+  }
+}
+
+function quadruped(shape, coat, paws) {
+  const root = new THREE.Group();
+  const body = pivot(root);
+  const torso = pivot(body, 0, shape.back, 0);
+  const head = pivot(body, 0, shape.headY, shape.headZ);
+  const tail = pivot(torso, 0, -0.02, -shape.length * 0.85);
+  egg(torso, coat, shape.bodyMesh, 0, 0, 0, shape.width, shape.depth, shape.length);
+
+  const legs = [];
+  for (const end of [-1, 1]) {
+    for (const side of [-1, 1]) {
+      const leg = pivot(root, side * shape.stance, shape.hip, end * shape.wheelbase);
+      const paw = pivot(leg, 0, -shape.hip + shape.pawHeight, 0.035);
+      egg(leg, coat, small, 0, -shape.hip * 0.32, 0, shape.ankle, shape.hip * 0.56, shape.ankle);
+      egg(paw, paws, small, 0, 0, 0, shape.ankle * 1.05, shape.pawHeight, shape.ankle * 1.28);
+      legs.push({ leg, paw, diagonal: end * side });
+    }
+  }
+  return { root, body, torso, head, tail, legs, shape, quadruped: true };
+}
+
+function bearBody() {
+  const geometry = new THREE.SphereGeometry(1, 24, 8);
+  const position = geometry.attributes.position;
+  const normals = geometry.attributes.normal;
+  const normal = new THREE.Vector3();
+  // Raise and widen the shoulders continuously, avoiding a join across the coat.
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i);
+    const y = position.getY(i);
+    const z = position.getZ(i);
+    const offset = (z - 0.39) / 0.55;
+    const bulge = Math.exp(-offset * offset);
+    const slope = -2 * offset * bulge / 0.55;
+    const width = 1 + 0.08 * bulge;
+    const height = 1 + 0.19 * bulge;
+    position.setXYZ(i, x * width, y * height + 0.13 * bulge, z);
+    normal.set(x / width, y / height,
+      z - (x * x / width * 0.08 + y / height * (y * 0.19 + 0.13)) * slope).normalize();
+    normals.setXYZ(i, normal.x, normal.y, normal.z);
+  }
+  return geometry;
+}
+export function makeBear() {
+  const coat = finish("chestnut");
+  const muzzle = finish("biscuit");
+  const dark = finish("bark");
+  const rig = quadruped({
+    bodyMesh: bearBody(), back: 0.75, width: 0.39, depth: 0.359, length: 0.67, headY: 0.98, headZ: 0.5,
+    stance: 0.232, wheelbase: 0.35, hip: 0.55, ankle: 0.158, pawHeight: 0.113,
+    pace: 1.28, stride: 0.27, lift: 0.083, bounce: 0.024, wag: 0.13,
+  }, coat, coat);
+  const { head, tail } = rig;
+  egg(head, coat, sphere, 0, 0, 0, 0.319, 0.298, 0.321);
+  for (const side of [-1, 1]) {
+    const ear = pivot(head, side * 0.223, 0.224, -0.049);
+    ear.rotation.z = -side * 0.21;
+    egg(ear, coat, boot, 0, 0, 0, 0.122, 0.131, 0.073);
+    egg(ear, muzzle, detail, 0, 0.007, 0.057, 0.073, 0.081, 0.024);
+    egg(head, dark, detail, side * 0.123, 0.045, 0.296, 0.031, 0.036, 0.02).castShadow = false;
+  }
+  egg(head, muzzle, accessory, 0, -0.095, 0.251, 0.194, 0.139, 0.155);
+  egg(head, dark, small, 0, -0.043, 0.398, 0.071, 0.048, 0.035).castShadow = false;
+  cord(head, dark, [[-0.041, -0.127, 0.396], [0, -0.141, 0.397], [0.043, -0.127, 0.396]], 0.007, 4).castShadow = false;
+  egg(tail, coat, small, 0, 0.04, -0.092, 0.13, 0.116, 0.16);
+  animateConcept(rig, 0);
+  return rig;
+}
+
+function foxBrush() {
+  const profile = [[0.055, 0], [0.105, 0.14], [0.169, 0.33], [0.188, 0.51],
+    [0.156, 0.68], [0.095, 0.81], [0.045, 0.88], [0, 0.925]];
+  const geometry = new THREE.LatheGeometry(profile.map(point => new THREE.Vector2(...point)), 12);
+  const position = geometry.attributes.position;
+  const russet = new THREE.Color(palette.russet);
+  const cream = new THREE.Color(palette.cream);
+  const tint = new THREE.Color();
+  const colors = [];
+  for (let i = 0; i < position.count; i++) {
+    const distance = position.getY(i);
+    const x = position.getX(i) + distance * 0.61;
+    const y = position.getZ(i) + 0.31 * Math.sin(distance * 1.85);
+    position.setXYZ(i, x, y, -distance * 0.93);
+    tint.copy(russet).lerp(cream, THREE.MathUtils.smoothstep(distance, 0.64, 0.81));
+    colors.push(tint.r, tint.g, tint.b);
+  }
+  geometry.computeVertexNormals();
+  // Close the normal seam on the wrapped lathe without adding another ring.
+  const normals = geometry.attributes.normal;
+  const normal = new THREE.Vector3();
+  const other = new THREE.Vector3();
+  for (let i = 0; i < profile.length; i++) {
+    const end = position.count - profile.length + i;
+    normal.fromBufferAttribute(normals, i).add(other.fromBufferAttribute(normals, end)).normalize();
+    normals.setXYZ(i, normal.x, normal.y, normal.z);
+    normals.setXYZ(end, normal.x, normal.y, normal.z);
+  }
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  return geometry;
+}
+
+export function makeFox() {
+  const coat = finish("russet");
+  const cream = finish("cream");
+  const dark = finish("bark");
+  const rig = quadruped({
+    bodyMesh: oval, back: 0.56, width: 0.218, depth: 0.235, length: 0.465, headY: 0.755, headZ: 0.357,
+    stance: 0.126, wheelbase: 0.278, hip: 0.438, ankle: 0.082, pawHeight: 0.07,
+    pace: 1.95, stride: 0.39, lift: 0.12, bounce: 0.019, wag: 0.24,
+  }, coat, dark);
+  const { head, tail } = rig;
+  egg(head, coat, sphere, 0, 0, 0, 0.235, 0.223, 0.238);
+  const earProfile = [[0.081, 0], [0.105, 0.054], [0.086, 0.12], [0.053, 0.186], [0.017, 0.232], [0, 0.237]]
+    .map(point => new THREE.Vector2(...point));
+  const earGeometry = new THREE.LatheGeometry(earProfile, 8);
+  const innerEar = new THREE.LatheGeometry(earProfile, 6);
+  for (const side of [-1, 1]) {
+    const ear = pivot(head, side * 0.134, 0.131, -0.055);
+    ear.rotation.set(-0.2, 0, -side * 0.32);
+    mesh(ear, coat, earGeometry).scale.z = 0.53;
+    mesh(ear, dark, innerEar, 0, 0.032, 0.042).scale.set(0.66, 0.76, 0.23);
+    egg(head, cream, boot, side * 0.143, -0.083, 0.121, 0.104, 0.078, 0.094).rotation.z = side * 0.19;
+    egg(head, dark, detail, side * 0.102, 0.016, 0.214, 0.026, 0.033, 0.018).castShadow = false;
+  }
+  egg(head, cream, small, 0, -0.095, 0.223, 0.115, 0.075, 0.142);
+  egg(head, dark, detail, 0, -0.084, 0.35, 0.046, 0.027, 0.024).castShadow = false;
+  const brushMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
+  mesh(tail, brushMaterial, foxBrush());
+  animateConcept(rig, 0);
+  return rig;
+}
+
+function animateQuadruped({ shape, body, torso, head, tail, legs }, t, walking) {
+  const cycle = t * Math.PI * 2 * shape.pace;
+  const step = walking ? Math.sin(cycle) : 0;
+  const breath = Math.sin(t * 2.25);
+  body.position.y = walking ? shape.bounce * (0.25 - Math.cos(cycle * 2) * 0.75) : 0.009 * breath;
+  torso.rotation.set(0.035 * step, 0, 0.045 * step);
+  head.rotation.set(0.037 * breath - 0.045 * step, 0.1 * breath, -0.041 * breath);
+  tail.rotation.y = shape.wag * Math.sin(walking ? cycle - 0.6 : t * 2.6);
+  tail.rotation.x = 0.05 * breath;
+  for (const { leg, paw, diagonal } of legs) {
+    const swing = step * diagonal;
+    leg.rotation.x = swing * shape.stride;
+    leg.position.y = shape.hip - (shape.hip - shape.pawHeight) * (1 - Math.cos(leg.rotation.x))
+      + Math.max(0, -swing) * shape.lift;
+    paw.rotation.x = -leg.rotation.x;
   }
 }

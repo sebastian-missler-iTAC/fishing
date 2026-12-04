@@ -110,19 +110,21 @@
     </div>
   </div>
   <div class="stage">
-    <canvas tabindex="0" aria-label="Three procedural villagers on a grassy clearing"></canvas>
+    <canvas tabindex="0" aria-label="Three villagers, a bear and a fox in a grassy clearing"></canvas>
     <div class="views" hidden><span><b>Front</b></span><span><b>Side</b></span><span><b>Back</b></span></div>
   </div>
   <div class="characters" role="group" aria-label="Close-up subject">
     <button data-character="0" aria-pressed="false"><b>Maribel</b><span class="caption">Beekeeper</span></button>
     <button data-character="1" aria-pressed="false"><b>Lark</b><span class="caption">Mail carrier</span></button>
     <button data-character="2" aria-pressed="false"><b>Silas</b><span class="caption">Forest ranger</span></button>
+    <button data-character="3" aria-pressed="false"><b>Bear</b><span class="caption"></span></button>
+    <button data-character="4" aria-pressed="false"><b>Fox</b><span class="caption"></span></button>
     <span class="caption scale-note">Striped post · 1.7-unit player scale</span>
   </div>
 </main>
 <script type="module">
   import * as THREE from "three";
-  import { makeBeekeeper, makeMailCarrier, makeRanger, animateConcept } from "../js/render/models/npcConcepts.js";
+  import { makeBeekeeper, makeMailCarrier, makeRanger, makeBear, makeFox, animateConcept } from "../js/render/models/npcConcepts.js";
 
   const canvas = document.querySelector("canvas");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -132,6 +134,7 @@
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 320);
   const target = new THREE.Vector3();
+  const closeOffset = new THREE.Vector3();
   const rendererSize = new THREE.Vector2();
   const offset = new THREE.Vector3(9, 26, 22);
   const right = new THREE.Vector3(22, 0, -9).normalize();
@@ -210,7 +213,7 @@
   scene.add(scenery);
   const tree = new THREE.Group();
   scenery.add(tree);
-  tree.position.copy(right).multiplyScalar(-6.3).addScaledVector(back, -3.1);
+  tree.position.copy(right).multiplyScalar(-8.1).addScaledVector(back, -3.1);
   part(tree, new THREE.CylinderGeometry(0.17, 0.28, 2.8, 9), wood, 0, 1.4, 0).rotation.z = 0.085;
   part(tree, new THREE.CylinderGeometry(0.08, 0.13, 1.4, 8), wood, 0.34, 1.94, 0).rotation.z = -0.56;
   const crown = new THREE.IcosahedronGeometry(1, 1);
@@ -229,18 +232,18 @@
   }
 
   const marker = new THREE.Group();
-  marker.position.copy(right).multiplyScalar(5.1);
+  marker.position.copy(right).multiplyScalar(8.15);
   scenery.add(marker);
   part(marker, new THREE.CylinderGeometry(0.22, 0.29, 0.12, 10), wood, 0, 0.06, 0);
   const band = new THREE.CylinderGeometry(0.053, 0.053, 0.2, 10);
   for (let i = 0; i < 8; i++) part(marker, band, i % 2 ? cream : wood, 0, 0.2 + i * 0.2, 0);
   part(marker, new THREE.BoxGeometry(0.27, 0.034, 0.13), cream, 0, 1.683, 0).rotation.y = Math.atan2(9, 22);
 
-  const rigs = [makeBeekeeper(), makeMailCarrier(), makeRanger()];
+  const rigs = [makeBeekeeper(), makeMailCarrier(), makeRanger(), makeBear(), makeFox()];
   rigs.forEach((rig, i) => {
     scene.add(rig.root);
-    rig.root.position.copy(right).multiplyScalar((i - 1) * 3.1);
-    rig.root.rotation.y = [-0.03, 0.16, -0.09][i];
+    rig.root.position.copy(right).multiplyScalar((i - 2) * 2.9);
+    rig.root.rotation.y = [-0.03, 0.16, -0.09, -0.58, -0.62][i];
     let triangles = 0;
     const materials = new Set();
     rig.root.traverse(object => {
@@ -249,7 +252,8 @@
       materials.add(object.material);
     });
     const role = document.querySelector(`[data-character="${i}"] .caption`);
-    role.textContent += ` · ${triangles.toLocaleString("en")} tris · ${materials.size} mats`;
+    const subtitle = role.textContent;
+    role.textContent = `${subtitle ? subtitle + " · " : ""}${triangles.toLocaleString("en")} tris · ${materials.size} mats`;
   });
 
   const phase = document.querySelector("#phase");
@@ -353,13 +357,21 @@
       renderer.setScissorTest(true);
       const rig = rigs[subject];
       target.copy(rig.root.position);
-      target.y = 0.87;
+      const [centerY, centerZ, viewHeight, minWidth] = [
+        [0.87, 0, 2.58, 1.18],
+        [0.87, 0, 2.58, 1.18],
+        [0.87, 0, 2.58, 1.18],
+        [0.7, 0.066, 2.26, 2.12],
+        [0.56, -0.29, 1.98, 2.36],
+      ][subject];
+      closeOffset.set(0, centerY, centerZ).applyAxisAngle(worldUp, rig.root.rotation.y);
+      target.add(closeOffset);
       for (let i = 0; i < 3; i++) {
         const x = Math.floor(w * i / 3);
         const panel = Math.floor(w * (i + 1) / 3) - x;
         renderer.setViewport(x, 0, panel, h);
         renderer.setScissor(x, 0, panel, h);
-        projection(Math.max(2.58, 1.18 / (panel / h)), panel / h);
+        projection(Math.max(viewHeight, minWidth / (panel / h)), panel / h);
         const azimuth = orbit + rig.root.rotation.y + i * Math.PI / 2;
         camera.position.set(Math.sin(azimuth) * 7, 1.85, Math.cos(azimuth) * 7).add(target);
         camera.lookAt(target);
