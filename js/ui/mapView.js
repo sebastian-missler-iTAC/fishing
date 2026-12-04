@@ -1,4 +1,5 @@
 import { MAP } from "../game/map.js";
+import { HUNT_GROUNDS } from "../game/content.js";
 import { ICONS } from "./icons.js";
 
 const { minX, maxX, minZ, maxZ } = MAP.bounds;
@@ -445,6 +446,7 @@ export function createMinimap(container) {
 
   const surface = canvasSurface(canvas);
   let view;
+  let previous;
 
   function draw() {
     if (container.hidden || !hasPosition(view?.player) || !surface.width || !surface.height) return;
@@ -454,6 +456,10 @@ export function createMinimap(container) {
     const radius = diameter / 2;
     const scale = diameter / localSpan;
     const { player } = view;
+    const signature = [player.x, player.z, player.facing, view.waypoint?.x, view.waypoint?.z, view.rumour?.id,
+      ...(view.vehicles ?? []).flatMap(v => [v.kind, v.x, v.z])].join("|");
+    if (previous === signature) return;
+    previous = signature;
     const layer = getMapLayer();
     const ppu = layer.pixelsPerUnit;
     function project(x, z) {
@@ -480,6 +486,14 @@ export function createMinimap(container) {
         origin.x, origin.y, w * scale, h * scale);
     }
 
+    const rumour = rumourLocation(view.rumour);
+    if (rumour) {
+      const point = project(...rumour);
+      const dx = point.x - center.x, dy = point.y - center.y;
+      const distance = Math.hypot(dx, dy), rim = radius - 10;
+      const factor = distance > rim ? rim / distance : 1;
+      paintMapIcon(ctx, "rumour", center.x + dx * factor, center.y + dy * factor, 1.65);
+    }
     drawVehicles(ctx, view, project, true);
     if (hasPosition(view.waypoint)) {
       const point = project(view.waypoint.x, view.waypoint.z);
@@ -508,6 +522,7 @@ export function createMinimap(container) {
   function resize() {
     if (container.hidden) return;
     surface.resize();
+    previous = undefined;
     draw();
   }
 
@@ -825,7 +840,7 @@ function paintMapRoads(ctx) {
 
 const MAP_ART_BUILDINGS = {
   home: "house", permitOffice: "permit", generalStore: "shop", tackleShop: "shop",
-  garage: "garage", lodge: "kiosk", hut: "kiosk", kiosk: "kiosk", hunterLodge: "shop",
+  garage: "garage", lodge: "kiosk", hut: "kiosk", kiosk: "kiosk", hunterLodge: "lodge",
 };
 const MAP_ART_GLYPHS = {
   house: "M-3.1-.1 0-2.85 3.15-.1 M-2.45-.5v3h4.9v-3 M-.55 2.5V.75H.7V2.5",
@@ -833,19 +848,22 @@ const MAP_ART_GLYPHS = {
   permit: "M-3.3-.9 0-2.95 3.3-.9z M-3.2 2.45h6.4 M-2-1v3.35 M0-1v3.35 M2-1v3.35",
   garage: "M-2.9 2.5V-2.2h5.8v4.7z M-1.8 2.4V-.75h3.6V2.4 M-1.8.4h3.6m-3.6 1h3.6",
   kiosk: "M-3-.55l.65-1.72h4.7L3-.55z M-2.45-.5v2.9m4.9-2.9v2.9M-2.4.85h4.8",
+  lodge: "M-3.1-.2 0-3 3.1-.2M-2.4-.7V2.6h4.8V-.7M0-.3v2.9m-2.4-1.4h4.8",
+  rumour: "M-2.65 2.5l.45-1.4a2.8 2.55 0 1 1 2.1 1.15z M-1-1.1h2m-2 1.4h1.2",
   dock: "M0-2.65v4.9 M-.9-1.5H.9 M-2.65-.15c0 1.55 1 2.55 2.65 2.55s2.65-1 2.65-2.55 M-3.2.55l.55-.9.85.45 M3.2.55l-.55-.9-.85.45",
   board: "M-2.75-2.35h5.5V1h-5.5z M-1.65 1v1.45m3.3-1v1.45 M-1.55-1.03h2.94m-2.94.95h2.36",
   viewpoint: "M-3 1.8l1.5-2.45.95 1.1L.85-2.7l2.2 4.5z M.28-1.2l.56.38.58-.52",
 };
 
-function paintMapIcon(ctx, kind, x, z) {
+function paintMapIcon(ctx, kind, x, z, scale = 1) {
   const glyph = MAP_ART_GLYPHS[kind];
   if (!glyph) return;
   ctx.save();
   ctx.translate(x, z);
+  ctx.scale(scale, scale);
   ctx.beginPath();
   ctx.arc(0, 0, 4.85, 0, Math.PI * 2);
-  ctx.fillStyle = "#fbebc5";
+  ctx.fillStyle = kind === "rumour" ? "#f8cf82" : "#fbebc5";
   ctx.fill();
   ctx.strokeStyle = kind === "dock" ? "#607f86" : "#aa8a5e";
   ctx.lineWidth = 0.6;
@@ -1000,8 +1018,27 @@ function paintMapSecret(ctx, x, y) {
   ctx.restore();
 }
 
+const rumourMarkers = new Map();
+function rumourLocation(species) {
+  if (!species) return null;
+  if (rumourMarkers.has(species.id)) return rumourMarkers.get(species.id);
+  const ground = HUNT_GROUNDS.find(g => g.id === species.grounds?.[0]);
+  const region = ground && MAP.regions.find(r => r.id === ground.region);
+  const water = MAP.water.find(w => w.location === species.location);
+  // Mark the approach for offshore waters, which lie beyond the atlas.
+  const approach = MAP.pois.find(p => p.id === (species.location === "trench" ? "trawler" : "docks"));
+  const point = region ? mapArtWaterPoint(region) : water ? mapArtWaterPoint(water) : approach ? [approach.x, approach.z] : null;
+  rumourMarkers.set(species.id, point);
+  return point;
+}
+
 function drawMapDetails(ctx, view, project, zoom) {
   const { labels, locks, secrets } = getMapLayer();
+  const rumour = rumourLocation(view.rumour);
+  if (rumour) {
+    const spot = project(...rumour);
+    paintMapIcon(ctx, "rumour", spot.x, spot.y, 1.85);
+  }
   const discovered = view.discoveredRegions;
   const scale = Math.min(2.2, project(1, 0).x - project(0, 0).x);
   for (const label of labels) {

@@ -5,6 +5,8 @@ const PRECACHE = [
   "./",
   "index.html",
   "style.css",
+  "ui.css",
+  "tools/icons.html",
   "manifest.webmanifest",
   "icons/apple-touch-icon.png",
   "icons/icon-192.png",

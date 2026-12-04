@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Driftwood Cove icons</title>
+  <link rel="icon" href="../icons/icon-192.png" type="image/png">
+  <link rel="stylesheet" href="../ui.css">
+  <style>
+    body { margin: 24px auto; max-width: 860px; padding: 0 16px; background: var(--paper); color: var(--ink); font-family: var(--font); }
+    ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: var(--ui-gap); }
+    li { padding: 10px 4px; display: grid; justify-items: center; gap: 6px; font-size: var(--ui-small); }
+    svg { width: 30px; height: 30px; }
+  </style>
+</head>
+<body>
+  <h1>Driftwood Cove icons</h1>
+  <ul id="icons" aria-label="Interface icons"></ul>
+  <ul id="bait" aria-label="Bait icons"></ul>
+  <script type="module">
+    import { ICONS } from "../js/ui/icons.js";
+    import { BAIT_ICONS } from "../js/ui/baitIcons.js";
+    for (const [id, icons] of [["icons", ICONS], ["bait", BAIT_ICONS]]) {
+      document.getElementById(id).innerHTML = Object.entries(icons)
+        .map(([name, svg]) => `<li class="ui-slot">${svg}<span>${name}</span></li>`).join("");
+    }
+  </script>
+</body>
+</html>

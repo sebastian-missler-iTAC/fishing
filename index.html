@@ -11,6 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="ui.css">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
   <script type="module" src="js/main.js"></script>
@@ -31,63 +32,67 @@
     </div>
   </section>
 
-  <header class="hud" id="hud">
-    <div class="hud-card">
-      <span class="level-chip" id="hud-level-chip" title="Level">
-        <span id="hud-level">Lv 1</span>
-        <span class="xp-bar" aria-hidden="true"><span id="hud-xp-bar"></span></span>
-      </span>
-      <span class="coins" title="Coins"><span class="coin-icon" aria-hidden="true"></span><span id="hud-coins">30</span></span>
-      <span class="time-chip" id="hud-time-chip">
-        <span class="time-icon" id="hud-time-icon" aria-hidden="true"></span>
+  <header class="hud ui-frame" id="hud" aria-label="Status">
+    <div class="hud-summary">
+      <div class="time-chip" id="hud-time-chip">
+        <span class="time-dial" aria-hidden="true">
+          <span class="time-hand"></span>
+          <span class="weather-ico" id="hud-weather-ico"></span>
+          <span class="moon-phase" id="hud-moon"></span>
+        </span>
         <span id="hud-time">Dawn</span>
-        <span class="time-bar" aria-hidden="true"><span id="hud-time-bar"></span></span>
-        <span class="moon-phase" id="hud-moon" role="img"></span>
-      </span>
-      <span class="weather-chip" id="hud-weather" data-weather="clear"><span class="weather-ico" id="hud-weather-ico" aria-hidden="true"></span><span id="hud-weather-text">Clear</span></span>
+      </div>
+      <div class="hud-stats">
+        <span class="coins" title="Coins"><span class="coin-icon" aria-hidden="true"></span><span id="hud-coins">30</span></span>
+        <span class="level-chip" id="hud-level-chip" title="Level">
+          <span id="hud-level">Lv 1</span>
+          <span class="xp-bar ui-progress" id="hud-xp" role="progressbar" aria-label="Experience" aria-valuemin="0"><span id="hud-xp-bar"></span></span>
+        </span>
+      </div>
     </div>
-    <div class="hud-card hud-sub">
-      <span id="hud-region">Village</span>
-      <span class="dot" aria-hidden="true">·</span>
-      <span>Collection <strong id="hud-collection">0</strong></span>
-      <span class="streak-chip" id="hud-streak" hidden title="Catch streak: bonus sell value on fish caught in a row"><span id="hud-streak-ico"></span><span id="hud-streak-text"></span></span>
+    <div class="hud-location">
+      <span data-hud-icon="pin"></span><strong id="hud-region">Village</strong>
+      <span class="streak-chip ui-chip" id="hud-streak" hidden title="Catch streak: bonus sell value on fish caught in a row"><span id="hud-streak-ico"></span><span id="hud-streak-text"></span></span>
     </div>
-    <div id="tour-card" class="hud-card tour-card" hidden>
+    <div id="tour-card" class="hud-row tour-card" hidden>
       <span class="tour-ico" id="tour-ico" aria-hidden="true"></span>
       <div class="tour-text" role="status" aria-live="polite">
         <span class="tour-step" id="tour-step"></span>
         <strong class="tour-title" id="tour-title"></strong>
         <span class="tour-tip" id="tour-tip"></span>
       </div>
-      <button type="button" class="tour-skip" id="tour-skip" title="Skip the tour"></button>
+      <button type="button" class="tour-skip" id="tour-skip" aria-label="Skip the tour" title="Skip the tour"></button>
     </div>
-    <div id="hud-lake-goal" class="hud-card hud-sub" hidden></div>
-    <div id="hud-rumour" class="hud-card hud-sub" hidden></div>
+    <div id="hud-lake-goal" class="hud-row" hidden><span data-hud-icon="permit"></span><span id="hud-lake-text"></span></div>
+    <div id="hud-wind" class="hud-row" role="img" aria-label="Wind" hidden><span class="wind-arrow" aria-hidden="true"></span><span class="wind-speed" aria-hidden="true"></span></div>
+    <div id="hud-rumour" class="hud-row" hidden></div>
   </header>
 
-  <nav class="hud-buttons" aria-label="Menus">
-    <button type="button" id="btn-bag" class="pill"><span class="key">I</span> Bag <span class="badge" id="bag-count">0</span></button>
-    <button type="button" id="btn-skills" class="pill"><span class="key">K</span> Skills <span class="badge points" id="skill-points" hidden>0</span></button>
-    <button type="button" id="btn-cooler" class="pill icon-only" aria-label="Truck cooler" aria-haspopup="dialog" title="Truck cooler (C)" hidden></button>
-    <button type="button" id="btn-map" class="pill icon-only" aria-label="Map" aria-haspopup="dialog" aria-controls="map-dialog" title="Map (M)"></button>
-    <button type="button" id="btn-game-menu" class="pill icon-only" aria-label="Menu" aria-haspopup="dialog" aria-controls="pause-dialog" aria-expanded="false" title="Menu (Esc)"><span class="menu-lines" aria-hidden="true"></span></button>
+  <nav class="hotbar ui-frame" id="hotbar" aria-label="Quick slots" hidden>
+    <div class="hotbar-tools" id="hotbar-tools"></div>
+    <button type="button" class="ui-slot ui-icon-btn" data-slot id="bait-btn" aria-label="Bait" aria-haspopup="menu" aria-expanded="false"></button>
+    <button type="button" class="ui-slot ui-icon-btn" data-slot id="btn-bag" aria-label="Bag" aria-haspopup="dialog" title="Bag (I)"><span class="ui-count" id="bag-count">0</span></button>
+    <button type="button" class="ui-slot ui-icon-btn" data-slot id="btn-cooler" aria-label="Truck cooler" aria-haspopup="dialog" title="Truck cooler (C)" hidden></button>
   </nav>
-  <div id="minimap" class="minimap" role="img" aria-label="Minimap" hidden></div>
+  <nav class="hud-buttons ui-frame" id="hud-menus" aria-label="Menus">
+    <button type="button" id="btn-skills" class="ui-slot ui-icon-btn" aria-label="Skills" title="Skills (K)"><span class="ui-count" id="skill-points" hidden>0</span></button>
+    <button type="button" id="btn-map" class="ui-slot ui-icon-btn" aria-label="Map" aria-haspopup="dialog" aria-controls="map-dialog" title="Map (M)"></button>
+    <button type="button" id="btn-game-menu" class="ui-slot ui-icon-btn" aria-label="Menu" aria-haspopup="dialog" aria-controls="pause-dialog" aria-expanded="false" title="Menu (Esc)"></button>
+  </nav>
+  <div id="minimap" class="minimap ui-frame" role="img" aria-label="Minimap, north up" hidden></div>
 
   <div id="finder" class="finder" hidden aria-label="Fish that can bite here now"></div>
   <button type="button" id="action-btn" class="action-btn" hidden><span class="key" id="action-key">E</span> <span id="action-label">Fish</span></button>
-  <div id="bait-picker" class="bait-picker" role="menu" aria-label="Choose bait" hidden></div>
-  <button type="button" id="tool-btn" class="bait-btn tool-btn" aria-label="Switch tool" title="Switch rod and bow (Q)" hidden></button>
-  <button type="button" id="bait-btn" class="bait-btn" aria-label="Bait" aria-haspopup="menu" aria-expanded="false" title="Bait (B)" hidden></button>
-  <button type="button" id="cast-btn" class="cast-btn" aria-label="Hold to cast" title="Hold to charge, release to cast" hidden><span class="cast-ico" id="cast-ico" aria-hidden="true"></span><span class="key">Space</span></button>
-  <div id="cast-meter" class="cast-meter" hidden role="meter" aria-label="Cast power" aria-valuemin="0" aria-valuemax="100">
+  <div id="bait-picker" class="bait-picker ui-frame" role="menu" aria-label="Choose bait" hidden></div>
+  <button type="button" id="cast-btn" class="cast-btn ui-frame" aria-label="Hold to cast" title="Hold to charge, release to cast" hidden><span class="cast-ico" id="cast-ico" aria-hidden="true"></span><span class="key">Space</span></button>
+  <div id="cast-meter" class="cast-meter ui-frame" hidden role="meter" aria-label="Cast power" aria-valuemin="0" aria-valuemax="100">
     <span class="cast-meter-ico" id="cast-meter-ico" aria-hidden="true"></span>
     <div class="cast-track"><div class="cast-fill" id="cast-fill"></div></div>
     <span class="cast-dist" id="cast-dist">3 m</span>
     <span class="cast-state" id="cast-state" aria-hidden="true"></span>
   </div>
 
-  <section id="fishing" class="fishing-panel" hidden aria-live="polite">
+  <section id="fishing" class="fishing-panel ui-frame" hidden aria-live="polite">
     <div class="legend-banner" id="legend-banner" hidden>✦ Legendary! ✦</div>
     <div class="fishing-status" id="fishing-status"><span class="status-ico" id="fishing-status-ico"></span><span id="fishing-status-text">Casting…</span></div>
     <div id="minigame" class="minigame" hidden>
@@ -125,7 +130,7 @@
     </div>
   </section>
 
-  <section id="catch-card" class="catch-card" hidden aria-live="assertive">
+  <section id="catch-card" class="catch-card ui-frame" hidden aria-live="assertive">
     <div class="golden-banner" aria-hidden="true">✦ New species! ✦</div>
     <div class="catch-art" id="catch-art"></div>
     <h2 id="catch-title">Caught!</h2>
@@ -137,7 +142,7 @@
     <button type="button" id="catch-ok" class="primary">Continue <span class="key">E</span></button>
   </section>
 
-  <dialog id="letter-dialog" class="letter-dialog" aria-labelledby="letter-title">
+  <dialog id="letter-dialog" class="letter-dialog ui-frame" aria-labelledby="letter-title">
     <div class="letter-scroll" tabindex="-1" autofocus>
       <div class="letter-sheet"></div>
       <form class="letter-actions" method="dialog">
@@ -160,11 +165,12 @@
 
   <dialog id="shop-dialog" class="panel" aria-labelledby="shop-title">
     <header class="panel-head">
+      <span class="panel-icon" data-panel-icon="bag" aria-hidden="true"></span>
       <h2 id="shop-title">Shop</h2>
+      <span class="clue-chip ui-chip" id="shop-clue" hidden></span>
       <span class="coins"><span class="coin-icon" aria-hidden="true"></span><span id="shop-coins">0</span></span>
       <button type="button" class="close" data-close aria-label="Close">✕</button>
     </header>
-    <p id="shop-line" class="shop-line" hidden></p>
     <div class="tabs" role="tablist">
       <button type="button" role="tab" id="tab-market" aria-selected="true" data-tab="market"><span class="tab-label">Sell</span></button>
       <button type="button" role="tab" id="tab-gear" aria-selected="false" data-tab="gear"><span class="tab-label" id="tab-gear-label">Tackle</span></button>
@@ -173,10 +179,15 @@
     <div id="shop-market" class="panel-body" role="tabpanel" aria-labelledby="tab-market"></div>
     <div id="shop-gear" class="panel-body" role="tabpanel" aria-labelledby="tab-gear" hidden></div>
     <div id="shop-bait" class="panel-body" role="tabpanel" aria-labelledby="tab-bait" hidden></div>
+    <div id="shop-keeper-note" class="shop-line" hidden>
+      <blockquote id="shop-line" class="speech-line"></blockquote>
+      <p class="shop-fact" id="shop-fact" hidden></p>
+    </div>
   </dialog>
 
   <dialog id="bag-dialog" class="panel" aria-labelledby="bag-title">
     <header class="panel-head">
+      <span class="panel-icon" data-panel-icon="bag" aria-hidden="true"></span>
       <h2 id="bag-title">Bag</h2>
       <button type="button" class="close" data-close aria-label="Close">✕</button>
     </header>
@@ -185,6 +196,7 @@
 
   <dialog id="garage-dialog" class="panel" aria-labelledby="garage-title">
     <header class="panel-head">
+      <span class="panel-icon" data-panel-icon="truck" aria-hidden="true"></span>
       <h2 id="garage-title">Rosa’s Garage</h2>
       <span class="coins"><span class="coin-icon" aria-hidden="true"></span><span id="garage-coins">0</span></span>
       <button type="button" class="close" data-close aria-label="Close">✕</button>
@@ -194,6 +206,7 @@
 
   <dialog id="cooler-dialog" class="panel" aria-labelledby="cooler-title">
     <header class="panel-head">
+      <span class="panel-icon" data-panel-icon="crate" aria-hidden="true"></span>
       <h2 id="cooler-title">Truck cooler</h2>
       <button type="button" class="close" data-close aria-label="Close">✕</button>
     </header>
@@ -202,6 +215,7 @@
 
   <dialog id="board-dialog" class="panel wide" aria-labelledby="board-title">
     <header class="panel-head">
+      <span class="panel-icon" data-panel-icon="board" aria-hidden="true"></span>
       <h2 id="board-title">Collection showroom</h2>
       <strong id="board-count">0</strong>
       <button type="button" class="close" data-close aria-label="Close">✕</button>
@@ -209,11 +223,12 @@
     <div id="board-tabs" class="board-tabs" role="tablist" aria-label="Locations"></div>
     <div id="board-body" class="panel-body board-body"></div>
     <p class="board-hint" id="board-hint">Select a portrait for catch details or a silhouette for clues.</p>
-    <div id="board-tip" class="board-tip" role="tooltip" hidden></div>
+    <div id="board-tip" class="board-tip ui-frame ui-tooltip" role="tooltip" hidden></div>
   </dialog>
 
   <dialog id="orders-dialog" class="panel" aria-labelledby="orders-title">
     <header class="panel-head">
+      <span class="panel-icon" data-panel-icon="pin" aria-hidden="true"></span>
       <h2 id="orders-title">Village orders</h2>
       <span class="orders-day" id="orders-day"></span>
       <button type="button" class="close" data-close aria-label="Close">✕</button>
@@ -243,6 +258,7 @@
 
   <dialog id="trophy-dialog" class="panel" aria-labelledby="trophy-title">
     <header class="panel-head">
+      <span class="panel-icon" data-panel-icon="trophy" aria-hidden="true"></span>
       <h2 id="trophy-title">Trophy shelf</h2>
       <button type="button" class="close" data-close aria-label="Close">✕</button>
     </header>
@@ -252,6 +268,7 @@
 
   <dialog id="skills-dialog" class="panel wide" aria-labelledby="skills-title">
     <header class="panel-head">
+      <span class="panel-icon" data-panel-icon="sprout" aria-hidden="true"></span>
       <h2 id="skills-title">Skills</h2>
       <span class="skills-level" id="skills-level">Level 1</span>
       <button type="button" class="close" data-close aria-label="Close">✕</button>
@@ -266,6 +283,7 @@
 
   <dialog id="unlock-dialog" class="panel small" aria-labelledby="unlock-title">
     <header class="panel-head">
+      <span class="panel-icon" data-panel-icon="lock" aria-hidden="true"></span>
       <h2 id="unlock-title">Construction site</h2>
       <button type="button" class="close" data-close aria-label="Close">✕</button>
     </header>
@@ -274,26 +292,54 @@
       <p id="unlock-text"></p>
       <ol id="unlock-jobs" class="unlock-jobs" hidden></ol>
       <p id="unlock-cost" class="unlock-price"><span class="value"><span class="coin-icon" aria-hidden="true"></span><span id="unlock-price">0</span></span> <span id="unlock-have" class="muted"></span></p>
-      <div class="unlock-actions">
-        <button type="button" class="secondary" data-close>Not now</button>
-        <button type="button" class="secondary" id="unlock-extra" hidden></button>
-        <button type="button" class="primary" id="unlock-pay">Pay the builders</button>
-      </div>
     </div>
+    <footer class="panel-footer unlock-actions">
+      <button type="button" class="secondary" data-close>Not now</button>
+      <button type="button" class="secondary" id="unlock-extra" hidden></button>
+      <button type="button" class="primary" id="unlock-pay">Pay the builders</button>
+    </footer>
   </dialog>
 
-  <dialog id="guide-dialog" class="panel small guide-dialog" aria-labelledby="guide-title">
+  <dialog id="guide-dialog" class="panel speech-dialog guide-dialog" aria-labelledby="guide-title">
     <header class="panel-head">
       <span class="guide-portrait" id="guide-portrait" aria-hidden="true"></span>
       <h2 id="guide-title">Wren</h2>
       <button type="button" class="close" data-close aria-label="Close">✕</button>
     </header>
     <div class="panel-body guide-body" id="guide-body"></div>
-    <div class="guide-actions" id="guide-actions"></div>
+    <div class="panel-footer guide-actions" id="guide-actions"></div>
+  </dialog>
+
+  <dialog id="speech-dialog" class="panel speech-dialog" aria-labelledby="speech-title">
+    <header class="panel-head">
+      <span class="panel-icon" data-panel-icon="chat" aria-hidden="true"></span>
+      <h2 id="speech-title"></h2>
+      <button type="button" class="close" data-close aria-label="Close"></button>
+    </header>
+    <div class="panel-body speech-line" id="speech-text"></div>
+    <footer class="panel-footer">
+      <button type="button" class="primary" data-close>Continue <span class="key" aria-hidden="true">E</span></button>
+    </footer>
+  </dialog>
+
+  <dialog id="reward-dialog" class="panel small" aria-labelledby="reward-title">
+    <header class="panel-head">
+      <span class="panel-icon" data-panel-icon="gift" aria-hidden="true"></span>
+      <h2 id="reward-title">Treasure found</h2>
+      <button type="button" class="close" data-close aria-label="Close"></button>
+    </header>
+    <div class="panel-body">
+      <p class="speech-line" id="reward-text"></p>
+      <ul class="ui-slot-grid reward-grid" id="reward-items"></ul>
+    </div>
+    <footer class="panel-footer">
+      <button type="button" class="primary" data-close>Continue <span class="key" aria-hidden="true">E</span></button>
+    </footer>
   </dialog>
 
   <dialog id="sleep-dialog" class="panel small" aria-labelledby="sleep-title">
     <header class="panel-head">
+      <span class="panel-icon" data-panel-icon="sleep" aria-hidden="true"></span>
       <h2 id="sleep-title">Sleep until…</h2>
       <button type="button" class="close" data-close aria-label="Close">✕</button>
     </header>
@@ -304,6 +350,7 @@
 
   <dialog id="pause-dialog" class="panel small game-menu-dialog" aria-labelledby="pause-title">
     <header class="panel-head">
+      <span class="panel-icon" data-panel-icon="menu" aria-hidden="true"></span>
       <h2 id="pause-title">Paused</h2>
       <button type="button" class="close" id="pause-close" aria-label="Close">✕</button>
     </header>
@@ -367,6 +414,7 @@
 
   <dialog id="settings-dialog" class="panel small" aria-labelledby="settings-title">
     <header class="panel-head">
+      <span class="panel-icon" data-panel-icon="gear" aria-hidden="true"></span>
       <h2 id="settings-title">Settings</h2>
       <button type="button" class="close" data-close aria-label="Close">✕</button>
     </header>
@@ -374,6 +422,7 @@
       <label class="setting"><span class="setting-ico" data-icon="music"></span><span>Music</span><input type="range" id="vol-music" min="0" max="100" step="1"><output for="vol-music"></output></label>
       <label class="setting"><span class="setting-ico" data-icon="speaker"></span><span>Sounds</span><input type="range" id="vol-sfx" min="0" max="100" step="1"><output for="vol-sfx"></output></label>
       <label class="setting"><span class="setting-ico" data-icon="leaf"></span><span>Nature</span><input type="range" id="vol-ambience" min="0" max="100" step="1"><output for="vol-ambience"></output></label>
+      <label class="setting"><span class="setting-ico" data-icon="scale"></span><span>UI size</span><input type="range" id="ui-size" min="80" max="140" step="5"><output for="ui-size"></output></label>
       <label class="setting toggle"><span class="setting-ico" data-icon="mute"></span><span>Mute everything</span><input type="checkbox" id="vol-mute"></label>
     </form>
   </dialog>
