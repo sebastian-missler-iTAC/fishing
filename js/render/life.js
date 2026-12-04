@@ -6,8 +6,9 @@ import { G, WIND, bakeMeshes } from "./kit.js";
 import * as models from "./models.js";
 import { animatePerson, batchPerson, freezePerson, makeWorldPerson, syncPerson } from "./models/people.js";
 import { makeDragonfly, makeEagle, makeFishJumpSplash, makeFrog, makeHeron, makeMarmot, makeSongbirdFlock } from "./models/fauna.js";
+import { animateVehicle, makeBike } from "./models/vehicles.js";
 import { MAP } from "../game/map.js";
-import { heightAt, regionAt } from "../game/terrain.js";
+import { heightAt, normalAt, regionAt } from "../game/terrain.js";
 import { cottageVariant, worldPoint } from "../game/decor.js";
 
 const SHOW_RANGE = 55;
@@ -19,7 +20,7 @@ const MAKERS = {
 };
 // Startled animals: ground animals run, the heron and the rest take to the air. (Game animals live in render/hunt.js.)
 const FLEE_STATE = { marmot: "run", frog: "run", heron: "fly" };
-const ACTIVITIES = new Set(["fish", "water", "paint", "nets", "watch", "hop"]);
+const ACTIVITIES = new Set(["fish", "water", "paint", "nets", "watch", "hop", "hives", "carve"]);
 const LOOKING = new Set(["paint", "watch"]);
 const SHADOWLESS = new Set(["eagle", "dragonfly", "fishJump", "songbirds"]);
 // Beyond NEAR_RANGE an actor is drawn as one frozen, merged copy (a couple of draw calls instead of ~30 with shadows).
@@ -27,6 +28,7 @@ const NEAR_RANGE = 9;
 const STATIC_KINDS = new Set(["heron", "marmot", "frog"]);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const wrap = (v, size) => ((v % size) + size) % size;
+const UP = new THREE.Vector3(0, 1, 0);
 
 const STATIC_MATERIAL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
 
@@ -36,7 +38,7 @@ function mergeStatic(object) {
   const inverse = new THREE.Matrix4().copy(object.matrixWorld).invert();
   const g = { pos: [], nor: [], col: [] };
   const normalMatrix = new THREE.Matrix3(), v = new THREE.Vector3(), m = new THREE.Matrix4();
-  object.traverse(mesh => {
+  object.traverseVisible(mesh => {
     if (!mesh.isMesh || mesh.isInstancedMesh || !mesh.visible || Array.isArray(mesh.material) || mesh.material.transparent) return;
     const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
     m.multiplyMatrices(inverse, mesh.matrixWorld);
@@ -92,11 +94,11 @@ function chimneyPoints() {
 }
 
 /**
- * createLifeView(scene) -> { update(args), events, wind }.
+ * createLifeView(scene, materials) -> { update(args), events }.
  * update({ frame, player, dt, elapsed, focus, weather }) with frame from game/life.js (or null to hide everything).
  * events: [{ type: "splash" | "whistle", x, z }] produced during the last update, for the audio layer.
  */
-export function createLifeView(scene) {
+export function createLifeView(scene, materials) {
   const root = new THREE.Group();
   root.name = "Living world";
   scene.add(root);
@@ -104,21 +106,59 @@ export function createLifeView(scene) {
   const tmp = { m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), s: new THREE.Vector3(), e: new THREE.Euler(), c: new THREE.Color() };
 
   // --- Villagers ---------------------------------------------------------------------------------------
-  const villagers = new Map(); // id -> { rig, look, weight, phase, rod, job }
+  const villagers = new Map();
   const easel = models.makeEasel();
   easel.visible = false;
   root.add(easel);
+
+  const riderOptions = { vehicle: {
+    kind: "bike", seat: new THREE.Vector3(),
+    grips: [new THREE.Vector3(), new THREE.Vector3()],
+    feet: [new THREE.Vector3(), new THREE.Vector3()],
+  } };
+  const bikeNormal = new THREE.Vector3(), bikeYaw = new THREE.Quaternion(), bikeTilt = new THREE.Quaternion();
+  function seatCyclist(rig, bike) {
+    const { seat, handlebar, pedals } = bike.userData;
+    const scale = rig.root.scale.x;
+    const rider = riderOptions.vehicle;
+    rig.root.position.copy(seat.position).addScaledVector(UP, -rig.shape.waist * scale);
+    rider.legScale = Math.min(1, 1 / scale);
+    rider.seat.copy(seat.position).sub(rig.root.position).divideScalar(scale);
+    for (let i = 0; i < 2; i++) {
+      const side = i * 2 - 1;
+      rider.grips[i].set(side * 0.237, 0.294, -0.096).applyQuaternion(handlebar.quaternion).add(handlebar.position);
+      rider.feet[i].set(side * 0.158, 0.015, side * 0.117).applyQuaternion(pedals.quaternion).add(pedals.position);
+      rider.grips[i].sub(rig.root.position).divideScalar(scale);
+      rider.feet[i].sub(rig.root.position).divideScalar(scale);
+    }
+    animatePerson(rig, 0, "ride", riderOptions);
+  }
 
   function villager(pose) {
     let v = villagers.get(pose.id);
     if (v) return v;
     const rig = makeWorldPerson(pose.outfit);
-    rig.root.visible = false;
-    rig.root.name = pose.id;
-    const far = freezePerson(rig); // the idle pose baked into one mesh for villagers beyond NEAR_RANGE
+    let far;
+    let model = rig.root;
+    if (pose.vehicle === "bike") {
+      model = makeBike(materials);
+      const { handlebar, pedals, wheelFront, wheelRear } = model.userData;
+      bakeMeshes(model, new Set([handlebar, pedals, wheelFront, wheelRear]));
+      model.add(rig.root);
+      seatCyclist(rig, model);
+      far = mergeStatic(model);
+      rig.root.position.set(0, 0, 0);
+    } else {
+      // Distant anglers still have the rod out, even when their joints aren't animated.
+      if (pose.activity === "fish" && pose.outfit.startsWith("angler")) animatePerson(rig, 0, "fish");
+      far = freezePerson(rig);
+    }
+    animatePerson(rig, 0);
     batchPerson(rig);
-    root.add(rig.root, far);
-    v = { rig, far, look: 0, weight: 0, phase: villagers.size * 1.7, job: null };
+    model.name = pose.id;
+    model.visible = false;
+    root.add(model, far);
+    v = { rig, model, far, look: 0, weight: 0, phase: villagers.size * 1.7 };
     villagers.set(pose.id, v);
     return v;
   }
@@ -127,24 +167,38 @@ export function createLifeView(scene) {
   function poseVillager(v, pose, player, dt, t) {
     const { rig } = v;
     const time = t + v.phase;
-    const walking = pose.moving;
+    const moving = pose.moving;
     const dx = player.x - pose.x, dz = player.z - pose.z, dist = Math.hypot(dx, dz);
     const near = dist < NEAR_RANGE;
-    rig.root.visible = near;
+    const node = near ? v.model : v.far;
+    const wasVisible = node.visible;
+    v.model.visible = near;
     v.far.visible = !near;
+    if (pose.vehicle === "bike") {
+      node.position.set(pose.x, pose.y, pose.z);
+      bikeNormal.fromArray(normalAt(pose.x, pose.z));
+      bikeYaw.setFromAxisAngle(UP, pose.facing);
+      bikeTilt.setFromUnitVectors(UP, bikeNormal).multiply(bikeYaw);
+      node.quaternion.slerp(bikeTilt, wasVisible ? Math.min(1, dt * 12) : 1);
+      if (near) {
+        animateVehicle(v.model, { speed: pose.speed, dt });
+        seatCyclist(rig, v.model);
+        syncPerson(rig);
+      }
+      return;
+    }
     if (!near) {
-      v.far.position.set(pose.x, pose.y + (walking ? Math.abs(Math.sin(time * 7.8)) * 0.07 : 0), pose.z);
-      v.far.rotation.set(0, pose.facing, walking ? Math.sin(time * 7.8) * 0.03 : 0);
+      v.far.position.set(pose.x, pose.y + (moving ? Math.abs(Math.sin(time * 7.8)) * 0.07 : 0), pose.z);
+      v.far.rotation.set(0, pose.facing, moving ? Math.sin(time * 7.8) * 0.03 : 0);
       return;
     }
     rig.root.position.set(pose.x, pose.y, pose.z);
     rig.root.rotation.y = pose.facing;
-    const jobId = !walking && ACTIVITIES.has(pose.activity) ? pose.activity : null;
-    v.job = jobId;
+    const jobId = !moving && ACTIVITIES.has(pose.activity) ? pose.activity : null;
     v.weight += ((jobId ? 1 : 0) - v.weight) * Math.min(1, dt * 4);
     const working = jobId && v.weight > 0.02;
     jobOptions.weight = v.weight;
-    animatePerson(rig, time, working ? jobId : walking ? "walk" : "idle", jobOptions);
+    animatePerson(rig, time, working ? jobId : moving ? pose.activity : "idle", jobOptions);
     let look = 0;
     if (dist < 6) {
       look = Math.atan2(dx, dz) - pose.facing;
@@ -267,7 +321,7 @@ export function createLifeView(scene) {
   }
 
   function hideAll() {
-    for (const v of villagers.values()) v.rig.root.visible = v.far.visible = false;
+    for (const v of villagers.values()) v.model.visible = v.far.visible = false;
     easel.visible = false;
     for (const [id, entry] of [...live]) release(id, entry);
   }
@@ -290,7 +344,7 @@ export function createLifeView(scene) {
       poseVillager(v, pose, player, dt, elapsed);
       if (pose.activity === "paint" && !pose.moving) painting = pose;
     }
-    for (const v of villagers.values()) if (!shown.has(v)) v.rig.root.visible = v.far.visible = false;
+    for (const v of villagers.values()) if (!shown.has(v)) v.model.visible = v.far.visible = false;
     easel.visible = !!painting;
     if (painting) {
       const f = painting.facing;
@@ -309,5 +363,5 @@ export function createLifeView(scene) {
     updateWind(frame, focus, dt, elapsed);
   }
 
-  return { update, events, get villagerCount() { return [...villagers.values()].filter(v => v.rig.root.visible || v.far.visible).length; }, get animalCount() { return live.size; } };
+  return { update, events, get villagerCount() { return [...villagers.values()].filter(v => v.model.visible || v.far.visible).length; }, get animalCount() { return live.size; } };
 }

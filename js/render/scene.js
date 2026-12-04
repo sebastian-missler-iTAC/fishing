@@ -249,7 +249,7 @@ export function createRenderer(canvas) {
   P.root.name = "Player";
   const vehicles = createVehicleView(scene, M, P);
   scene.add(P.root);
-  const lifeView = createLifeView(scene); // villagers on their rounds, wildlife, wind, leaves and chimney smoke
+  const lifeView = createLifeView(scene, M); // villagers on their rounds, wildlife, wind, leaves and chimney smoke
   const heldHarpoon = models.makeHarpoon(M);
   heldHarpoon.visible = false;
   heldHarpoon.scale.setScalar(1 / P.worldScale);
