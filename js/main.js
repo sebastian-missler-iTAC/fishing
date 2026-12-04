@@ -1411,7 +1411,7 @@ function updateBow(actions, dt, w) {
     const g = renderer.pickGround(actions.pointer.x, actions.pointer.y);
     if (g) { b.x = g.x; b.z = g.z; }
   } else snapReticle(w);
-  if (b.mouse || b.aiming) p.facing = Math.atan2(b.x - p.x, b.z - p.z);
+  if (b.aiming) p.facing = Math.atan2(b.x - p.x, b.z - p.z); // the body only turns to the reticle while aiming
   if (b.aiming) b.aimTime = game.walking ? 0 : b.aimTime + dt * skills.skillEffects(state).aimSpeed; // Steady Aim
   if (b.aiming && !actions.cast.held && !actions.mouseHeld) {
     b.aiming = false;
@@ -1670,7 +1670,7 @@ function frame(now) {
         finderHunt = target?.legendary ? target : fishing.huntAt(state, aim.location, bucket, progress, wx);
       }
     } else if (!game.session) {
-      const tap = actions.taps.find(t => !t.pad && !(rodMouse && t.mouse)); // with the rod or a weapon a mouse click casts or aims
+      const tap = actions.taps.find(t => !t.pad && !t.mouse); // tap-to-walk is touch only; a mouse click never walks (it casts, aims or hooks)
       if (tap) game.moveTarget = renderer.pickGround(tap.x, tap.y);
       game.speedMult = weapon && actions.sneak ? 0.55 : 1;
       updateMovement(actions, dt);
@@ -1709,6 +1709,9 @@ function frame(now) {
   ui.setHotbar({ show: free && state.player.area !== "home" && !game.secretBusy,
     land: state.player.area === "land", riding: !!state.riding, busy: charging, cooler: truckWithin(2.8) });
   ui.setCastButton(free && !state.riding && state.player.area !== "home", weapon ? state.tool : "rod");
+  const cursorTool = free && !state.riding && state.player.area !== "home" ? (weapon ? "weapon" : "rod") : "";
+  document.body.classList.toggle("cursor-weapon", cursorTool === "weapon");
+  document.body.classList.toggle("cursor-rod", cursorTool === "rod");
   ui.setWind(free && weapon?.kind === "bow" ? huntWind(wx, game.lastLifeFrame) : null);
   const huntEvents = active && !dialogOpen && !game.travelling ? stepHunt(dt, actions, wx, game.lastLifeFrame) : stepHunt(0, actions, wx, null);
   const bowAim = weapon && free ? aimView(weapon) : null;

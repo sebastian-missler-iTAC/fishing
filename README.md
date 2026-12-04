@@ -14,7 +14,7 @@ Open http://localhost:8080/. Append `?debug` to expose a `window.cozy` test hook
 
 | Action | Desktop | Touch |
 |---|---|---|
-| Move | WASD / arrow keys (click the ground when no rod or weapon is in hand, e.g. riding) | Virtual joystick (bottom left) |
+| Move | WASD / arrow keys (the mouse never walks) | Virtual joystick (bottom left) or tap the ground |
 | Interact: talk, mount/dismount, Continue, confirm/close dialogs | `E` (or `Enter`), or the action button | Action button |
 | Truck cooler (near or aboard the truck) | `C` | Cooler button (top right) |
 | Bike bell / truck horn | `H` while riding | — |

@@ -244,3 +244,17 @@ body.touch .panel-footer .primary, body.touch .panel-footer .secondary { min-hei
 /* NPC portraits: 3D-model photos in dialog heads (the icon slot keeps its icon when no portrait exists). */
 .panel-icon.npc-portrait, .permit-head-ico.npc-portrait { display: grid; flex: none; width: 46px; height: 46px; margin: -4px 0; }
 .npc-portrait img, .shop-keeper-face img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 2px rgb(40 28 18 / 0.18)); pointer-events: none; user-select: none; }
+
+/* Custom cursors: warm brown arrow with a light outline (readable on forest and sand), hand over clickables,
+   thin crosshair with a weapon, small ring with the rod. Inline SVG, 32px max; touch is unaffected. */
+:root {
+  --cursor-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 2.5 L4 19 L8.4 14.8 L11.4 21.2 L14.4 19.8 L11.5 13.6 L17.6 13.4 Z' fill='%232e251d' stroke='%23f3e6c8' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M6.2 6.6 L6.2 12.6 L8.3 10.7' fill='none' stroke='%238f6340' stroke-width='1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 4 3, default;
+  --cursor-hand: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M10 3.5 C10 2.2 12.4 2.2 12.4 3.5 L12.4 11 L12.9 11 L12.9 8.6 C12.9 7.4 15.2 7.4 15.2 8.6 L15.2 11 L15.7 11 L15.7 9.4 C15.7 8.2 18 8.2 18 9.4 L18 11.8 L18.5 11.8 C18.5 10.8 20.7 10.8 20.7 12 L20.7 17.5 C20.7 21.5 18 24.5 14.2 24.5 C11 24.5 9.2 22.6 7.2 19 L4.6 14.4 C4 13.3 5.5 12.4 6.6 13.2 L10 16.4 Z' fill='%23e6b83f' stroke='%232e251d' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") 11 3, pointer;
+  --cursor-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg stroke-linecap='round'%3E%3Cpath d='M14 3 V10.5 M14 17.5 V25 M3 14 H10.5 M17.5 14 H25' stroke='%23f3e6c8' stroke-width='3.4'/%3E%3Cpath d='M14 3 V10.5 M14 17.5 V25 M3 14 H10.5 M17.5 14 H25' stroke='%232e251d' stroke-width='1.5'/%3E%3C/g%3E%3Ccircle cx='14' cy='14' r='1.3' fill='%232e251d' stroke='%23f3e6c8' stroke-width='1'/%3E%3C/svg%3E") 14 14, crosshair;
+  --cursor-ring: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='7.5' fill='none' stroke='%23f3e6c8' stroke-width='3.6'/%3E%3Ccircle cx='14' cy='14' r='7.5' fill='none' stroke='%232e251d' stroke-width='1.6'/%3E%3Ccircle cx='14' cy='14' r='1.4' fill='%232e251d'/%3E%3C/svg%3E") 14 14, crosshair;
+}
+body:not(.touch) { cursor: var(--cursor-arrow); }
+body:not(.touch) :where(button, a[href], summary, label[for], select, input[type="checkbox"], input[type="radio"], input[type="range"], [role="button"], [role="tab"]):not(:disabled) { cursor: var(--cursor-hand); }
+body:not(.touch) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"]), textarea) { cursor: text; }
+body:not(.touch).cursor-weapon #world { cursor: var(--cursor-cross); }
+body:not(.touch).cursor-rod #world { cursor: var(--cursor-ring); }
