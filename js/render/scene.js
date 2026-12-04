@@ -461,7 +461,7 @@ export function createRenderer(canvas) {
   splash2.material = splash.material.clone();
   scene.add(splash, splash2);
 
-  // Cast aim: a dotted arc from the rod tip to a landing ring. Soft blue/white = water you may fish, amber with a lock =
+  // Cast aim: a low dotted arc in front of the player. Soft blue/white = water you may fish, amber with a lock =
   // water that needs a permit, grey = land. A cast onto land plops: the bobber lands, puffs some dust and pops back.
   const AIM_DOTS = 20, AIM_COLORS = { water: "#d6eeff", locked: "#f2b04a", land: "#a6a39c" };
   const spriteTexture = draw => {
@@ -520,14 +520,15 @@ export function createRenderer(canvas) {
     aimDots.material.color.set(color);
     aimRingMat.color.set(color);
     const y = aim.kind === "land" ? (aim.area === "land" ? aim.y : P.root.position.y) + 0.1 : aim.area !== "land" ? castWaterY(aim.area, aim.x, aim.z, 0, elapsed) : castWaterY(aim.location, aim.x, aim.z, aim.y, elapsed);
-    P.root.updateMatrixWorld(true);
-    P.tip.getWorldPosition(aimTip);
-    const lift = 0.8 + aim.distance * 0.16;
+    const startX = P.root.position.x + Math.sin(aim.facing) * 0.65;
+    const startY = P.root.position.y + 0.48;
+    const startZ = P.root.position.z + Math.cos(aim.facing) * 0.65;
+    const lift = 0.35 + aim.distance * 0.09;
     for (let i = 0; i < AIM_DOTS; i++) {
       const u = i / (AIM_DOTS - 1);
-      aimPos[i * 3] = aimTip.x + (aim.x - aimTip.x) * u;
-      aimPos[i * 3 + 1] = aimTip.y + (y - aimTip.y) * u + Math.sin(u * Math.PI) * lift;
-      aimPos[i * 3 + 2] = aimTip.z + (aim.z - aimTip.z) * u;
+      aimPos[i * 3] = startX + (aim.x - startX) * u;
+      aimPos[i * 3 + 1] = startY + (y - startY) * u + Math.sin(u * Math.PI) * lift;
+      aimPos[i * 3 + 2] = startZ + (aim.z - startZ) * u;
     }
     aimDots.geometry.attributes.position.needsUpdate = true;
     aimRing.position.set(aim.x, y, aim.z);
