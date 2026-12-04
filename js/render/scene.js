@@ -1320,6 +1320,8 @@ export function createRenderer(canvas) {
     camera.updateMatrixWorld();
     env.farSea.visible = !inTrench && (p.area === "offshore" || (p.area === "land" && p.z > 88));
     env.farSea.position.set(p.x, SEA_Y - 0.9, p.z);
+    // The batched body follows the posed rig; without this only the live parts (band, legs, rod) would move.
+    syncPerson(P);
     renderer.render(scene, camera);
     return { footstep, lightning, lifeEvents: lifeView.events };
   }
