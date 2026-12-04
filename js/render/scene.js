@@ -17,6 +17,7 @@ import { createBoardTexture, createSignTexture } from "./textures.js";
 import { createVehicleView } from "./vehicles.js";
 import { createLifeView } from "./life.js";
 import { createSecretsView } from "./secrets.js";
+import { createHuntView } from "./hunt.js";
 import { makeKeepsake } from "./models/treasure.js";
 
 const CAMERA_OFFSET = new THREE.Vector3(9, 26, 22);
@@ -639,6 +640,7 @@ export function createRenderer(canvas) {
 
   // Hidden spots, the bottle on the line and the keepsakes from secrets on the house shelf.
   const secrets = createSecretsView(scene);
+  const huntView = createHuntView(scene); // game animals, arrows, the aim reticle and bundles (js/render/hunt.js)
   const keepsakeGroup = new THREE.Group();
   scene.add(keepsakeGroup);
   let keepsakeKey = "";
@@ -758,8 +760,16 @@ export function createRenderer(canvas) {
 
   // --- Player animation ------------------------------------------------------------
   const playerOptions = { game: true, progress: 0, held: false, thrown: false, stowRod: false };
-  const PLAYER_STATES = { idle: "idle", walk: "walk", charge: "charge", cast: "cast", wait: "wait", bite: "bite", fight: "reel", harpoon: "harpoon", celebrate: "catch", sad: "sad" };
-  function animatePlayer(mode, session, dt, t) {
+  const PLAYER_STATES = { idle: "idle", walk: "walk", charge: "charge", cast: "cast", wait: "wait", bite: "bite", fight: "reel", harpoon: "harpoon", celebrate: "catch", sad: "sad", aim: "aim", "aim-rifle": "aim-rifle" };
+  // While aiming on the move the legs keep walking under the aiming arms (copied from a walk pose each frame).
+  const gait = P.legs.map(() => ({ position: new THREE.Vector3(), rotation: new THREE.Quaternion(), foot: new THREE.Quaternion() }));
+  function aimWhileWalking(pose, t) {
+    animatePerson(P, t, "walk", playerOptions);
+    P.legs.forEach((leg, i) => { gait[i].position.copy(leg.position); gait[i].rotation.copy(leg.quaternion); gait[i].foot.copy(P.shoes[i].quaternion); });
+    animatePerson(P, t, pose, playerOptions);
+    P.legs.forEach((leg, i) => { leg.position.copy(gait[i].position); leg.quaternion.copy(gait[i].rotation); P.shoes[i].quaternion.copy(gait[i].foot); });
+  }
+  function animatePlayer(mode, session, dt, t, hunting = null) {
     let phase = t;
     playerOptions.progress = 0;
     playerOptions.held = false;
@@ -775,7 +785,18 @@ export function createRenderer(canvas) {
     else if (mode === "charge") playerOptions.progress = Math.min(1, session.charge);
     else if (mode === "fight") playerOptions.held = !!session.reelHeld;
     else if (mode === "harpoon") { playerOptions.thrown = !!session.harpoon?.flight; playerOptions.stowRod = true; }
-    animatePerson(P, phase, PLAYER_STATES[mode] ?? "idle", playerOptions);
+    const armed = !!hunting && hunting.tool !== "rod";
+    P.stowsBow = hunting?.tool === "bow";
+    if (armed && hunting.pose && hunting.moving) {
+      const before = walkPhase;
+      walkPhase += dt * (hunting.sneak ? 6.5 : 11);
+      if (Math.floor(before / Math.PI) !== Math.floor(walkPhase / Math.PI)) footstep = true;
+      aimWhileWalking(hunting.pose, walkPhase / (Math.PI * 2 * P.shape.pace));
+    } else animatePerson(P, phase, armed && hunting.pose ? hunting.pose : PLAYER_STATES[mode] ?? "idle", playerOptions);
+    if (armed) {
+      if (P.rod) P.rod.visible = false; // the rod stays home while a weapon is in hand
+      if (hunting.sneak) { P.body.position.y -= 0.12; P.torso.rotation.x += 0.3; }
+    }
     // At the bow the harpoon takes the rod's place in the hand (and flies off while thrown).
     const harpoon = mode === "harpoon";
     if (harpoon && heldHarpoon.parent !== P.handSocket) P.handSocket.add(heldHarpoon);
@@ -995,7 +1016,7 @@ export function createRenderer(canvas) {
     for (const t of [trawler, mooredTrawler]) t.userData.harpoonGun.visible = !!state.harpoonOwned;
   }
 
-  function render({ state, session, walking, dt, elapsed, result, questReady = false, weather = "clear", tour = null, aim = null, ride = null, life = null, reveal = null }) {
+  function render({ state, session, walking, dt, elapsed, result, questReady = false, weather = "clear", tour = null, aim = null, ride = null, life = null, reveal = null, hunting = null }) {
     TIME.value = elapsed;
     footstep = false;
     const p = state.player;
@@ -1016,7 +1037,11 @@ export function createRenderer(canvas) {
     splash.material.color.set(boss ? "#ffd36a" : "#ffffff");
     splash2.material.color.copy(splash.material.color);
     const mode = result === "caught" ? "celebrate" : result ? "sad" : active ? (active.phase === "harpoon" ? "harpoon" : active.phase === "cast" ? (harpoonMode ? "wait" : "cast") : active.phase === "fight" ? "fight" : active.phase === "bite" ? "bite" : "wait") : aim ? "charge" : plopFx ? "cast" : walking && !state.riding ? "walk" : "idle";
-    animatePlayer(mode, active ?? (mode === "charge" ? aim : plopFx ? Object.assign(plopSession, { t: plopFx.age * 1000 }) : null), dt, elapsed);
+    animatePlayer(mode, active ?? (mode === "charge" ? aim : plopFx ? Object.assign(plopSession, { t: plopFx.age * 1000 }) : null), dt, elapsed, active ? null : hunting);
+    if (hunting && overworld) {
+      huntView.update(hunting.hunt, { dt, t: elapsed, events: hunting.events, bundles: hunting.bundles });
+      huntView.setAim(hunting.aim);
+    } else huntView.hide();
     if (plopFx) { plopFx.age += dt; if (plopFx.age >= PLOP_S) plopFx = null; }
     rideBoats(p, elapsed);
     vehicles.update(state, ride, dt);
@@ -1237,5 +1262,5 @@ export function createRenderer(canvas) {
   }
 
   resize();
-  return { render, resize, plop, pickGround, screenAxes, setWallboard, setTrophies, setMilestones, setOwned, setKeepsakes, secrets, renderer, camera, scene, env, lifeView };
+  return { hunt: huntView, render, resize, plop, pickGround, screenAxes, setWallboard, setTrophies, setMilestones, setOwned, setKeepsakes, secrets, renderer, camera, scene, env, lifeView };
 }

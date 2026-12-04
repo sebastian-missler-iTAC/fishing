@@ -1253,7 +1253,7 @@ export const WORLD_OUTFITS = {
   ingrid: [makeIngrid, 1.311], kai: [makeKai, 1.428], pip: [makePip, 1.522],
   martha: [makeMartha, 1.584], otto: [makeOtto, 1.46], grandpaAbe: [makeGrandpaAbe, 1.666],
   juniper: [makeJuniper, 1.428], toby: [makeToby, 1.489], elsie: [makeElsie, 1.451],
-  rowan: [makeRowan, 1.311], gus: [makeGus, 1.53], hazel: [makeHazel, 1.389],
+  rowan: [makeRowan, 1.311], gus: [makeGus, 1.53], hazel: [makeHazel, 1.389], hugo: [makeHugo, 1.52],
 };
 
 export function makeWorldPerson(outfit) {

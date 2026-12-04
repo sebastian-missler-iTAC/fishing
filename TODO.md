@@ -17,16 +17,69 @@ The map still feels empty and samey.
 - [ ] **More objects and variety along the roads:** fences, haystacks, carts, signposts, benches, wood piles, a picnic spot, ruins, beehives, scarecrows, bridges and viewpoints, campfire spots, rock formations.
 - [ ] **More NPCs moving around:** today there are about 10 villagers on rounds. Add more, and spread them outside the village (hikers on the forest trails, an angler at each lake, a forester, kids playing).
 - [ ] **NPCs riding bikes** along the roads (reuse the bike model and the villager rig).
+- [ ] **Bike headlight at night** (user request): a small front lamp on the bike, lit at dusk and night. Prefer a glow plus an additive cone mesh over a new dynamic light (see the truck headlight item for the cost).
+- [ ] **Villagers go home at night** (user request): at about 10 pm game time they walk to their house door and disappear inside, then come out again in the morning (`js/game/life.js` rounds, `home` in `MAP.npcs`). Shop and kiosk keepers stay at their counters.
 - ⚠️ **Performance:** dusk already uses ~239 of 250 draw calls. Trees are batched per chunk and material, so more trees mostly cost triangles (budget 600k), but every new *material* costs draw calls. New tree kinds should share the existing palette materials, and dense forests need a triangle check (or a lower-poly far version).
 
 ## 3. Redesign of the player and the NPC models (Codex / ChatGPT)
 
 The user liked the animals (`js/render/models/wildlife.js`), the bike and the truck that Codex built, and wants the player and the villagers redone from scratch in that style.
 
-- [ ] First: 3 sample NPCs from scratch in a softer, rounder style (a standalone preview, not wired in). Pick the style.
-- [ ] Then run the Codex prompt in the appendix below, in its own worktree and branch, using the chosen style.
-- [ ] Review the result in screenshots before merging (player, 3–4 villagers, a keeper, Wren, at day and at night).
-- Risk: every system uses the character rig (`makeCharacter()` in `js/render/models.js:994`, `animateCharacter()`, held props, the fishing rod, frozen merged far villagers in `js/render/life.js`). The new models must keep that contract, or casting, walking and the villager rounds break.
+- [x] First: 3 sample NPCs from scratch in a softer, rounder style (a standalone preview, not wired in). Pick the style.
+- [x] Then run the Codex prompt in the appendix below, in its own worktree and branch, using the chosen style.
+- [x] Review and merge (`d5b6a8f`). The new API is in `js/render/models/people.js`, `game.js` and `fauna.js`; see `docs/characters.md`.
+- [ ] Follow-ups:
+  - an offline reload check;
+  - the Forest Lodge keeper stands behind his building;
+  - Finn's and Birch's counters are hidden behind roofs.
+- [ ] Place the unused new villagers in the world: Maribel, Lark, Silas, hikers, anglers, cyclists.
+
+## 3b. Hunting (full feature, plan agreed after the demo)
+
+Demo: `tools/hunt-demo.html`, logic `js/game/hunting.js`, checks `node tools/hunt-check.mjs`. Models in `js/render/models/game.js`.
+
+- **Spawns (as tuned in the demo):**
+  - At most 2 groups of animals near the player.
+  - They spawn out of view (≥ 28 u), one group every 20–45 s, and despawn beyond 45 u.
+  - After a rifle shot the area is quiet for 60 s.
+  - Pity: a sought species is guaranteed after 4 other groups.
+  - Species weights depend on the time of day.
+  - Notice radius × 0.7 when sneaking, × 1.25 when walking.
+  - **New:** spawns happen only inside hunting grounds, each with its own species table.
+- [x] **H1 core.** Done: `js/game/hunt.js`, `js/render/hunt.js`, `WEAPONS` / `GAME_SPECIES` / `HUNT_TUNING` in `content.js`. Open gaps:
+  - Buildings don't block shots (only trees and rocks do).
+  - The ambient `wild_deer` (-14, -100) in the woods can't be shot; remove it in H2.
+  - There is no first-time hint for hunting, and the empty bag text still says "Go fishing!".
+  - Hugo's Hunter's Lodge at the edge of the Whispering Woods. It opens with the Forest Lake permit.
+  - Hugo sells the bow (200). He buys game at full price; Mira and the kiosks pay 90%.
+  - `Q` switches between rod and bow. The mouse reticle aims; holding Space or the mouse button draws, and releasing shoots.
+  - Pick up a bundle with `E`; it goes into the same bag as fish (the cooler too).
+  - XP goes on the shared bar. Arrows are unlimited, and there are no hunting permits.
+- [ ] **H2 grounds (new biomes in the empty map areas):**
+  - Whispering Woods (exists): roe, boar, fox, woodcock, pheasant; legend Old One-Ear.
+  - Far Bank Heath, east: hare, red stag, fox, turkey; legend White Stag.
+  - Westmoor Marsh, west meadow: mallard, goose, grouse; legends Ghost Goose and Golden Pheasant.
+  - Highland Slopes, north: chamois, goat, ptarmigan; legend Silverhorn Ram, practically rifle-only.
+  - ⚠️ Check draw calls at dusk.
+- [ ] **H3 skills and board.**
+  - A 4th skill column, Hunter, on the same skill page, with 7 ranks in total: Steady Hand, Light Step, Clean Shot, Game Dealer.
+  - The collection board goes from 10 tabs to 4: Fish (all waters on one page), Game, Letters, Milestones. `state.huntLog` stays separate from `state.discovered`.
+- [ ] **H4 sightings.**
+  - Animal clues from Rowan, Hazel and Hugo.
+  - Sighting notes from villagers as letters.
+  - Nell's board can pin a game legend; the pinned legend becomes the hunt's `sought` species with pity.
+  - Legends spawn only when their conditions are met.
+- [ ] **H5.** Longbow (~1,800), rifle (6,000, level 12), `tools/hunt-sim.mjs` (hunting must earn less than fishing), docs.
+
+## 3c. UI readability (user request)
+
+- [ ] **Dialogs** (villager, keeper and Wren lines) should sit at the **bottom** of the screen, be **bigger**, and use the **letter font** (the one the bottle letters use).
+- [ ] **Treasure and easter-egg finds** (secrets, letters with treasure):
+  - The popup is too small and disappears too fast.
+  - It is not clear what the player got.
+  - Fix: a bigger reward card that stays until it is closed (`E` or a click). It should name the reward clearly (coins with the amount, a cosmetic with a picture, a new letter) and say where to find it (shelf, wardrobe, Letters tab).
+- [ ] **Dialogs keep one fixed size** (user request): tabbed dialogs jump in size when switching tabs (Village orders: Orders ↔ Rumours; the collection board; the shop tabs). Give each dialog a fixed width and height (per dialog type, sized for its largest tab) and let the body scroll when the content is longer (e.g. the fish collection).
+- [ ] **UI size slider in Settings** (for example 80–140%), via a CSS variable or root font-size, saved with the settings. Check it at 1280×720, 1440×900 and 844×390.
 
 ## 4. Phase 9 — polish
 

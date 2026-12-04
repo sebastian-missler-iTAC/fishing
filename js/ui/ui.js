@@ -3,8 +3,9 @@ import {
   FISH, FISH_BY_ID, TIME_LABELS, DAY_LENGTH_MS, WEATHER, LOCATION_LABELS, RARITY_LABELS, GEAR, GEAR_SLOTS, GEAR_LABELS,
   BAGS, SKILLS, SKILLS_BY_ID, SKILL_BRANCHES, TIER_POINTS, STREAK, RUMOURS,
   LOCATIONS, COLLECTION, KINDS, KIND_LABELS, kindOf, MOON, MILESTONES, LAKE_ORDER, PERMITS, PERMIT_BY_ID, FREE_WATER, VEHICLES,
-  SHOP_BY_ID, KIOSK_RATE, shopRate,
+  SHOP_BY_ID, KIOSK_RATE, shopRate, itemRate, WEAPONS, GAME_BY_ID, GAME_QUALITY,
 } from "../game/content.js";
+import { hunterOpen } from "../game/hunt.js";
 import { priceOf, priceAt, inventoryWorth, bagCapacity, bagFull, streakBonus, permitStatus, coolerWorth } from "../game/economy.js";
 import { BAITS, BAITS_BY_ID, DEFAULT_BAIT, MAX_BAIT_STOCK, baitsSoldAt, ownedBaits, baitCount } from "../game/bait.js";
 import { baitIcon, baitStackBadge } from "./baitIcons.js";
@@ -76,7 +77,7 @@ export function createUI(handlers) {
     catchCard: $("catch-card"), catchArt: $("catch-art"), catchTitle: $("catch-title"), catchDetails: $("catch-details"), catchNote: $("catch-note"),
     toasts: $("toasts"), fade: $("fade"),
     shop: $("shop-dialog"), shopCoins: $("shop-coins"), market: $("shop-market"), gear: $("shop-gear"), baitPanel: $("shop-bait"), shopTitle: $("shop-title"), shopLine: $("shop-line"),
-    baitBtn: $("bait-btn"), baitPicker: $("bait-picker"),
+    baitBtn: $("bait-btn"), baitPicker: $("bait-picker"), toolBtn: $("tool-btn"),
     bag: $("bag-dialog"), bagBody: $("bag-body"),
     garage: $("garage-dialog"), garageBody: $("garage-body"), garageCoins: $("garage-coins"),
     cooler: $("cooler-dialog"), coolerBody: $("cooler-body"),
@@ -104,6 +105,7 @@ export function createUI(handlers) {
   let purchase = null;
   let coolerNearby = false;
   let shop = SHOP_BY_ID.store; // the shop whose dialog is open (decides tabs, prices and bait)
+  const shopItemRate = item => itemRate(shop, item); // what the open shop pays for a bag item (0 = doesn't buy it)
   const last = {};
   const letterDialog = $("letter-dialog");
   let state = null;
@@ -140,9 +142,9 @@ export function createUI(handlers) {
   el.market.addEventListener("click", e => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (b.dataset.sell) handlers.sellOne(Number(b.dataset.sell), shopRate(shop));
-    if (b.dataset.sellAll !== undefined) handlers.sellAll(shopRate(shop));
-    if (b.hasAttribute("data-sell-cooler")) handlers.sellCooler(shopRate(shop));
+    if (b.dataset.sell) handlers.sellOne(Number(b.dataset.sell), shopItemRate);
+    if (b.dataset.sellAll !== undefined) handlers.sellAll(shopItemRate);
+    if (b.hasAttribute("data-sell-cooler")) handlers.sellCooler(shopItemRate);
   });
   el.baitPanel.addEventListener("click", e => {
     const b = e.target.closest("button[data-buy-bait]");
@@ -159,6 +161,7 @@ export function createUI(handlers) {
     if (!b) return;
     if (b.dataset.buyGear) handlers.buyGear(b.dataset.buyGear);
     if (b.dataset.buyBag !== undefined) handlers.buyBag();
+    if (b.dataset.buyWeapon) handlers.buyWeapon(b.dataset.buyWeapon);
     if (b.dataset.respec !== undefined) handlers.respec();
   });
   el.garageBody.addEventListener("click", e => {
@@ -310,6 +313,7 @@ export function createUI(handlers) {
 
   // --- Rendering helpers -----------------------------------------------
   function fishRow(f, { sellable = false, action = "", rate = 1 }) {
+    if (f.kind === "game") return gameRow(f, { sellable, action, rate });
     const s = FISH_BY_ID[f.speciesId];
     return `<li class="fish-row">${fishSvg(s, { size: 64 })}
       <div><div class="name">${rarityHtml(f.rarity, 20)} ${s.name}</div><div class="meta">${f.sizeCm.toFixed(1)} cm · ${LOCATION_LABELS[s.location]}</div></div>
@@ -317,20 +321,34 @@ export function createUI(handlers) {
       ${sellable ? `<button type="button" class="secondary" data-sell="${f.uid}">Sell</button>` : action}</li>`;
   }
 
+  function gameRow(g, { sellable = false, action = "", rate = 1 }) {
+    const sp = GAME_BY_ID[g.speciesId];
+    return `<li class="fish-row game-row"><span class="game-art">${ICONS[sp.kind === "bird" ? "feather" : "paw"]}</span>
+      <div><div class="name">${sp.name}</div><div class="meta">${g.weightKg} kg · ${GAME_QUALITY[g.quality]?.label ?? ""} shot</div></div>
+      ${coinHtml(priceAt(state, g, rate))}
+      ${sellable ? `<button type="button" class="secondary" data-sell="${g.uid}">Sell</button>` : action}</li>`;
+  }
+
   function renderMarket() {
-    const inv = state.inventory;
     const rate = shopRate(shop);
-    const total = inventoryWorth(state, rate);
-    const n = state.cooler.length;
+    const inv = state.inventory.filter(f => shopItemRate(f) > 0);
+    const kept = state.inventory.length - inv.length;
+    const total = inventoryWorth(state, shopItemRate);
+    const n = state.cooler.filter(f => shopItemRate(f) > 0).length;
+    const what = shop.sells === "game" ? "game" : "fish";
     el.market.innerHTML = inv.length
-      ? `<div class="list-head"><span>${inv.length} sellable fish · total ${coinHtml(total)}</span>
+      ? `<div class="list-head"><span>${inv.length} to sell · total ${coinHtml(total)}</span>
           <button type="button" class="primary" data-sell-all>Sell all</button></div>
-        <ul class="fish-list">${inv.map(f => fishRow(f, { sellable: true, rate })).join("")}</ul>`
-      : `<p class="empty">${coolerNearby ? "Your fish bag is empty." : "No fish to sell yet. Go fishing!"}</p>`;
+        <ul class="fish-list">${inv.map(f => fishRow(f, { sellable: true, rate: shopItemRate })).join("")}</ul>`
+      : `<p class="empty">${coolerNearby ? `No ${what} in your bag.` : shop.sells === "game" ? "No game to sell yet." : "No fish to sell yet. Go fishing!"}</p>`;
+    if (kept) el.market.insertAdjacentHTML("beforeend", `<p class="bag-note">${shop.keeper} doesn't buy fish: ${kept} stay in your bag.</p>`);
     if (coolerNearby) {
       el.market.insertAdjacentHTML("afterbegin", `<div class="list-head cooler-sale">
-          <span>${ICONS.truck} ${n} fish in the cooler · ${coinHtml(coolerWorth(state, rate))}</span>
+          <span>${ICONS.truck} ${n} in the cooler · ${coinHtml(coolerWorth(state, shopItemRate))}</span>
           <button type="button" class="primary" data-sell-cooler ${n ? "" : "disabled"}>Sell cooler</button></div>`);
+    }
+    if (state.inventory.some(f => f.kind === "game") && shop.sells !== "game") {
+      el.market.insertAdjacentHTML("afterbegin", `<p class="rate-note" title="Hugo at the Hunter's Lodge pays full price for game">${ICONS.paw}<b>${pct(KIOSK_RATE)}</b> for game · Hugo pays more</p>`);
     }
     if (rate < 1) {
       el.market.insertAdjacentHTML("afterbegin", `<p class="rate-note" title="Kiosks pay ${pct(KIOSK_RATE)} of the price">${ICONS.coin}<b>${pct(rate)}</b> village shops pay more</p>`);
@@ -360,7 +378,7 @@ export function createUI(handlers) {
   }
 
   function renderCooler() {
-    const bag = { label: "Fish bag", icon: "bag", fish: state.inventory, limit: bagCapacity(state), id: "bag" };
+    const bag = { label: "Bag", icon: "bag", fish: state.inventory, limit: bagCapacity(state), id: "bag" };
     const cooler = { label: "Cooler", icon: "crate", fish: state.cooler, limit: VEHICLES.truck.coolerSlots, id: "cooler" };
     function section({ label, icon, fish, limit, id }, destination, actionLabel) {
       const full = destination.fish.length >= destination.limit;
@@ -405,6 +423,18 @@ export function createUI(handlers) {
         : `<span class="max-badge">MAX</span>`;
       cards.push(`<article class="gear-card" aria-label="Bag"><div class="gear-art" title="Bag">${ICONS.bag}</div>
         <div class="gear-main"><div class="gear-title">${cur.name}<span class="pips">${pips}</span></div><div class="stats">${stat}</div>${next ? `<div class="next-name">→ ${next.name}</div>` : ""}</div>${action}</article>`);
+    }
+    if (stock.includes("weapons")) {
+      for (const w of Object.values(WEAPONS)) {
+        if (w.forSale === false) continue;
+        const owned = state.weapons.includes(w.id);
+        const stats = `<span class="stat" title="Good range">${ICONS.target}<span>${w.range} m</span></span><span class="stat" title="Steady aim after">${ICONS.timer}<span>${w.aimTime} s</span></span>`;
+        const action = owned ? `<span class="max-badge">Owned</span>`
+          : `<button type="button" class="buy" data-buy-weapon="${w.id}" ${state.coins < w.price || !hunterOpen(state) ? "disabled" : ""} aria-label="Buy the ${w.name} for ${w.price} coins">${coinHtml(w.price)}</button>`;
+        cards.push(`<article class="gear-card" aria-label="${w.name}"><div class="gear-art" title="${w.name}">${ICONS.bow}</div>
+          <div class="gear-main"><div class="gear-title">${w.name}</div><div class="stats">${stats}</div>
+          <div class="next-name">${owned ? "Press Q to take it in hand" : "Hold Space or the mouse to aim, release to shoot"}</div></div>${action}</article>`);
+      }
     }
     const spent = pointsSpent(state), cost = respecCost(state);
     const respec = !stock.includes("refund") ? "" : `<article class="gear-card respec-card" aria-label="Rethink skills"><div class="gear-art" title="Skills">${ICONS.sprout}</div>
@@ -551,6 +581,7 @@ export function createUI(handlers) {
     el.baitPicker.querySelector("[aria-checked=true]")?.focus({ preventScroll: true });
   }
   el.baitBtn.addEventListener("click", toggleBaitPicker);
+  el.toolBtn.addEventListener("click", () => handlers.cycleTool?.());
   el.baitPicker.addEventListener("click", e => {
     const b = e.target.closest("button[data-bait]");
     if (!b) return;
@@ -676,26 +707,27 @@ export function createUI(handlers) {
 
   function renderTrophies() {
     const full = bagFull(state);
+    const bagFish = state.inventory.filter(f => f.kind !== "game");
     const plaques = state.trophies.map((t, i) => {
       if (!t) {
         return `<article class="trophy-plaque empty"><div class="trophy-art">${ICONS.star}</div><strong>Empty spot</strong>
-          <button type="button" class="primary small" data-pick="${i}" ${state.inventory.length ? "" : "disabled"}>Mount a fish</button></article>`;
+          <button type="button" class="primary small" data-pick="${i}" ${bagFish.length ? "" : "disabled"}>Mount a fish</button></article>`;
       }
       const f = FISH_BY_ID[t.speciesId];
       return `<article class="trophy-plaque ${t.rarity}"><div class="trophy-art">${fishSvg(f, { size: 120 })}</div>
         <strong>${rarityHtml(t.rarity, 20)} ${f.name}</strong><span class="meta">${t.sizeCm.toFixed(1)} cm · worth ${coinHtml(priceOf(state, t))}</span>
         <div class="trophy-actions">
-          <button type="button" class="secondary small" data-pick="${i}" ${state.inventory.length ? "" : "disabled"}>Swap</button>
+          <button type="button" class="secondary small" data-pick="${i}" ${bagFish.length ? "" : "disabled"}>Swap</button>
           <button type="button" class="secondary small" data-unmount="${i}" ${full ? "disabled title=\"Your bag is full\"" : ""}>Take down</button>
         </div></article>`;
     }).join("");
-    const pick = trophyPick === null ? "" : state.inventory.length
+    const pick = trophyPick === null ? "" : bagFish.length
       ? `<h3 class="section-title">Pick a fish from your bag <span class="muted">for spot ${trophyPick + 1}</span></h3>
-        <ul class="fish-list trophy-pick">${state.inventory.map(f => `<li class="fish-row">${fishSvg(FISH_BY_ID[f.speciesId], { size: 64 })}
+        <ul class="fish-list trophy-pick">${bagFish.map(f => `<li class="fish-row">${fishSvg(FISH_BY_ID[f.speciesId], { size: 64 })}
           <div><div class="name">${rarityHtml(f.rarity, 20)} ${FISH_BY_ID[f.speciesId].name}</div><div class="meta">${f.sizeCm.toFixed(1)} cm</div></div>
           ${coinHtml(priceOf(state, f))}<button type="button" class="primary small" data-mount="${f.uid}">Mount</button></li>`).join("")}</ul>`
       : "";
-    const note = full ? `<p class="bag-note"><b>Your bag is full</b> — make room before taking a trophy down.</p>` : !state.inventory.length ? `<p class="bag-note">Catch some fish first: trophies come from your bag.</p>` : "";
+    const note = full ? `<p class="bag-note"><b>Your bag is full</b> — make room before taking a trophy down.</p>` : !bagFish.length ? `<p class="bag-note">Catch some fish first: trophies come from your bag.</p>` : "";
     el.trophyBody.innerHTML = `<div class="trophy-shelf">${plaques}</div>${note}${pick}`;
   }
 
@@ -735,20 +767,20 @@ export function createUI(handlers) {
   function openShop(s, options = {}) {
     state = s;
     shop = SHOP_BY_ID[options.shop] ?? SHOP_BY_ID.store;
-    coolerNearby = (options.coolerNearby ?? false) && shop.stock.includes("fish");
+    coolerNearby = (options.coolerNearby ?? false) && (shop.stock.includes("fish") || shop.stock.includes("game"));
     el.shopCoins.textContent = s.coins;
     el.shopTitle.innerHTML = `${shop.name}<span class="shop-keeper">${shop.keeper}</span>`;
     // The keeper's gossip: a line with a small "clue" chip when it taught something.
     const line = options.line;
     el.shopLine.hidden = !line;
     el.shopLine.innerHTML = line ? `<span>“${line.text}”</span>${line.clue ? `<span class="clue-chip">${ICONS.eye} Clue: ${line.clue}</span>` : ""}` : "";
-    const tabs = { market: shop.stock.includes("fish"), gear: shop.stock.some(x => ["gear", "bags", "refund"].includes(x)), bait: shop.stock.includes("bait") };
+    const tabs = { market: shop.stock.includes("fish") || shop.stock.includes("game"), gear: shop.stock.some(x => ["gear", "bags", "refund", "weapons"].includes(x)), bait: shop.stock.includes("bait") };
     shopTabs.forEach(t => { t.hidden = !tabs[t.dataset.tab]; });
-    const tackle = shop.stock.includes("gear");
-    $("tab-gear-label").textContent = tackle ? "Tackle" : "Goods";
+    const tackle = shop.stock.includes("gear"), weapons = shop.stock.includes("weapons");
+    $("tab-gear-label").textContent = tackle ? "Tackle" : weapons ? "Weapons" : "Goods";
     const gearTab = $("tab-gear");
     gearTab.querySelector(".ico")?.remove();
-    gearTab.insertAdjacentHTML("afterbegin", tackle ? ICONS.rod : ICONS.bag);
+    gearTab.insertAdjacentHTML("afterbegin", tackle ? ICONS.rod : weapons ? ICONS.bow : ICONS.bag);
     renderMarket();
     renderGear();
     renderBait();
@@ -838,7 +870,15 @@ export function createUI(handlers) {
     permitStamped(id) { permitFresh = id; if (el.permit.open) renderPermits(); },
 
     /** The cast button (hold Space or the button on touch) is shown while the player may cast. */
-    setCastButton(show) { el.castBtn.hidden = !show; },
+    setCastButton(show, tool = "rod") {
+      el.castBtn.hidden = !show;
+      if (last.castTool === tool) return;
+      last.castTool = tool;
+      const icon = ICONS[tool === "rod" ? "rod" : "bow"];
+      $("cast-ico").innerHTML = icon;
+      $("cast-meter-ico").innerHTML = icon;
+      el.castBtn.setAttribute("aria-label", tool === "rod" ? "Hold to cast" : "Hold to aim, release to shoot");
+    },
     /** The equipped-bait button above the cast button: icon + remaining count (infinity for worms). */
     setBait(show) {
       const bait = state.bait, id = bait.equipped, count = baitCount(bait, id), key = `${show}|${id}|${count}`;
@@ -848,6 +888,15 @@ export function createUI(handlers) {
       el.baitBtn.hidden = !show;
       el.baitBtn.innerHTML = `${baitIcon(id)}${baitStackBadge(count)}<span class="key">B</span>`;
       el.baitBtn.setAttribute("aria-label", `Bait: ${BAITS_BY_ID[id].name}${count === Infinity ? "" : `, ${count} left`}`);
+    },
+    /** The tool button (Q): shows what is in hand, only once a weapon is owned. */
+    setTool(show, tool) {
+      const key = `${show}|${tool}`;
+      if (last.toolKey === key) return;
+      last.toolKey = key;
+      el.toolBtn.hidden = !show;
+      el.toolBtn.innerHTML = `${ICONS[tool === "rod" ? "rod" : "bow"]}<span class="key">Q</span>`;
+      el.toolBtn.setAttribute("aria-label", tool === "rod" ? "Rod in hand: switch to the bow" : "Bow in hand: switch to the rod");
     },
     /** Charge meter while holding: { value 0..1, distance, kind } or null. */
     setCharge(charge) {

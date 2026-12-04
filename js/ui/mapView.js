@@ -823,7 +823,7 @@ function paintMapRoads(ctx) {
 
 const MAP_ART_BUILDINGS = {
   home: "house", permitOffice: "permit", generalStore: "shop", tackleShop: "shop",
-  garage: "garage", lodge: "kiosk", hut: "kiosk", kiosk: "kiosk",
+  garage: "garage", lodge: "kiosk", hut: "kiosk", kiosk: "kiosk", hunterLodge: "shop",
 };
 const MAP_ART_GLYPHS = {
   house: "M-3.1-.1 0-2.85 3.15-.1 M-2.45-.5v3h4.9v-3 M-.55 2.5V.75H.7V2.5",

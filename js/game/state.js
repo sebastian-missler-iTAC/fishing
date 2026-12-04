@@ -11,6 +11,7 @@ import { sanitizeBait } from "./bait.js";
 import { defaultParking, isVehicleWalkable } from "./vehicles.js";
 import { sanitizeLetters, sanitizeSecrets, SECRETS } from "./letters.js";
 import { sanitizeClues } from "./clues.js";
+import { cleanGame, sanitizeHuntLog, sanitizeTool, sanitizeWeapons, hunterOpen } from "./hunt.js";
 
 // v2: construction-barrier unlocks + per-species best-catch records. v3: bag tier. v4: xp + skills; hook & tackle removed.
 // v5: home interior (area "home"), trophy shelf, catch streak, day counter + notice-board orders. v6: weather seed.
@@ -44,7 +45,7 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     discovered: [], // species ids
     // Longest specimen per species, with rarity breaking size ties.
     records: {},
-    inventory: [], // [{ uid, speciesId, rarity, sizeCm, value }]
+    inventory: [], // fish [{ uid, speciesId, rarity, sizeCm, value }] and game [{ uid, kind: "game", speciesId, quality, weightKg, value }]
     streak: 0, // fish landed in a row (catch streak)
     trophies: Array(TROPHY_SLOTS).fill(null), // fish on the home trophy shelf (not in the bag, not sellable)
     nextFishUid: 1,
@@ -58,6 +59,9 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     letters: [], // ids of the bottle and ancient letters found (js/game/letters.js)
     secretsFound: [], // ids of the secret spots already searched
     clues: {}, // { speciesId: [fact keys] } learned about hard-to-find creatures (js/game/clues.js)
+    weapons: [], // hunting weapons bought from Hugo (js/game/hunt.js)
+    tool: "rod", // in hand: "rod" or a weapon id (Q switches)
+    huntLog: {}, // { speciesId: { count, bestKg, clean } } game animals picked up
     waypoint: null, // { x, z } map pin that drives the ground arrow and beacon, or null
     tutorial: null, // { done: [step ids] } while Wren's new-game tour runs (see tutorial.js); a New Game starts it
     rngSeed: seed >>> 0,
@@ -105,6 +109,9 @@ export function serialize(state, rng) {
     letters: [...state.letters],
     secretsFound: [...state.secretsFound],
     clues: Object.fromEntries(Object.entries(state.clues).map(([id, keys]) => [id, [...keys]])),
+    weapons: [...state.weapons],
+    tool: state.tool,
+    huntLog: structuredClone(state.huntLog),
     waypoint: state.waypoint ? { x: state.waypoint.x, z: state.waypoint.z } : null,
     rngSeed: rng ? rng.seed : state.rngSeed,
   };
@@ -163,7 +170,7 @@ export function deserialize(data) {
       };
     }
   }
-  if (Array.isArray(data.inventory)) s.inventory = data.inventory.map(cleanFish).filter(Boolean);
+  if (Array.isArray(data.inventory)) s.inventory = data.inventory.map(cleanItem).filter(Boolean);
   const seen = new Set(s.inventory.map(f => f.uid));
   if (Array.isArray(data.trophies)) {
     s.trophies = s.trophies.map((_, i) => {
@@ -175,7 +182,7 @@ export function deserialize(data) {
   }
   if (s.vehicles.truck && Array.isArray(data.cooler)) {
     for (const item of data.cooler) {
-      const fish = cleanFish(item);
+      const fish = cleanItem(item);
       if (!fish || seen.has(fish.uid)) continue;
       s.cooler.push(fish);
       seen.add(fish.uid);
@@ -212,6 +219,10 @@ export function deserialize(data) {
   s.secretsFound = sanitizeSecrets(data.secretsFound);
   s.letters = sanitizeLetters([...(Array.isArray(data.letters) ? data.letters : []), ...SECRETS.filter(x => s.secretsFound.includes(x.id) && x.reward.letterId).map(x => x.reward.letterId)]);
   s.clues = sanitizeClues(data.clues);
+  // Hunting fields: older v12 saves simply lack them.
+  s.weapons = hunterOpen(s) ? sanitizeWeapons(data.weapons) : []; // Hugo only sells to Forest Lake permit holders
+  s.tool = sanitizeTool(data.tool, s.weapons);
+  s.huntLog = sanitizeHuntLog(data.huntLog);
   return s;
 }
 
@@ -243,6 +254,9 @@ function sanitizeWaypoint(w) {
     w.x >= minX && w.x <= maxX && w.z >= minZ && w.z <= maxZ;
   return ok ? { x: w.x, z: w.z } : null;
 }
+
+/** A saved bag or cooler item: a fish, or a game animal (kind "game"). */
+const cleanItem = item => (item?.kind === "game" ? cleanGame(item) : cleanFish(item));
 
 function cleanFish(f) {
   if (!f || typeof f !== "object" || !Object.hasOwn(FISH_BY_ID, f.speciesId) || !RARITIES.includes(f.rarity) || !Number.isInteger(f.uid) || f.uid < 1) return null;

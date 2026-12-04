@@ -72,6 +72,7 @@ const KEEPERS = [
   { npc: "campKeeper", outfit: "tomas", shop: "campKiosk", facing: 0, label: "Talk to Tomas (River Camp kiosk)" },
   { npc: "hutKeeper", outfit: "ingrid", shop: "hutKiosk", facing: 0, label: "Talk to Ingrid (Mountain Hut kiosk)" },
   { npc: "beachKeeper", outfit: "kai", shop: "beachKiosk", facing: Math.PI, label: "Talk to Kai (Beach Kiosk)" },
+  { npc: "hunter", outfit: "hugo", shop: "hunter", facing: -Math.PI / 2, label: "Talk to Hugo (Hunter's Lodge)" },
 ].map(k => {
   const n = MAP.npcs.find(m => m.id === k.npc);
   return { ...k, name: n.name, x: n.work[0], z: n.work[1] };

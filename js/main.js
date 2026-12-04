@@ -3,7 +3,7 @@ import * as content from "./game/content.js";
 import { createRng } from "./game/rng.js";
 import { createState, serialize, deserialize, isCurrentSave } from "./game/state.js";
 import { advanceTime, timeBucket, bucketProgress, sleepUntil } from "./game/time.js";
-import { PLAYER_SPEED, isWalkable, nearestInteraction, regionName, biomeAt, surfaceAt, TRAVEL } from "./game/world.js";
+import { PLAYER_SPEED, WORLD, isWalkable, nearestInteraction, regionName, biomeAt, surfaceAt, TRAVEL } from "./game/world.js";
 import { driveVehicle, findDismount } from "./game/vehicles.js";
 import * as terrain from "./game/terrain.js";
 import * as fishing from "./game/fishing.js";
@@ -19,6 +19,8 @@ import { createLife } from "./game/life.js";
 import * as secretsLogic from "./game/letters.js";
 import * as clues from "./game/clues.js";
 import { doneMilestones, milestoneEffects, claimable, claimMilestone } from "./game/collection.js";
+import { createHunt, aimSpread, firstObstacle, shotHeight } from "./game/hunting.js";
+import * as huntLogic from "./game/hunt.js";
 import { createInput } from "./input/input.js";
 import { createUI } from "./ui/ui.js";
 import { createMapView, createMinimap } from "./ui/mapView.js";
@@ -46,6 +48,10 @@ const game = {
   menuBusy: false,
   autosaveMs: 0,
   charge: null, // { value 0..1 } while the cast button is held
+  speedMult: 1, // walking speed factor (sneaking with a weapon)
+  hunt: null, // the hunting director and its animals (js/game/hunting.js), made on first use
+  bundles: [], // downed animals waiting to be picked up: { id, x, z, speciesId, quality, until }
+  bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false },
 };
 
 // --- Persistence -----------------------------------------------------------
@@ -303,6 +309,13 @@ const ui = createUI({
   sleep: goToSleep,
   buyPermit,
   onCatchContinue: closeCatchCard,
+  buyWeapon(id) {
+    if (!huntLogic.buyWeapon(state, id)) { audio.play("denied"); return; }
+    ui.toast(`The ${content.WEAPONS[id].name} is yours and in your hands! Hold Space or the mouse to aim, release to shoot. Q switches back to the rod.`);
+    audio.play("buy");
+    afterChange();
+  },
+  cycleTool: () => cycleTool(),
 });
 
 // --- Wren's new-game tour ------------------------------------------------------
@@ -612,6 +625,7 @@ function setGameState(data) {
     session: null, sessionResult: null, moveTarget: null, walking: false, travelling: false, charge: null,
     ride: { speed: 0, steer: 0 }, autosaveMs: 0, ordersSeen: false, milestoneKey: undefined, weather: null, tourLost: false,
     pendingLetter: null, reveal: null, secretBusy: false,
+    hunt: null, huntRng: null, bundles: [], bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false }, speedMult: 1, woundTip: false,
   });
   queuedToasts.length = 0;
   ui.bind(state);
@@ -817,6 +831,7 @@ addEventListener("keydown", e => {
   if (e.code === "KeyK") ui.openSkills();
   if (e.code === "KeyC") openCooler();
   if (e.code === "KeyB" && !game.travelling && !state.riding && state.player.area !== "home") cycleBait();
+  if (e.code === "KeyQ" && !game.travelling && !state.riding) cycleTool();
   if (e.code === "KeyH" && state.riding && !game.travelling) {
     audio.vehicleCue(state.riding, state.riding === "bike" ? "bell" : "horn");
   }
@@ -944,6 +959,11 @@ function interact(it) {
     case "garage": ui.openGarage(state); break;
     case "permits": openPermitOffice(); break;
     case "shop":
+      if (it.shop === "hunter" && !huntLogic.hunterOpen(state)) {
+        ui.toast(`Hugo: “Hunting grounds start past the Forest Lake. Come back once Agnes has stamped your ${content.PERMIT_BY_ID[content.HUNTER_UNLOCK].name} permit.”`);
+        audio.play("ui");
+        break;
+      }
       ui.openShop(state, { shop: it.shop, coolerNearby: truckCanSell(), line: keeperLine(it.shop) });
       if (!state.inventory.length && it.shop === "store") tourEvent("shop"); // nothing to sell: seeing the shop is enough
       break;
@@ -959,6 +979,7 @@ function interact(it) {
       break;
     }
     case "secret": openSecret(it); break;
+    case "bundle": pickUpBundle(it.bundle); break;
     case "enter": travel(TRAVEL.toHome); break;
     case "exit": travel(TRAVEL.fromHome); break;
     case "dock":
@@ -1187,7 +1208,7 @@ function updateMovement(actions, dt) {
   }
   const len = Math.hypot(mx, mz);
   if (len < 0.01) return;
-  const step = PLAYER_SPEED * Math.min(1, len) * dt;
+  const step = PLAYER_SPEED * game.speedMult * Math.min(1, len) * dt;
   const ux = mx / len, uz = mz / len;
   const ox = p.x, oz = p.z;
   // Try the wanted direction, then deflected ones so the player slides around corners and edges.
@@ -1199,6 +1220,172 @@ function updateMovement(actions, dt) {
   if (p.x === ox && p.z === oz) { game.moveTarget = null; return; }
   p.facing = Math.atan2(mx, mz);
   game.walking = true;
+}
+
+// --- Hunting: weapons in hand, the reticle, shots, downed animals and picking them up --------------------------
+const TOUCH = () => document.body.classList.contains("touch");
+const BUNDLE_S = 180; // a downed animal waits this many seconds to be picked up
+const AIM_LINE = Array.from({ length: 24 }, () => ({ x: 0, y: 0, z: 0 }));
+let huntObstacles = null;
+/** Trees and rocks catch shots (rocks are low: a high arrow can clear them). The same scatter as the walk grid. */
+const obstacles = () => (huntObstacles ??= [
+  ...terrain.trees().map(([x, z, s]) => ({ x, z, r: 0.45 * s })),
+  ...terrain.rocks().map(([x, z, s]) => ({ x, z, r: 0.85 * s, h: 1.3 + 0.3 * s })),
+]);
+
+function ensureHunt() {
+  if (game.hunt) return game.hunt;
+  game.huntRng = createRng((state.rngSeed ^ 0x6a09e667) >>> 0); // its own stream: hunting never shifts the fishing rolls
+  game.hunt = createHunt(game.huntRng, {
+    bounds: WORLD.bounds, isWalkable: (x, z) => isWalkable(x, z, "land"), groundAt: huntLogic.groundAt,
+    species: content.GAME_BY_ID, tuning: content.HUNT_TUNING, obstacles: obstacles(), bucket: timeBucket(state.timeMs),
+  });
+  return game.hunt;
+}
+
+/** A weapon is in hand and can be used here (on land, on foot). */
+const armedWeapon = () => (!state.riding && state.player.area === "land" ? huntLogic.weaponInHand(state) : null);
+
+/** Q (or the tool button): rod -> bow -> ... -> rod. */
+function cycleTool() {
+  if (game.menu || game.session || game.charge) return;
+  if (!state.weapons.length) {
+    if (huntLogic.hunterOpen(state)) ui.toast("Hugo sells bows at the Hunter's Lodge on the mountain road.");
+    return;
+  }
+  const tool = huntLogic.cycleTool(state);
+  game.bow.aiming = false;
+  ui.toast(tool === "rod" ? "Rod in hand" : `${content.WEAPONS[tool].name} in hand · hold to aim, release to shoot · Shift sneaks`);
+  audio.play("ui");
+  progressChanged();
+}
+
+/** Wind for arrows: a direction that changes with the day and time of day, stronger in rain and storms. */
+function huntWind(wx, lifeFrame) {
+  const ang = state.day * 2.4 + Math.floor(state.timeMs / content.BUCKET_LENGTH_MS) * 1.1;
+  const speed = (wx === "storm" ? 3 : wx === "rain" ? 1.4 : 0.8) * (0.6 + (lifeFrame?.wind ?? 0.3));
+  return { dx: Math.cos(ang), dz: Math.sin(ang), speed };
+}
+
+/** Keyboard and touch: the reticle sits ahead and snaps to the closest animal inside a ~25 degree cone. */
+function snapReticle(w) {
+  const p = state.player, b = game.bow, fx = Math.sin(p.facing), fz = Math.cos(p.facing), dist = Math.min(10, w.range * 0.8);
+  let ax = p.x + fx * dist, az = p.z + fz * dist, best = Infinity;
+  for (const a of game.hunt?.animals ?? []) {
+    if (a.state === "down") continue;
+    const dx = a.x - p.x, dz = a.z - p.z, d = Math.hypot(dx, dz);
+    if (d < 1 || d > w.falloff + 4) continue;
+    const ang = Math.acos(Math.max(-1, Math.min(1, (dx * fx + dz * fz) / d)));
+    if (ang < 0.436 && ang * d < best) { best = ang * d; ax = a.x; az = a.z; }
+  }
+  b.x = ax; b.z = az;
+}
+
+/** Aim and shoot: hold Space, the shoot button or the mouse to steady the circle, release to shoot. */
+function updateBow(actions, dt, w) {
+  const b = game.bow, p = state.player;
+  b.reload = Math.max(0, b.reload - dt);
+  const mouseTap = actions.taps.some(t => t.mouse && !t.pad);
+  if ((actions.cast.down || mouseTap) && b.reload <= 0 && !b.aiming) { b.aiming = true; b.aimTime = 0; game.moveTarget = null; }
+  if (actions.cast.cancel) b.aiming = false;
+  b.mouse = !TOUCH() && performance.now() - actions.pointer.at < 4000;
+  if (b.mouse) {
+    const g = renderer.pickGround(actions.pointer.x, actions.pointer.y);
+    if (g) { b.x = g.x; b.z = g.z; }
+  } else snapReticle(w);
+  if (b.mouse || b.aiming) p.facing = Math.atan2(b.x - p.x, b.z - p.z);
+  if (b.aiming) b.aimTime = game.walking ? 0 : b.aimTime + dt;
+  if (b.aiming && !actions.cast.held && !actions.mouseHeld) {
+    b.aiming = false;
+    ensureHunt().fire(w, { from: { x: p.x, z: p.z }, target: { x: b.x, z: b.z }, aimTime: b.aimTime, moving: game.walking });
+    b.reload = w.reload;
+    b.aimTime = 0;
+  }
+}
+
+/** What the renderer draws for the aim: the reticle (its size is the live spread) and, while aiming, the line of fire. */
+function aimView(w) {
+  const b = game.bow, p = state.player;
+  const dist = Math.hypot(b.x - p.x, b.z - p.z);
+  const spread = aimSpread(w, { aimTime: b.aiming ? b.aimTime : 0, moving: game.walking, dist });
+  const over = game.hunt?.animalAt(b.x, b.z, 0.35);
+  let line = null;
+  b.blocked = false;
+  if (b.aiming) {
+    const probe = { flight: dist, dist }, height = u => shotHeight(probe, w, u);
+    const block = firstObstacle(obstacles(), p.x, p.z, b.x, b.z, height);
+    b.blocked = !!block;
+    const end = block ? block.t : 1;
+    AIM_LINE.forEach((pt, i) => {
+      const u = (i / (AIM_LINE.length - 1)) * end;
+      pt.x = p.x + (b.x - p.x) * u; pt.z = p.z + (b.z - p.z) * u; pt.y = height(u);
+    });
+    line = AIM_LINE;
+  }
+  return {
+    x: b.x, z: b.z, spread, from: { x: p.x, z: p.z }, range: w.range, line, blocked: b.blocked,
+    color: over ? "#ff6a4a" : b.reload > 0 ? "#b5a98d" : "#fff7e0",
+  };
+}
+
+const animalName = id => content.GAME_BY_ID[id].name.toLowerCase();
+/** Sounds, texts and bundles for this frame's hunt events. */
+function handleHuntEvents(events) {
+  for (const e of events) {
+    if (e.type === "shot") audio.play(e.weapon === "bow" ? "bowshot" : "rifleshot");
+    else if (e.type === "blocked") audio.play("thud");
+    else if (e.type === "hit") {
+      audio.play("thud");
+      if (e.quality === "wounded" && !game.woundTip) { game.woundTip = true; ui.toast("Wounded! It limps off slower. A second hit drops it."); }
+    } else if (e.type === "down") ui.toast(`${e.quality === "clean" ? "Clean shot! " : ""}The ${animalName(e.speciesId)} is down. Pick it up.`);
+    else if (e.type === "despawn" && e.reason === "down") {
+      game.bundles.push({ id: e.id, x: e.x, z: e.z, speciesId: e.speciesId, quality: e.quality, until: game.elapsed + BUNDLE_S });
+    } else if (e.type === "despawn" && e.reason === "escaped") ui.toast(`The wounded ${animalName(e.speciesId)} got away.`);
+  }
+}
+
+/** Run the hunt for this frame. Animals only live while the player owns a weapon and is out on land. */
+function stepHunt(dt, actions, wx, lifeFrame) {
+  if (!state.weapons.length || state.player.area !== "land") {
+    if (game.hunt?.animals.length || game.hunt?.projectiles.length) game.hunt.reset();
+    return [];
+  }
+  const hunt = ensureHunt();
+  hunt.setBucket(timeBucket(state.timeMs));
+  hunt.update(dt, { player: { x: state.player.x, z: state.player.z, moving: game.walking, sneak: !!armedWeapon() && actions.sneak }, wind: huntWind(wx, lifeFrame) });
+  if (dt > 0) handleHuntEvents(hunt.events);
+  game.bundles = game.bundles.filter(b => b.until > game.elapsed);
+  return dt > 0 ? hunt.events : [];
+}
+
+/** The closest bundle within reach (E picks it up; walking over it does too). */
+function bundleNear(reach) {
+  const p = state.player;
+  let best = null, bd = reach;
+  for (const b of game.bundles) {
+    const d = Math.hypot(b.x - p.x, b.z - p.z);
+    if (d < bd) { best = b; bd = d; }
+  }
+  return best;
+}
+
+function pickUpBundle(b) {
+  const item = huntLogic.makeGameItem(game.huntRng ?? rng, b.speciesId, b.quality);
+  const res = huntLogic.addGame(state, item, economy.bagCapacity(state));
+  if (!res) {
+    if (!b.fullWarned) { ui.toast(`Your bag is full. The ${animalName(b.speciesId)} waits here a little while.`); audio.play("denied"); }
+    b.fullWarned = true;
+    return;
+  }
+  game.bundles.splice(game.bundles.indexOf(b), 1);
+  const sp = content.GAME_BY_ID[b.speciesId];
+  const xp = Math.round(sp.xp * (b.quality === "clean" ? 1.25 : 1) * (res.first ? 2 : 1));
+  const levels = skills.addXp(state, xp);
+  if (levels > 0) announceLevelUp(levels);
+  audio.play("pickup");
+  if (res.first) audio.play("discover");
+  ui.toast(`${res.first ? "First " : ""}${sp.name} · ${res.item.weightKg} kg · ${content.GAME_QUALITY[b.quality].label} shot · +${xp} XP`);
+  afterChange();
 }
 
 // --- Main loop -------------------------------------------------------------
@@ -1254,9 +1441,12 @@ function frame(now) {
     game.weather = wx;
   }
   let finder = null, finderHunt = null, aim = null;
+  const weapon = armedWeapon();
+  if (!weapon) game.bow.aiming = false;
   if (game.travelling || dialogOpen || game.reveal || game.secretBusy) {
     game.walking = false;
     game.charge = null;
+    game.bow.aiming = false;
     game.ride.speed = game.ride.steer = 0;
     ui.setAction(null);
   } else if (game.session) {
@@ -1269,7 +1459,7 @@ function frame(now) {
       game.charge = null;
       if (actions.cast.down) ui.toast("Get off first");
     } else if (actions.cast.cancel) game.charge = null;
-    else if (!game.charge && actions.cast.down) { game.charge = { value: 0 }; game.moveTarget = null; }
+    else if (!game.charge && actions.cast.down && !weapon) { game.charge = { value: 0 }; game.moveTarget = null; }
     if (game.charge) {
       game.walking = false;
       game.charge.value = Math.min(1, game.charge.value + dt * 1000 / content.CAST.chargeMs);
@@ -1286,10 +1476,16 @@ function frame(now) {
         finderHunt = target?.legendary ? target : fishing.huntAt(state, aim.location, bucket, progress, wx);
       }
     } else if (!game.session) {
-      const tap = actions.taps.find(t => !t.pad);
+      const tap = actions.taps.find(t => !t.pad && !(weapon && t.mouse)); // with a weapon a mouse click aims
       if (tap) game.moveTarget = renderer.pickGround(tap.x, tap.y);
+      game.speedMult = weapon && actions.sneak ? 0.55 : 1;
       updateMovement(actions, dt);
-      const worldInteraction = nearestInteraction(state.player) ?? life.interaction(state.player) ?? secretsLogic.secretInteraction(state);
+      if (weapon) updateBow(actions, dt, weapon);
+      const walkedOver = !state.riding && bundleNear(1.1);
+      if (walkedOver && !walkedOver.fullWarned) pickUpBundle(walkedOver);
+      const bundle = !state.riding && state.player.area === "land" ? bundleNear(2.4) : null;
+      const worldInteraction = nearestInteraction(state.player) ?? life.interaction(state.player) ?? secretsLogic.secretInteraction(state)
+        ?? (bundle ? { type: "bundle", bundle, label: `Pick up the ${animalName(bundle.speciesId)}` } : null);
       if (state.riding) {
         const needsDismount = worldInteraction && ["enter", "dock", "trawler", "harpoon"].includes(worldInteraction.type);
         ui.setAction(needsDismount ? "Get off first" : `Get off the ${state.riding}`);
@@ -1316,9 +1512,16 @@ function frame(now) {
   }
   const free = !game.travelling && !game.session && !dialogOpen;
   coolerButton.hidden = !free || !truckWithin(2.8);
-  ui.setCastButton(free && !state.riding);
-  ui.setBait(free && !state.riding && !game.charge);
-  ui.setCharge(game.charge ? { value: game.charge.value, distance: aim.distance, kind: aim.kind } : null);
+  ui.setCastButton(free && !state.riding, weapon ? state.tool : "rod");
+  ui.setBait(free && !state.riding && !game.charge && !weapon);
+  ui.setTool(free && !state.riding && state.weapons.length > 0 && state.player.area === "land", state.tool);
+  const huntEvents = active && !dialogOpen && !game.travelling ? stepHunt(dt, actions, wx, game.lastLifeFrame) : stepHunt(0, actions, wx, null);
+  const bowAim = weapon && free ? aimView(weapon) : null;
+  if (game.charge) ui.setCharge({ value: game.charge.value, distance: aim.distance, kind: aim.kind });
+  else if (game.bow.aiming && bowAim) {
+    const p = state.player;
+    ui.setCharge({ value: Math.min(1, game.bow.aimTime / weapon.aimTime), distance: Math.hypot(game.bow.x - p.x, game.bow.z - p.z), kind: game.bow.blocked ? "locked" : "aim" });
+  } else ui.setCharge(null);
   ui.setFinder(game.session ? null : finder, state.discovered, finderHunt);
   if (active && !game.travelling) checkWaypoint();
   updateMinimap(now);
@@ -1338,7 +1541,12 @@ function frame(now) {
   const tour = game.menu ? null : { spot: tutorial.guideSpot(state), target: game.session || game.travelling ? null : tutorial.guideTarget(state) ?? waypointTarget };
   // Villagers and animals stand still while a dialog or the menu is open.
   const lifeFrame = game.menu ? null : life.update(active && !dialogOpen && !game.travelling ? dt : 0, state, { weather: wx, vehicle: !!state.riding });
-  const view = renderer.render({ life: lifeFrame, state, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result: game.reveal ? "caught" : result, reveal: game.reveal, questReady, weather: wx, tour, aim: game.charge ? { ...aim, charge: game.charge.value } : null });
+  game.lastLifeFrame = lifeFrame;
+  const hunting = game.menu || !state.weapons.length && !game.bundles.length ? null : {
+    hunt: game.hunt, events: huntEvents, bundles: game.bundles, aim: bowAim, tool: state.tool,
+    pose: weapon && game.bow.aiming ? (weapon.arc ? "aim" : "aim-rifle") : null, moving: game.walking, sneak: !!weapon && actions.sneak,
+  };
+  const view = renderer.render({ life: lifeFrame, state, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result: game.reveal ? "caught" : result, reveal: game.reveal, questReady, weather: wx, tour, aim: game.charge ? { ...aim, charge: game.charge.value } : null, hunting });
   if (view.lightning) audio.play("thunder");
   if (view.footstep) audio.play("step", surfaceAt(state.player.x, state.player.z, state.player.area));
   if (view.lifeEvents.length) cueLife(view.lifeEvents);

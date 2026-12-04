@@ -222,6 +222,8 @@ dialog::backdrop { background: rgb(40 32 26 / 0.35); }
 .fish-row svg { width: 64px; height: auto; }
 .fish-row .name { font-weight: 800; display: flex; align-items: center; gap: 6px; }
 .fish-row .meta { font-size: 13px; color: var(--ink-soft); }
+.game-row .game-art { display: grid; place-items: center; width: 64px; height: 48px; background: #f1e4cc; border-radius: 10px; }
+.game-row .game-art svg { width: 34px; height: 34px; }
 .value { font-weight: 800; display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
 .value .coin-icon { width: 14px; height: 14px; }
 .list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; font-weight: 700; }
@@ -1471,6 +1473,9 @@ body.touch .cast-btn .key { display: none; }
 .bait-picker button[aria-checked="true"] { border-color: var(--leaf); background: #f1f5e4; }
 .bait-picker .bait-ico { width: 30px; height: 30px; }
 body.at-title :is(.bait-btn, .bait-picker) { visibility: hidden; }
+.tool-btn { right: 86px; }
+.tool-btn .ico { width: 32px; height: 32px; }
+body.touch .tool-btn { right: 100px; }
 body.touch .bait-btn { right: 38px; bottom: 130px; }
 body.touch .bait-btn .key { display: none; }
 body.touch .bait-picker { right: 24px; bottom: 192px; }
@@ -1478,6 +1483,7 @@ body.touch .finder { bottom: 190px; }
 @media (orientation: landscape) and (max-height: 500px) {
   .bait-btn { zoom: 0.9; }
   body.touch .bait-btn { right: calc(20px + env(safe-area-inset-right)); bottom: 90px; width: 46px; height: 46px; }
+  body.touch .tool-btn { right: calc(74px + env(safe-area-inset-right)); }
   body.touch .bait-btn .bait-ico { width: 30px; height: 30px; }
   .bait-picker { zoom: 0.85; }
   body.touch .bait-picker { right: calc(14px + env(safe-area-inset-right)); bottom: 144px; }

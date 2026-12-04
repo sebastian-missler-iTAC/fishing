@@ -242,6 +242,11 @@ export function createAudio() {
     spout() { const t = ctx.currentTime; noise(S(), { t, peak: 0.16, freq: 300, sweep: 2600, q: 0.6, attack: 0.15, decay: 1.0 }); tone(S(), { freq: 62, glide: 48, type: "sawtooth", t, peak: 0.08, attack: 0.2, decay: 1.4 }); },
     throw() { const t = ctx.currentTime; noise(S(), { t, peak: 0.12, freq: 900, sweep: 3200, q: 1.4, attack: 0.03, decay: 0.3 }); tone(S(), { freq: 330, glide: 180, type: "triangle", t, peak: 0.03, decay: 0.25 }); },
     harpoonhit() { const t = ctx.currentTime; tone(S(), { freq: 140, glide: 60, t, peak: 0.2, decay: 0.2, type: "triangle" }); noise(S(), { t, peak: 0.14, type: "lowpass", freq: 1600, sweep: 400, decay: 0.6 }); tone(S(), { freq: midi(67), type: "triangle", t: t + 0.12, peak: 0.05, decay: 0.3 }); },
+    // Hunting: the bow's twang and swish, a rifle crack, an arrow striking wood or game, a bundle picked up.
+    bowshot() { const t = ctx.currentTime; tone(S(), { freq: 330, glide: 150, type: "triangle", t, peak: 0.1, decay: 0.2 }); noise(S(), { t, peak: 0.05, type: "highpass", freq: 3800, sweep: 1500, decay: 0.08 }); },
+    rifleshot() { const t = ctx.currentTime; noise(S(), { t, peak: 0.42, type: "lowpass", freq: 3000, sweep: 250, decay: 0.45 }); tone(S(), { freq: 80, glide: 40, type: "sine", t, peak: 0.4, decay: 0.3 }); },
+    thud() { const t = ctx.currentTime; tone(S(), { freq: 130, glide: 50, type: "sine", t, peak: 0.22, decay: 0.16 }); noise(S(), { t, peak: 0.08, type: "lowpass", freq: 1200, sweep: 300, decay: 0.08 }); },
+    pickup() { const t = ctx.currentTime; tone(S(), { freq: 520, glide: 540, type: "sine", t, peak: 0.08, decay: 0.12 }); tone(S(), { freq: 700, glide: 720, type: "sine", t: t + 0.09, peak: 0.08, decay: 0.14 }); },
     boat() { const t = ctx.currentTime; noise(S(), { t, peak: 0.18, type: "lowpass", freq: 400, sweep: 1500, attack: 0.4, decay: 1.4, buffer: brown }); tone(S(), { freq: 110, glide: 85, type: "sawtooth", t: t + 0.2, peak: 0.02, attack: 0.1, decay: 0.5 }); },
   };
 

@@ -76,10 +76,17 @@ export const SHOPS = [
   { id: "campKiosk", name: "River Camp", npc: "campKeeper", keeper: "Tomas", building: "riverCamp", sells: "kiosk", stock: ["fish", "bait"] },
   { id: "hutKiosk", name: "Mountain Hut", npc: "hutKeeper", keeper: "Ingrid", building: "mountainHut", sells: "kiosk", stock: ["fish", "bait"] },
   { id: "beachKiosk", name: "Beach Kiosk", npc: "beachKeeper", keeper: "Kai", building: "beachKiosk", sells: "kiosk", stock: ["fish", "bait"] },
+  // Hugo buys game only (at full price) and sells the weapons. Every other shop buys game at KIOSK_RATE.
+  { id: "hunter", name: "Hunter's Lodge", npc: "hunter", keeper: "Hugo", building: "hunterLodge", sells: "game", stock: ["game", "weapons"] },
 ];
 export const SHOP_BY_ID = Object.fromEntries(SHOPS.map(s => [s.id, s]));
 /** Share of the fish price a shop pays. */
 export const shopRate = shop => (shop?.sells === "kiosk" ? KIOSK_RATE : 1);
+/** Does this shop buy this bag item? Hugo only buys game; the fish shops buy fish and game. */
+export const shopBuys = (shop, item) => item.kind === "game" ? true : shop?.sells !== "game";
+/** Share of an item's price a shop pays: game is Hugo's trade (full price), everyone else pays the kiosk rate for it.
+ * 0 = the shop doesn't buy it (Hugo and fish). */
+export const itemRate = (shop, item) => !shopBuys(shop, item) ? 0 : item.kind === "game" ? (shop?.sells === "game" ? 1 : KIOSK_RATE) : shopRate(shop);
 
 export const PERMIT_BY_ID = Object.fromEntries(PERMITS.map(p => [p.id, p]));
 export const FREE_WATER = "lake";
@@ -88,6 +95,47 @@ export const VEHICLES = {
   bike: { name: "Bike", price: 700, requires: "forestLake", speed: 1.6 },
   truck: { name: "Truck", price: 12000, requires: "sea", speed: 2.25, coolerSlots: 20 },
 };
+
+// --- Hunting (js/game/hunting.js has the rules, js/game/hunt.js wires them to the world) ----------------------------
+// Weapons: ranges and spreads are ground units, speed is u/s, noise is the radius animals hear a shot. Hugo sells them at
+// the Hunter's Lodge, which opens with the Forest Lake permit. Arrows and bullets never run out.
+export const WEAPONS = {
+  bow: { id: "bow", name: "Hunting Bow", price: 200, range: 12, falloff: 16, speed: 22, drift: 1, baseSpread: 2.2, minSpread: 0.35, aimTime: 1.1, noise: 6, loud: false, arc: 0.14, reload: 0.7 },
+  rifle: { id: "rifle", name: "Hunting Rifle", price: 6000, range: 25, falloff: 32, speed: 140, drift: 0.1, baseSpread: 1.6, minSpread: 0.2, aimTime: 0.8, noise: 40, loud: true, arc: 0, reload: 1.1, forSale: false },
+};
+export const HUNTER_UNLOCK = "forestLake"; // permit that opens the Hunter's Lodge
+// The encounter director: few animals at a time, spawned out of view, and a quiet spell after a loud shot.
+export const HUNT_TUNING = { groupBudget: 2, spawnDist: 28, spawnInterval: [20, 45], pityN: 4, despawnDist: 45, quietAfterLoud: 60 };
+// Hunting grounds: map regions where game animals live. Everywhere else stays animal-free.
+export const HUNT_GROUNDS = [
+  { id: "woods", region: "woods", name: "Whispering Woods" },
+];
+// Game species. body/vital are hit ellipses in the animal's frame (rx across, rz along the facing, cz forward offset) and
+// match the models in js/render/models/game.js. bodyHits = body hits that drop it (the first ones only wound); a vital
+// hit always drops it cleanly. value = coins for a clean kill at the average weight, xp = XP for picking it up.
+export const GAME_SPECIES = [
+  { id: "hare", name: "Hare", kind: "mammal", model: "hare", grounds: ["woods"], value: 22, xp: 14, weightKg: [2.5, 5],
+    weights: { dawn: 3, day: 3, dusk: 3, night: 1 }, walk: 1.4, flee: 8.5, alertRadius: 7, alertTime: 1.2, groupSize: [1, 1], bodyHits: 1, wander: 4,
+    body: { rx: 0.25, rz: 0.42, cz: 0 }, vital: { rx: 0.11, rz: 0.12, cz: 0.2 }, height: 0.59 },
+  { id: "pheasant", name: "Pheasant", kind: "bird", model: "pheasant", grounds: ["woods"], value: 30, xp: 16, weightKg: [0.9, 1.6],
+    weights: { dawn: 3, day: 2, dusk: 2, night: 0 }, walk: 1.0, flee: 9, alertRadius: 6, alertTime: 0.9, groupSize: [1, 2], bodyHits: 1, wander: 3,
+    body: { rx: 0.24, rz: 0.34, cz: 0 }, vital: { rx: 0.1, rz: 0.11, cz: 0.15 }, height: 0.58 },
+  { id: "woodcock", name: "Woodcock", kind: "bird", model: "woodcock", grounds: ["woods"], value: 38, xp: 20, weightKg: [0.25, 0.45],
+    weights: { dawn: 2.5, day: 0.6, dusk: 2.5, night: 0.4 }, walk: 0.9, flee: 9.5, alertRadius: 5.5, alertTime: 0.8, groupSize: [1, 1], bodyHits: 1, wander: 3,
+    body: { rx: 0.223, rz: 0.3, cz: 0 }, vital: { rx: 0.129, rz: 0.105, cz: 0.087 }, height: 0.53 },
+  { id: "roe", name: "Roe Deer", kind: "mammal", model: "roe-deer", grounds: ["woods"], value: 80, xp: 30, weightKg: [15, 30],
+    weights: { dawn: 4, day: 1.5, dusk: 4, night: 1 }, walk: 1.5, flee: 8, alertRadius: 10, alertTime: 2.4, groupSize: [1, 3], bodyHits: 2, wander: 6,
+    body: { rx: 0.38, rz: 0.8, cz: 0 }, vital: { rx: 0.17, rz: 0.18, cz: 0.42 }, height: 1.74 },
+  { id: "boar", name: "Wild Boar", kind: "mammal", model: "wild-boar", grounds: ["woods"], value: 110, xp: 36, weightKg: [50, 110],
+    weights: { dawn: 1, day: 1, dusk: 2, night: 3 }, walk: 1.3, flee: 6.5, alertRadius: 8, alertTime: 3, groupSize: [1, 3], bodyHits: 3, wander: 5,
+    body: { rx: 0.5, rz: 0.88, cz: 0 }, vital: { rx: 0.2, rz: 0.22, cz: 0.45 }, height: 1.35 },
+  { id: "fox", name: "Red Fox", kind: "mammal", model: "fox", grounds: ["woods"], value: 90, xp: 32, weightKg: [5, 9],
+    weights: { dawn: 1.2, day: 0.4, dusk: 3, night: 3 }, walk: 1.6, flee: 9, alertRadius: 9, alertTime: 1.3, groupSize: [1, 1], bodyHits: 1, wander: 7, lookBack: true,
+    body: { rx: 0.27, rz: 0.55, cz: 0 }, vital: { rx: 0.12, rz: 0.13, cz: 0.28 }, height: 0.88 },
+];
+export const GAME_BY_ID = Object.fromEntries(GAME_SPECIES.map(s => [s.id, s]));
+// A clean (vital) kill keeps the full value; a kill after body hits is worth less.
+export const GAME_QUALITY = { clean: { label: "Clean", mult: 1 }, good: { label: "Good", mult: 0.75 } };
 
 // Free casting: hold to charge, release to cast. The distance goes from `min` to `max[rod tier]`. A cast that lands far
 // from the shore (up to `depthFull` units out) raises the rare weights a little, by up to `depthRare`.

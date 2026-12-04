@@ -729,7 +729,7 @@ function drawDecor(k, M, b) {
 const ENTRANCE_CLEARANCE = {
   home: 1.45, permitOffice: 1.68, generalStore: 0.92, tackleShop: 0.86, garage: 1.24,
   inn: 1.46, bakery: 0.90, windmill: 0.76, cottage: 1.45, kiosk: 0.72, lodge: 2.66,
-  hut: 0.87, boathouse: 2.69, pier: 0.35,
+  hut: 0.87, boathouse: 2.69, pier: 0.35, hunterLodge: 2.66,
 };
 
 /** Stand outside the approach facing the door or counter. For piers the approach is the shore end (-Z). */
@@ -759,8 +759,23 @@ export function buildBuilding(kit, mats, b) {
 
 const BUILDERS = {
   home, permitOffice, generalStore, tackleShop, garage, inn, bakery,
-  windmill, cottage, kiosk, lodge, hut, boathouse, pier,
+  windmill, cottage, kiosk, lodge, hut, boathouse, pier, hunterLodge,
 };
+
+/** Hugo's Hunter's Lodge: the log lodge with a pair of antlers over the door and a red hunting-sign board. */
+function hunterLodge(k, M, b) {
+  lodge(k, M, b);
+  const front = b.d / 2 + 0.18, y = 4.95;
+  box(k, M.woodDark, 0.62, 0.5, 0.12, 0, y, front);
+  for (const side of [-1, 1]) {
+    const beam = [side * 0.95, y + 0.75, front + 0.18];
+    rod(k, M.cream, 0.06, [side * 0.18, y + 0.05, front + 0.08], beam);
+    rod(k, M.cream, 0.05, [side * 0.42, y + 0.32, front + 0.12], [side * 0.36, y + 0.82, front + 0.16]);
+    rod(k, M.cream, 0.045, [side * 0.7, y + 0.55, front + 0.15], [side * 0.72, y + 1.0, front + 0.2]);
+    rod(k, M.cream, 0.04, beam, [side * 1.18, y + 0.98, front + 0.2]);
+  }
+  box(k, M.roofRed, 2.1, 0.5, 0.1, 0, 3.75, front + 0.05);
+}
 
 function kiosk(k, M, { w, d }) {
   const edge = w / 2 - 0.13;

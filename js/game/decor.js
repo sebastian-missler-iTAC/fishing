@@ -43,7 +43,7 @@ export function cottageVariant(b) {
 }
 
 /** How far the outer face of log, plank or stone walls sticks out past w/2, d/2. */
-export const WALL_OUT = { lodge: 0.12, boathouse: 0.065, hut: 0.06 };
+export const WALL_OUT = { lodge: 0.12, hunterLodge: 0.12, boathouse: 0.065, hut: 0.06 };
 
 /** A free-standing item `depth` deep, set against a wall at `s` along it. */
 function against(b, wall, s, depth, item) {
@@ -286,6 +286,10 @@ const LAYOUTS = {
       against(b, "west", -2.0, 1.0, { type: "woodpile", len: 2.2 }),
       against(b, "east", -1.75, 0.8, { type: "boat", len: 3.2, beam: 0.8, tall: 0.32, hull: "terracotta", trim: "woodDark", lift: 0.45 }),
     ];
+  },
+  hunterLodge(b) {
+    // The lodge's porch, chimney and woodpile; a game rack stands where the Forest Lodge keeps its boat.
+    return LAYOUTS.lodge(b).map(it => it.type === "boat" ? against(b, "east", -1.75, 0.8, { type: "woodpile", len: 2.6 }) : it);
   },
   hut(b) {
     const { w, d } = b;

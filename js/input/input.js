@@ -1,7 +1,8 @@
 // Keyboard, mouse, touch and virtual joystick normalized into the same game actions:
 //   move {x, y} (screen space, y = up), interact (E/Enter/action button, edge),
 //   hook (Space/click edge), reel (Space/pointer held), taps (screen points),
-//   cast { down (edge), held, cancel } (Space or the on-screen cast button: hold to charge, release to cast)
+//   cast { down (edge), held, cancel } (Space or the on-screen cast button: hold to charge, release to cast),
+//   pointer { x, y, at } (last mouse position over the world, for the hunting reticle), mouseHeld, sneak (Shift)
 const MOVE_KEYS = {
   KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1],
   KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
@@ -15,6 +16,7 @@ export function createInput({ canvas, joystick, knob, reelPad, castButton }) {
   let pointerReel = false;
   let castDown = false, castCancel = false, castPointer = null; // castPointer: the pointer holding the cast button
   let taps = [];
+  const pointer = { x: 0, y: 0, at: -Infinity };
   const stick = { id: null, x: 0, y: 0 };
 
   const isTyping = e => e.target instanceof HTMLElement && e.target.closest("input, textarea, select");
@@ -63,7 +65,12 @@ export function createInput({ canvas, joystick, knob, reelPad, castButton }) {
   canvas.addEventListener("pointerdown", e => {
     if (e.button !== 0) return;
     pointerReel = true;
-    taps.push({ x: e.clientX, y: e.clientY });
+    const mouse = e.pointerType === "mouse";
+    if (mouse) Object.assign(pointer, { x: e.clientX, y: e.clientY, at: performance.now() });
+    taps.push({ x: e.clientX, y: e.clientY, mouse });
+  });
+  canvas.addEventListener("pointermove", e => {
+    if (e.pointerType === "mouse") Object.assign(pointer, { x: e.clientX, y: e.clientY, at: performance.now() });
   });
   reelPad.addEventListener("pointerdown", e => {
     e.preventDefault();
@@ -136,6 +143,7 @@ export function createInput({ canvas, joystick, knob, reelPad, castButton }) {
         reel: pointerReel || keys.has("Space"),
         taps,
         cast: { down: castDown, held: keys.has("Space") || castPointer !== null, cancel: castCancel },
+        pointer, mouseHeld: pointerReel, sneak: keys.has("ShiftLeft") || keys.has("ShiftRight"),
       };
       castDown = castCancel = false;
       interactQueued = false;

@@ -180,6 +180,7 @@ export const MAP = {
     { id: "cottage10", kind: "cottage", x: 58, z: 6, w: 6, d: 5, ry: Math.PI, label: "Cottage" },
     // --- Kiosks around the map ---
     { id: "lodge", kind: "lodge", x: -68, z: -90, w: 9, d: 7, ry: -1.57, label: "Forest Lodge" },
+    { id: "hunterLodge", kind: "hunterLodge", x: 10, z: -84, w: 9, d: 7, ry: -1.57, label: "Hunter's Lodge" }, // by the mountain road
     { id: "riverCamp", kind: "kiosk", x: 140, z: -30, w: 6, d: 5, ry: 0, label: "River Camp" },
     { id: "mountainHut", kind: "hut", x: 30, z: -216, w: 7, d: 5, ry: 0, label: "Mountain Hut" },
     { id: "beachKiosk", kind: "kiosk", x: -28, z: 88, w: 5, d: 4, ry: Math.PI, label: "Beach Kiosk" },
@@ -208,6 +209,7 @@ export const MAP = {
     { id: "hutKiosk", kind: "kiosk", x: 30, z: -219, label: "Mountain Hut" },
     { id: "hutPark", kind: "vehiclePark", x: 20, z: -218, label: "Hut parking" },
     { id: "beachKioskCounter", kind: "kiosk", x: -28, z: 85.5, label: "Beach Kiosk" },
+    { id: "hunter", kind: "shop", x: 4, z: -84, label: "Hunter's Lodge" },
     // --- Beach & docks ---
     { id: "docks", kind: "dock", x: -2, z: 95, label: "Docks (sail offshore)" },
     { id: "olsen", kind: "olsen", x: 6, z: 86, label: "Captain Olsen" },
@@ -258,6 +260,7 @@ export const MAP = {
     { id: "campKeeper", name: "Tomas", role: "River Camp kiosk", home: [140, -30], work: [140, -26] },
     { id: "hutKeeper", name: "Ingrid", role: "Mountain Hut kiosk", home: [30, -216], work: [30, -212.3] },
     { id: "beachKeeper", name: "Kai", role: "Beach Kiosk", home: [15, 52], work: [-28, 85.5] },
+    { id: "hunter", name: "Hugo", role: "Hunter's Lodge: bows, game", home: [10, -84], work: [5.1, -84] },
     // Villagers
     { id: "baker", name: "Pip", role: "Baker", home: [-16, 8], work: [-16, 3] },
     { id: "innkeeper", name: "Martha", role: "Innkeeper", home: [-10, 30], work: [-10, 25] },

@@ -85,7 +85,7 @@ function chimneyPoints() {
     else if (b.kind === "cottage") {
       const { style } = cottageVariant(b);
       local = [style.chimney * b.w * 0.28, -0.83, 3.03 + style.porch * 0.12 + 0.57 + 1.38 + 0.1];
-    } else if (b.kind === "lodge") local = [b.w * 0.25, -b.d * 0.1, 5.6];
+    } else if (b.kind === "lodge" || b.kind === "hunterLodge") local = [b.w * 0.25, -b.d * 0.1, 5.6];
     if (!local) continue;
     const at = worldPoint(b, local[0], local[1]);
     points.push({ x: at.x, y: heightAt(b.x, b.z) + local[2], z: at.z, phase: (points.length * 0.37) % 1 });

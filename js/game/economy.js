@@ -64,20 +64,24 @@ export function priceOf(state, fish) {
   if (fx.trophyHunter) mult += fish.rarity === "legendary" ? 0.75 : fish.rarity === "rare" ? 0.35 : 0;
   return Math.max(1, Math.round(fish.value * mult));
 }
-/** Price at a shop that pays `rate` of the full price (kiosks 0.9, village shops 1). */
-export const priceAt = (state, fish, rate = 1) => Math.max(1, Math.round(priceOf(state, fish) * rate));
-export const inventoryWorth = (state, rate = 1) => state.inventory.reduce((sum, f) => sum + priceAt(state, f, rate), 0);
+/** Price at a shop that pays `rate` of the full price (kiosks 0.9, village shops 1). `rate` may also be a function of the
+ * item (fish and game sell at different rates, see itemRate in content.js); a rate of 0 means the shop doesn't buy it. */
+const rateOf = (rate, item) => (typeof rate === "function" ? rate(item) : rate);
+export const priceAt = (state, fish, rate = 1) => Math.max(1, Math.round(priceOf(state, fish) * rateOf(rate, fish)));
+const sellable = (rate, item) => rateOf(rate, item) > 0;
+export const inventoryWorth = (state, rate = 1) => state.inventory.reduce((sum, f) => sum + (sellable(rate, f) ? priceAt(state, f, rate) : 0), 0);
 
-export const coolerWorth = (state, rate = 1) => state.cooler.reduce((sum, fish) => sum + priceAt(state, fish, rate), 0);
+export const coolerWorth = (state, rate = 1) => state.cooler.reduce((sum, fish) => sum + (sellable(rate, fish) ? priceAt(state, fish, rate) : 0), 0);
 
 function markSold(state, fish, price) {
+  if (fish.kind === "game") return;
   const rec = state.records[fish.speciesId];
   if (rec && rec.uid === fish.uid) { rec.sold = true; rec.soldFor = price; }
 }
 
 export function sellOne(state, uid, rate = 1) {
   const i = state.inventory.findIndex(f => f.uid === uid);
-  if (i < 0) return 0;
+  if (i < 0 || !sellable(rate, state.inventory[i])) return 0;
   const price = priceAt(state, state.inventory[i], rate);
   const [fish] = state.inventory.splice(i, 1);
   markSold(state, fish, price);
@@ -88,11 +92,12 @@ export function sellOne(state, uid, rate = 1) {
 export function sellAll(state, rate = 1) {
   let total = 0;
   for (const fish of state.inventory) {
+    if (!sellable(rate, fish)) continue;
     const price = priceAt(state, fish, rate);
     markSold(state, fish, price);
     total += price;
   }
-  state.inventory = [];
+  state.inventory = state.inventory.filter(f => !sellable(rate, f));
   state.coins += total;
   return total;
 }
@@ -101,11 +106,12 @@ export function sellCooler(state, rate = 1) {
   if (!state.vehicles.truck) return 0;
   let total = 0;
   for (const fish of state.cooler) {
+    if (!sellable(rate, fish)) continue;
     const price = priceAt(state, fish, rate);
     markSold(state, fish, price);
     total += price;
   }
-  state.cooler = [];
+  state.cooler = state.cooler.filter(f => !sellable(rate, f));
   state.coins += total;
   return total;
 }
@@ -124,7 +130,7 @@ export function moveCoolerFish(state, uid, toCooler) {
 
 /** Put a bag fish on the trophy shelf; a trophy already in that spot goes back into the bag (needs no extra room). */
 export function mountTrophy(state, uid, slot) {
-  const i = state.inventory.findIndex(f => f.uid === uid);
+  const i = state.inventory.findIndex(f => f.uid === uid && f.kind !== "game"); // the shelf holds fish only
   if (i < 0 || !(slot in state.trophies)) return false;
   const [fish] = state.inventory.splice(i, 1);
   if (state.trophies[slot]) state.inventory.push(state.trophies[slot]);

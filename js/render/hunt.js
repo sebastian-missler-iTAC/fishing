@@ -1,0 +1,226 @@
+// Hunting view: game animals, flying arrows, the aim reticle and line, puffs, stuck arrows and bundles to pick up.
+// Reads the hunt (js/game/hunting.js) and the aim the main loop computes; owns no game rules.
+import * as THREE from "three";
+import { G } from "./kit.js";
+import { GAME, makeArrow, makeFurBundle, makeFeatherBundle } from "./models/game.js";
+import { standHeight } from "../game/terrain.js";
+import { GAME_BY_ID } from "../game/content.js";
+
+const MAKERS = Object.fromEntries(GAME.map(g => [g.id, g.make]));
+const ANIM_OF = { graze: "graze", walk: "walk", alert: "alert", trot: "walk", flee: "run", wounded: "wounded" };
+const BIRD_ANIM_OF = { graze: "peck", walk: "walk", alert: "idle", trot: "walk", flee: "fly", wounded: "fly" };
+const PALETTES = { leaf: ["#6f9d58", "#88ad5c", "#a3c476", "#b9a35c", "#8a6242"], feather: ["#efe4cc", "#b9854a", "#9b5a2e", "#ffffff", "#2f6b5a"], dust: ["#d8bf8e", "#c4a676", "#b89a6a"] };
+const PUFF_N = 300;
+const LINE_POINTS = 24;
+
+export function createHuntView(scene) {
+  const root = new THREE.Group();
+  root.name = "hunt";
+  scene.add(root);
+
+  // --- Animals ------------------------------------------------------------------------------------------------
+  const views = new Map();
+  const tumble = new THREE.Box3();
+  function createView(a) {
+    const sp = GAME_BY_ID[a.speciesId];
+    const make = MAKERS[sp.model];
+    const model = sp.kind === "bird" ? make({ raiseInFlight: false }) : make();
+    const wrap = new THREE.Group(), inner = new THREE.Group();
+    inner.add(model);
+    wrap.add(inner);
+    root.add(wrap);
+    const v = { wrap, inner, model, downT: 0, phase: Math.random() * 10 };
+    views.set(a.id, v);
+    return v;
+  }
+  function syncAnimals(hunt, dt, t) {
+    for (const a of hunt.animals) {
+      const v = views.get(a.id) ?? createView(a);
+      v.wrap.position.set(a.x, standHeight(a.x, a.z) + a.y, a.z);
+      v.wrap.rotation.y = a.facing;
+      if (a.state === "down") {
+        v.downT += dt;
+        const settle = THREE.MathUtils.smoothstep(v.downT, 0, 0.4);
+        v.model.update(dt, 0, "down");
+        v.inner.rotation.z = -(1 - settle) * Math.PI / 2;
+        v.inner.position.y = 0;
+        if (settle < 1) v.inner.position.y = v.wrap.position.y - tumble.setFromObject(v.inner, true).min.y;
+        continue;
+      }
+      const poses = a.sp.kind === "bird" ? BIRD_ANIM_OF : ANIM_OF;
+      v.model.update(dt, t + v.phase, poses[a.state] ?? "idle");
+    }
+    if (views.size === hunt.animals.length) return;
+    const alive = new Set(hunt.animals.map(a => a.id));
+    for (const [id, v] of views) if (!alive.has(id)) { root.remove(v.wrap); views.delete(id); }
+  }
+
+  // --- Puffs: leaves, feathers and dust ------------------------------------------------------------------------
+  const puffPos = new Float32Array(PUFF_N * 3).fill(-1000), puffCol = new Float32Array(PUFF_N * 3), puffVel = new Float32Array(PUFF_N * 3), puffLife = new Float32Array(PUFF_N);
+  const puffGeo = new THREE.BufferGeometry();
+  puffGeo.setAttribute("position", new THREE.BufferAttribute(puffPos, 3));
+  puffGeo.setAttribute("color", new THREE.BufferAttribute(puffCol, 3));
+  const dot = document.createElement("canvas");
+  dot.width = dot.height = 32;
+  { const g = dot.getContext("2d"); g.fillStyle = "#fff"; g.beginPath(); g.arc(16, 16, 14, 0, 6.3); g.fill(); }
+  const puffs = new THREE.Points(puffGeo, new THREE.PointsMaterial({ size: 7, sizeAttenuation: false, vertexColors: true, map: new THREE.CanvasTexture(dot), alphaTest: 0.4, transparent: true }));
+  puffs.frustumCulled = false;
+  root.add(puffs);
+  let puffNext = 0, puffsLive = 0;
+  const color = new THREE.Color();
+  function puff(x, z, y, kind, n = 24, power = 1) {
+    const pal = PALETTES[kind], ground = standHeight(x, z);
+    for (let i = 0; i < n; i++) {
+      const j = puffNext++ % PUFF_N, ang = Math.random() * 6.28, sp = (0.6 + Math.random() * 1.6) * power;
+      puffPos.set([x, ground + y, z], j * 3);
+      puffVel.set([Math.cos(ang) * sp, (1 + Math.random() * 2) * power, Math.sin(ang) * sp], j * 3);
+      color.set(pal[Math.floor(Math.random() * pal.length)]);
+      puffCol.set([color.r, color.g, color.b], j * 3);
+      puffLife[j] = 0.7 + Math.random() * 0.6;
+    }
+    puffsLive = 1.4;
+  }
+  function updatePuffs(dt) {
+    if (puffsLive <= 0) return;
+    puffsLive -= dt;
+    for (let j = 0; j < PUFF_N; j++) {
+      if (puffLife[j] <= 0) continue;
+      puffLife[j] -= dt;
+      if (puffLife[j] <= 0) { puffPos[j * 3 + 1] = -1000; continue; }
+      puffVel[j * 3 + 1] -= 4.5 * dt;
+      for (let i = 0; i < 3; i++) puffPos[j * 3 + i] += puffVel[j * 3 + i] * dt;
+      puffVel[j * 3] *= 0.97; puffVel[j * 3 + 2] *= 0.97;
+      const floor = standHeight(puffPos[j * 3], puffPos[j * 3 + 2]) + 0.05;
+      if (puffPos[j * 3 + 1] < floor) { puffPos[j * 3 + 1] = floor; puffVel[j * 3 + 1] = 0; }
+    }
+    puffGeo.attributes.position.needsUpdate = true;
+    puffGeo.attributes.color.needsUpdate = true;
+  }
+
+  // --- Projectiles and stuck arrows -----------------------------------------------------------------------------
+  const tracerMat = new THREE.MeshBasicMaterial({ color: "#fff3b0" });
+  const projViews = new Map(), lastProj = new Map(), stuck = [];
+  function syncProjectiles(hunt, dt) {
+    const seen = new Set();
+    for (const p of hunt.projectiles) {
+      seen.add(p.id);
+      let m = projViews.get(p.id);
+      if (!m) {
+        m = p.wid === "bow" ? makeArrow() : new THREE.Mesh(G.box(0.04, 0.04, 2.4), tracerMat);
+        root.add(m);
+        projViews.set(p.id, m);
+      }
+      const y = standHeight(p.x, p.z) + p.y;
+      const prev = lastProj.get(p.id) ?? { x: p.fromX, y: standHeight(p.fromX, p.fromZ) + 1.1, z: p.fromZ };
+      m.position.set(p.x, y, p.z);
+      const dx = p.x - prev.x, dy = y - prev.y, dz = p.z - prev.z;
+      if (dx * dx + dy * dy + dz * dz > 1e-8) m.lookAt(p.x + dx, y + dy, p.z + dz);
+      lastProj.set(p.id, { x: p.x, y, z: p.z });
+    }
+    for (const [id, m] of projViews) if (!seen.has(id)) { root.remove(m); projViews.delete(id); lastProj.delete(id); }
+    for (let i = stuck.length - 1; i >= 0; i--) {
+      stuck[i].life -= dt;
+      if (stuck[i].life <= 0) { root.remove(stuck[i].mesh); stuck.splice(i, 1); }
+    }
+  }
+  function stickArrow(x, z, y, lookX, lookZ, pitch = null) {
+    const mesh = makeArrow(), ground = standHeight(x, z);
+    mesh.position.set(x, ground + y, z);
+    if (pitch === null) mesh.lookAt(lookX, ground + y, lookZ);
+    else mesh.rotation.set(pitch, Math.random() * 6.28, 0);
+    root.add(mesh);
+    stuck.push({ mesh, life: 6 });
+    if (stuck.length > 8) root.remove(stuck.shift().mesh);
+  }
+
+  /** Visual reactions to the hunt's events (sounds and texts are the main loop's). */
+  function onEvents(events) {
+    for (const e of events) {
+      const bird = e.speciesId && GAME_BY_ID[e.speciesId]?.kind === "bird";
+      if (e.type === "hit") puff(e.x, e.z, 0.8, bird ? "feather" : "leaf", 8, 0.7);
+      else if (e.type === "down") puff(e.x, e.z, 0.5, bird ? "feather" : "leaf", 30, 1.1);
+      else if (e.type === "miss") {
+        puff(e.x, e.z, 0.1, "dust", 8, 0.5);
+        if (e.weapon === "bow") stickArrow(e.x, e.z, 0.25, 0, 0, 0.9);
+      } else if (e.type === "blocked") {
+        puff(e.x, e.z, 1.0, "leaf", 12, 0.6);
+        if (e.weapon === "bow") stickArrow(e.x - (e.dirX ?? 0) * 0.5, e.z - (e.dirZ ?? 0) * 0.5, 1.0, e.x + (e.dirX ?? 0), e.z + (e.dirZ ?? 0));
+      }
+    }
+  }
+
+  // --- Bundles to pick up -------------------------------------------------------------------------------------
+  const bundleViews = new Map();
+  function syncBundles(bundles, t) {
+    for (const b of bundles) {
+      let m = bundleViews.get(b.id);
+      if (!m) {
+        m = GAME_BY_ID[b.speciesId].kind === "bird" ? makeFeatherBundle() : makeFurBundle();
+        m.scale.setScalar(2.6); // big enough to spot from the game camera
+        m.rotation.y = Math.random() * 6.28;
+        root.add(m);
+        bundleViews.set(b.id, m);
+      }
+      m.position.set(b.x, standHeight(b.x, b.z) + 0.03 + Math.sin(t * 2 + b.id) * 0.03, b.z);
+    }
+    if (bundleViews.size === bundles.length) return;
+    const keep = new Set(bundles.map(b => b.id));
+    for (const [id, m] of bundleViews) if (!keep.has(id)) { root.remove(m); bundleViews.delete(id); }
+  }
+
+  // --- Reticle and aim line -----------------------------------------------------------------------------------
+  const ringMat = (c, opacity) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+  const reticle = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64).rotateX(-Math.PI / 2), ringMat("#fff7e0", 0.95));
+  reticle.renderOrder = 30;
+  const reticleDot = new THREE.Mesh(new THREE.CircleGeometry(0.06, 12).rotateX(-Math.PI / 2), ringMat("#fff7e0", 1));
+  reticleDot.renderOrder = 31;
+  const rangeRing = new THREE.Mesh(new THREE.RingGeometry(0.995, 1, 96).rotateX(-Math.PI / 2), ringMat("#e2b34a", 0.35));
+  rangeRing.renderOrder = 10;
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: LINE_POINTS }, () => new THREE.Vector3())),
+    new THREE.LineBasicMaterial({ color: "#fff7e0", transparent: true, opacity: 0.5, depthTest: false }));
+  line.renderOrder = 25;
+  line.frustumCulled = false;
+  for (const m of [reticle, reticleDot, rangeRing, line]) { m.visible = false; root.add(m); }
+
+  /** aim: null (hidden) or { x, z, spread, from: {x, z}, range, color, line: [{x, y, z}] | null, blocked }. */
+  function setAim(aim) {
+    const on = !!aim;
+    reticle.visible = reticleDot.visible = rangeRing.visible = on;
+    line.visible = on && !!aim.line;
+    if (!on) return;
+    const gy = standHeight(aim.x, aim.z);
+    reticle.position.set(aim.x, gy + 0.07, aim.z);
+    reticle.scale.set(aim.spread, 1, aim.spread);
+    reticle.material.color.set(aim.color);
+    reticleDot.position.set(aim.x, gy + 0.08, aim.z);
+    reticleDot.material.color.set(aim.color);
+    rangeRing.position.set(aim.from.x, standHeight(aim.from.x, aim.from.z) + 0.06, aim.from.z);
+    rangeRing.scale.set(aim.range, 1, aim.range);
+    if (!aim.line) return;
+    const pos = line.geometry.attributes.position;
+    for (let i = 0; i < LINE_POINTS; i++) {
+      const p = aim.line[Math.min(i, aim.line.length - 1)];
+      pos.setXYZ(i, p.x, standHeight(p.x, p.z) + p.y, p.z);
+    }
+    pos.needsUpdate = true;
+    line.material.color.set(aim.blocked ? "#e0392b" : "#fff7e0");
+    line.material.opacity = aim.blocked ? 0.95 : 0.55;
+  }
+
+  return {
+    LINE_POINTS,
+    /** Per frame: sync animals, shots and bundles; events are this frame's hunt events. */
+    update(hunt, { dt, t, events = [], bundles = [] }) {
+      root.visible = true;
+      if (hunt) {
+        syncAnimals(hunt, dt, t);
+        syncProjectiles(hunt, dt);
+        onEvents(events);
+      }
+      syncBundles(bundles, t);
+      updatePuffs(dt);
+    },
+    setAim,
+    hide() { root.visible = false; },
+  };
+}

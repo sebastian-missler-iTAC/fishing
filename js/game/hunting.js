@@ -8,11 +8,9 @@ const clamp = (x, min = 0, max = 1) => Math.max(min, Math.min(max, x));
 
 export const TIME_BUCKETS = ["dawn", "day", "dusk", "night"];
 
-/** Weapons. Ranges and spreads are ground units; speed is u/s; noise is the radius animals can hear a shot. */
-export const WEAPONS = {
-  bow: { id: "bow", name: "Bow", price: 200, range: 12, falloff: 16, speed: 22, drift: 1, baseSpread: 2.2, minSpread: 0.35, aimTime: 1.1, noise: 6, loud: false, arc: 0.14 },
-  rifle: { id: "rifle", name: "Rifle", price: 6000, range: 25, falloff: 32, speed: 140, drift: 0.1, baseSpread: 1.6, minSpread: 0.2, aimTime: 0.8, noise: 40, loud: true, arc: 0 },
-};
+// Weapons live in content.js (Hugo sells them); re-exported here for the tools.
+import { WEAPONS } from "./content.js";
+export { WEAPONS };
 
 /**
  * Demo species. body/vital are ellipses in the animal's local frame (rx across, rz along the facing, cz forward offset).
@@ -129,13 +127,19 @@ export function firstObstacle(obstacles, ax, az, bx, bz, heightAt = null) {
   return best;
 }
 
-export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, isWalkable = () => true, bucket = "day", sought = null, tuning = {}, obstacles = [] } = {}) {
+/**
+ * species: { id: species } table (the demo's by default). groundAt(x, z): the hunting ground id at a point, or null; when
+ * given, the director only spawns while the player stands in a ground, only inside that ground and only species listed
+ * for it (`sp.grounds`). hunt.effects holds skill multipliers { notice, vital } (1 = none).
+ */
+export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, isWalkable = () => true, bucket = "day", sought = null, tuning = {}, obstacles = [], species = ANIMALS_DEMO, groundAt = null } = {}) {
   const T = { spawning: true, groupBudget: 2, spawnDist: 28, spawnInterval: [20, 45], pityN: 4, vitalScale: 1, despawnDist: 45, quietAfterLoud: 60, ...tuning };
   const hunt = {
     animals: [], projectiles: [], events: [], groups: [], tuning: T, bounds,
     bucket, sought, pity: 0, quiet: 0, time: 0, spawnTimer: 2, nextId: 1,
     stats: { shots: 0, hits: 0, vital: 0, body: 0, misses: 0, kills: 0 },
     player: { x: 0, z: 0, moving: false, sneak: false }, wind: { dx: 0, dz: 0, speed: 0 },
+    species, ground: null, effects: { notice: 1, vital: 1 },
   };
   const { animals, projectiles, events, groups, player } = hunt;
   let delivered = 0; // events already handed out by the previous update (shots fired between updates are kept)
@@ -145,7 +149,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
 
   // ---- spawning --------------------------------------------------------------------------------------------
   function makeGroup(speciesId, x, z, count) {
-    const sp = ANIMALS_DEMO[speciesId];
+    const sp = species[speciesId];
     if (!sp) return null;
     const n = count ?? sp.groupSize[0] + Math.floor(rng.next() * (sp.groupSize[1] - sp.groupSize[0] + 1));
     const group = { id: hunt.nextId++, speciesId, members: [] };
@@ -165,16 +169,19 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     return group;
   }
 
+  const livesHere = sp => !hunt.ground || !sp.grounds || sp.grounds.includes(hunt.ground);
   function pickSpecies() {
-    if (hunt.sought && ANIMALS_DEMO[hunt.sought] && hunt.pity >= T.pityN) return hunt.sought;
+    if (hunt.sought && species[hunt.sought] && livesHere(species[hunt.sought]) && hunt.pity >= T.pityN) return hunt.sought;
+    const table = Object.values(species).filter(livesHere);
     let total = 0;
-    for (const sp of Object.values(ANIMALS_DEMO)) total += sp.weights[hunt.bucket] ?? 0;
+    for (const sp of table) total += sp.weights[hunt.bucket] ?? 0;
+    if (total <= 0) return null;
     let roll = rng.next() * total;
-    for (const sp of Object.values(ANIMALS_DEMO)) {
+    for (const sp of table) {
       roll -= sp.weights[hunt.bucket] ?? 0;
       if (roll <= 0) return sp.id;
     }
-    return "hare";
+    return table[table.length - 1].id;
   }
 
   /** A spot out of view: at least spawnDist from the player, on the ground and walkable. */
@@ -182,7 +189,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     for (let i = 0; i < 24; i++) {
       const ang = rng.range(0, TAU), d = T.spawnDist + 3 + rng.range(0, 12);
       const x = player.x + Math.cos(ang) * d, z = player.z + Math.sin(ang) * d;
-      if (inBounds(x, z) && isWalkable(x, z)) return { x, z };
+      if (inBounds(x, z) && isWalkable(x, z) && (!groundAt || groundAt(x, z) === hunt.ground)) return { x, z };
     }
     return null;
   }
@@ -192,6 +199,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     const spot = spawnSpot();
     if (!spot) return null;
     const id = speciesId ?? pickSpecies();
+    if (!id) return null;
     const group = makeGroup(id, spot.x, spot.z);
     if (group && hunt.sought) hunt.pity = id === hunt.sought ? 0 : hunt.pity + 1;
     return group;
@@ -203,7 +211,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     hunt.quiet = Math.max(0, hunt.quiet - dt);
     hunt.spawnTimer -= dt;
     if (hunt.spawnTimer > 0) return;
-    if (!T.spawning || hunt.quiet > 0 || activeGroups() >= T.groupBudget) { hunt.spawnTimer = 1; return; }
+    if (!T.spawning || hunt.quiet > 0 || activeGroups() >= T.groupBudget || (groundAt && !hunt.ground)) { hunt.spawnTimer = 1; return; }
     hunt.spawnTimer = spawnNow() ? rng.range(T.spawnInterval[0], T.spawnInterval[1]) : 1.5;
   }
 
@@ -229,7 +237,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
   }
 
   function noticeRadius(a) {
-    return a.sp.alertRadius * (player.sneak ? 0.7 : player.moving ? 1.25 : 1);
+    return a.sp.alertRadius * (player.sneak ? 0.7 : player.moving ? 1.25 : 1) * hunt.effects.notice;
   }
 
   /** Start fleeing from a point; wounded animals keep their limp. Group mates follow after a short beat. */
@@ -465,7 +473,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       if (hit && hit.t === stopT) {
         // Struck the body; the vital zone counts if the line through the animal crosses the chest.
         const ex = p.x + p.dirX * 3, ez = p.z + p.dirZ * 3;
-        hit.zone = segmentZone(hit.animal, "vital", p.x, p.z, ex, ez, T.vitalScale) !== null ? "vital" : "body";
+        hit.zone = segmentZone(hit.animal, "vital", p.x, p.z, ex, ez, T.vitalScale * hunt.effects.vital) !== null ? "vital" : "body";
         projectiles.splice(i, 1); landShot(p, hit);
       } else if (block && block.t === stopT) {
         projectiles.splice(i, 1); landShot(p, null, true);
@@ -477,6 +485,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
   function update(dt, { player: pl, wind } = {}) {
     events.splice(0, delivered);
     if (pl) { player.x = pl.x; player.z = pl.z; player.moving = !!pl.moving; player.sneak = !!pl.sneak; }
+    if (groundAt) hunt.ground = groundAt(player.x, player.z);
     if (wind) { hunt.wind.dx = wind.dx; hunt.wind.dz = wind.dz; hunt.wind.speed = wind.speed; }
     hunt.time += dt;
     director(dt);
@@ -489,7 +498,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
   Object.assign(hunt, {
     obstacles, update, fire, spawnNow, aimSpread, spawn: (speciesId, x, z, count) => makeGroup(speciesId, x, z, count),
     setBucket(b) { if (TIME_BUCKETS.includes(b)) hunt.bucket = b; },
-    setSought(id) { hunt.sought = ANIMALS_DEMO[id] ? id : null; hunt.pity = 0; },
+    setSought(id) { hunt.sought = species[id] ? id : null; hunt.pity = 0; },
     setTuning(partial) { Object.assign(T, partial); },
     animalAt(x, z, pad = 0) {
       let best = null, bd = Infinity;
