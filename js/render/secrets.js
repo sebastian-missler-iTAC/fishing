@@ -136,10 +136,11 @@ export function createSecretsView(scene) {
     if (anim) tickAnim(dt, elapsed);
 
     for (const [kind, model] of Object.entries(reveals)) model.visible = !!reveal && reveal.kind === kind;
-    revealGlint.visible = !!reveal;
+    revealGlint.visible = !!reveal && !!reveals[reveal.kind];
     if (!reveal) return null;
     const rise = smooth(clamp01(reveal.u / 0.55));
     const model = reveals[reveal.kind];
+    if (!model) return null; // a kind without a rising prop (sighting notes)
     itemPos.set(reveal.x, reveal.y - 0.35 + rise * 1.7 + Math.sin(elapsed * 3.2) * 0.05, reveal.z);
     model.position.copy(itemPos);
     model.rotation.set(0, elapsed * 2.2, Math.sin(elapsed * 1.7) * 0.12);

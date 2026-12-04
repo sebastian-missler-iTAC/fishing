@@ -1,8 +1,12 @@
-import { LOCATION_LABELS } from "../game/content.js";
+import { HUNT_GROUNDS, LOCATION_LABELS } from "../game/content.js";
 import { LETTERS, SECRETS } from "../game/letters.js";
 import { MAP } from "../game/map.js";
 
 const svgNS = "http://www.w3.org/2000/svg";
+const GROUND_LABELS = Object.fromEntries(HUNT_GROUNDS.map(g => [g.id, g.name]));
+const KIND_LABELS = { ancient: "Ancient letter", bottle: "Bottle letter", note: "Sighting note" };
+/** Where a letter comes from: a water, or a hunting ground for sighting notes. */
+const placeOf = letter => (letter.kind === "note" ? GROUND_LABELS[letter.ground] : LOCATION_LABELS[letter.location]);
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -67,7 +71,7 @@ function mapSketch(secretId) {
 
 /** Creates the same paper for the modal and the dev gallery. */
 export function renderLetterPaper(letter, { titleId } = {}) {
-  const paper = node("article", `letter-paper${letter.kind === "ancient" ? " letter-ancient" : ""}`);
+  const paper = node("article", `letter-paper${letter.kind === "ancient" ? " letter-ancient" : letter.kind === "note" ? " letter-note" : ""}`);
   const head = node("header", "letter-head");
   const seal = node("span", "letter-seal");
   seal.setAttribute("aria-hidden", "true");
@@ -75,10 +79,9 @@ export function renderLetterPaper(letter, { titleId } = {}) {
   imprint.append(svgNode("path", { d: "M9 22q4-5 9 0t9 0 M9 26q4-5 9 0t9 0 M12 16l6-7 6 7 M18 10v7" }));
   seal.append(imprint);
 
-  const kind = letter.kind === "ancient" ? "Ancient letter" : "Bottle letter";
   const title = node("h2", "letter-title", letter.title);
   if (titleId) title.id = titleId;
-  head.append(node("p", "letter-origin", `${kind} · ${LOCATION_LABELS[letter.location]}`), title, seal);
+  head.append(node("p", "letter-origin", `${KIND_LABELS[letter.kind] ?? KIND_LABELS.bottle} · ${placeOf(letter)}`), title, seal);
 
   const body = node("div", "letter-body");
   for (const paragraph of letter.body.split(/\n\s*\n/)) body.append(node("p", null, paragraph));
@@ -128,8 +131,8 @@ export function renderLettersTab(container, foundIds = []) {
   for (const letter of LETTERS) {
     const found = ids.has(letter.id);
     const source = SECRETS.find(secret => secret.reward.letterId === letter.id);
-    const label = LOCATION_LABELS[letter.location];
-    const hint = source ? `Search ashore · ${label}` : `Fish here · ${label}`;
+    const label = placeOf(letter);
+    const hint = source ? `Search ashore · ${label}` : letter.kind === "note" ? `Hunt here · ${label}` : `Fish here · ${label}`;
     const tile = node(found ? "button" : "div", `letter-tile${found ? "" : " letter-tile-missing"}`);
     const envelope = node("span", "letter-envelope");
     envelope.setAttribute("aria-hidden", "true");

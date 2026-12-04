@@ -4,16 +4,34 @@
 // A species has an ordered list of conditions ("facts") derived from its data. Ordinary water and time facts are free
 // (always known); the rest start as "?" until the species is caught, a rumour is read or pinned, a letter is read or a
 // villager or kiosk keeper gives the clue away.
-import { FISH, FISH_BY_ID, GEAR, HARPOON, LOCATION_LABELS, MOON, SKILLS_BY_ID, TIME_LABELS, WEATHER } from "./content.js";
+import { FISH, FISH_BY_ID, GAME_BY_ID, GEAR, HARPOON, HUNT_GROUNDS, LOCATION_LABELS, MOON, SKILLS_BY_ID, TIME_LABELS, WEAPONS, WEATHER } from "./content.js";
 import { BAITS_BY_ID } from "./bait.js";
 
-export const FACT_KEYS = ["water", "spot", "time", "weather", "moon", "bait", "gear", "need"];
+// Game animals use "ground" (hunting ground) instead of "water" and may carry "weapon" advice.
+export const FACT_KEYS = ["water", "ground", "spot", "time", "weather", "moon", "bait", "gear", "weapon", "need"];
 /** What reading Nell's rumour list gives away for every species it lists, and what pinning a rumour adds. */
-export const READ_FACTS = ["water", "time"];
+export const READ_FACTS = ["water", "ground", "time"];
 export const PIN_FACTS = FACT_KEYS.filter(key => key !== "bait");
 
 /** Creatures with a condition beyond "be there at the right time". */
-export const isHard = f => !!(f.legendary || f.giant || f.weather || f.bait || f.gear || f.harpoon || f.hunt?.moon);
+export const isHard = f => !!(f.legendary || f.legend || f.giant || f.weather || f.bait || f.gear || f.harpoon || f.hunt?.moon);
+
+/** Any creature by id: fish and game animals share the clue system (their ids never overlap). */
+export const speciesById = id => (Object.hasOwn(FISH_BY_ID, id) ? FISH_BY_ID[id] : Object.hasOwn(GAME_BY_ID, id) ? GAME_BY_ID[id] : null);
+const isGame = f => !!f.grounds;
+const GROUND_NAME = Object.fromEntries(HUNT_GROUNDS.map(g => [g.id, g.name]));
+/** Caught (fish) or hunted at least once (game). */
+const found = (state, f) => (isGame(f) ? !!state.huntLog?.[f.id] : state.discovered.includes(f.id));
+
+/** Game: where it lives, when (legends only have fixed times), the weather and weapon advice. Legends hide everything. */
+function buildGame(f) {
+  const legend = !!f.legend, out = [];
+  out.push({ key: "ground", free: !legend, grounds: f.grounds, label: f.grounds.map(g => GROUND_NAME[g]).join(" / ") });
+  if (f.times) out.push({ key: "time", free: !legend, times: f.times, window: null, label: f.times.map(t => TIME_LABELS[t]).join(" / ") });
+  if (f.weather) out.push({ key: "weather", free: false, weather: f.weather });
+  if (f.weapon) out.push({ key: "weapon", free: false, weapon: f.weapon, label: `${WEAPONS[f.weapon].name} advised` });
+  return out;
+}
 
 const windowWord = ([a, b]) => {
   if (a <= 0.01 && b >= 0.99) return "";
@@ -22,6 +40,7 @@ const windowWord = ([a, b]) => {
 };
 
 function build(f) {
+  if (isGame(f)) return buildGame(f);
   const h = f.hunt, legend = !!f.legendary, hard = isHard(f), out = [];
   out.push({ key: "water", free: !legend, location: f.location, label: LOCATION_LABELS[f.location] });
   if (f.location === "river" && f.special) out.push({ key: "spot", free: !hard, spot: "bend", label: "Fast Bend" });
@@ -52,17 +71,17 @@ function build(f) {
 const cache = new Map();
 /** The ordered conditions of a species: [{ key, free, label, ...details }]. */
 export function conditionsFor(fish) {
-  const f = typeof fish === "string" ? FISH_BY_ID[fish] : fish;
+  const f = typeof fish === "string" ? speciesById(fish) : fish;
   if (!f) return [];
   if (!cache.has(f.id)) cache.set(f.id, build(f));
   return cache.get(f.id);
 }
 
-const validKeys = id => (FISH_BY_ID[id] ? conditionsFor(id).map(c => c.key) : []);
+const validKeys = id => (speciesById(id) ? conditionsFor(id).map(c => c.key) : []);
 
 /** Is this fact known? Free facts and everything about a caught species always are. */
 export function isKnown(state, fish, condition) {
-  return condition.free || state.discovered.includes(fish.id) || !!state.clues?.[fish.id]?.includes(condition.key);
+  return condition.free || found(state, fish) || !!state.clues?.[fish.id]?.includes(condition.key);
 }
 
 /** The conditions of a species with a `known` flag, in order. */
@@ -70,7 +89,7 @@ export const factsFor = (state, fish) => conditionsFor(fish).map(c => ({ ...c, k
 
 /** Which of these fact keys are still unknown for the species (keys it does not have are ignored). */
 export function unknownKeys(state, speciesId, keys) {
-  const f = FISH_BY_ID[speciesId];
+  const f = speciesById(speciesId);
   if (!f) return [];
   return conditionsFor(f).filter(c => keys.includes(c.key) && !isKnown(state, f, c)).map(c => c.key);
 }
@@ -96,7 +115,7 @@ export function sanitizeClues(raw) {
   const out = {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
   for (const id of Object.keys(raw)) {
-    if (!Object.hasOwn(FISH_BY_ID, id) || !Array.isArray(raw[id])) continue;
+    if (!speciesById(id) || !Array.isArray(raw[id])) continue;
     const allowed = validKeys(id);
     const keys = FACT_KEYS.filter(key => allowed.includes(key) && raw[id].includes(key));
     if (keys.length) out[id] = keys;
@@ -116,7 +135,7 @@ export function describeFacts(speciesId, keys) {
 }
 
 /** The kind of creature, for a toast that must not give its name away. */
-export const kindWord = f => (f.mythic ? "a myth" : f.legendary ? "a legend" : f.giant ? "a giant" : f.special ? "an odd catch" : "a fish");
+export const kindWord = f => (f.mythic ? "a myth" : f.legendary || f.legend ? "a legend" : f.giant ? "a giant" : f.special ? "an odd catch" : isGame(f) ? "an animal" : "a fish");
 
 // Kiosk keepers give their local gossip when you walk up to the counter: the first line that still teaches something.
 // speaker = the shop id (see SHOPS in content.js).
@@ -139,6 +158,13 @@ export const KEEPER_CLUES = {
     { speciesId: "myth_moonglow", facts: ["moon", "time"], text: "Full moon, deep night, and something glows back at the sky. Don't ask me how I know." },
     { speciesId: "offshore_oilfish", facts: ["bait"], text: "The offshore oilfish only goes for a strip of squid. Nothing else is oily enough for it." },
     { speciesId: "sea_mimic_octopus", facts: ["gear"], text: "That octopus pretends to be a rock and plays tug of war. A Fiberglass Rod or better." },
+  ],
+  // Hugo at the Hunter's Lodge: gossip about the game legends.
+  hunter: [
+    { speciesId: "game_old_one_ear", facts: ["ground", "time"], text: "There's a boar in the Whispering Woods older than my lodge. He only roots about at night, and he's heard every boot I own." },
+    { speciesId: "game_white_stag", facts: ["weather"], text: "The white stag? Only on a clear morning. In any other weather he's just mist on the heather." },
+    { speciesId: "game_ghost_goose", facts: ["weather", "time"], text: "Fog over the marsh at dawn or dusk, and listen for one goose that doesn't honk. That's the one." },
+    { speciesId: "game_silverhorn", facts: ["weapon"], text: "The silverhorn ram sees you from the next valley. An arrow won't get near him. Save up for a rifle." },
   ],
 };
 

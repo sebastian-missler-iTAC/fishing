@@ -163,7 +163,31 @@ export const GAME_SPECIES = [
   { id: "ptarmigan", name: "Ptarmigan", kind: "bird", model: "ptarmigan", grounds: ["highlands"], value: 48, xp: 20, weightKg: [0.4, 0.7],
     weights: { dawn: 2.5, day: 2.5, dusk: 2, night: 0 }, walk: 0.9, flee: 9.5, alertRadius: 14, alertTime: 0.9, groupSize: [1, 3], bodyHits: 1, wander: 3,
     body: { rx: 0.2, rz: 0.27, cz: 0 }, vital: { rx: 0.09, rz: 0.1, cz: 0.1 }, height: 0.45 },
+  // Legends: they only show up when their conditions are met (ground, time of day, weather), at most once per game day,
+  // and they are warier than their kin. `weapon` is advice only (a clue fact), never a hard lock. Nell's rumour board
+  // can pin one: its spawn is then guaranteed after HUNT_TUNING.pityN other groups that met the conditions.
+  { id: "game_old_one_ear", name: "Old One-Ear", kind: "mammal", model: "old-one-ear", legend: true, grounds: ["woods"], times: ["night"], value: 700, xp: 160, weightKg: [150, 210],
+    weights: { night: 0.5 }, walk: 1.2, flee: 7, alertRadius: 11, alertTime: 2.6, groupSize: [1, 1], bodyHits: 4, wander: 5,
+    body: { rx: 0.6, rz: 1.05, cz: 0 }, vital: { rx: 0.21, rz: 0.23, cz: 0.54 }, height: 1.6,
+    flavor: "The oldest boar of the woods. One ear folded, both eyes sharp." },
+  { id: "game_white_stag", name: "White Stag", kind: "mammal", model: "white-stag", legend: true, grounds: ["heath"], times: ["dawn"], weather: ["clear"], value: 1200, xp: 220, weightKg: [140, 210],
+    weights: { dawn: 0.5 }, walk: 1.5, flee: 9, alertRadius: 15, alertTime: 2, groupSize: [1, 1], bodyHits: 3, wander: 7,
+    body: { rx: 0.44, rz: 0.95, cz: 0 }, vital: { rx: 0.18, rz: 0.19, cz: 0.5 }, height: 2.3,
+    flavor: "Pale as frost on the heather. Most people only ever see where it stood." },
+  { id: "game_ghost_goose", name: "Ghost Goose", kind: "bird", model: "ghost-goose", legend: true, grounds: ["marsh"], times: ["dawn", "dusk"], weather: ["fog"], value: 600, xp: 150, weightKg: [4, 6],
+    weights: { dawn: 0.5, dusk: 0.5 }, walk: 1.0, flee: 9.5, alertRadius: 12, alertTime: 1.2, groupSize: [1, 1], bodyHits: 1, wander: 4,
+    body: { rx: 0.26, rz: 0.42, cz: 0 }, vital: { rx: 0.1, rz: 0.11, cz: 0.17 }, height: 0.75,
+    flavor: "A grey goose that only comes with the fog, and leaves with it." },
+  { id: "game_golden_pheasant", name: "Golden Pheasant", kind: "bird", model: "golden-pheasant", legend: true, grounds: ["marsh"], times: ["dawn"], weather: ["rain"], value: 450, xp: 130, weightKg: [1.2, 1.9],
+    weights: { dawn: 0.5 }, walk: 1.0, flee: 9.5, alertRadius: 9, alertTime: 0.9, groupSize: [1, 1], bodyHits: 1, wander: 3,
+    body: { rx: 0.24, rz: 0.34, cz: 0 }, vital: { rx: 0.09, rz: 0.1, cz: 0.15 }, height: 0.58,
+    flavor: "Honey and copper feathers. It struts along the reeds when the rain keeps everyone else indoors." },
+  { id: "game_silverhorn", name: "Silverhorn Ram", kind: "mammal", model: "silverhorn-ram", legend: true, grounds: ["highlands"], times: ["day"], weapon: "rifle", value: 1800, xp: 260, weightKg: [100, 150],
+    weights: { day: 0.5 }, walk: 1.2, flee: 7.5, alertRadius: 22, alertTime: 2.4, groupSize: [1, 1], bodyHits: 3, wander: 5,
+    body: { rx: 0.44, rz: 0.82, cz: 0 }, vital: { rx: 0.18, rz: 0.19, cz: 0.44 }, height: 1.75,
+    flavor: "Curled horns like polished silver. It watches the whole slope at once." },
 ];
+export const GAME_LEGENDS = GAME_SPECIES.filter(s => s.legend);
 export const GAME_BY_ID = Object.fromEntries(GAME_SPECIES.map(s => [s.id, s]));
 // A clean (vital) kill keeps the full value; a kill after body hits is worth less.
 export const GAME_QUALITY = { clean: { label: "Clean", mult: 1 }, good: { label: "Good", mult: 0.75 } };

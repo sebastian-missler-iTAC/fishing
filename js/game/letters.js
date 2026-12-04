@@ -312,6 +312,102 @@ The oldest thing in the trench keeps to late night and answers only a seasoned a
 Last night the storm broke over the trench and out of the black came a whale so white it lit the rain. It rises only in storms, only for someone who has met every giant of the deep, and only with the best tackle and a harpoon in hand. I held onto the rail. It looked at me. I think it was disappointed.`,
     clues: [{ speciesId: "myth_moby_dick", facts: ["weather", "need"] }],
   },
+  // Sighting notes: villagers' scraps of paper, found near a picked-up animal on a hunting ground (kind "note", `ground`
+  // instead of a water). Every game legend has at least one.
+  {
+    id: "note_turned_earth",
+    kind: "note",
+    ground: "woods",
+    title: "Turned Earth",
+    from: "Hazel",
+    body: `Note to self, and to anyone who finds this on the path:
+
+The ground under the big oaks is turned over again, a whole patch the size of my kitchen. Nothing ordinary digs like that. The prints were wider than my hand and one side of every track was pressed deeper, as if he leans.
+
+Whoever he is, he does his digging after dark. By morning there is only the smell of wet earth and a lot of very nervous squirrels.`,
+    clues: [{ speciesId: "game_old_one_ear", facts: ["ground", "time"] }],
+  },
+  {
+    id: "note_white_hair",
+    kind: "note",
+    ground: "woods",
+    title: "A Tuft of White Hair",
+    from: "Rowan",
+    body: `Found on a bramble at the eastern edge of the woods: a tuft of hair, pure white, long as my finger.
+
+It's not a sheep. Sheep don't come this far and they don't smell of heather. My guess is something that crosses over from the Far Bank Heath and back again before anyone is up. I'll put this one in the notebook with a question mark.`,
+    clues: [{ speciesId: "game_white_stag", facts: ["ground"] }],
+  },
+  {
+    id: "note_first_light_heather",
+    kind: "note",
+    ground: "heath",
+    title: "First Light on the Heather",
+    from: "Grandpa Abe",
+    body: `I came out here for the sunrise, not for the deer. But at first light, with not a cloud in the sky, there it was. A stag so pale the heather looked darker around it.
+
+It stood still long enough for me to forget my own name. Then a cloud came over and it was simply gone. If you go looking, go on a clear morning. I don't think it cares for any other kind.`,
+    clues: [{ speciesId: "game_white_stag", facts: ["time", "weather"] }],
+  },
+  {
+    id: "note_hay_tally",
+    kind: "note",
+    ground: "heath",
+    title: "The Miller's Tally",
+    from: "Otto",
+    body: `Hares by the hay bales this week: eleven. Pheasants: four. Foxes: one, very pleased with itself.
+
+And one bird I can't put a name to. Gold and copper, like a coin in the rain. It came up out of the bales and flew west, towards Westmoor and its reeds. I've written it down so nobody can tell me I dreamed it.`,
+    clues: [{ speciesId: "game_golden_pheasant", facts: ["ground"] }],
+  },
+  {
+    id: "note_wet_feet",
+    kind: "note",
+    ground: "marsh",
+    title: "Wet Feet",
+    from: "Toby",
+    body: `I went to the marsh in the fog and got my feet wet (Grandpa knows).
+
+A goose went past me and it was GREY like the fog and it didn't honk at all. Then the fog moved and it wasn't there. I think it IS the fog. Rowan says that isn't how geese work. I'm going back next time it's foggy to prove it.`,
+    clues: [{ speciesId: "game_ghost_goose", facts: ["ground", "weather"] }],
+  },
+  {
+    id: "note_reed_edge",
+    kind: "note",
+    ground: "marsh",
+    title: "Reed Edge, Early",
+    from: "Rowan",
+    body: `Westmoor, dawn, rain on the hood.
+
+At the edge of the reeds: one male pheasant, gold head, copper back, struck me as entirely unbothered by the weather. I think the rain is the point. On dry mornings the marsh is full of people with dogs and he knows it.
+
+Second sighting. I'm allowed to write his name down now. Golden Pheasant.`,
+    clues: [{ speciesId: "game_golden_pheasant", facts: ["time", "weather"] }],
+  },
+  {
+    id: "note_scree_watch",
+    kind: "note",
+    ground: "highlands",
+    title: "Up on the Scree",
+    from: "Hugo",
+    body: `For my own records. Highland Slopes, midday, sun high.
+
+The silverhorn ram stood on the scree above me for a whole minute. He knew exactly where I was. When I stepped forward he stepped back, always the same distance, like we were dancing.
+
+I'm too old for this slope. Whoever goes up next: middle of the day, and don't expect to get close.`,
+    clues: [{ speciesId: "game_silverhorn", facts: ["ground", "time"] }],
+  },
+  {
+    id: "note_too_far",
+    kind: "note",
+    ground: "highlands",
+    title: "Too Far for an Arrow",
+    from: "Hazel",
+    body: `Three arrows, three times short. The old ram watched each one land in the scree and then went back to chewing.
+
+I don't think anybody gets within bow range of him. Hugo keeps a rifle behind the counter for exactly this sort of animal. I'm writing it down so I stop trying.`,
+    clues: [{ speciesId: "game_silverhorn", facts: ["weapon"] }],
+  },
 ];
 
 export const SECRETS = [
@@ -345,6 +441,16 @@ export function letterRollChance(location, stats) {
   const multiplier = stats?.letterChanceMult;
   const chance = rollChances.get(location) ?? 0;
   return Number.isFinite(multiplier) ? Math.min(1, Math.max(0, chance * multiplier)) : chance;
+}
+
+// Sighting notes roll once per picked-up animal on a hunting ground.
+export const NOTE_CHANCE = 0.12;
+
+/** A sighting note of this hunting ground the player has not found yet, or null (one roll per picked-up animal). */
+export function rollNote(rng, ground, foundIds) {
+  if (!ground || rng.next() >= NOTE_CHANCE) return null;
+  const eligible = LETTERS.filter(letter => letter.kind === "note" && letter.ground === ground && !hasId(foundIds, letter.id));
+  return eligible.length ? rng.pick(eligible) : null;
 }
 
 export function pickLetter(rng, location, foundIds) {

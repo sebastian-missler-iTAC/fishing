@@ -71,6 +71,8 @@ const VILLAGER_ROLES = {
     clues: [
       { speciesId: "forest_river_rain_chub", facts: ["weather"], place: "the deer clearing", text: "Rain chub rise to watch the raindrops. Watch the creek when it's drizzling." },
       { speciesId: "river_grayling", facts: ["weather"], place: "the deer clearing", text: "In the fog, grayling come up the river like pale sails. It's the only weather they trust." },
+      { speciesId: "game_ghost_goose", facts: ["ground", "weather"], place: "the deer clearing", text: "When fog lies on Westmoor Marsh there's a goose out there the colour of the fog itself. I've only heard its wings." },
+      { speciesId: "game_golden_pheasant", facts: ["ground", "time"], place: "the deer clearing", text: "At first light a golden bird walks the reeds at Westmoor. I'm keeping its name out of my notebook until I see it twice." },
     ],
   },
   gus: {
@@ -91,6 +93,8 @@ const VILLAGER_ROLES = {
     clues: [
       { speciesId: "legend_willow_warden", facts: ["water","time","gear"], place: "the lake trail", text: "The long leaves that swim upstream in the Forest River? In the second half of dusk, with a Quick Reel. Don't wave, it startles." },
       { speciesId: "forest_lake_mist_smelt", facts: ["weather"], place: "the lake trail", text: "Mist smelt show up only when fog settles on the lake. Pale as a breath on cold glass." },
+      { speciesId: "game_white_stag", facts: ["ground", "time"], place: "the lake trail", text: "A white stag crosses the Far Bank Heath at dawn. I've found its tracks but never caught it standing still." },
+      { speciesId: "game_silverhorn", facts: ["ground", "time"], place: "the lake trail", text: "Up on the Highland Slopes, in the middle of the day, a ram with silver horns keeps watch over the scree." },
     ],
   },
 };

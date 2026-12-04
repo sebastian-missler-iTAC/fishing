@@ -35,6 +35,8 @@ const WATER_ICON = { lake: "pond", forestLake: "pine", river: "river", forestRiv
 function factIcon(c) {
   switch (c.key) {
     case "water": return ICONS[WATER_ICON[c.location]] ?? ICONS.wave;
+    case "ground": return ICONS.paw;
+    case "weapon": return ICONS[c.weapon] ?? ICONS.bow;
     case "spot": return ICONS.river;
     case "time": return c.times.length === 1 ? TIME_ICONS[c.times[0]] : c.times.map(t => TIME_ICONS[t]).join("");
     case "weather": return c.weather.map(w => ICONS[`wx_${w}`]).join("");
@@ -47,7 +49,7 @@ function factIcon(c) {
 }
 
 
-const UNKNOWN_LABEL = { water: "Where?", spot: "Which stretch?", time: "When?", weather: "Which weather?", moon: "Which moon?", bait: "Which bait?", gear: "What tackle?", need: "What else?" };
+const UNKNOWN_LABEL = { ground: "Where?", weapon: "Which weapon?", water: "Where?", spot: "Which stretch?", time: "When?", weather: "Which weather?", moon: "Which moon?", bait: "Which bait?", gear: "What tackle?", need: "What else?" };
 
 /** A short hint for where a fact can be learned: keepers and villagers first, then letters, then Nell's rumours. */
 export function hintFor(fish, key) {
@@ -57,9 +59,9 @@ export function hintFor(fish, key) {
   const villager = VILLAGER_CLUES.find(l => l.speciesId === fish.id && l.facts.includes(key));
   if (villager) parts.push(`Ask around ${villager.place}`);
   if (LETTERS.some(l => l.clues?.some(c => c.speciesId === fish.id && c.facts.includes(key)))) parts.push("Maybe a letter mentions it");
-  const rumourSpecies = !fish.bait && (fish.legendary || fish.special || fish.weather || fish.giant);
+  const rumourSpecies = fish.legend || (!fish.bait && (fish.legendary || fish.special || fish.weather || fish.giant));
   if (rumourSpecies && key !== "bait") parts.push("Check Nell's rumours");
-  if (!parts.length) parts.push(fish.harpoon ? "Watch the giants at the bow" : "Catch one to find out");
+  if (!parts.length) parts.push(fish.harpoon ? "Watch the giants at the bow" : fish.grounds ? "Hunt one to find out" : "Catch one to find out");
   return parts.slice(0, 2).join(" · ");
 }
 
@@ -76,10 +78,13 @@ export function clueRowsHtml(state, fish) {
 }
 
 /** A toast with the creature's silhouette for a newly learned clue. */
-export function clueToastNode(fish, text, facts) {
+export function clueToastNode(fish, text, facts, { portrait = null } = {}) {
   const node = document.createElement("div");
   node.className = "toast toast-clue";
-  node.innerHTML = `<span class="toast-clue-art">${fishSvg(fish, { silhouette: true, size: 54 })}</span>
+  // Game animals have no SVG portrait: their rendered portrait (or a paw) as a silhouette.
+  const art = !fish.grounds ? fishSvg(fish, { silhouette: true, size: 54 })
+    : portrait ? `<img class="silhouette-img" src="${portrait}" alt="" draggable="false">` : ICONS.paw;
+  node.innerHTML = `<span class="toast-clue-art">${art}</span>
     <span class="toast-clue-text"><b>${ICONS.eye} Clue learned</b>${text ? `<span>${esc(text)}</span>` : ""}<small>${esc(facts)}</small></span>`;
   return node;
 }

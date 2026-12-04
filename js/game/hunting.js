@@ -131,8 +131,10 @@ export function firstObstacle(obstacles, ax, az, bx, bz, heightAt = null) {
  * species: { id: species } table (the demo's by default). groundAt(x, z): the hunting ground id at a point, or null; when
  * given, the director only spawns while the player stands in a ground, only inside that ground and only species listed
  * for it (`sp.grounds`). hunt.effects holds skill multipliers { notice, vital } (1 = none).
+ * eligible(sp): may this species spawn right now (legends check their time, weather and once-a-day rule here).
+ * The pity counter for a sought species only counts groups spawned while the sought one was eligible too.
  */
-export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, isWalkable = () => true, bucket = "day", sought = null, tuning = {}, obstacles = [], species = ANIMALS_DEMO, groundAt = null } = {}) {
+export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, isWalkable = () => true, bucket = "day", sought = null, tuning = {}, obstacles = [], species = ANIMALS_DEMO, groundAt = null, eligible = () => true } = {}) {
   const T = { spawning: true, groupBudget: 2, spawnDist: 28, spawnInterval: [20, 45], pityN: 4, vitalScale: 1, despawnDist: 45, quietAfterLoud: 60, ...tuning };
   const hunt = {
     animals: [], projectiles: [], events: [], groups: [], tuning: T, bounds,
@@ -169,9 +171,10 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     return group;
   }
 
-  const livesHere = sp => !hunt.ground || !sp.grounds || sp.grounds.includes(hunt.ground);
+  const livesHere = sp => (!hunt.ground || !sp.grounds || sp.grounds.includes(hunt.ground)) && eligible(sp);
+  const soughtHere = () => !!hunt.sought && !!species[hunt.sought] && livesHere(species[hunt.sought]);
   function pickSpecies() {
-    if (hunt.sought && species[hunt.sought] && livesHere(species[hunt.sought]) && hunt.pity >= T.pityN) return hunt.sought;
+    if (soughtHere() && hunt.pity >= T.pityN) return hunt.sought;
     const table = Object.values(species).filter(livesHere);
     let total = 0;
     for (const sp of table) total += sp.weights[hunt.bucket] ?? 0;
@@ -198,10 +201,11 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
   function spawnNow(speciesId) {
     const spot = spawnSpot();
     if (!spot) return null;
+    const counts = soughtHere(); // checked before the spawn: a legend's once-a-day rule flips on its own spawn
     const id = speciesId ?? pickSpecies();
     if (!id) return null;
     const group = makeGroup(id, spot.x, spot.z);
-    if (group && hunt.sought) hunt.pity = id === hunt.sought ? 0 : hunt.pity + 1;
+    if (group && hunt.sought) hunt.pity = id === hunt.sought ? 0 : counts ? hunt.pity + 1 : hunt.pity;
     return group;
   }
 
@@ -498,7 +502,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
   Object.assign(hunt, {
     obstacles, update, fire, spawnNow, aimSpread, spawn: (speciesId, x, z, count) => makeGroup(speciesId, x, z, count),
     setBucket(b) { if (TIME_BUCKETS.includes(b)) hunt.bucket = b; },
-    setSought(id) { hunt.sought = species[id] ? id : null; hunt.pity = 0; },
+    setSought(id, pity = 0) { hunt.sought = species[id] ? id : null; hunt.pity = hunt.sought ? Math.max(0, pity | 0) : 0; },
     setTuning(partial) { Object.assign(T, partial); },
     animalAt(x, z, pad = 0) {
       let best = null, bd = Infinity;

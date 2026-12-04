@@ -137,6 +137,9 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .catch-card p { margin: 4px 0; }
 .catch-note { font-weight: 700; color: var(--leaf-dark); }
 .catch-art svg { width: 160px; height: auto; }
+.catch-art img.catch-portrait { width: 200px; max-width: 100%; height: auto; }
+.tip-art img { display: block; width: 180px; max-width: 100%; height: auto; margin: 0 auto; }
+.rumor-art img { width: 96px; height: auto; }
 .rarity-icon { display: inline-grid; place-items: center; width: var(--s, 22px); height: var(--s, 22px); vertical-align: middle; flex: none; }
 .rarity-icon svg { width: 100%; height: 100%; display: block; }
 .rarity-icon.legendary svg { filter: drop-shadow(0 0 3px rgb(255 200 80 / 0.8)); }
@@ -731,6 +734,7 @@ body.boss-fight .vignette { opacity: 1; animation: vignettepulse 1.8s ease-in-ou
 .rumor-gears { display: flex; flex-wrap: wrap; gap: 4px; }
 .rumor-gear { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px; border-radius: 999px; background: #f6dcd8; color: #9c3a30; font-size: 12px; font-weight: 800; }
 .rumor-gear.ok { background: #e3f0d9; color: var(--leaf-dark); }
+.rumor-gear.advice { background: #efe6d4; color: #6b5a44; border-color: #d8c8a8; }
 .rumor-gear .ico { width: 14px; height: 14px; }
 
 .notice-tabs { display: flex; gap: 8px; padding: 8px 16px; }
@@ -1313,6 +1317,23 @@ body.at-title .minimap { visibility: hidden; }
 }
 .letter-seal svg { width: 31px; fill: none; stroke: #f0ad84; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .letter-ancient .letter-seal { filter: sepia(0.7); }
+/* Sighting notes: a page torn from a field notebook, ruled lines, a red margin and a strip of tape instead of a seal. */
+.letter-note {
+  --letter-ink: #33404a;
+  --letter-edge: #c9c2ae;
+  --letter-stock: #fbf8ee;
+  border-radius: 3px 3px 9px 4px / 3px 3px 6px 8px;
+  background:
+    linear-gradient(90deg, transparent 38px, #d96a5a66 38px, #d96a5a66 40px, transparent 40px),
+    repeating-linear-gradient(180deg, transparent 0 25px, #8fb0cf55 25px 26px),
+    var(--letter-stock);
+  box-shadow: inset 0 0 22px #8a7a5a22, 0 3px 6px #3a2a1a24;
+}
+.letter-note .letter-seal {
+  width: 72px; aspect-ratio: auto; height: 22px; top: -6px; border-radius: 2px;
+  background: #e8d9a8cc; box-shadow: 0 1px 2px #5a4a2a33; transform: rotate(-8deg);
+}
+.letter-note .letter-seal svg { display: none; }
 .letter-body { margin-top: 20px; font: 1rem/1.65 var(--letter-hand); user-select: text; }
 .letter-body p { margin: 0 0 0.8em; }
 .letter-body .letter-signature { margin-bottom: 0; font-weight: bold; font-style: italic; }
@@ -1521,6 +1542,8 @@ body.touch .finder { bottom: 190px; }
 .toast.toast-clue { display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 8px; border-radius: 22px; text-align: left; max-width: min(440px, 92vw); animation-duration: 4.6s; }
 .toast-clue-art { display: grid; place-items: center; flex: none; width: 58px; height: 42px; border-radius: 10px; background: radial-gradient(ellipse, #fffaf0, #f2e5cb); }
 .toast-clue-art svg { width: 54px; height: auto; }
+.toast-clue-art img { width: 54px; height: auto; }
+.silhouette-img { filter: brightness(0) opacity(0.45); }
 .toast-clue-text { display: grid; gap: 1px; font-size: 13px; line-height: 1.25; }
 .toast-clue-text b { display: flex; align-items: center; gap: 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: #bfe3a0; }
 .toast-clue-text b svg { width: 16px; height: 16px; }

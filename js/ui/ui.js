@@ -12,7 +12,7 @@ import { baitIcon, baitStackBadge } from "./baitIcons.js";
 import { activeOrders, orderText, canHandIn, orderReward } from "../game/orders.js";
 import { milestoneProgress, claimable } from "../game/collection.js";
 import { moonPhase } from "../game/fishing.js";
-import { availableRumours, pinnedSpecies, rumourChecks, rumourForecast, rumourLimit, rumourSleepMs } from "../game/rumours.js";
+import { availableRumours, pinnedSpecies, rumourChecks, rumourForecast, rumourLimit, rumourSleepMs, isGameSpecies, foundSpecies } from "../game/rumours.js";
 import { sleepMs } from "../game/time.js";
 import { levelInfo, pointsFree, pointsSpent, rankOf, tierOpen, branchOpen, canLearn, respecCost, skillEffects, branchOf } from "../game/skills.js";
 import { fishSvg, rarityIcon } from "./fishArt.js";
@@ -193,6 +193,11 @@ export function createUI(handlers) {
 
   // The showroom pairs each portrait with the longest recorded catch.
   function showTip(slot) {
+    if (slot.dataset.game) {
+      const { html, clues } = gameTipHtml(GAME_BY_ID[slot.dataset.game]);
+      placeTip(slot, html, clues);
+      return;
+    }
     const f = FISH_BY_ID[slot.dataset.species];
     const found = state.discovered.includes(f.id);
     const rec = state.records[f.id];
@@ -216,6 +221,9 @@ export function createUI(handlers) {
         <span class="tip-stat">${rec.sizeCm.toFixed(1)} cm · ${RARITY_LABELS[rec.rarity]}</span>
         ${fate ? `<span>${fate}</span>` : ""}${clues}`;
     }
+    placeTip(slot, html, clues);
+  }
+  function placeTip(slot, html, clues) {
     el.boardTip.classList.toggle("tip-clues", !!clues);
     el.boardTip.innerHTML = html;
     el.boardTip.hidden = false;
@@ -491,7 +499,7 @@ export function createUI(handlers) {
     const hint = document.getElementById("board-hint");
     if (hint) {
       hint.hidden = boardTab === "milestones" || boardTab === "letters";
-      hint.textContent = boardTab === "game" ? "Hover an animal for how many you hunted and your best weight." : "Select a portrait for catch details or a silhouette for clues.";
+      hint.textContent = boardTab === "game" ? "Select an animal for your tally, or a legend's silhouette for clues." : "Select a portrait for catch details or a silhouette for clues.";
     }
     if (boardTab === "milestones") { el.boardBody.innerHTML = milestonesHtml(); return; }
     if (boardTab === "letters") { renderLettersTab(el.boardBody, state.letters); return; }
@@ -524,13 +532,40 @@ export function createUI(handlers) {
           const log = state.huntLog[sp.id];
           const src = handlers.gamePortrait?.(sp.model);
           const art = src ? `<img src="${src}" alt="" draggable="false">` : ICONS[sp.kind === "bird" ? "feather" : "paw"];
-          const tip = log ? `${sp.name}: ${log.count} hunted, best ${log.bestKg} kg, ${log.clean} clean` : "Not hunted yet";
-          return `<div class="board-slot game-slot ${log ? "found" : ""}" title="${tip}">
-            <span class="slot-portrait ${log ? "" : "silhouette"}">${art}</span>
-            <span class="name">${log ? sp.name : "???"}</span>
-            ${log ? `<span class="slot-measure">${log.count}× · ${log.bestKg} kg</span>` : ""}</div>`;
+          return gameSlotHtml(sp, log, art);
         }).join("")}</div></section>`;
-    }).join("");
+    }).join("") + legendsBoardHtml();
+  }
+
+  function gameSlotHtml(sp, log, art) {
+    return `<button type="button" class="board-slot game-slot ${log ? "found" : ""} ${sp.legend ? "legend" : ""}" data-game="${sp.id}"${log ? "" : ` aria-label="${sp.legend ? "Show clues for an unknown legend" : "Not hunted yet"}"`}>
+      <span class="slot-portrait ${log ? "" : "silhouette"}">${art}</span>
+      <span class="name">${log ? sp.name : "???"}</span>
+      ${log ? `<span class="slot-measure">${log.count}× · ${log.bestKg} kg</span>` : ""}</button>`;
+  }
+
+  /** The five game legends in their own row: silhouettes with clue cards until hunted. */
+  function legendsBoardHtml() {
+    const list = GAME_SPECIES.filter(sp => sp.legend);
+    const n = list.filter(sp => state.huntLog[sp.id]).length;
+    return `<section class="board-water"><h3 class="board-section">${ICONS.star} Legends <span class="muted">${n} / ${list.length}</span></h3>
+      <div class="board-grid compact">${list.map(sp => {
+        const src = handlers.gamePortrait?.(sp.model);
+        return gameSlotHtml(sp, state.huntLog[sp.id], src ? `<img src="${src}" alt="" draggable="false">` : ICONS.paw);
+      }).join("")}</div></section>`;
+  }
+
+  /** Tooltip for a game slot: portrait and log once hunted; legends always list their clues. */
+  function gameTipHtml(sp) {
+    const log = state.huntLog[sp.id];
+    const ground = sp.grounds.map(g => HUNT_GROUNDS.find(h => h.id === g).name).join(" · ");
+    const clues = sp.legend ? clueRowsHtml(state, sp) : "";
+    if (!log) return { html: sp.legend ? `<strong>Unknown legend</strong>${clues}` : `<strong>Not hunted yet</strong><span>${ground}</span>`, clues };
+    const src = handlers.gamePortrait?.(sp.model);
+    return { clues, html: `${src ? `<div class="tip-art"><img src="${src}" alt="" draggable="false"></div>` : ""}
+      <strong>${sp.name}</strong>${sp.flavor ? `<em class="tip-flavor">${sp.flavor}</em>` : ""}
+      <span class="tip-label">${ground}</span>
+      <span class="tip-stat">${log.count} hunted · best ${log.bestKg} kg · ${log.clean} clean</span>${clues}` };
   }
 
   // Milestones tab: cosmetic rewards, claimed here once reached.
@@ -690,16 +725,22 @@ export function createUI(handlers) {
     if (showRumours) { handlers.readRumours?.(availableRumours(state)); renderRumours(); }
   }
 
-  function forecastText(forecast) {
+  function forecastText(forecast, game = false) {
     if (forecast.blocked?.length) return `Needs ${forecast.blocked.map(c => c.label).join(", ")}`;
     if (!forecast.bucket) return `No matching forecast in the next ${RUMOURS.forecastDays} days`;
     const span = forecast.start === 0 && forecast.end === 1 ? "" : ` · ${Math.round(forecast.start * 100)}–${pct(forecast.end)} of the time bar`;
-    const when = forecast.open ? "Biting now" : `Day ${forecast.day + 1}`;
+    const when = forecast.open ? (game ? "Out now" : "Biting now") : `Day ${forecast.day + 1}`;
     return `${when} · ${TIME_LABELS[forecast.bucket]}${span} · ${WEATHER[forecast.weather].label}`;
   }
 
   function rumourPlace(f) {
+    if (isGameSpecies(f)) return f.grounds.map(g => HUNT_GROUNDS.find(h => h.id === g).name).join(" · ");
     return LOCATION_LABELS[f.location] + (f.harpoon ? " · Bow" : "");
+  }
+  function rumourArt(f, found) {
+    if (!isGameSpecies(f)) return fishSvg(f, { silhouette: !found, size: 96 });
+    const src = handlers.gamePortrait?.(f.model);
+    return src ? `<img class="${found ? "" : "silhouette-img"}" src="${src}" alt="" draggable="false">` : ICONS.paw;
   }
 
   function renderRumours() {
@@ -707,16 +748,16 @@ export function createUI(handlers) {
     const opened = new Set([...el.rumourList.querySelectorAll("details[open]")].map(d => d.dataset.group));
     const firstRender = !el.rumourList.childElementCount;
     const row = f => {
-      const caught = state.discovered.includes(f.id);
+      const caught = foundSpecies(state, f);
       const pinned = !caught && state.rumour?.speciesId === f.id;
       const checks = rumourChecks(state, f).map(c =>
-        `<span class="rumor-gear ${c.ok ? "ok" : ""}">${ICONS[c.icon] ?? ""} ${c.label} ${c.ok ? ICONS.check : "✗"}</span>`).join("");
+        `<span class="rumor-gear ${c.ok ? "ok" : c.advice ? "advice" : ""}">${ICONS[c.icon] ?? ""} ${c.label} ${c.ok ? ICONS.check : c.advice ? "" : "✗"}</span>`).join("");
       const times = (f.hunt ? [f.hunt.bucket] : f.times).map(id => TIME_LABELS[id]).join(" / ");
       const note = f.hunt?.clue ?? f.flavor;
       const action = caught ? `<span class="order-done">${ICONS.check} Found</span>`
         : `<button type="button" class="secondary small" data-pin-rumour="${f.id}" aria-label="${pinned ? "Unpin" : "Pin"} ${f.name}" aria-pressed="${pinned}">${pinned ? "Unpin" : "Pin"}</button>`;
       return `<article class="rumor ${caught ? "caught" : ""} ${pinned ? "pinned" : ""} ${f.mythic ? "myth" : ""}">
-        <div class="rumor-art">${fishSvg(f, { silhouette: !caught, size: 96 })}</div>
+        <div class="rumor-art">${rumourArt(f, caught)}</div>
         <div class="rumor-main">
           <div class="rumor-title"><strong>${f.name}</strong>${action}</div>
           <span class="muted">${rumourPlace(f)} · ${times}</span>
@@ -726,12 +767,13 @@ export function createUI(handlers) {
     const groups = [
       ["legends", "Legends", species.filter(f => f.legendary && !f.mythic)],
       ["myths", "Myths", species.filter(f => f.mythic)],
+      ["game", "Game legends", species.filter(isGameSpecies)],
       ...LOCATIONS.map(loc => [loc, `${LOCATION_LABELS[loc]} sightings`, species.filter(f => !f.legendary && f.location === loc)]),
     ];
     el.rumourList.innerHTML = groups.filter(([, , list]) => list.length).map(([id, label, list]) => {
       const isOpen = opened.has(id) || (firstRender && id === "legends");
       return `<details class="rumour-group" data-group="${id}" ${isOpen ? "open" : ""}>
-        <summary>${label} <span class="muted">${list.filter(f => state.discovered.includes(f.id)).length} / ${list.length}</span></summary>
+        <summary>${label} <span class="muted">${list.filter(f => foundSpecies(state, f)).length} / ${list.length}</span></summary>
         <div class="rumors">${list.map(row).join("")}</div>
       </details>`;
     }).join("");
@@ -841,7 +883,7 @@ export function createUI(handlers) {
     const pinned = pinnedSpecies(s);
     if (pinned && rumourSleepMs(s)) {
       el.sleepBody.insertAdjacentHTML("beforeend", `<button type="button" class="sleep-option sleep-rumour" data-sleep="rumour">
-        ${ICONS.whisper}<span><b>Sleep near the rumour window</b><small>${pinned.name} · ${forecastText(rumourForecast(s, pinned))}</small></span></button>`);
+        ${ICONS.whisper}<span><b>Sleep near the rumour window</b><small>${pinned.name} · ${forecastText(rumourForecast(s, pinned), isGameSpecies(pinned))}</small></span></button>`);
     }
     showModal(el.sleep);
   }
@@ -898,7 +940,7 @@ export function createUI(handlers) {
     /** Opens the letter paper (E or Esc closes it, see handleLetterKey in letterCard.js). */
     openLetter(letter, onClose) { handlers.onDialogOpened?.(); return showLetter(letter, { onClose: () => { handlers.onDialogClosed?.(); onClose?.(); } }); },
     /** A toast with the creature's silhouette: a clue was learned. */
-    toastClue(fish, text, facts) { toastNode(clueToastNode(fish, text, facts), 4700); },
+    toastClue(fish, text, facts) { toastNode(clueToastNode(fish, text, facts, { portrait: fish.grounds ? handlers.gamePortrait?.(fish.model) : null }), 4700); },
     openShop, openBag, openGarage, openCooler, openBoard, openSkills, openTrophies, openOrders, openPurchase, openSettings, openSleep, openPermits, toast, refreshOpenPanels,
     /** The permit just bought gets its "Approved" stamp animation. */
     permitStamped(id) { permitFresh = id; if (el.permit.open) renderPermits(); },
@@ -992,8 +1034,10 @@ export function createUI(handlers) {
       const forecast = rumourForecast(state, pinned, weather);
       const limit = rumourLimit(pinned);
       const misses = state.rumour.misses;
-      const progress = misses >= limit ? "Guaranteed on the next eligible cast" : `${misses} / ${limit} eligible casts without a sighting`;
-      const html = `<strong>${pinned.name}</strong><span>${rumourPlace(pinned)} · ${forecastText(forecast)}</span><span>${progress}</span>`;
+      const progress = isGameSpecies(pinned)
+        ? (misses >= limit ? "Guaranteed with the next animal while it can show" : `${misses} / ${limit} animals met while it could show`)
+        : misses >= limit ? "Guaranteed on the next eligible cast" : `${misses} / ${limit} eligible casts without a sighting`;
+      const html = `<strong>${pinned.name}</strong><span>${rumourPlace(pinned)} · ${forecastText(forecast, isGameSpecies(pinned))}</span><span>${progress}</span>`;
       if (last.rumourHtml !== html) {
         last.rumourHtml = html;
         el.hudRumour.innerHTML = `${ICONS.whisper}<div>${html}</div>`;
@@ -1154,6 +1198,22 @@ export function createUI(handlers) {
       el.catchCard.classList.toggle("golden", !!result?.discovered);
       el.catchCard.hidden = false;
       // Brief guard so a reeling tap/click can't land on a button by accident.
+      el.catchOk.disabled = true;
+      clearTimeout(last.catchGuard);
+      last.catchGuard = setTimeout(() => { el.catchOk.disabled = false; }, 700);
+    },
+    /** A legend picked up: the catch card with its portrait (gold the first time). Closed like the fishing card. */
+    showGameCatch(sp, item, xp, { first = false, portrait = null } = {}) {
+      el.catchArt.innerHTML = portrait ? `<img class="catch-portrait" src="${portrait}" alt="" draggable="false">` : ICONS.paw;
+      el.catchTitle.innerHTML = `${ICONS.star} ${sp.name}`;
+      el.catchDetails.innerHTML = `Legend · ${item.weightKg} kg · ${GAME_QUALITY[item.quality].label} shot · value ${coinHtml(priceOf(state, item))}`;
+      el.catchNote.textContent = `Added to your bag (${state.inventory.length}/${bagCapacity(state)}).`;
+      el.catchNote.classList.remove("warn");
+      el.catchExtra.innerHTML = first ? `${ICONS.board} Collection updated · Legends ${GAME_SPECIES.filter(s => s.legend && state.huntLog[s.id]).length}/${GAME_SPECIES.filter(s => s.legend).length}` : "";
+      el.catchXp.textContent = xp ? `+${xp} XP` : "";
+      el.catchStreak.textContent = "";
+      el.catchCard.classList.toggle("golden", first);
+      el.catchCard.hidden = false;
       el.catchOk.disabled = true;
       clearTimeout(last.catchGuard);
       last.catchGuard = setTimeout(() => { el.catchOk.disabled = false; }, 700);

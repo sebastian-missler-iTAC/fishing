@@ -1,21 +1,28 @@
-import { BUCKET_LENGTH_MS, DAY_LENGTH_MS, FISH, GEAR, LOCATION_LABELS, MOON, RUMOURS, TIME_BUCKETS, WEATHER } from "./content.js";
+import { BUCKET_LENGTH_MS, DAY_LENGTH_MS, FISH, GAME_LEGENDS, GEAR, HUNT_TUNING, LOCATION_LABELS, MOON, RUMOURS, TIME_BUCKETS, WEAPONS, WEATHER } from "./content.js";
 import { huntChecks, inHuntWindow, missingGear, moonPhase } from "./fishing.js";
 import { reachableLocations } from "./orders.js";
 import { currentWeather, weatherAt } from "./weather.js";
 
-// Bait-only species cannot use the rumour guarantee until bait is playable.
-const RUMOUR_SPECIES = FISH.filter(f => !f.bait && (f.legendary || f.special || f.weather || f.giant));
+// Bait-only species cannot use the rumour guarantee until bait is playable. Game legends join once the player owns a
+// weapon: a pinned one becomes the hunt's sought species (its guarantee counts animal groups, not casts).
+const RUMOUR_SPECIES = [...FISH.filter(f => !f.bait && (f.legendary || f.special || f.weather || f.giant)), ...GAME_LEGENDS];
 const byId = new Map(RUMOUR_SPECIES.map(f => [f.id, f]));
 
-const availableAt = (state, species, locations = reachableLocations(state)) =>
-  locations.includes(species.location) && (!species.harpoon || state.harpoonOwned);
+/** Game animals have hunting grounds instead of a water. */
+export const isGameSpecies = species => !!species?.grounds;
+/** Caught (fish) or hunted at least once (game). */
+export const foundSpecies = (state, species) => (isGameSpecies(species) ? !!state.huntLog?.[species.id] : state.discovered.includes(species.id));
+
+const availableAt = (state, species, locations = reachableLocations(state)) => isGameSpecies(species)
+  ? state.weapons?.length > 0
+  : locations.includes(species.location) && (!species.harpoon || state.harpoonOwned);
 
 export function availableRumours(state) {
   const locations = reachableLocations(state);
   return RUMOUR_SPECIES.filter(species => availableAt(state, species, locations));
 }
 
-export const rumourLimit = species => species.legendary ? RUMOURS.legendMisses : RUMOURS.otherMisses;
+export const rumourLimit = species => isGameSpecies(species) ? HUNT_TUNING.pityN : species.legendary ? RUMOURS.legendMisses : RUMOURS.otherMisses;
 
 export function sanitizeRumour(raw) {
   const species = raw && byId.get(raw.speciesId);
@@ -26,12 +33,12 @@ export function sanitizeRumour(raw) {
 
 export function pinnedSpecies(state) {
   const species = byId.get(state.rumour?.speciesId);
-  return species && availableAt(state, species) && !state.discovered.includes(species.id) ? species : null;
+  return species && availableAt(state, species) && !foundSpecies(state, species) ? species : null;
 }
 
 export function pinRumour(state, id) {
   const species = byId.get(id);
-  if (!species || !availableAt(state, species) || state.discovered.includes(id) || state.rumour?.speciesId === id) return false;
+  if (!species || !availableAt(state, species) || foundSpecies(state, species) || state.rumour?.speciesId === id) return false;
   state.rumour = { speciesId: id, misses: 0 };
   return true;
 }
@@ -43,6 +50,13 @@ export function unpinRumour(state) {
 }
 
 export function rumourChecks(state, species, weather = currentWeather(state)) {
+  if (isGameSpecies(species)) {
+    // The weapon is advice (a long shot is easier with it), never a lock: `advice` keeps it out of the forecast blocks.
+    const checks = [];
+    if (species.weapon) checks.push({ icon: species.weapon, label: `${WEAPONS[species.weapon].name} advised`, ok: state.weapons.includes(species.weapon), advice: true });
+    if (species.weather) checks.push({ icon: "wx_" + species.weather[0], label: species.weather.map(id => WEATHER[id].label).join(" or "), ok: species.weather.includes(weather) });
+    return checks;
+  }
   const checks = species.hunt ? huntChecks(state, species, weather) : [];
   if (!species.hunt) {
     for (const [slot, tier] of Object.entries(species.gear ?? {})) {
@@ -67,7 +81,7 @@ export function rumourChecks(state, species, weather = currentWeather(state)) {
 }
 
 function permanentBlocks(state, species) {
-  return rumourChecks(state, species).filter(c => !c.ok && c.icon !== "moon" && !c.icon.startsWith("wx_"));
+  return rumourChecks(state, species).filter(c => !c.ok && !c.advice && c.icon !== "moon" && !c.icon.startsWith("wx_"));
 }
 
 function matchingWeather(species, weather) {

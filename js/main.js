@@ -53,6 +53,8 @@ const game = {
   speedMult: 1, // walking speed factor (sneaking with a weapon)
   hunt: null, // the hunting director and its animals (js/game/hunting.js), made on first use
   bundles: [], // downed animals waiting to be picked up: { id, x, z, speciesId, quality, until }
+  legendSeen: {}, // game legend id -> the game day it last showed up (at most once a day; not saved)
+  pendingNote: null, // a sighting note waiting for the legend card to close
   bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false },
 };
 
@@ -296,7 +298,7 @@ const ui = createUI({
   toggleRumour(id) {
     const changed = state.rumour?.speciesId === id ? rumours.unpinRumour(state) : rumours.pinRumour(state, id);
     if (changed) { audio.play("ui"); progressChanged(); }
-    if (changed && state.rumour?.speciesId === id) learnClue(content.FISH_BY_ID[id], clues.PIN_FACTS, { queue: true });
+    if (changed && state.rumour?.speciesId === id) learnClue(clues.speciesById(id), clues.PIN_FACTS, { queue: true });
   },
   learnSkill(id) {
     if (!skills.learn(state, id)) { audio.play("denied"); return; }
@@ -475,7 +477,7 @@ function learnClue(fish, facts, { queue = false } = {}) {
 }
 
 function learnFromLetter(letter) {
-  for (const clue of letter.clues ?? []) learnClue(content.FISH_BY_ID[clue.speciesId], clue.facts, { queue: true });
+  for (const clue of letter.clues ?? []) learnClue(clues.speciesById(clue.speciesId), clue.facts, { queue: true });
 }
 
 /** Read a letter: its clues are learned and their toasts wait until the paper is put away. */
@@ -537,7 +539,7 @@ function openSecret(it) {
 function keeperLine(shopId) {
   const clue = clues.keeperClue(state, shopId);
   if (!clue) return null;
-  const fish = content.FISH_BY_ID[clue.speciesId];
+  const fish = clues.speciesById(clue.speciesId);
   const fresh = learnClue(fish, clue.facts, { queue: true });
   return { text: clue.text, clue: clues.describeFacts(fish.id, fresh.length ? fresh : clue.facts) };
 }
@@ -548,6 +550,7 @@ function closeCatchCard() {
   game.session = null;
   audio.play("ui");
   if (game.pendingLetter) { startReveal(game.pendingLetter); game.pendingLetter = null; }
+  if (game.pendingNote) { showNote(game.pendingNote); game.pendingNote = null; }
 }
 
 /** The bed: fade out, skip ahead to the chosen time of day, fade back in. */
@@ -698,7 +701,7 @@ function setGameState(data) {
     session: null, sessionResult: null, moveTarget: null, walking: false, travelling: false, charge: null,
     ride: { speed: 0, steer: 0 }, autosaveMs: 0, ordersSeen: false, milestoneKey: undefined, weather: null, tourLost: false,
     pendingLetter: null, reveal: null, secretBusy: false,
-    hunt: null, huntRng: null, bundles: [], bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false }, speedMult: 1, woundTip: false,
+    hunt: null, huntRng: null, bundles: [], legendSeen: {}, pendingNote: null, bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false }, speedMult: 1, woundTip: false,
   });
   queuedToasts.length = 0;
   ui.bind(state);
@@ -1048,7 +1051,7 @@ function interact(it) {
     case "villager": {
       const { line, clue } = life.talk(it.id, state, weatherNow());
       if (line) { ui.toast(`${it.name}: “${line}”`); audio.play("ui"); }
-      if (clue) setTimeout(() => learnClue(content.FISH_BY_ID[clue.speciesId], clue.facts), 450);
+      if (clue) setTimeout(() => learnClue(clues.speciesById(clue.speciesId), clue.facts), 450);
       break;
     }
     case "secret": openSecret(it); break;
@@ -1314,6 +1317,8 @@ function ensureHunt() {
   game.hunt = createHunt(game.huntRng, {
     bounds: WORLD.bounds, isWalkable: (x, z) => isWalkable(x, z, "land"), groundAt: huntLogic.groundAt,
     species: content.GAME_BY_ID, tuning: content.HUNT_TUNING, obstacles: obstacles(), bucket: timeBucket(state.timeMs),
+    // Legends need their time and weather and come at most once per game day.
+    eligible: sp => huntLogic.legendReady(sp, { bucket: game.hunt.bucket, weather: weatherNow(), day: state.day, seenDay: game.legendSeen[sp.id] }),
   });
   return game.hunt;
 }
@@ -1407,7 +1412,11 @@ const animalName = id => content.GAME_BY_ID[id].name.toLowerCase();
 /** Sounds, texts and bundles for this frame's hunt events. */
 function handleHuntEvents(events) {
   for (const e of events) {
-    if (e.type === "shot") {
+    if (e.type === "spawn" && content.GAME_BY_ID[e.speciesId]?.legend && game.legendSeen[e.speciesId] !== state.day) {
+      game.legendSeen[e.speciesId] = state.day;
+      ui.toast("Something rare is moving nearby. Go quietly.");
+      audio.play("chime");
+    } else if (e.type === "shot") {
       audio.play(e.weapon === "bow" ? "bowshot" : "rifleshot");
       huntTourEvent("shot");
       if (e.dist >= 20) huntTourEvent("long");
@@ -1434,10 +1443,22 @@ function stepHunt(dt, actions, wx, lifeFrame) {
   const fx = skills.skillEffects(state);
   hunt.effects.notice = fx.noticeMult; // Light Step
   hunt.effects.vital = fx.vitalMult; // Clean Shot
+  syncSought(hunt);
   hunt.update(dt, { player: { x: state.player.x, z: state.player.z, moving: game.walking, sneak: !!armedWeapon() && actions.sneak }, wind: huntWind(wx, lifeFrame) });
   if (dt > 0) handleHuntEvents(hunt.events);
   game.bundles = game.bundles.filter(b => b.until > game.elapsed);
   return dt > 0 ? hunt.events : [];
+}
+
+/** A game legend pinned on Nell's board is the hunt's sought species; its pity counter lives in state.rumour.misses. */
+function syncSought(hunt) {
+  const pinned = rumours.pinnedSpecies(state);
+  const id = rumours.isGameSpecies(pinned) ? pinned.id : null;
+  if (hunt.sought !== id) hunt.setSought(id, id ? state.rumour.misses : 0);
+  else if (id && hunt.pity !== state.rumour.misses) {
+    state.rumour.misses = Math.min(rumours.rumourLimit(pinned), hunt.pity);
+    progressChanged();
+  }
 }
 
 /** The closest bundle within reach (E picks it up; walking over it does too). */
@@ -1466,9 +1487,33 @@ function pickUpBundle(b) {
   if (levels > 0) announceLevelUp(levels);
   audio.play("pickup");
   if (res.first) audio.play("discover");
-  ui.toast(`${res.first ? "First " : ""}${sp.name} · ${res.item.weightKg} kg · ${content.GAME_QUALITY[b.quality].label} shot · +${xp} XP`);
+  if (sp.legend && state.rumour?.speciesId === sp.id) rumours.unpinRumour(state);
+  if (sp.legend) {
+    // A legend gets the catch card; the first one is gold.
+    input.releaseAll();
+    game.moveTarget = null;
+    ui.showGameCatch(sp, res.item, xp, { first: res.first, portrait: gamePortrait(sp.model) });
+    audio.play("record");
+  } else {
+    ui.toast(`${res.first ? "First " : ""}${sp.name} · ${res.item.weightKg} kg · ${content.GAME_QUALITY[b.quality].label} shot · +${xp} XP`);
+  }
+  rollNoteAt(b);
   afterChange();
   huntTourEvent("pickup");
+}
+
+/** After a picked-up animal: maybe a villager's sighting note was left nearby. Read now, or after the legend card. */
+function rollNoteAt(b) {
+  const note = secretsLogic.rollNote(game.huntRng ?? rng, huntLogic.groundAt(b.x, b.z), state.letters);
+  if (!note) return;
+  state.letters.push(note.id);
+  progressChanged();
+  if (ui.catchVisible()) { game.pendingNote = note; return; }
+  showNote(note);
+}
+function showNote(note) {
+  ui.toast("Someone left a folded note pinned to a branch nearby.");
+  setTimeout(() => { if (!game.menu && !ui.anyDialogOpen()) readLetter(note, { fresh: true }); }, 900);
 }
 
 // --- Main loop -------------------------------------------------------------
@@ -1694,6 +1739,7 @@ async function boot() {
           ?? secretsLogic.LETTERS.find(l => !state.letters.includes(l.id));
         if (!letter) return null;
         if (!state.letters.includes(letter.id)) state.letters.push(letter.id);
+        if (letter.kind === "note") { showNote(letter); return letter.id; } // notes are read in place, no bottle rising
         const p = state.player, x = p.x + Math.sin(p.facing) * 3, z = p.z + Math.cos(p.facing) * 3;
         startReveal({ letter, kind: letter.kind, location: letter.location, x, z, y: terrain.heightAt(x, z) });
         return letter.id;

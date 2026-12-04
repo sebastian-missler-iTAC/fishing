@@ -70,11 +70,14 @@ Demo: `tools/hunt-demo.html`, logic `js/game/hunting.js`, checks `node tools/hun
   - The board has 4 tabs: Fish (all waters on one page, locked waters dimmed), Game (portraits rendered from the 3D models by `js/render/gamePortraits.js`), Letters and Milestones.
   - 5 game milestones: one pennant per hunting ground, plus Field Guide (antlers at home).
   - Fixed along the way: the bunting only had 5 flags for 8 water pennants (now 12), and `deserialize()` checked milestone claims before `huntLog` was loaded.
-- [ ] **H4 sightings.**
-  - Animal clues from Rowan, Hazel and Hugo.
-  - Sighting notes from villagers as letters.
-  - Nell's board can pin a game legend; the pinned legend becomes the hunt's `sought` species with pity.
-  - Legends spawn only when their conditions are met.
+- [x] **H4 sightings.**
+  - 5 game legends in `GAME_SPECIES` (`legend: true`, `times`, optional `weather`, `weapon` advice): Old One-Ear (woods, night), White Stag (heath, dawn, clear), Ghost Goose (marsh, dawn/dusk, fog), Golden Pheasant (marsh, dawn, rain), Silverhorn Ram (highlands, day, rifle advised, alert radius 22).
+  - Spawning: `createHunt({ eligible })` + `legendReady` in `hunt.js` (time, weather, at most once per game day). A spawn shows "Something rare is moving nearby".
+  - Nell's board lists "Game legends" once you own a weapon. A pinned one is the hunt's `sought` species; its pity counter (4 groups that met the conditions) lives in `state.rumour.misses`. The bed's rumour sleep works for them too.
+  - Clues are generic (`speciesById`, new facts `ground` and `weapon`): Rowan and Hazel have 2 lines each, Hugo has 4 keeper lines.
+  - 8 sighting notes (letter kind `note`, a `ground` field, ruled notebook paper), rolled at 12% per picked-up animal on that ground. Every legend has a note, and `clues-check` verifies every legend fact is teachable.
+  - The board's Game tab has a Legends row with clue tooltips. A legend pick-up shows the catch card (gold the first time).
+  - Gaps: Golden Pheasant has no "reed edge" spawn rule (rain + dawn instead). Legend sightings per day are not saved (a reload allows another one). There is no "all legends" milestone yet. The legend ellipses are estimates.
 - [ ] **H5.** Longbow (~1,800), rifle (6,000, level 12), `tools/hunt-sim.mjs` (hunting must earn less than fishing), docs.
 
 ## 3c. UI readability (user request)
