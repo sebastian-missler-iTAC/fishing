@@ -1,0 +1,156 @@
+// Save robustness check: deserialize() must never throw, must drop invalid data and must be stable. It gets broken,
+// old and randomly mutated saves (built from a rich, late-game save) and checks every result:
+//   - no exception;
+//   - every number in the loaded state is finite;
+//   - loading is a fixed point: saving the loaded state and loading it again gives the same save;
+//   - a few game rules hold (coins and XP >= 0, unique item uids, the permit chain, the cooler only with a truck,
+//     sizes and weights inside their species' range, the trophy shelf size).
+// Usage: node tools/save-check.mjs [mutated saves, default 4000]
+import * as C from "../js/game/content.js";
+import { createState, serialize, deserialize, SAVE_VERSION, TROPHY_SLOTS } from "../js/game/state.js";
+import { createRng } from "../js/game/rng.js";
+import { LETTERS, SECRETS } from "../js/game/letters.js";
+
+const RUNS = Number(process.argv[2]) || 4000;
+let failures = 0;
+const fail = (what, detail) => { failures++; if (failures <= 25) console.log(`FAIL  ${what}${detail ? `: ${detail}` : ""}`); };
+
+// --- A rich save: every system in use ------------------------------------------------------------------
+function richSave() {
+  const s = createState(1234);
+  s.coins = 54321; s.xp = 250000; s.day = 41; s.timeMs = 1000;
+  s.permits = C.PERMITS.map(p => p.id);
+  s.boatOwned = s.trawlerSurveyed = s.trawlerOwned = s.harpoonOwned = true;
+  for (const id of Object.keys(C.VEHICLES)) s.vehicles[id] = true;
+  for (const slot of C.GEAR_SLOTS) s.gear[slot] = C.GEAR[slot].length - 1;
+  s.bag = C.BAGS.length - 1;
+  s.discovered = C.FISH.slice(0, 40).map(f => f.id);
+  let uid = 1;
+  const fish = (f, i) => ({ uid: uid++, speciesId: f.id, rarity: C.RARITIES[i % 3], sizeCm: f.sizeCm[0] + 1, value: 100 + i, ...(i % 4 ? {} : { streakBonus: 0.05 }) });
+  const animal = sp => ({ uid: uid++, kind: "game", speciesId: sp.id, quality: "clean", weightKg: sp.weightKg[0], rarity: "common", value: 1 });
+  s.inventory = [...C.FISH.slice(0, 6).map(fish), ...C.GAME_SPECIES.slice(0, 4).map(animal)];
+  s.cooler = [...C.FISH.slice(10, 16).map(fish), animal(C.GAME_SPECIES[5])];
+  s.trophies = [fish(C.FISH[20], 2), null, fish(C.FISH[21], 1)];
+  for (const f of C.FISH.slice(0, 30)) s.records[f.id] = { rarity: "rare", sizeCm: f.sizeCm[1], value: 300, uid: null, sold: true, soldFor: 280, released: false };
+  s.weapons = Object.keys(C.WEAPONS); s.tool = "rifle";
+  for (const sp of C.GAME_SPECIES) s.huntLog[sp.id] = { count: 3, bestKg: sp.weightKg[1], clean: 2 };
+  s.legendSeen = Object.fromEntries(C.GAME_LEGENDS.map(sp => [sp.id, 40]));
+  s.milestonesClaimed = C.MILESTONES.filter(m => m.need.game).map(m => m.id); // reached: every species is in the hunt log
+  s.letters = LETTERS.slice(0, 10).map(l => l.id);
+  s.secretsFound = SECRETS.slice(0, 3).map(x => x.id);
+  s.clues = { [C.GAME_LEGENDS[0].id]: ["ground", "time"] };
+  s.streak = 4; s.waypoint = { x: 10, z: -20 };
+  return serialize(s, null);
+}
+
+// --- Checks on a loaded state ---------------------------------------------------------------------------
+function finiteEverywhere(v, path = "state", seen = new Set()) {
+  if (typeof v === "number") return Number.isFinite(v) ? null : `${path} = ${v}`;
+  if (!v || typeof v !== "object" || seen.has(v)) return null;
+  seen.add(v);
+  for (const [k, x] of Object.entries(v)) { const bad = finiteEverywhere(x, `${path}.${k}`, seen); if (bad) return bad; }
+  return null;
+}
+
+function rules(s) {
+  const out = [];
+  if (!Number.isInteger(s.coins) || s.coins < 0) out.push(`coins ${s.coins}`);
+  if (!Number.isInteger(s.xp) || s.xp < 0) out.push(`xp ${s.xp}`);
+  const uids = [...s.inventory, ...s.cooler, ...s.trophies.filter(Boolean)].map(f => f.uid);
+  if (new Set(uids).size !== uids.length) out.push("duplicate item uids");
+  if (uids.some(u => u >= s.nextFishUid)) out.push("nextFishUid not above every item uid");
+  s.permits.forEach((id, i) => { const p = C.PERMITS.find(x => x.id === id); if (!p || (p.requires && !s.permits.slice(0, i).includes(p.requires))) out.push(`permit chain broken at ${id}`); });
+  if (s.cooler.length && !s.vehicles.truck) out.push("cooler without a truck");
+  if (s.trophies.length !== TROPHY_SLOTS) out.push(`trophy slots ${s.trophies.length}`);
+  for (const f of [...s.inventory, ...s.cooler, ...s.trophies.filter(Boolean)]) {
+    if (f.kind === "game") {
+      const [lo, hi] = C.GAME_BY_ID[f.speciesId].weightKg;
+      if (!(f.weightKg >= lo && f.weightKg <= hi)) out.push(`${f.speciesId} weight ${f.weightKg}`);
+    } else {
+      const [lo, hi] = C.FISH_BY_ID[f.speciesId].sizeCm;
+      if (!(f.sizeCm > 0 && f.sizeCm <= hi * 3 && f.sizeCm >= lo / 3)) out.push(`${f.speciesId} size ${f.sizeCm}`);
+    }
+    if (!(f.value >= 1)) out.push(`${f.speciesId} value ${f.value}`);
+  }
+  for (const [id, r] of Object.entries(s.records)) {
+    const [lo, hi] = C.FISH_BY_ID[id].sizeCm;
+    if (!(r.sizeCm > 0 && r.sizeCm <= hi * 3 && r.sizeCm >= lo / 3)) out.push(`record ${id} size ${r.sizeCm}`);
+  }
+  if (!["rod", ...s.weapons].includes(s.tool)) out.push(`tool ${s.tool}`);
+  return out;
+}
+
+const strip = save => { const { savedAt, ...rest } = save; return JSON.stringify(rest); };
+
+function check(label, data) {
+  let s;
+  try { s = deserialize(data); } catch (err) { fail(`${label}: deserialize threw`, err.message); return; }
+  const bad = finiteEverywhere(s);
+  if (bad) fail(`${label}: not finite`, bad);
+  const broken = rules(s);
+  if (broken.length) fail(`${label}: rules`, broken.slice(0, 3).join(", "));
+  try {
+    const once = serialize(s, null), twice = serialize(deserialize(JSON.parse(JSON.stringify(once))), null);
+    if (strip(once) !== strip(twice)) {
+      const a = JSON.parse(strip(once)), b = JSON.parse(strip(twice));
+      const key = Object.keys(a).find(k => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+      fail(`${label}: not stable on reload`, `${key}: ${JSON.stringify(a[key])?.slice(0, 80)} -> ${JSON.stringify(b[key])?.slice(0, 80)}`);
+    }
+  } catch (err) { fail(`${label}: save/reload threw`, err.message); }
+}
+
+// --- 1. Garbage and old saves ---------------------------------------------------------------------------
+const garbage = [undefined, null, 0, 1, "", "save", [], [1, 2], true, {}, { version: SAVE_VERSION }, { version: 11, coins: 999 },
+  { version: "12" }, { version: SAVE_VERSION, coins: "lots" }, { version: Infinity }, { version: NaN }, JSON.parse('{"version":12,"__proto__":{"coins":5}}')];
+garbage.forEach((g, i) => check(`garbage #${i}`, g));
+const old = deserialize({ version: 11, coins: 999 });
+if (old.coins === 999) fail("a v11 save was loaded", "old saves need a New Game");
+
+// --- 2. The rich save loads unchanged -------------------------------------------------------------------
+const rich = richSave();
+check("rich save", rich);
+{
+  const s = deserialize(JSON.parse(JSON.stringify(rich)));
+  // Letters may gain the ones the found secrets hand out; everything else must come back as it was.
+  for (const id of rich.letters) if (!s.letters.includes(id)) fail("rich save lost a letter", id);
+  const keep = ["coins", "xp", "permits", "weapons", "tool", "huntLog", "legendSeen", "secretsFound", "milestonesClaimed", "discovered"];
+  for (const k of keep) if (JSON.stringify(s[k]) !== JSON.stringify(rich[k])) fail(`rich save lost ${k}`, `${JSON.stringify(rich[k])?.slice(0, 60)} -> ${JSON.stringify(s[k])?.slice(0, 60)}`);
+  if (s.inventory.length !== rich.inventory.length) fail("rich save lost bag items", `${rich.inventory.length} -> ${s.inventory.length}`);
+  if (s.cooler.length !== rich.cooler.length) fail("rich save lost cooler items", `${rich.cooler.length} -> ${s.cooler.length}`);
+}
+
+// --- 3. Random mutations of the rich save ---------------------------------------------------------------
+const JUNK = [null, undefined, -1, 0, 1, 1e12, -1e12, 0.5, NaN, Infinity, -Infinity, "", "x", "12", true, false, [], [null], {}, { x: 1 }, "__proto__", "constructor"];
+const rng = createRng(77);
+const pick = list => list[Math.floor(rng.next() * list.length)];
+
+/** Every path (array of keys) into an object tree. */
+function paths(v, prefix = [], out = []) {
+  out.push(prefix);
+  if (v && typeof v === "object") for (const k of Object.keys(v)) paths(v[k], [...prefix, k], out);
+  return out;
+}
+const allPaths = paths(rich).filter(p => p.length && p[0] !== "version");
+
+function mutate(save) {
+  const copy = structuredClone(save);
+  const edits = 1 + Math.floor(rng.next() * 4);
+  for (let i = 0; i < edits; i++) {
+    const path = pick(allPaths);
+    let parent = copy;
+    for (const k of path.slice(0, -1)) { if (!parent || typeof parent !== "object") break; parent = parent[k]; }
+    if (!parent || typeof parent !== "object") continue;
+    const key = path[path.length - 1], roll = rng.next();
+    if (roll < 0.15) delete parent[key];
+    else if (roll < 0.25 && Array.isArray(parent[key]) && parent[key].length) parent[key].push(structuredClone(pick(parent[key]))); // duplicates
+    else if (roll < 0.35 && typeof parent[key] === "number") parent[key] = -parent[key] || -1;
+    else parent[key] = structuredClone(pick(JUNK));
+  }
+  return copy;
+}
+
+for (let i = 0; i < RUNS; i++) check(`mutation #${i}`, mutate(rich));
+
+console.log(`${garbage.length} garbage saves, 1 rich save, ${RUNS} mutated saves (${allPaths.length} paths)`);
+console.log(failures ? `\n${failures} failure(s)` : "\nAll saves load without errors, stay finite, keep the rules and are stable on reload.");
+process.exit(failures ? 1 : 0);

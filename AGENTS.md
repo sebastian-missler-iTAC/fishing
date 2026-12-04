@@ -55,7 +55,7 @@ Don't "fix" these back to the spec.
 
 - **Service worker:** when you add a file, add it to `PRECACHE` in `sw.js` (`node tools/check-precache.mjs` verifies this, and CI runs it). On **every** change to a precached file, bump the `CACHE` version in `sw.js` (deploys also stamp a per-commit cache name).
 - **Relative URLs only** (`js/main.js`, `assets/music/…`, never `/js/main.js`): the game is deployed to GitHub Pages under a sub-path (`/fishing/`). Every push to `main` deploys via `.github/workflows/deploy.yml`.
-- **Saves:** they are versioned (`SAVE_VERSION` in `js/game/state.js`). When the state shape changes, bump the version, migrate older saves in `deserialize()`, and keep it defensive: it must never throw and must drop invalid data.
+- **Saves:** they are versioned (`SAVE_VERSION` in `js/game/state.js`). When the state shape changes, bump the version, migrate older saves in `deserialize()`, and keep it defensive: it must never throw and must drop invalid data. `node tools/save-check.mjs` feeds it broken and randomly mutated saves; add new state fields to its rich save.
 - **Code placement:**
   - Game rules and content stay in `js/game/` as plain data with no DOM or Three.js. Content (fish, gear, prices, tuning) lives in `js/game/content.js`.
   - Rendering (`js/render/`) only reads state.
@@ -75,7 +75,7 @@ Don't "fix" these back to the spec.
 
 - Keep an eye on code quality. When features have left slop behind (duplicated helpers, dead code, demo leftovers, files that grew too big), cleaning it up is welcome.
 - Keep refactors separate from feature work: their own commit, no behaviour change, and say what was cleaned up.
-- Check refactors the same way as features: the node checks (`hunt-check`, `hunt-sim`, `clues-check`, `balance-sim`, `progression-sim`, `check-precache`), plus a browser check and save/reload when runtime code moved.
+- Check refactors the same way as features: the node checks (`save-check`, `hunt-check`, `hunt-sim`, `clues-check`, `balance-sim`, `progression-sim`, `check-precache`), plus a browser check and save/reload when runtime code moved.
 - Small cleanups next to the code you're touching: just do them. Larger restructuring (splitting `main.js`, changing the save shape, moving modules): propose it first.
 - Never change save data or balance numbers as part of a "cleanup".
 

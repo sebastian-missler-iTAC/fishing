@@ -166,7 +166,7 @@ export function deserialize(data) {
       if (!r || !RARITIES.includes(r.rarity)) continue;
       s.records[id] = {
         rarity: r.rarity,
-        sizeCm: num(r.sizeCm, FISH_BY_ID[id].sizeCm[0]),
+        sizeCm: cleanSize(id, r.sizeCm),
         value: Math.max(1, Math.round(num(r.value, 1))),
         uid: Number.isInteger(r.uid) ? r.uid : null,
         sold: r.sold === true,
@@ -175,8 +175,8 @@ export function deserialize(data) {
       };
     }
   }
-  if (Array.isArray(data.inventory)) s.inventory = data.inventory.map(cleanItem).filter(Boolean);
-  const seen = new Set(s.inventory.map(f => f.uid));
+  const seen = new Set(); // item uids: a uid kept twice would sell or show the same catch twice
+  if (Array.isArray(data.inventory)) s.inventory = data.inventory.map(cleanItem).filter(f => f && !seen.has(f.uid) && seen.add(f.uid));
   if (Array.isArray(data.trophies)) {
     s.trophies = s.trophies.map((_, i) => {
       const f = cleanFish(data.trophies[i]);
@@ -266,13 +266,19 @@ function sanitizeWaypoint(w) {
 /** A saved bag or cooler item: a fish, or a game animal (kind "game"). */
 const cleanItem = item => (item?.kind === "game" ? cleanGame(item) : cleanFish(item));
 
+/** A saved size inside its species' range (catches are always rolled inside it); junk becomes the smallest size. */
+function cleanSize(speciesId, size) {
+  const [lo, hi] = FISH_BY_ID[speciesId].sizeCm;
+  return Math.min(hi, Math.max(lo, num(size, lo)));
+}
+
 function cleanFish(f) {
   if (!f || typeof f !== "object" || !Object.hasOwn(FISH_BY_ID, f.speciesId) || !RARITIES.includes(f.rarity) || !Number.isInteger(f.uid) || f.uid < 1) return null;
   return {
     uid: f.uid,
     speciesId: f.speciesId,
     rarity: f.rarity,
-    sizeCm: num(f.sizeCm, FISH_BY_ID[f.speciesId].sizeCm[0]),
+    sizeCm: cleanSize(f.speciesId, f.sizeCm),
     value: Math.max(1, Math.round(num(f.value, 1))),
     ...(num(f.streakBonus, 0) > 0 ? { streakBonus: Math.min(STREAK.maxFish * STREAK.perFish, num(f.streakBonus, 0)) } : {}),
   };

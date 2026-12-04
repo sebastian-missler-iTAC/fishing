@@ -24,7 +24,7 @@ file if they ever disagree.
   `await import('./js/game/world.js')`.
 - **Done means:** no console errors; 1280×720 and 1440×900 look right (844×390 for touch-facing UI); save and reload
   still work; an offline reload works; `renderInfo().calls` at dusk stays under 250 near the change; and all node checks
-  pass: `node tools/check-precache.mjs`, `node tools/hunt-check.mjs`, `node tools/hunt-sim.mjs`,
+  pass: `node tools/check-precache.mjs`, `node tools/save-check.mjs` (add any new state field to its rich save), `node tools/hunt-check.mjs`, `node tools/hunt-sim.mjs`,
   `node tools/clues-check.mjs`, `node tools/balance-sim.mjs`, `node tools/progression-sim.mjs`.
 - Keep the look: low-poly, soft and round (the style of `js/render/models/people.js`, `fauna.js`, `game.js`), warm
   palette, shared palette materials (every new material costs draw calls). Icons over text in the UI. No emojis in the
