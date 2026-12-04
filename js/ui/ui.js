@@ -16,6 +16,7 @@ import { availableRumours, dailyRumours, pinnedSpecies, rumourChecks, rumourFore
 import { sleepMs } from "../game/time.js";
 import { levelInfo, pointsFree, pointsSpent, rankOf, tierOpen, branchOpen, canLearn, respecCost, skillEffects, branchOf } from "../game/skills.js";
 import { fishSvg, rarityIcon } from "./fishArt.js";
+import { gameSvg } from "./gameArt.js";
 import { ICONS } from "./icons.js";
 import { createGuide } from "./guide.js";
 import { showLetter, renderLettersTab } from "./letterCard.js";
@@ -473,10 +474,7 @@ export function createUI(handlers) {
     if (!item) return '<li class="ui-slot bag-cell empty" aria-hidden="true"></li>';
     const species = bagItemSpecies(item);
     const game = item.kind === "game";
-    const portrait = game ? handlers.gamePortrait?.(species.model) : null;
-    const art = game
-      ? portrait ? `<img src="${portrait}" alt="" draggable="false">` : ICONS[species.kind === "bird" ? "feather" : "paw"]
-      : fishSvg(species, { size: 72 });
+    const art = game ? gameSvg(species) : fishSvg(species, { size: 72 });
     const badge = game || item.rarity === "common" ? "" : `<span class="bag-rarity">${rarityHtml(item.rarity, 16)}</span>`;
     return `<li><button type="button" class="ui-slot bag-cell" data-bag-item="${item.uid}"
       aria-label="${species.name}" aria-pressed="false"><span class="bag-art" aria-hidden="true">${art}${badge}</span></button></li>`;
