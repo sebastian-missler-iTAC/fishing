@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Character Workshop · Driftwood Cove</title>
+  <link rel="icon" href="../icons/icon-192.png">
+  <script type="importmap">{"imports":{"three":"../vendor/three/three.module.js"}}</script>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f5efe2;
+      --ink: #342d23;
+      --muted: #625c4d;
+      --line: #ded4bf;
+      --fern: #394e34;
+      font: 15px system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main {
+      display: grid;
+      min-height: 100dvh;
+      grid-template-rows: auto auto auto minmax(330px, 1fr) auto;
+      gap: 12px;
+      padding: 18px clamp(14px, 3.8vw, 56px) 15px;
+    }
+    header, .toolbar, .control, footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    header, footer { justify-content: space-between; gap: 12px 24px; }
+    .cove { color: var(--fern); font-size: .73rem; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 2px 0 0; font: 500 clamp(2rem, 3.5vw, 3.2rem)/1 Georgia, serif; }
+    .toolbar { gap: 8px 18px; }
+    .control { gap: 4px; }
+    .label, footer { color: var(--muted); font-size: .82rem; }
+    .label { margin-right: 4px; }
+    button, select {
+      font: inherit;
+      color: var(--ink);
+      background: #fffaf0;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+    button:hover, select:hover { border-color: var(--fern); }
+    button:focus-visible, select:focus-visible, input:focus-visible, canvas:focus-visible {
+      outline: 2px solid #286277;
+      outline-offset: 3px;
+    }
+    button[aria-pressed="true"], button[aria-selected="true"] {
+      color: #fffaf0;
+      background: var(--fern);
+      border-color: var(--fern);
+    }
+    input { accent-color: var(--fern); width: 84px; }
+    .stage {
+      position: relative;
+      overflow: hidden;
+      min-width: 0;
+      border: 1px solid #aeb391;
+      border-radius: 12px;
+      background: #b7c98e;
+    }
+    canvas { display: block; position: absolute; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+    canvas:active { cursor: grabbing; }
+    .views {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .views[hidden] { display: none; }
+    .views span { align-content: end; padding: 12px; text-align: center; }
+    .views span + span { border-left: 1px solid #f6f1e580; }
+    .views b { border-radius: 5px; background: var(--paper); padding: 4px 11px; font-size: .78rem; font-weight: 550; }
+    .asset-count { color: var(--ink); font-weight: 650; }
+    @media (max-width: 680px) {
+      main { padding: 14px; grid-template-rows: auto auto auto minmax(340px, 1fr) auto; gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div><div class="cove">Driftwood Cove</div><h1>Character Workshop</h1></div>
+    <div class="control" role="tablist" aria-label="Character collections">
+      <button id="people-tab" data-tab="people" role="tab" aria-selected="true" aria-controls="gallery">People</button>
+      <button id="game-tab" data-tab="game" role="tab" aria-selected="false" aria-controls="gallery" tabindex="-1">Game</button>
+      <button id="ambient-tab" data-tab="ambient" role="tab" aria-selected="false" aria-controls="gallery" tabindex="-1">Ambient</button>
+    </div>
+  </header>
+  <div class="toolbar">
+    <div class="control" role="group" aria-label="Lighting">
+      <span class="label" aria-hidden="true">Light</span>
+      <button data-light="day" aria-pressed="true">Day</button>
+      <button data-light="dusk" aria-pressed="false">Dusk</button>
+      <button data-light="night" aria-pressed="false">Night</button>
+    </div>
+    <div class="control">
+      <label class="label" for="model">Model</label>
+      <select id="model"></select>
+    </div>
+    <div class="control" role="group" aria-label="Camera">
+      <span class="label" aria-hidden="true">View</span>
+      <button data-camera="game" aria-pressed="true">Game camera</button>
+      <button data-camera="close" aria-pressed="false">Turnaround</button>
+    </div>
+    <div class="control">
+      <button id="play" aria-pressed="true">Play</button>
+      <label class="label" for="phase">Phase</label>
+      <input id="phase" type="range" min="0" max="1" step="0.001" value="0">
+    </div>
+  </div>
+  <div class="control" id="motions" role="group" aria-label="Animation state"></div>
+  <div class="stage" id="gallery" role="tabpanel" aria-labelledby="people-tab">
+    <canvas tabindex="0" aria-label="Character model preview"></canvas>
+    <div class="views" hidden><span><b>Front</b></span><span><b>Side</b></span><span><b>Back</b></span></div>
+  </div>
+  <footer>
+    <span class="asset-count" id="mesh-stats" aria-live="polite"></span>
+    <span class="scale-note">Striped post · 1.7 units</span>
+    <span>Drag or use arrow keys to rotate. Home resets the view.</span>
+  </footer>
+</main>
+<script type="module">
+  import * as THREE from "three";
+  import { PEOPLE, animatePerson } from "../js/render/models/people.js";
+  import { GAME } from "../js/render/models/game.js";
+  import { AMBIENT } from "../js/render/models/fauna.js";
+  import { createMaterials } from "../js/render/kit.js";
+  import { makeBike } from "../js/render/models/vehicles.js";
+
+  const canvas = document.querySelector("canvas");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 320);
+  const target = new THREE.Vector3();
+
+  const rendererSize = new THREE.Vector2();
+  const offset = new THREE.Vector3(9, 26, 22);
+  const right = new THREE.Vector3(22, 0, -9).normalize();
+  const back = new THREE.Vector3(9, 0, 22).normalize();
+  const worldUp = new THREE.Vector3(0, 1, 0);
+
+  const hemi = new THREE.HemisphereLight();
+  const sun = new THREE.DirectionalLight();
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.03;
+  Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 23, bottom: -23, far: 100 });
+  sun.shadow.camera.updateProjectionMatrix();
+  scene.add(hemi, sun);
+
+  // The day, sunset and night keys use the same positions and colors as the game.
+  const lighting = {
+    day: [0xaedcee, 0xfff6e6, 2.6, [9, 30, 14], 0xdcecf6, 0x7e8c58, 1.05],
+    dusk: [0xf4a07a, 0xff9a5a, 1.9, [-26, 12, 10], 0xe0a8b6, 0x5e4a52, 0.8],
+    night: [0x1d2850, 0xa8b8ff, 0.65, [-10, 26, 14], 0x3a5088, 0x1c2234, 0.65],
+  };
+  function light(key) {
+    const [sky, sunColor, intensity, position, skyFill, groundFill, fill] = lighting[key];
+    scene.background = new THREE.Color(sky);
+    sun.color.setHex(sunColor);
+    sun.intensity = intensity;
+    sun.position.set(...position);
+    hemi.color.setHex(skyFill);
+    hemi.groundColor.setHex(groundFill);
+    hemi.intensity = fill;
+  }
+
+  function material(color) {
+    return new THREE.MeshStandardMaterial({ color, roughness: 1 });
+  }
+  function part(parent, geometry, paint, x, y, z, sx = 1, sy = 1, sz = 1) {
+    const object = new THREE.Mesh(geometry, paint);
+    object.position.set(x, y, z);
+    object.scale.set(sx, sy, sz);
+    object.castShadow = true;
+    object.receiveShadow = true;
+    parent.add(object);
+    return object;
+  }
+
+
+
+
+  const leaf = material(0x6f9d58);
+  const leafLight = material(0x88ad5c);
+  const leafDark = material(0x5f8c55);
+  const wood = material(0x8a6242);
+  const cream = material(0xeee0b9);
+  const turf = new THREE.PlaneGeometry(90, 90, 90, 90);
+  turf.rotateX(-Math.PI / 2);
+  const position = turf.attributes.position;
+  const grassBase = new THREE.Color(0x8fb56a);
+  const grassDark = new THREE.Color(0x7aa35c);
+  const grassLight = new THREE.Color(0xa3c476);
+  const grassTint = new THREE.Color();
+  const tints = [];
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i);
+    const z = position.getZ(i);
+    const blend = Math.sin(x * 0.59 + z * 0.72) * Math.cos(z * 0.67 - x * 0.13);
+    grassTint.copy(grassBase).lerp(blend < 0 ? grassDark : grassLight, Math.abs(blend) * 0.65);
+    tints.push(grassTint.r, grassTint.g, grassTint.b);
+  }
+  turf.setAttribute("color", new THREE.Float32BufferAttribute(tints, 3));
+  const turfPaint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+  const ground = part(scene, turf, turfPaint, 0, 0, 0);
+  ground.castShadow = false;
+
+  const scenery = new THREE.Group();
+  scene.add(scenery);
+  const tree = new THREE.Group();
+  scenery.add(tree);
+  tree.position.copy(right).multiplyScalar(-12.2).addScaledVector(back, -6.9);
+  part(tree, new THREE.CylinderGeometry(0.17, 0.28, 2.8, 9), wood, 0, 1.4, 0).rotation.z = 0.085;
+  part(tree, new THREE.CylinderGeometry(0.08, 0.13, 1.4, 8), wood, 0.34, 1.94, 0).rotation.z = -0.56;
+  const crown = new THREE.IcosahedronGeometry(1, 1);
+  part(tree, crown, leaf, -0.46, 2.8, 0.17, 1.24, 1.1, 1);
+  part(tree, crown, leafLight, 0.11, 3.56, -0.23, 1.34, 1.25, 1.1);
+  part(tree, crown, leafDark, 0.94, 2.83, 0.08, 1.17, 0.98, 1.08);
+
+  const blade = new THREE.ConeGeometry(0.061, 0.26, 3);
+  for (const [x, z] of [[-8, -5], [-8.3, -4.2], [-5, -4.9], [-7.4, 3], [-5.8, 4.7],
+    [-9, 6], [7, -5], [6.3, -3.6], [7.6, -2.7], [5.4, 5.2], [6.2, 6], [2, 5.5], [-3, 5.1]]) {
+    for (let i = 0; i < 3; i++) {
+      const tuft = part(scenery, blade, i === 1 ? leafDark : leaf, x + (i - 1) * 0.08, 0.11, z, 1, 0.7 + i * 0.16, 1);
+      tuft.rotation.z = (1 - i) * 0.32;
+      tuft.castShadow = false;
+    }
+  }
+
+  const marker = new THREE.Group();
+  marker.position.copy(right).multiplyScalar(10.2);
+  scenery.add(marker);
+  part(marker, new THREE.CylinderGeometry(0.22, 0.29, 0.12, 10), wood, 0, 0.06, 0);
+  const band = new THREE.CylinderGeometry(0.053, 0.053, 0.2, 10);
+  for (let i = 0; i < 8; i++) part(marker, band, i % 2 ? cream : wood, 0, 0.2 + i * 0.2, 0);
+  part(marker, new THREE.BoxGeometry(0.27, 0.034, 0.13), cream, 0, 1.683, 0).rotation.y = Math.atan2(9, 22);
+  const catalogs = { people: PEOPLE, game: GAME, ambient: AMBIENT };
+
+  const modelSelect = document.querySelector("#model");
+  const motionButtons = document.querySelector("#motions");
+  const phase = document.querySelector("#phase");
+  const play = document.querySelector("#play");
+  const stats = document.querySelector("#mesh-stats");
+  const stage = document.querySelector("#gallery");
+  const panels = document.querySelector(".views");
+  const tabs = [...document.querySelectorAll("[data-tab]")];
+  const cameraButtons = [...document.querySelectorAll("[data-camera]")];
+
+  const actors = new Map();
+  const bounds = new THREE.Box3();
+  const extent = new THREE.Vector3();
+  const localCenter = new THREE.Vector3();
+  const clickPoint = new THREE.Vector3();
+
+  let lineup = [];
+  let selected = 0;
+  let view = "game";
+  let orbit = 0;
+  let motion = "idle";
+  let time = 0;
+  let playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let lastTime;
+  let needsRender = true;
+  let width = 0;
+  let height = 0;
+  let bike;
+
+  const swimPool = new THREE.Mesh(
+    new THREE.CircleGeometry(1.7, 32),
+    new THREE.MeshStandardMaterial({ color: 0x699bad, transparent: true, opacity: 0.75, roughness: 0.55 }),
+  );
+  swimPool.visible = false;
+  swimPool.rotation.x = -Math.PI / 2;
+  scene.add(swimPool);
+
+  const perch = new THREE.Group();
+  scene.add(perch);
+  const perchLog = part(perch, new THREE.CylinderGeometry(0.13, 0.19, 1.55, 9), wood, 0, 0.73, 0.28);
+  const perchBranch = part(perch, new THREE.CylinderGeometry(0.043, 0.064, 0.86, 8), wood, 0.11, 0.43, 0);
+  perchBranch.rotation.z = Math.PI / 2;
+  const fence = new THREE.Group();
+  scene.add(fence);
+  part(fence, new THREE.BoxGeometry(0.22, 0.09, 1.25), wood, 0, 0.39, 0);
+  for (const z of [-0.47, 0.47]) part(fence, new THREE.BoxGeometry(0.125, 0.4, 0.13), wood, 0, 0.2, z);
+  const rock = part(scene, new THREE.IcosahedronGeometry(1, 1), material(0x9a8b75), 0, 0, 0, 0.40, 0.17, 0.57);
+  function makeActor(entry, human) {
+    const model = entry.make();
+    const root = human ? model.root : model;
+    let triangles = 0;
+    const materials = new Set();
+    root.traverse(object => {
+      if (!object.isMesh) return;
+      triangles += (object.geometry.index?.count ?? object.geometry.attributes.position.count) / 3;
+      for (const material of [object.material].flat()) materials.add(material);
+    });
+    bounds.setFromObject(root).getSize(extent);
+    return {
+      entry, root, triangles, materials: materials.size, human,
+      center: bounds.getCenter(new THREE.Vector3()),
+      extent: extent.clone(),
+      pose: human ? (dt, t, state) => animatePerson(model, t, state) : (dt, t, state) => model.update?.(dt, t, state),
+    };
+  }
+
+  function pressed(buttons, key, value) {
+    buttons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset[key] === value)));
+  }
+
+  function options(select, choices, value) {
+    select.replaceChildren(...choices.map(([key, text]) => new Option(text, key, false, key === value)));
+  }
+
+  function updateControls() {
+    const actor = lineup[selected];
+    const close = view === "close";
+    const states = close ? actor.entry.states : [...new Set(lineup.flatMap(item => item.entry.states))];
+    if (!states.includes(motion)) motion = states.includes("idle") ? "idle" : states[0];
+    motionButtons.replaceChildren(...states.map(state => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.motion = state;
+      button.textContent = state.replaceAll("-", " ");
+      button.setAttribute("aria-pressed", String(motion === state));
+      button.onclick = () => changeMotion(state);
+      return button;
+    }));
+    modelSelect.value = close ? String(selected) : "";
+    panels.hidden = !close;
+    scenery.visible = !close;
+    pressed(cameraButtons, "camera", view);
+    stats.textContent = close
+      ? `${actor.entry.name} · ${actor.triangles.toLocaleString("en")} triangles · ${actor.materials} materials`
+      : `${lineup.length} models · Select a model for its mesh counts`;
+    lineup.forEach((item, index) => { item.root.visible = !close || index === selected; });
+    needsRender = true;
+  }
+
+  function selectTab(key) {
+    lineup.forEach(actor => scene.remove(actor.root));
+    if (!actors.has(key)) actors.set(key, catalogs[key].map(entry => makeActor(entry, key === "people")));
+    lineup = actors.get(key);
+    lineup.forEach(actor => scene.add(actor.root));
+    selected = 0;
+    view = "game";
+    motion = "idle";
+    time = 0;
+    phase.value = "0";
+    orbit = 0;
+    tabs.forEach(tab => {
+      const current = tab.dataset.tab === key;
+      tab.setAttribute("aria-selected", String(current));
+      tab.tabIndex = current ? 0 : -1;
+      if (current) stage.setAttribute("aria-labelledby", tab.id);
+    });
+    options(modelSelect, [
+      ["", "Full lineup"],
+      ...lineup.map((actor, index) => [
+        String(index), `${actor.entry.name} · ${actor.triangles.toLocaleString("en")} △ / ${actor.materials} mat`,
+      ]),
+    ], "");
+    updateControls();
+  }
+
+  function changeView(next, subject = selected) {
+    view = next;
+    selected = subject;
+    orbit = 0;
+    updateControls();
+  }
+
+  function playMotion(value) {
+    playing = value;
+    play.setAttribute("aria-pressed", String(value));
+    needsRender = true;
+  }
+
+  function changeMotion(value) {
+    motion = value;
+    pressed([...motionButtons.children], "motion", motion);
+    time = 0;
+    phase.value = "0";
+    needsRender = true;
+  }
+
+  function layout() {
+    const aspect = width / height;
+    const capacity = Math.max(3, Math.min(10, Math.floor(Math.max(19, 15 / aspect) * aspect / 2.45) - 1));
+    const rows = Math.ceil(lineup.length / capacity);
+    const perRow = Math.floor(lineup.length / rows);
+    const extra = lineup.length % rows;
+    let index = 0;
+    for (let row = 0; row < rows; row++) {
+      const count = perRow + Number(row < extra);
+      for (let column = 0; column < count; column++) {
+        const { root, human, entry } = lineup[index++];
+        root.position.copy(right).multiplyScalar((column - (count - 1) / 2) * 2.45);
+        root.position.addScaledVector(back, (row - (rows - 1) / 2) * 3);
+        root.rotation.y = entry.yaw ?? (human ? 0.08 : -0.58);
+      }
+    }
+    marker.position.copy(right).multiplyScalar((Math.ceil(lineup.length / rows) - 1) * 1.225 + 1.5);
+    marker.position.addScaledVector(back, (rows - 1) * 1.5);
+  }
+
+  const lightButtons = [...document.querySelectorAll("[data-light]")];
+  lightButtons.forEach(button => button.onclick = () => {
+    light(button.dataset.light);
+    pressed(lightButtons, "light", button.dataset.light);
+    needsRender = true;
+  });
+  tabs.forEach((tab, index) => {
+    tab.onclick = () => selectTab(tab.dataset.tab);
+    tab.onkeydown = event => {
+      const shift = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+      if (!shift) return;
+      const next = tabs[(index + shift + tabs.length) % tabs.length];
+      next.click();
+      next.focus();
+      event.preventDefault();
+    };
+  });
+  cameraButtons.forEach(button => button.onclick = () => changeView(button.dataset.camera));
+  modelSelect.onchange = () => {
+    if (modelSelect.value === "") changeView("game");
+    else changeView("close", Number(modelSelect.value));
+  };
+  play.onclick = () => playMotion(!playing);
+  function duration() {
+    if (motion === "cast") return 2.4;
+    if (motion === "takeoff" || motion === "land") return 1.3;
+    return 3.2;
+  }
+  phase.oninput = () => {
+    playMotion(false);
+    time = Number(phase.value) * duration();
+  };
+
+  let pointer = null;
+  let dragX;
+  let travel;
+  canvas.addEventListener("pointerdown", event => {
+    if (pointer !== null || event.button !== 0) return;
+    pointer = event.pointerId;
+    dragX = event.clientX;
+    travel = 0;
+    canvas.setPointerCapture(pointer);
+  });
+  canvas.addEventListener("pointermove", event => {
+    if (pointer !== event.pointerId) return;
+    const dx = event.clientX - dragX;
+    travel += Math.abs(dx);
+    orbit -= dx * 0.009;
+    dragX = event.clientX;
+    needsRender = true;
+  });
+  canvas.addEventListener("pointerup", event => {
+    if (pointer !== event.pointerId || travel > 5 || view !== "game") return;
+    const rect = canvas.getBoundingClientRect();
+    let nearest = 24;
+    let hit = -1;
+    lineup.forEach((actor, index) => {
+      clickPoint.copy(actor.center).applyMatrix4(actor.root.matrixWorld).project(camera);
+      const x = rect.left + (clickPoint.x + 1) * rect.width / 2;
+      const y = rect.top + (1 - clickPoint.y) * rect.height / 2;
+      const distance = Math.hypot(event.clientX - x, event.clientY - y);
+      if (distance < nearest) {
+        nearest = distance;
+        hit = index;
+      }
+    });
+    if (hit !== -1) changeView("close", hit);
+  });
+  canvas.addEventListener("lostpointercapture", () => { pointer = null; });
+  canvas.addEventListener("keydown", event => {
+    if (event.key === "ArrowLeft") orbit -= 0.22;
+    else if (event.key === "ArrowRight") orbit += 0.22;
+    else if (event.key === "Home") orbit = 0;
+    else return;
+    needsRender = true;
+    event.preventDefault();
+  });
+
+  function projection(viewHeight, aspect) {
+    Object.assign(camera, {
+      left: -viewHeight * aspect / 2, right: viewHeight * aspect / 2,
+      top: viewHeight / 2, bottom: -viewHeight / 2,
+    });
+    camera.updateProjectionMatrix();
+  }
+
+  function previewProps(actor) {
+    const close = view === "close";
+    if (close && motion === "ride") {
+      if (!bike) {
+        bike = makeBike(createMaterials());
+        scene.add(bike);
+      }
+      bike.visible = true;
+      bike.position.copy(actor.root.position);
+      bike.rotation.copy(actor.root.rotation);
+      bike.userData.pedals.rotation.x = time * Math.PI * 2 * 1.35;
+    } else if (bike) {
+      bike.visible = false;
+    }
+    swimPool.visible = close && (motion === "swim" || motion === "float");
+    if (swimPool.visible) swimPool.position.copy(actor.root.position).y = 0.018;
+    const species = actor.entry.name;
+    const climbing = species === "Squirrel" && motion === "climb";
+    const woodpecker = species === "Woodpecker" && ["peck", "perch"].includes(motion);
+    const owl = species === "Owl" && motion === "perch";
+    perch.visible = close && (climbing || woodpecker || owl);
+    fence.visible = close && species === "Cat" && ["sleep", "rest"].includes(motion);
+    rock.visible = close && species === "Seal" && ["idle", "rest", "sleep"].includes(motion);
+    if (perch.visible) {
+      perch.position.copy(actor.root.position);
+      perch.rotation.y = actor.root.rotation.y;
+      perchLog.visible = !owl;
+      perchBranch.visible = owl;
+      if (owl) actor.root.position.y += 0.47;
+      else if (woodpecker) actor.root.position.y += 0.56;
+    }
+    if (fence.visible) {
+      fence.position.copy(actor.root.position);
+      fence.rotation.y = actor.root.rotation.y;
+      actor.root.position.y += 0.435;
+    }
+    if (rock.visible) {
+      rock.position.copy(actor.root.position);
+      rock.rotation.y = actor.root.rotation.y;
+      actor.root.position.y += 0.14;
+    }
+  }
+
+  function draw(dt) {
+    layout();
+    const actor = lineup[selected];
+    lineup.forEach(item => {
+      if (!item.root.visible) return;
+      const state = item.entry.states.includes(motion) ? motion : item.entry.states[0];
+      const frame = ["cast", "takeoff", "land"].includes(state) && playing ? time % duration() : time;
+      item.pose(dt, frame, state);
+    });
+    previewProps(actor);
+    if (view === "game") {
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, width, height);
+      projection(Math.max(19, 15 / (width / height)), width / height);
+      camera.position.copy(offset).applyAxisAngle(worldUp, orbit);
+      camera.lookAt(0, 0, 0);
+      renderer.render(scene, camera);
+      return;
+    }
+
+    const lifts = ["fly", "glide", "soar", "takeoff", "land", "climb", "splash", "perch"].includes(motion);
+    const equipment = ["ride", "cast", "reel", "aim", "aim-rifle"].includes(motion);
+    const roomy = lifts || equipment || perch.visible || fence.visible || rock.visible;
+    localCenter.copy(actor.center).applyAxisAngle(worldUp, actor.root.rotation.y).add(actor.root.position);
+    if (lifts || motion === "ride") localCenter.y += motion === "ride" ? 0.28 : 0.31;
+    const span = Math.max(actor.extent.x, actor.extent.z) * 1.32 + (roomy ? 0.5 : 0.14);
+    const tall = Math.max(0.65, actor.extent.y * 1.52) + (roomy ? 0.8 : 0);
+    renderer.setScissorTest(true);
+    for (let i = 0; i < 3; i++) {
+      const x = Math.floor(width * i / 3);
+      const panel = Math.floor(width * (i + 1) / 3) - x;
+      renderer.setViewport(x, 0, panel, height);
+      renderer.setScissor(x, 0, panel, height);
+      projection(Math.max(tall, span / (panel / height)), panel / height);
+      const azimuth = orbit + actor.root.rotation.y + i * Math.PI / 2;
+      camera.position.set(Math.sin(azimuth) * 8, 2.0, Math.cos(azimuth) * 8).add(localCenter);
+      camera.lookAt(localCenter);
+      renderer.render(scene, camera);
+    }
+  }
+
+  function render(now) {
+    const nextWidth = Math.max(1, canvas.clientWidth);
+    const nextHeight = Math.max(1, canvas.clientHeight);
+    if (width !== nextWidth || height !== nextHeight) {
+      width = nextWidth;
+      height = nextHeight;
+      renderer.setSize(width, height, false);
+      needsRender = true;
+    }
+    const dt = lastTime === undefined ? 0 : Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+    if (playing) {
+      time += dt;
+      phase.value = time / duration() % 1;
+    }
+    if (playing || needsRender) {
+      draw(dt);
+      needsRender = false;
+    }
+    requestAnimationFrame(render);
+  }
+
+  light("day");
+  selectTab("people");
+  playMotion(playing);
+  requestAnimationFrame(render);
+</script>
+</body>
+</html>

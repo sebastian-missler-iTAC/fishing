@@ -56,7 +56,8 @@
 <script type="module">
   import * as THREE from "three";
   import { Batch, createMaterials, G, Kit, TIME } from "../js/render/kit.js";
-  import { makeCharacter, makeHeldFish } from "../js/render/models.js";
+  import { makeHeldFish } from "../js/render/models.js";
+  import { animatePerson, makeCyclist } from "../js/render/models/people.js";
   import { animateVehicle, makeBike, makeTruck } from "../js/render/models/vehicles.js";
 
   const canvas = document.querySelector("#preview");
@@ -121,16 +122,11 @@
   truck.position.x = 1.60;
   scene.add(bike, truck);
 
-  const { root, legs, arms } = makeCharacter({ hat: "cap", vest: false, creel: false, rod: false,
-    colors: { cap: "#5b7252", shirt: "#e5bd80", shirtDark: "#bd965d", denim: "#5b7080" } });
-  // The character rig's hip is 0.82 units above its root.
+  const rider = makeCyclist();
+  const { root } = rider;
   root.scale.setScalar(0.55);
-  root.position.y = -0.82 * root.scale.y;
-  for (const leg of legs) leg.rotation.x = -1.15;
-  for (const { arm, fore } of arms) {
-    arm.rotation.x = -0.8;
-    fore.rotation.x = -0.4;
-  }
+  animatePerson(rider, 0, "sit");
+  root.position.y = -rider.body.position.y * root.scale.y - 0.82 * root.scale.y;
   truck.userData.seat.add(root);
 
   const fishModels = [

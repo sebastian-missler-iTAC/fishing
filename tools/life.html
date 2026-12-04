@@ -107,11 +107,12 @@
   <script type="module">
     import * as THREE from "three";
     import { G } from "../js/render/kit.js";
-    import { OUTFITS, makeCharacter, animateCharacter, makeEasel } from "../js/render/models.js";
+    import { makeEasel } from "../js/render/models.js";
+    import { animatePerson, makeWorldPerson } from "../js/render/models/people.js";
+    import { makeFox, makeHare, makeMountainGoat, makeRoeDeer } from "../js/render/models/game.js";
     import {
-      makeDeer, makeRabbit, makeFox, makeHeron, makeMarmot, makeMountainGoat,
-      makeEagle, makeSongbirdFlock, makeFrog, makeDragonfly, makeFishJumpSplash,
-    } from "../js/render/models/wildlife.js";
+      makeHeron, makeMarmot, makeEagle, makeSongbirdFlock, makeFrog, makeDragonfly, makeFishJumpSplash,
+    } from "../js/render/models/fauna.js";
 
     const villagers = [
       ["agnes", "Agnes", "Permit clerk"], ["finn", "Finn", "Tackle shop"], ["rosa", "Rosa", "Mechanic"],
@@ -122,17 +123,17 @@
       ["gus", "Gus", "Sailor"], ["hazel", "Hazel", "Forest ranger"],
     ];
     const animals = [
-      { name: "Deer", make: makeDeer, actions: [["idle", "Graze"], ["walk", "Walk"], ["flee", "Bound"]], view: [3.0, 0.93] },
-      { name: "Rabbit", make: makeRabbit, actions: [["idle", "Idle"], ["walk", "Hop"], ["run", "Quick hop"]], view: [1.6, 0.36] },
-      { name: "Fox", make: makeFox, actions: [["idle", "Sit"], ["walk", "Trot"], ["run", "Run"]], view: [2.05, 0.55] },
-      { name: "Heron", make: makeHeron, actions: [["idle", "Stand"], ["walk", "Wade"], ["fly", "Fly"]], view: [3.2, 1.04], ground: "water" },
-      { name: "Marmot", make: makeMarmot, actions: [["idle", "Stand and whistle"], ["run", "Run"]], view: [1.9, 0.51], ground: "stone" },
-      { name: "Mountain goat", make: makeMountainGoat, actions: [["idle", "Idle"], ["walk", "Walk"], ["run", "Clamber"]], view: [2.55, 0.76], ground: "stone" },
-      { name: "Eagle", make: makeEagle, actions: [["idle", "Perch"], ["fly", "Circle and glide"]], view: [4.35, 1.12], ground: "stone" },
-      { name: "Songbird flock", make: makeSongbirdFlock, actions: [["idle", "Perch"], ["fly", "Flutter"]], view: [2.95, 0.75] },
-      { name: "Frog", make: makeFrog, actions: [["idle", "Idle"], ["walk", "Hop"]], view: [1.55, 0.34], ground: "water" },
-      { name: "Dragonfly", make: makeDragonfly, actions: [["idle", "Rest"], ["fly", "Hover"]], view: [2.2, 0.59], ground: "water" },
-      { name: "Fish jump", make: makeFishJumpSplash, actions: [], view: [2.65, 0.48], ground: "water" },
+      { name: "Deer", make: () => makeRoeDeer(), actions: [["idle", "Graze"], ["walk", "Walk"], ["run", "Bound"]], view: [3.0, 0.93] },
+      { name: "Rabbit", make: () => makeHare(), actions: [["idle", "Idle"], ["walk", "Hop"], ["run", "Quick hop"]], view: [1.6, 0.36] },
+      { name: "Fox", make: () => makeFox(), actions: [["idle", "Sit"], ["walk", "Trot"], ["run", "Run"]], view: [2.05, 0.55] },
+      { name: "Heron", make: () => makeHeron({ inWorld: true }), actions: [["idle", "Stand"], ["walk", "Wade"], ["fly", "Fly"]], view: [3.2, 1.04], ground: "water" },
+      { name: "Marmot", make: () => makeMarmot(), actions: [["idle", "Stand and whistle"], ["run", "Run"]], view: [1.9, 0.51], ground: "stone" },
+      { name: "Mountain goat", make: () => makeMountainGoat(), actions: [["idle", "Idle"], ["walk", "Walk"], ["run", "Clamber"]], view: [2.55, 0.76], ground: "stone" },
+      { name: "Eagle", make: () => makeEagle({ inWorld: true }), actions: [["idle", "Perch"], ["fly", "Circle and glide"]], view: [4.35, 1.12], ground: "stone" },
+      { name: "Songbird flock", make: () => makeSongbirdFlock({ inWorld: true }), actions: [["idle", "Perch"], ["fly", "Flutter"]], view: [2.95, 0.75] },
+      { name: "Frog", make: () => makeFrog(), actions: [["idle", "Idle"], ["walk", "Hop"]], view: [1.55, 0.34], ground: "water" },
+      { name: "Dragonfly", make: () => makeDragonfly({ inWorld: true }), actions: [["idle", "Rest"], ["fly", "Hover"]], view: [2.2, 0.59], ground: "water" },
+      { name: "Fish jump", make: () => makeFishJumpSplash(), actions: [], view: [2.65, 0.48], ground: "water" },
     ];
     const offset = new THREE.Vector3(9, 26, 22);
     const lights = {
@@ -202,7 +203,7 @@
     }
     villagers.forEach(([key, name, role], index) => {
       const stage = addStage(lineup, name, role, [key === "elsie" ? 3.65 : 3.42, 1.12], "path", 1.03);
-      const rig = makeCharacter(OUTFITS[key]);
+      const rig = makeWorldPerson(key);
       rig.root.rotation.y = -0.11;
       stage.scene.add(rig.root);
       if (key === "elsie") {
@@ -211,7 +212,7 @@
         easel.position.set(0.57, 0, -0.08);
         stage.scene.add(easel);
       }
-      stage.tick = (_dt, t) => animateCharacter(rig, t + index * 0.27, t % 8.6 < 5.4 ? "idle" : "walk");
+      stage.tick = (_dt, t) => animatePerson(rig, t + index * 0.27, t % 8.6 < 5.4 ? "idle" : "walk");
     });
     animals.forEach(({ name, make, actions, view, ground = "grass" }, index) => {
       const stage = addStage(gallery, name, "", view, ground, view[0] * 0.36);

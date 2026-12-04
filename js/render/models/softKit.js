@@ -1,0 +1,59 @@
+import * as THREE from "three";
+
+export { THREE };
+
+export const palette = {
+  honey: 0xd4a15b, linen: 0xe7d2a4, ocean: 0x578897, leather: 0xa36946,
+  fern: 0x70834f, oat: 0xe6d9bb, peach: 0xeabc98, umber: 0xb77f60,
+  rose: 0xc48171, clay: 0x9b5849, bark: 0x514037,
+  chestnut: 0x9a6a47, biscuit: 0xd4ac7f, russet: 0xc47144, cream: 0xf0ddbe,
+  veil: 0x514037, slate: 0x62747d, indigo: 0x5d657e, espresso: 0x754e3c,
+  sage: 0x98a071, berry: 0x996c80, rust: 0xb35e44, mint: 0xa2ba9a,
+  fog: 0xb5c4c0, wheat: 0xb79165, spruce: 0x486454, charcoal: 0x393631, snow: 0xf2eee3,
+};
+
+export const sphere = new THREE.SphereGeometry(1, 18, 8);
+export const oval = new THREE.SphereGeometry(1, 14, 6);
+export const accessory = new THREE.SphereGeometry(1, 12, 6);
+export const boot = new THREE.SphereGeometry(1, 10, 5);
+export const small = new THREE.SphereGeometry(1, 8, 4);
+export const detail = new THREE.SphereGeometry(1, 5, 3);
+
+const finishes = new Map();
+
+export function finish(name) {
+  const color = palette[name];
+  if (color === undefined) throw new RangeError(`Unknown character material: ${name}`);
+  const side = name === "veil" ? THREE.DoubleSide : THREE.FrontSide;
+  const key = color * 4 + side;
+  if (!finishes.has(key)) {
+    finishes.set(key, new THREE.MeshStandardMaterial({ color, side, roughness: 0.88 }));
+  }
+  return finishes.get(key);
+}
+
+export function pivot(parent, x = 0, y = 0, z = 0) {
+  const part = new THREE.Group();
+  part.position.set(x, y, z);
+  parent.add(part);
+  return part;
+}
+
+export function mesh(parent, material, geometry, x = 0, y = 0, z = 0) {
+  const part = new THREE.Mesh(geometry, material);
+  part.position.set(x, y, z);
+  part.castShadow = true;
+  parent.add(part);
+  return part;
+}
+
+export function egg(parent, material, geometry, x, y, z, width, height, depth) {
+  const part = mesh(parent, material, geometry, x, y, z);
+  part.scale.set(width, height, depth);
+  return part;
+}
+
+export function cord(parent, material, points, radius, segments = 5, radialSegments = 4) {
+  const path = new THREE.CatmullRomCurve3(points.map(point => new THREE.Vector3(...point)));
+  return mesh(parent, material, new THREE.TubeGeometry(path, segments, radius, radialSegments));
+}

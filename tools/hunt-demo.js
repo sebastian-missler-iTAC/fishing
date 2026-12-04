@@ -1,8 +1,12 @@
 // Standalone hunting prototype. Logic: js/game/hunting.js. Everything here is view, input and HUD.
 import * as THREE from "three";
 import { createMaterials, Batch, Kit, G, TIME, WIND } from "../js/render/kit.js";
-import { tree, bush, rock, grassTuft, flowerCluster, fern, mushrooms, makePlayer, animateCharacter } from "../js/render/models.js";
-import { makeDeer, makeRabbit, makeMountainGoat, makeFox } from "../js/render/models/wildlife.js";
+import { tree, bush, rock, grassTuft, flowerCluster, fern, mushrooms } from "../js/render/models.js";
+import { makePlayer, animatePerson } from "../js/render/models/people.js";
+import {
+  makeHare, makeFox, makeRoeDeer, makeWildBoar, makePheasant, makeWhiteStag,
+  makeArrow, makeFurBundle, makeFeatherBundle,
+} from "../js/render/models/game.js";
 import { createRng } from "../js/game/rng.js";
 import { createHunt, WEAPONS, ANIMALS_DEMO, TIME_BUCKETS, aimSpread, animalZone, firstObstacle, shotHeight } from "../js/game/hunting.js";
 
@@ -128,122 +132,68 @@ const inClearing = (x, z, k = 1) => clearings.some(([cx, cz, r]) => Math.hypot(x
 // Player and weapons
 // ---------------------------------------------------------------------------------------------------------
 const rig = makePlayer();
-rig.rod.visible = false;
 scene.add(rig.root);
-const matOf = (hex, extra = {}) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.85, flatShading: true, ...extra });
-function stick(parent, a, b, r, material) {
-  const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b), d = vb.clone().sub(va);
-  const m = new THREE.Mesh(G.cyl(r, r, d.length(), 5), material);
-  m.position.copy(va).addScaledVector(d, 0.5);
-  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
-  m.castShadow = true;
-  parent.add(m);
-}
-const weaponModels = { bow: new THREE.Group(), rifle: new THREE.Group() };
-{
-  const wood = matOf("#8a5a36"), string = matOf("#f2e6cc"), metal = matOf("#3c3f44", { metalness: 0.4 }), stock = matOf("#a8784e");
-  const pts = [];
-  for (let i = 0; i <= 8; i++) { const y = -0.55 + (i * 1.1) / 8; pts.push([0, y, 0.14 * (1 - (y / 0.55) ** 2)]); }
-  for (let i = 0; i < 8; i++) stick(weaponModels.bow, pts[i], pts[i + 1], 0.022, wood);
-  stick(weaponModels.bow, [0, -0.55, 0], [0, 0.55, 0], 0.005, string);
-  const body = new THREE.Mesh(G.box(0.07, 0.1, 0.55), stock);
-  body.position.set(0, 0, -0.05); body.castShadow = true;
-  const barrel = new THREE.Mesh(G.cyl(0.025, 0.025, 0.7, 6), metal);
-  barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.04, 0.5); barrel.castShadow = true;
-  weaponModels.rifle.add(body, barrel);
-}
-const weaponMount = new THREE.Group();
-weaponMount.position.set(0.2, 1.12, 0.38);
-rig.root.add(weaponMount);
 const flash = new THREE.Mesh(G.sphere(0.28, 8, 6), new THREE.MeshBasicMaterial({ color: "#ffe9a0", transparent: true, opacity: 0.9 }));
-flash.position.set(0, 0.05, 1.0); flash.visible = false;
-weaponMount.add(flash);
+flash.position.set(0, 0.05, 0.49);
+flash.visible = false;
+rig.rifle.add(flash);
+
+const gait = rig.legs.map(() => ({
+  position: new THREE.Vector3(),
+  rotation: new THREE.Quaternion(),
+  foot: new THREE.Quaternion(),
+}));
+
+function posePlayer(t, pose) {
+  const aiming = pose === "aim" || pose === "aim-rifle";
+  const aimingOnFoot = aiming && state.player.moving;
+  if (aimingOnFoot) {
+    // Keep the walk cycle below the waist while the hands hold the aiming pose.
+    animatePerson(rig, t, "walk");
+    rig.legs.forEach((leg, i) => {
+      gait[i].position.copy(leg.position);
+      gait[i].rotation.copy(leg.quaternion);
+      gait[i].foot.copy(rig.shoes[i].quaternion);
+    });
+  }
+  if (pose === "aim-rifle" && rig.rifle.parent !== rig.handSocket) rig.handSocket.add(rig.rifle);
+  animatePerson(rig, t, pose);
+  if (aimingOnFoot) {
+    rig.legs.forEach((leg, i) => {
+      leg.position.copy(gait[i].position);
+      leg.quaternion.copy(gait[i].rotation);
+      rig.shoes[i].quaternion.copy(gait[i].foot);
+    });
+  }
+  rig.rod.visible = false;
+  if (aiming) return;
+  if (state.weapon === "bow") {
+    rig.bow.visible = true;
+  } else {
+    if (rig.rifle.parent !== rig.backSocket) rig.backSocket.add(rig.rifle);
+    rig.rifle.position.set(0, 0.39, 0);
+    rig.rifle.rotation.set(-1.43, 0, 0);
+    rig.rifle.visible = true;
+  }
+}
 
 // ---------------------------------------------------------------------------------------------------------
 // Animal views
 // ---------------------------------------------------------------------------------------------------------
-const tintCache = new Map();
-function tint(root, hex, amount) {
-  const target = new THREE.Color(hex);
-  root.traverse(o => {
-    if (!o.isMesh) return;
-    const key = o.material.uuid + hex + amount;
-    if (!tintCache.has(key)) {
-      const m = o.material.clone();
-      const lum = m.color.r * 0.3 + m.color.g * 0.6 + m.color.b * 0.1;
-      if (lum > 0.12) m.color.lerp(target, amount);
-      tintCache.set(key, m);
-    }
-    o.material = tintCache.get(key);
-  });
-  return root;
-}
-function makePheasant() {
-  const root = new THREE.Group(), body = new THREE.Group();
-  root.add(body);
-  body.position.y = 0.26;
-  const part = (parent, geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => {
-    const mesh = new THREE.Mesh(geo, m);
-    mesh.position.set(x, y, z); mesh.scale.set(sx, sy, sz); mesh.castShadow = true;
-    parent.add(mesh);
-    return mesh;
-  };
-  const copper = matOf("#9b5a2e"), dark = matOf("#5a3320"), green = matOf("#2f6b5a"), cream = matOf("#efe4cc"), red = matOf("#c0392b"), tailM = matOf("#b9854a"), legM = matOf("#b08a5a"), beakM = matOf("#e2b34a");
-  part(body, G.sphere(1, 8, 6), copper, 0, 0, 0, 0.15, 0.14, 0.27);
-  part(body, G.sphere(1, 7, 5), dark, 0, -0.03, 0.1, 0.12, 0.1, 0.14);
-  const neck = new THREE.Group();
-  neck.position.set(0, 0.07, 0.2);
-  body.add(neck);
-  part(neck, G.sphere(1, 7, 5), cream, 0, 0.03, 0.01, 0.065, 0.05, 0.065);
-  const head = new THREE.Group();
-  head.position.set(0, 0.1, 0.05);
-  neck.add(head);
-  part(head, G.sphere(1, 7, 5), green, 0, 0, 0, 0.065, 0.065, 0.075);
-  for (const s of [-1, 1]) part(head, G.sphere(1, 5, 4), red, s * 0.045, -0.005, 0.03, 0.025, 0.03, 0.025);
-  part(head, G.cone(0.025, 0.07, 4), beakM, 0, -0.01, 0.1).rotation.x = Math.PI / 2;
-  part(body, G.cone(0.06, 0.6, 5), tailM, 0, 0.05, -0.5).rotation.x = -Math.PI / 2 + 0.12;
-  const legs = [-1, 1].map(s => {
-    const leg = new THREE.Group();
-    leg.position.set(s * 0.05, -0.08, 0.02);
-    body.add(leg);
-    part(leg, G.cyl(0.012, 0.012, 0.2, 4), legM, 0, -0.1, 0);
-    return leg;
-  });
-  const wings = [-1, 1].map(s => {
-    const w = new THREE.Group();
-    w.position.set(s * 0.13, 0.05, 0);
-    body.add(w);
-    part(w, G.sphere(1, 6, 4), copper, s * 0.12, 0, 0, 0.14, 0.02, 0.2);
-    return w;
-  });
-  root.update = (dt, t, state) => {
-    const fly = state === "fly", walk = state === "walk";
-    wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (fly ? Math.sin(t * 30) * 0.9 + 0.3 : -0.15); });
-    legs.forEach((l, i) => { l.rotation.x = walk ? Math.sin(t * 9 + i * Math.PI) * 0.6 : fly ? 0.9 : 0; });
-    body.rotation.x = fly ? -0.4 : 0;
-    neck.rotation.x = state === "idle" ? Math.max(0, Math.sin(t * 1.7)) * 0.9 : walk ? Math.sin(t * 9) * 0.1 : -0.1;
-  };
-  return root;
-}
 const MODELS = {
-  hare: () => { const m = makeRabbit(); m.scale.setScalar(1.1); return m; },
-  roe: () => makeDeer(),
-  fox: () => makeFox(),
-  boar: () => { const m = tint(makeMountainGoat(), "#3f322a", 0.82); m.scale.set(1.2, 0.85, 1.3); return m; },
-  stag: () => { const m = tint(makeDeer(), "#f6f3ec", 0.8); m.scale.setScalar(1.2); return m; },
-  pheasant: makePheasant,
+  hare: makeHare,
+  roe: makeRoeDeer,
+  fox: makeFox,
+  boar: makeWildBoar,
+  stag: makeWhiteStag,
+  pheasant: () => makePheasant({ raiseInFlight: false }),
 };
-const LIE_H = { hare: 0.3, roe: 1.0, fox: 0.5, boar: 0.75, stag: 1.2, pheasant: 0.2 };
-const SPECIES_COLOR = { hare: "#b08a66", roe: "#c98a52", fox: "#d8602a", boar: "#5a4a40", stag: "#f4f0e8", pheasant: "#2f6b5a" };
 const views = new Map();
 function createView(a) {
   const wrap = new THREE.Group(), inner = new THREE.Group(), model = MODELS[a.speciesId]();
   inner.add(model); wrap.add(inner);
   scene.add(wrap);
-  const dbg = new THREE.Group();
-  dbg.visible = false;
-  wrap.add(dbg);
-  const v = { wrap, inner, model, downT: 0, dbg, a, t: Math.random() * 10 };
+  const v = { wrap, inner, model, downT: 0, a, t: Math.random() * 10 };
   views.set(a.id, v);
   return v;
 }
@@ -301,34 +251,15 @@ function updatePuffs(dt) {
   puffGeo.attributes.color.needsUpdate = true;
 }
 
-function arrowMesh() {
-  const g = new THREE.Group();
-  const shaft = new THREE.Mesh(G.cyl(0.018, 0.018, 0.9, 4), matOf("#c9a274"));
-  shaft.rotation.x = Math.PI / 2;
-  const head = new THREE.Mesh(G.cone(0.05, 0.14, 4), matOf("#555a60"));
-  head.rotation.x = Math.PI / 2; head.position.z = 0.5;
-  const fletch = new THREE.Mesh(G.box(0.01, 0.1, 0.16), matOf("#c9463d"));
-  fletch.position.z = -0.4;
-  g.add(shaft, head, fletch);
-  return g;
-}
 const tracerMat = new THREE.MeshBasicMaterial({ color: "#fff3b0" });
 const projViews = new Map();
 const lastProj = new Map();
 const stuck = [];
 
 function bundleMesh(speciesId) {
-  const g = new THREE.Group();
-  const cloth = new THREE.Mesh(G.ico(1, 1), matOf("#e8dcc0"));
-  cloth.scale.set(0.34, 0.22, 0.28); cloth.position.y = 0.2; cloth.castShadow = true;
-  const knot = new THREE.Mesh(G.sphere(0.09, 6, 4), matOf("#d4c4a0"));
-  knot.position.y = 0.42;
-  const tag = new THREE.Mesh(G.sphere(0.07, 6, 4), matOf(SPECIES_COLOR[speciesId]));
-  tag.position.set(0.18, 0.42, 0.04);
-  const pole = new THREE.Mesh(G.cyl(0.015, 0.015, 0.8, 4), matOf("#8a5a36"));
-  pole.rotation.z = Math.PI / 2; pole.position.y = 0.34; pole.castShadow = true;
-  g.add(cloth, knot, tag, pole);
-  return g;
+  const bundle = ANIMALS_DEMO[speciesId].kind === "bird" ? makeFeatherBundle() : makeFurBundle();
+  bundle.scale.setScalar(1.5);
+  return bundle;
 }
 const bundles = [];
 
@@ -543,10 +474,14 @@ function tick(dt) {
   rig.root.position.set(pl.x, 0, pl.z);
   rig.root.rotation.y = pl.facing;
   walkClock += dt * (pl.sneak ? 0.6 : 1);
-  animateCharacter(rig, walkClock, pl.moving ? "walk" : "idle");
-  if (pl.sneak) { rig.body.position.y -= 0.16; rig.torso.rotation.x = 0.3; } else rig.torso.rotation.x = 0;
-  for (const id in weaponModels) { const on = id === state.weapon; if (on && !weaponModels[id].parent) weaponMount.add(weaponModels[id]); if (!on && weaponModels[id].parent) weaponMount.remove(weaponModels[id]); }
   flash.visible = flash.visible && state.reload > RELOAD.rifle - 0.07 && state.weapon === "rifle";
+  const aimPose = state.aiming || flash.visible;
+  const pose = aimPose ? (state.weapon === "rifle" ? "aim-rifle" : "aim") : pl.moving ? "walk" : "idle";
+  posePlayer(walkClock, pose);
+  if (pl.sneak) {
+    rig.body.position.y -= 0.16;
+    rig.torso.rotation.x += 0.3;
+  }
 
   // Reticle + range rings
   const dist = Math.hypot(state.aim.x - pl.x, state.aim.z - pl.z);
@@ -626,29 +561,31 @@ function updateDebug() {
   }
 }
 
-const ANIM_OF = { graze: "idle", walk: "walk", alert: "idle", trot: "walk", flee: "flee", wounded: "flee" };
+const ANIM_OF = { graze: "graze", walk: "walk", alert: "alert", trot: "walk", flee: "run", wounded: "wounded" };
+const BIRD_ANIM_OF = { graze: "peck", walk: "walk", trot: "walk", flee: "fly", wounded: "fly" };
+const tumbleBounds = new THREE.Box3();
 function syncAnimals(dt, t) {
   for (const a of hunt.animals) {
     const v = views.get(a.id) ?? createView(a);
     v.a = a;
     v.wrap.position.set(a.x, a.y, a.z);
     v.wrap.rotation.y = a.facing;
-    let anim = ANIM_OF[a.state] ?? "idle";
-    const bird = a.sp.kind === "bird";
-    if (bird && (a.state === "flee" || a.state === "wounded")) anim = "fly";
-    if (a.speciesId === "roe" || a.speciesId === "stag") { if (a.state === "alert") anim = "alert"; }
     if (a.state === "down") {
       v.downT += dt;
-      const k = Math.min(1, v.downT / 0.4), th = k * 1.45;
-      v.inner.rotation.z = th;
-      v.inner.position.x = LIE_H[a.speciesId] * Math.sin(th) * 0.92;
-      v.inner.position.y = 0.04;
+      const settle = THREE.MathUtils.smoothstep(v.downT, 0, 0.4);
+      // The animal supplies its final side-lying pose. Roll into it only once.
+      v.model.update(dt, 0, "down");
+      v.inner.rotation.z = -(1 - settle) * Math.PI / 2;
+      if (settle < 1) {
+        v.inner.position.y = 0;
+        v.inner.position.y = a.y - tumbleBounds.setFromObject(v.inner, true).min.y;
+      } else {
+        v.inner.position.y = 0;
+      }
       continue;
     }
-    const slow = a.state === "wounded" ? 0.7 : 1;
-    v.model.update?.(dt * slow, t + v.t, anim);
-    v.inner.rotation.z = a.limp && !bird ? Math.sin(t * 9) * 0.07 : 0;
-    v.inner.position.y = a.limp && !bird ? Math.abs(Math.sin(t * 9)) * -0.03 : 0;
+    const poses = a.sp.kind === "bird" ? BIRD_ANIM_OF : ANIM_OF;
+    v.model.update(dt, t + v.t, poses[a.state] ?? "idle");
   }
   const alive = new Set(hunt.animals.map(a => a.id));
   for (const [id, v] of views) {
@@ -665,7 +602,7 @@ function syncProjectiles(dt) {
     seen.add(p.id);
     let m = projViews.get(p.id);
     if (!m) {
-      if (p.wid === "bow") m = arrowMesh();
+      if (p.wid === "bow") m = makeArrow();
       else { m = new THREE.Mesh(G.box(0.04, 0.04, 2.4), tracerMat); }
       scene.add(m);
       projViews.set(p.id, m);
@@ -708,7 +645,7 @@ function handleEvents(events) {
       puff(e.x, e.z, 0.1, "dust", 8, 0.5);
       logLine("miss", "miss");
       if (e.weapon === "bow") {
-        const mesh = arrowMesh();
+        const mesh = makeArrow();
         mesh.position.set(e.x, 0.25, e.z);
         mesh.rotation.set(0.9, Math.random() * 6.28, 0);
         scene.add(mesh);
@@ -719,7 +656,7 @@ function handleEvents(events) {
       puff(e.x, e.z, 1.0, "leaf", 12, 0.6);
       logLine("blocked · hit a tree or rock", "miss");
       if (e.weapon === "bow") {
-        const mesh = arrowMesh();
+        const mesh = makeArrow();
         mesh.position.set(e.x - (e.dirX ?? 0) * 0.5, 1.0, e.z - (e.dirZ ?? 0) * 0.5);
         mesh.lookAt(e.x + (e.dirX ?? 0), 1.0, e.z + (e.dirZ ?? 0));
         scene.add(mesh);

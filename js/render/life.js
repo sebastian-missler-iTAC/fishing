@@ -4,7 +4,9 @@
 import * as THREE from "three";
 import { G, WIND, bakeMeshes } from "./kit.js";
 import * as models from "./models.js";
-import * as wild from "./models/wildlife.js";
+import { animatePerson, batchPerson, freezePerson, makeWorldPerson, syncPerson } from "./models/people.js";
+import { makeFox, makeHare, makeMountainGoat, makeRoeDeer } from "./models/game.js";
+import { makeDragonfly, makeEagle, makeFishJumpSplash, makeFrog, makeHeron, makeMarmot, makeSongbirdFlock } from "./models/fauna.js";
 import { MAP } from "../game/map.js";
 import { heightAt, regionAt } from "../game/terrain.js";
 import { cottageVariant, worldPoint } from "../game/decor.js";
@@ -12,12 +14,15 @@ import { cottageVariant, worldPoint } from "../game/decor.js";
 const SHOW_RANGE = 55;
 const TAU = Math.PI * 2;
 const MAKERS = {
-  deer: wild.makeDeer, rabbit: wild.makeRabbit, fox: wild.makeFox, heron: wild.makeHeron, marmot: wild.makeMarmot,
-  goat: wild.makeMountainGoat, eagle: wild.makeEagle, songbirds: wild.makeSongbirdFlock, frog: wild.makeFrog,
-  dragonfly: wild.makeDragonfly, fishJump: wild.makeFishJumpSplash,
+  deer: () => makeRoeDeer(), rabbit: () => makeHare(), fox: () => makeFox(), heron: () => makeHeron({ inWorld: true }),
+  marmot: () => makeMarmot(), goat: () => makeMountainGoat(), eagle: () => makeEagle({ inWorld: true }),
+  songbirds: () => makeSongbirdFlock({ inWorld: true, perches: false }), frog: () => makeFrog(), dragonfly: () => makeDragonfly({ inWorld: true }),
+  fishJump: () => makeFishJumpSplash(),
 };
-// Small animals use a "run" gait when startled; the deer bounds ("flee") and the heron takes off ("flee").
-const RUNNERS = new Set(["rabbit", "fox", "marmot", "goat", "frog"]);
+// Startled animals: ground animals run (the deer bounds), the heron and the rest take to the air.
+const FLEE_STATE = { deer: "run", rabbit: "run", fox: "run", marmot: "run", goat: "run", frog: "run", heron: "fly" };
+const ACTIVITIES = new Set(["fish", "water", "paint", "nets", "watch", "hop"]);
+const LOOKING = new Set(["paint", "watch"]);
 const SHADOWLESS = new Set(["eagle", "dragonfly", "fishJump", "songbirds"]);
 // Beyond NEAR_RANGE an actor is drawn as one frozen, merged copy (a couple of draw calls instead of ~30 with shadows).
 const NEAR_RANGE = 9;
@@ -25,7 +30,7 @@ const STATIC_KINDS = new Set(["deer", "rabbit", "fox", "heron", "marmot", "goat"
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const wrap = (v, size) => ((v % size) + size) % size;
 
-const STATIC_MATERIAL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, flatShading: true });
+const STATIC_MATERIAL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
 
 /** Merge every mesh of a posed object into one mesh per material, in the object's own space (a static look-alike). */
 function mergeStatic(object) {
@@ -70,27 +75,6 @@ function bakeAnimal(root, kind) {
   return root;
 }
 
-/** Arm and body overlays for the villagers' idle jobs. Weight w eases between the plain idle pose and the job. */
-const JOBS = {
-  fish: (rig, t) => ({ r: [-1.05 + Math.sin(t * 0.7) * 0.04, -0.5], l: [-0.9, -0.75], lean: 0.05 }),
-  water: (rig, t) => ({ r: [-0.8 + Math.sin(t * 0.6) * 0.18, -0.95], twist: Math.sin(t * 0.45) * 0.35 }),
-  paint: (rig, t) => ({ r: [-1.05 + Math.sin(t * 1.7) * 0.22, -0.55 + Math.sin(t * 2.3) * 0.2], look: Math.sin(t * 0.55) * 0.5 }),
-  nets: (rig, t) => ({ r: [-0.95, -1.1 + Math.sin(t * 3.1) * 0.28], l: [-0.95, -1.1 + Math.sin(t * 3.1 + 1.6) * 0.28], lean: 0.32 }),
-  watch: (rig, t) => ({ r: [-1.38, -1.6], l: [-1.38, -1.6], look: Math.sin(t * 0.38) * 0.85 }),
-  hop: (rig, t) => ({ r: [-0.5 + Math.sin(t * 4.5) * 0.5, -0.2], l: [-0.5 - Math.sin(t * 4.5) * 0.5, -0.2], hop: Math.abs(Math.sin(t * 4.5)) * 0.32 }),
-};
-
-function makeRod() {
-  const rod = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({ color: "#7a5a3a", roughness: 0.9, flatShading: true });
-  const pole = new THREE.Mesh(G.cyl(0.012, 0.03, 2.3, 5), wood);
-  pole.position.y = 1.15;
-  rod.add(pole);
-  rod.rotation.x = 1.85;
-  rod.visible = false;
-  return rod;
-}
-
 // Local chimney tops: [x, z, height above the base] per building kind (from models/buildings.js).
 function chimneyPoints() {
   const points = [];
@@ -130,19 +114,18 @@ export function createLifeView(scene) {
   function villager(pose) {
     let v = villagers.get(pose.id);
     if (v) return v;
-    const rig = models.makeCharacter(models.OUTFITS[pose.outfit]);
+    const rig = makeWorldPerson(pose.outfit);
     rig.root.visible = false;
-    root.add(rig.root);
     rig.root.name = pose.id;
-    models.animateCharacter(rig, 0, "idle");
-    const far = mergeStatic(rig.root);
-    root.add(far);
-    v = { rig, far, look: 0, weight: 0, phase: villagers.size * 1.7, rod: null, job: null };
-    if (pose.outfit === "grandpaAbe") { v.rod = makeRod(); rig.arms[1].hand.add(v.rod); }
+    const far = freezePerson(rig); // the idle pose baked into one mesh for villagers beyond NEAR_RANGE
+    batchPerson(rig);
+    root.add(rig.root, far);
+    v = { rig, far, look: 0, weight: 0, phase: villagers.size * 1.7, job: null };
     villagers.set(pose.id, v);
     return v;
   }
 
+  const jobOptions = { weight: 0 };
   function poseVillager(v, pose, player, dt, t) {
     const { rig } = v;
     const time = t + v.phase;
@@ -156,32 +139,23 @@ export function createLifeView(scene) {
       v.far.rotation.set(0, pose.facing, walking ? Math.sin(time * 7.8) * 0.03 : 0);
       return;
     }
-    models.animateCharacter(rig, time, walking ? "walk" : "idle");
     rig.root.position.set(pose.x, pose.y, pose.z);
     rig.root.rotation.y = pose.facing;
-    const jobId = !walking ? pose.activity : null;
-    const job = JOBS[jobId];
+    const jobId = !walking && ACTIVITIES.has(pose.activity) ? pose.activity : null;
     v.job = jobId;
-    v.weight += ((job ? 1 : 0) - v.weight) * Math.min(1, dt * 4);
+    v.weight += ((jobId ? 1 : 0) - v.weight) * Math.min(1, dt * 4);
+    const working = jobId && v.weight > 0.02;
+    jobOptions.weight = v.weight;
+    animatePerson(rig, time, working ? jobId : walking ? "walk" : "idle", jobOptions);
     let look = 0;
     if (dist < 6) {
       look = Math.atan2(dx, dz) - pose.facing;
       look = clamp(Math.atan2(Math.sin(look), Math.cos(look)), -1.0, 1.0);
     }
-    if (job && v.weight > 0.02) {
-      const o = job(rig, time);
-      const w = v.weight;
-      const [armL, armR] = rig.arms;
-      if (o.r) { armR.arm.rotation.x += (o.r[0] - armR.arm.rotation.x) * w; armR.fore.rotation.x += (o.r[1] - armR.fore.rotation.x) * w; }
-      if (o.l) { armL.arm.rotation.x += (o.l[0] - armL.arm.rotation.x) * w; armL.fore.rotation.x += (o.l[1] - armL.fore.rotation.x) * w; }
-      if (o.lean) rig.torso.rotation.x = o.lean * w;
-      if (o.twist) rig.torso.rotation.y += o.twist * w;
-      if (o.hop) rig.body.position.y += o.hop * w;
-      if (o.look !== undefined) look = look * (1 - w) + o.look * w * (dist < 4 ? 0.4 : 1);
-    } else rig.torso.rotation.x = 0;
+    if (working && LOOKING.has(jobId)) look *= 1 - v.weight * (dist < 4 ? 0.4 : 1);
     v.look += (look - v.look) * Math.min(1, dt * 5);
     rig.head.rotation.y += v.look;
-    if (v.rod) v.rod.visible = jobId === "fish" && v.weight > 0.3;
+    syncPerson(rig);
   }
 
   // --- Animals -------------------------------------------------------------------------------------------
@@ -233,7 +207,7 @@ export function createLifeView(scene) {
     model.position.set(pose.x, pose.y, pose.z);
     model.rotation.y = pose.facing ?? 0;
     let state = pose.behavior ?? "idle";
-    if (state === "flee" && RUNNERS.has(pose.kind)) state = "run";
+    if (state === "flee") state = FLEE_STATE[pose.kind] ?? "fly";
     model.update(dt, t + (pose.x * 0.37), state);
   }
 

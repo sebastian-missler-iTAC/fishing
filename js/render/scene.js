@@ -5,6 +5,8 @@ import { FISH_BY_ID, BOAT_PRICE, TRAWLER, HARPOON_GAME, NIBBLE } from "../game/c
 import { dayFraction, bucketProgress } from "../game/time.js";
 import { GUIDE, guideRoute } from "../game/tutorial.js";
 import { makeBait } from "./models/bait.js";
+import { makeButterfly, makeGull, makePondDucks } from "./models/fauna.js";
+import { animatePerson, batchPerson, freezePerson, makeWorldPerson, makeWorldPlayer, setPlayerHatBand, syncPerson } from "./models/people.js";
 import { createMaterials, TIME, WAVE_GAIN, TRENCH_GAIN, TRENCH_WAVES, G, Kit, Batch, GroupSink, waveHeight, bakeMeshes } from "./kit.js";
 import { buildTrench } from "./trench.js";
 import { buildEnvironment, buildHome, SEA_Y, LAKE_Y } from "./environment.js";
@@ -44,7 +46,6 @@ const KEY_COLORS = KEYS.map(k => ({
   hemiSky: new THREE.Color(k.hemiSky), hemiGround: new THREE.Color(k.hemiGround),
 }));
 
-const damp = (cur, target, k) => cur + (target - cur) * k;
 
 // Weather look targets (eased in over a few seconds): overcast dimming, rain amount, fog haze, storm extras.
 const WEATHER_LOOK = {
@@ -243,20 +244,27 @@ export function createRenderer(canvas) {
   scene.add(isleBatch.build());
 
   // Player, rod line, bobber, splash
-  const P = models.makePlayer();
+  const P = batchPerson(makeWorldPlayer());
+  P.root.name = "Player";
   const vehicles = createVehicleView(scene, M, P);
   scene.add(P.root);
   const lifeView = createLifeView(scene); // villagers on their rounds, wildlife, wind, leaves and chimney smoke
   const heldHarpoon = models.makeHarpoon(M);
   heldHarpoon.visible = false;
+  heldHarpoon.scale.setScalar(1 / P.worldScale);
 
   // Villagers: turn their heads toward the player and wave hello when they come close.
   const npcs = NPCS.map(n => {
-    const rig = models.makeCharacter(models.OUTFITS[n.outfit]);
+    const rig = makeWorldPerson(n.outfit);
+    rig.root.name = n.id;
+    const far = freezePerson(rig);
+    batchPerson(rig);
     rig.root.position.set(n.x, standHeight(n.x, n.z) + 0.02, n.z);
     rig.root.rotation.y = n.facing;
-    scene.add(rig.root);
-    return { n, rig, near: false, waveUntil: 0, look: 0, phase: Math.random() * 6 };
+    far.position.copy(rig.root.position);
+    far.rotation.y = n.facing;
+    scene.add(rig.root, far);
+    return { n, rig, far, near: false, waveUntil: 0, look: 0, phase: Math.random() * 6 };
   });
   // "!" over Nell when an order can be handed in.
   const questMark = (() => {
@@ -281,9 +289,10 @@ export function createRenderer(canvas) {
   // Wren, the new-game guide: walks ahead to each stop of the tour. A beacon floats over the current objective and a
   // chevron at the player's feet points towards it.
   const guide = {
-    rig: models.makeCharacter(models.OUTFITS[GUIDE.outfit]), pos: new THREE.Vector3(), facing: 0, route: [], stand: null,
+    rig: batchPerson(makeWorldPerson(GUIDE.outfit)), pos: new THREE.Vector3(), facing: 0, route: [], stand: null,
     state: null, walkPhase: 0, look: 0, near: false, waveUntil: 0,
   };
+  guide.rig.root.name = "Wren";
   guide.rig.root.visible = false;
   scene.add(guide.rig.root);
   const beacon = (() => {
@@ -357,22 +366,13 @@ export function createRenderer(canvas) {
     let yaw = 0;
     if (dist < 8 && !walking) { yaw = Math.atan2(dx, dz) - rig.root.rotation.y; yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); yaw = Math.max(-1.1, Math.min(1.1, yaw)); }
     guide.look += (yaw - guide.look) * k;
-    rig.head.rotation.y = guide.look;
-    rig.torso.rotation.y = guide.look * 0.25;
     if (walking) guide.walkPhase += dt * 9;
-    const s = walking ? Math.sin(guide.walkPhase) : 0;
-    rig.legs[0].rotation.x += (s * 0.6 - rig.legs[0].rotation.x) * Math.min(1, dt * 16);
-    rig.legs[1].rotation.x += (-s * 0.6 - rig.legs[1].rotation.x) * Math.min(1, dt * 16);
-    rig.body.position.y = walking ? Math.abs(Math.cos(guide.walkPhase)) * 0.06 : 0;
-    rig.torso.scale.y = 1 + Math.sin(t * 2) * 0.012;
     const waving = !walking && t < guide.waveUntil;
-    const [armL, armR] = rig.arms;
-    armR.arm.rotation.x += ((waving ? -2.8 : walking ? s * 0.5 : 0.05) - armR.arm.rotation.x) * k;
-    armR.arm.rotation.z = waving ? 0.35 + Math.sin(t * 9) * 0.3 : armR.arm.rotation.z * (1 - k) + 0.08 * k;
-    armR.fore.rotation.x = waving ? -0.3 : -0.2;
-    armL.arm.rotation.x += ((walking ? -s * 0.35 - 0.3 : -0.45) - armL.arm.rotation.x) * k; // the map stays tucked in front
-    armL.arm.rotation.z = -0.1;
-    armL.fore.rotation.x = -1.1;
+    const phase = walking ? guide.walkPhase / (Math.PI * 2 * rig.shape.pace) : t;
+    animatePerson(rig, phase, walking ? "walk" : waving ? "wave" : "idle");
+    rig.head.rotation.y += guide.look;
+    rig.torso.rotation.y += guide.look * 0.25;
+    if (rig.root.visible) syncPerson(rig);
   }
 
   /** The beacon over the objective and the chevron at the player's feet. Hidden while fishing. */
@@ -398,7 +398,7 @@ export function createRenderer(canvas) {
   function animateNpcs(p, dt, t, busy) {
     const k = 1 - Math.exp(-dt * 6);
     for (const npc of npcs) {
-      const { n, rig } = npc;
+      const { n, rig, far } = npc;
       const dx = p.x - n.x, dz = p.z - n.z, dist = p.area === "land" ? Math.hypot(dx, dz) : Infinity;
       const near = dist < 4.5;
       if (near && !npc.near && !busy) npc.waveUntil = t + 2.4;
@@ -406,17 +406,26 @@ export function createRenderer(canvas) {
       let yaw = 0;
       if (dist < 8) { yaw = Math.atan2(dx, dz) - n.facing; yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); yaw = Math.max(-1.1, Math.min(1.1, yaw)); }
       npc.look += (yaw - npc.look) * k;
-      rig.head.rotation.y = npc.look;
-      rig.torso.rotation.y = npc.look * 0.25;
-      rig.torso.scale.y = 1 + Math.sin(t * 2 + npc.phase) * 0.012;
+      rig.root.visible = dist < 9;
+      far.visible = !rig.root.visible && p.area === "land";
+      if (!rig.root.visible) continue;
       const waving = t < npc.waveUntil;
+      animatePerson(rig, t + npc.phase, waving ? "wave" : "idle");
+      rig.head.rotation.y += npc.look;
+      rig.torso.rotation.y += npc.look * 0.25;
       const [armL, armR] = rig.arms;
-      armR.arm.rotation.x += ((waving ? -2.8 : n.outfit === "shopkeeper" ? -0.55 : 0.05) - armR.arm.rotation.x) * k;
-      armR.arm.rotation.z = waving ? 0.35 + Math.sin(t * 9) * 0.3 : armR.arm.rotation.z * (1 - k) + 0.08 * k;
-      armR.fore.rotation.x = waving ? -0.3 : n.outfit === "shopkeeper" ? -0.9 : -0.15;
-      armL.arm.rotation.x += ((n.outfit === "shopkeeper" ? -0.55 : 0.05) - armL.arm.rotation.x) * k;
-      armL.arm.rotation.z = n.outfit === "sailor" ? 0.9 : -0.08; // captain: hand on hip
-      armL.fore.rotation.x = n.outfit === "shopkeeper" ? -0.9 : n.outfit === "sailor" ? -1.5 : -0.15;
+      if (n.outfit === "shopkeeper") {
+        armL.arm.rotation.x = -0.49;
+        armL.fore.rotation.x = -0.86;
+        if (!waving) {
+          armR.arm.rotation.x = -0.49;
+          armR.fore.rotation.x = -0.86;
+        }
+      } else if (n.outfit === "sailor") {
+        armL.arm.rotation.z = -0.57; // captain: hand on hip
+        armL.fore.rotation.x = -1.37;
+      }
+      syncPerson(rig);
     }
   }
   const bobber = new THREE.Group();
@@ -530,19 +539,24 @@ export function createRenderer(canvas) {
     plopFx = { age: 0, x: aim.x, z: aim.z, y: (aim.area === "land" ? aim.y : P.root.position.y) + 0.1 };
   }
 
-  // Ambient life
+  // Ambient life: the soft wildlife models, baked so each costs a couple of draw calls.
+  const bakeActor = root => {
+    const keep = new Set();
+    root.traverse(o => { if (o !== root && o.isGroup) keep.add(o); });
+    return bakeMeshes(root, keep) ?? root;
+  };
   // Ducks paddle on the Village Pond and the Forest Lake (centre + a radius that stays inside the water).
   const duckLakes = ["villagePond", "forestLake"].map(id => {
     const w = MAP.water.find(b => b.id === id), x = w.poly.reduce((t, q) => t + q[0], 0) / w.poly.length, z = w.poly.reduce((t, q) => t + q[1], 0) / w.poly.length;
     return { x, z, y: w.surfaceY + 0.02, r: Math.min(...w.poly.map(q => Math.hypot(q[0] - x, q[1] - z))) };
   });
-  const ducks = [0, 1, 2, 3].map(() => { const d = models.makeDuck(); scene.add(d); return d; });
+  const ducks = [0, 1, 2, 3].map(() => { const d = bakeActor(makePondDucks()); scene.add(d); return d; });
   // Gulls circle the beach and the docks (z ~ 96..115), the old pier, the river mouth and the offshore boat.
   const gulls = [[-4, 106, 9, 6.5], [6, 112, 6, 7.5], [-70, 104, 8, 7], [112, 92, 9, 6.5], [off.cx, off.cz, 7, 6], [off.cx + 3, off.cz - 4, 10, 7]].map(([cx, cz, r, h], i) => {
-    const g = models.makeGull(); g.userData.orbit = { cx, cz, r, h, phase: i * 1.7 }; scene.add(g); return g;
+    const g = bakeActor(makeGull({ inWorld: true })); g.userData.orbit = { cx, cz, r, h, phase: i * 1.7 }; scene.add(g); return g;
   });
-  const butterflies = ["#f2cf5b", "#e8a0b4", "#ffffff", "#9fc3ea", "#f29b5b"].map((c, i) => {
-    const b = models.makeButterfly(c);
+  const butterflies = ["honey", "rose", "cream", "ocean", "russet"].map((c, i) => {
+    const b = bakeActor(makeButterfly(c, { inWorld: true }));
     const home = [[-5.5, -5.5], [5.5, -5.5], [5.5, 5.5], [-5.5, 5.5]][i % 4]; // around the plaza
     b.userData.home = { x: home[0], z: home[1], phase: i * 1.3 };
     scene.add(b);
@@ -715,7 +729,7 @@ export function createRenderer(canvas) {
     vaneOn = fx.weathervane;
     carvedWhale.visible = fx.carvedWhale;
     bobber.children[0].material = fx.goldenBobber ? gold : bobberRed;
-    P.materials.band.color.set(fx.goldenBand ? "#f2c24a" : "#b8433a");
+    setPlayerHatBand(P, fx.goldenBand);
   }
 
   /** Where a screen point meets the ground: the ray is marched down to the terrain (and bridge decks), then refined. */
@@ -743,63 +757,29 @@ export function createRenderer(canvas) {
   }
 
   // --- Player animation ------------------------------------------------------------
+  const playerOptions = { game: true, progress: 0, held: false, thrown: false, stowRod: false };
+  const PLAYER_STATES = { idle: "idle", walk: "walk", charge: "charge", cast: "cast", wait: "wait", bite: "bite", fight: "reel", harpoon: "harpoon", celebrate: "catch", sad: "sad" };
   function animatePlayer(mode, session, dt, t) {
-    const target = { legL: 0, legR: 0, armLx: 0.05 * Math.sin(t), armLz: -0.08, armRx: 0.05 * Math.sin(t + 1), armRz: 0.08, foreL: -0.15, foreR: -0.15, torsoX: 0, headX: 0, headY: Math.sin(t * 0.45) * 0.35, bodyY: 0 };
+    let phase = t;
+    playerOptions.progress = 0;
+    playerOptions.held = false;
+    playerOptions.thrown = false;
+    playerOptions.stowRod = false;
     if (mode === "walk") {
       const before = walkPhase;
       walkPhase += dt * 11;
       // A foot lands at each half cycle of the leg swing.
       if (Math.floor(before / Math.PI) !== Math.floor(walkPhase / Math.PI)) footstep = true;
-      const s = Math.sin(walkPhase);
-      Object.assign(target, { legL: s * 0.65, legR: -s * 0.65, armLx: -s * 0.55, armRx: s * 0.55, foreL: -0.4, foreR: -0.4, headY: 0, bodyY: Math.abs(Math.cos(walkPhase)) * 0.07, torsoX: 0.06 });
-    } else if (mode === "cast") {
-      const c = Math.min(1, session.t / session.castMs);
-      Object.assign(target, { armRx: -2.7 + c * 1.9, armRz: 0.1, foreR: -0.3, armLx: -0.7, armLz: 0.35, foreL: -0.6, torsoX: 0.12 - c * 0.2, headX: 0.05, headY: 0 });
-    } else if (mode === "charge") {
-      // Winding up: the rod arm swings further back the longer the button is held.
-      const c = Math.min(1, session.charge);
-      Object.assign(target, { armRx: -2.3 - c * 0.7, armRz: 0.1, foreR: -0.3, armLx: -0.7, armLz: 0.35, foreL: -0.6, torsoX: 0.12 - c * 0.1, headX: 0.05, headY: 0, legL: 0.1 * c, legR: -0.14 * c });
-    } else if (mode === "wait" || mode === "bite") {
-      const j = mode === "bite" ? Math.sin(t * 45) * 0.08 : 0;
-      Object.assign(target, { armRx: -0.85 + j, foreR: -0.45, armLx: -0.95, armLz: 0.5, foreL: -0.95 + Math.sin(t * 1.5) * 0.05, headX: 0.18, headY: 0 });
-    } else if (mode === "fight") {
-      const held = session.reelHeld;
-      Object.assign(target, {
-        torsoX: -0.2, armRx: -1.1 + (held ? Math.sin(t * 12) * 0.12 : 0), foreR: -0.55,
-        armLx: -1.0, armLz: 0.5, foreL: held ? -1.2 + Math.sin(t * 16) * 0.55 : -1.0, headX: 0.1, headY: 0,
-        legL: 0.25, legR: -0.35, bodyY: held ? -0.03 : 0,
-      });
-    } else if (mode === "harpoon") {
-      // Harpoon raised over the shoulder; the arm swings through when a throw is in the air.
-      const thrown = !!session.harpoon?.flight;
-      Object.assign(target, thrown
-        ? { armRx: -1.3, armRz: 0.1, foreR: -0.2, armLx: -0.6, armLz: 0.3, foreL: -0.5, torsoX: 0.25, headX: 0.1, headY: 0, legL: 0.35, legR: -0.3 }
-        : { armRx: -2.9, armRz: 0.2, foreR: -0.9, armLx: -1.2, armLz: 0.35, foreL: -0.4, torsoX: -0.12, headX: 0.05, headY: 0, legL: -0.3, legR: 0.35 });
-    } else if (mode === "celebrate") {
-      Object.assign(target, { armLx: -2.95, armLz: 0.15, foreL: -0.2, armRx: -2.5, armRz: 0.35, foreR: -0.2, headX: -0.25, headY: 0, bodyY: Math.abs(Math.sin(t * 7)) * 0.25 });
-    } else if (mode === "sad") {
-      Object.assign(target, { armLx: 0.15, armRx: -0.4, foreR: -0.3, headX: 0.4, headY: 0, torsoX: 0.12 });
-    }
-    const k = 1 - Math.exp(-dt * (mode === "walk" ? 18 : 10));
-    for (const key in pose) pose[key] = damp(pose[key], target[key], k);
-    P.legs[0].rotation.x = pose.legL;
-    P.legs[1].rotation.x = pose.legR;
-    P.arms[0].arm.rotation.set(pose.armLx, 0, pose.armLz);
-    P.arms[1].arm.rotation.set(pose.armRx, 0, pose.armRz);
-    P.arms[0].fore.rotation.x = pose.foreL;
-    P.arms[1].fore.rotation.x = pose.foreR;
-    P.torso.rotation.x = pose.torsoX;
-    P.torso.scale.y = 1 + (mode === "idle" ? Math.sin(t * 2.2) * 0.012 : 0);
-    P.head.rotation.set(pose.headX, pose.headY, 0);
-    P.body.position.y = pose.bodyY;
-    // Rod lives in the hand while fishing or cheering, otherwise it rides on the creel.
-    const socket = mode === "walk" || mode === "idle" || mode === "sad" ? P.backSocket : P.handSocket;
+      phase = walkPhase / (Math.PI * 2 * P.shape.pace);
+    } else if (mode === "cast") playerOptions.progress = Math.min(1, session.t / session.castMs);
+    else if (mode === "charge") playerOptions.progress = Math.min(1, session.charge);
+    else if (mode === "fight") playerOptions.held = !!session.reelHeld;
+    else if (mode === "harpoon") { playerOptions.thrown = !!session.harpoon?.flight; playerOptions.stowRod = true; }
+    animatePerson(P, phase, PLAYER_STATES[mode] ?? "idle", playerOptions);
     // At the bow the harpoon takes the rod's place in the hand (and flies off while thrown).
-    const harpoon = session?.mode === "harpoon" && socket === P.handSocket;
+    const harpoon = mode === "harpoon";
     if (harpoon && heldHarpoon.parent !== P.handSocket) P.handSocket.add(heldHarpoon);
     heldHarpoon.visible = harpoon && !session.harpoon?.flight;
-    const rodSocket = harpoon ? P.backSocket : socket;
-    if (P.rod.parent !== rodSocket) rodSocket.add(P.rod);
   }
 
   function setHeldFish(speciesId) {
@@ -809,7 +789,7 @@ export function createRenderer(canvas) {
     if (speciesId) {
       const f = models.makeHeldFish(FISH_BY_ID[speciesId].art);
       // With the arm raised the hand's -y points up: hold the fish above the hand, upright and side-on.
-      f.position.set(0, -0.32, 0.05);
+      f.position.set(0, -0.32 / P.worldScale, 0.05 / P.worldScale);
       f.rotation.set(0, 0, Math.PI);
       f.scale.setScalar(1.5);
       P.heldFish.add(f);
@@ -1146,6 +1126,7 @@ export function createRenderer(canvas) {
       d.visible = overworld;
       d.position.set(lake.x + Math.cos(a) * r, lake.y - 0.04 + Math.sin(elapsed * 2 + i) * 0.02, lake.z + Math.sin(a) * r);
       d.rotation.y = -a + (i % 2 ? Math.PI : 0); // clockwise vs counter-clockwise swimmer
+      d.update(dt, elapsed + i * 1.7, "swim");
     });
     for (const g of gulls) {
       const o = g.userData.orbit, a = elapsed * 0.35 + o.phase;
@@ -1153,9 +1134,7 @@ export function createRenderer(canvas) {
       g.position.set(o.cx + Math.cos(a) * o.r, o.h + Math.sin(elapsed * 0.8 + o.phase) * 0.4, o.cz + Math.sin(a) * o.r);
       g.rotation.y = -a;
       g.rotation.z = 0.25;
-      const flap = Math.sin(elapsed * 7 + o.phase) * 0.5;
-      g.userData.wings[0].rotation.z = flap;
-      g.userData.wings[1].rotation.z = -flap;
+      g.update(dt, elapsed + o.phase, "fly");
     }
 
     // Lighting from time of day (also drives day/night critters)
@@ -1184,9 +1163,7 @@ export function createRenderer(canvas) {
       const a = elapsed * 0.6 + h.phase;
       b.position.set(h.x + Math.sin(a) * 1.4, 0.8 + Math.sin(elapsed * 3 + i) * 0.25, h.z + Math.sin(a * 1.7) * 0.9);
       b.rotation.y = a;
-      const flap = Math.sin(elapsed * 22 + i) * 1.1;
-      b.userData.wings[0].rotation.z = flap;
-      b.userData.wings[1].rotation.z = -flap;
+      b.update(dt, elapsed + i, "fly");
     });
     smoke.forEach(s => {
       s.visible = overworld;
