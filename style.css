@@ -1513,3 +1513,13 @@ body.touch .cast-meter { right: max(12px, env(safe-area-inset-right)); bottom: c
 .letter-dialog { zoom: var(--ui-scale); max-width: calc((100vw - 20px) / var(--ui-scale)); max-height: calc((100dvh - 20px) / var(--ui-scale)); }
 .letter-dialog.ui-frame { background: var(--ui-frame-surface); border-color: var(--ui-frame-edge); }
 dialog.map-dialog { zoom: var(--ui-scale); max-width: calc((100vw - 20px) / var(--ui-scale)); max-height: calc((100dvh - 20px) / var(--ui-scale)); }
+
+/* Portrait slots (img from js/render/npcPortraits.js) */
+.guide-portrait img { width: 100%; height: 100%; display: block; object-fit: contain; filter: drop-shadow(0 2px 2px rgb(40 28 18 / 0.18)); pointer-events: none; }
+.shop-line { display: flex; align-items: center; gap: 10px; }
+.shop-line-text { min-width: 0; flex: 1; }
+.shop-keeper-face { flex: none; width: 52px; height: 52px; }
+.shop-keeper-face:empty { display: none; }
+.unlock-art.npc-portrait { width: 96px; height: 96px; margin-inline: auto; }
+.unlock-art.npc-portrait img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 3px 3px rgb(40 28 18 / 0.2)); }
+@media (max-height: 500px) { .shop-keeper-face { width: 40px; height: 40px; } .unlock-art.npc-portrait { width: 72px; height: 72px; } }

@@ -694,7 +694,7 @@ export function createLife() {
       if (d > closest) continue;
       closest = d;
       best = { id: actor.id, type: "villager", area: "land", x: actor.x, z: actor.z, r: talkDistance,
-        label: `Talk to ${actor.name}`, name: actor.name };
+        label: `Talk to ${actor.name}`, name: actor.name, outfit: actor.outfit };
     }
     return best;
   }

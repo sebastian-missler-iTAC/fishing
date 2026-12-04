@@ -1036,7 +1036,7 @@ function interact(it) {
     case "permits": openPermitOffice(); break;
     case "shop":
       if (it.shop === "hunter" && !huntLogic.hunterOpen(state)) {
-        ui.openSpeech("Hugo", `Hunting grounds start past the Forest Lake. Come back once Agnes has stamped your ${content.PERMIT_BY_ID[content.HUNTER_UNLOCK].name} permit.`);
+        ui.openSpeech("Hugo", `Hunting grounds start past the Forest Lake. Come back once Agnes has stamped your ${content.PERMIT_BY_ID[content.HUNTER_UNLOCK].name} permit.`, "hugo");
         audio.play("ui");
         break;
       }
@@ -1050,7 +1050,7 @@ function interact(it) {
     case "guide": talkToGuide(); break;
     case "villager": {
       const { line, clue } = life.talk(it.id, state, weatherNow());
-      if (line) ui.openSpeech(it.name, line);
+      if (line) ui.openSpeech(it.name, line, it.outfit);
       if (clue) learnClue(clues.speciesById(clue.speciesId), clue.facts, { queue: true });
       break;
     }
@@ -1062,7 +1062,7 @@ function interact(it) {
       if (state.boatOwned) travel(TRAVEL.toOffshore);
       else ui.openPurchase(state, {
         blocked: state.permits.includes("sea") ? null : "Buy the Sea Shore permit at the Permit Office first.",
-        title: "Small Fishing Boat", art: "boat", price: content.BOAT_PRICE, confirmLabel: "Buy the boat", onConfirm: buyBoat,
+        title: "Small Fishing Boat", art: "boat", outfit: "sailor", price: content.BOAT_PRICE, confirmLabel: "Buy the boat", onConfirm: buyBoat,
         text: "A sturdy little sailboat, moored and ready. Own it for good and sail offshore for tuna, marlin and sharks.",
       });
       break;
@@ -1740,7 +1740,7 @@ async function boot() {
   if (params.has("debug")) {
     window.cozy = {
       get state() { return state; }, get game() { return game; }, get rng() { return rng; },
-      content, fishing, casting, economy, skills, orders, weather, tutorial, saveNow, get gameId() { return gameId; },
+      ui, content, fishing, casting, economy, skills, orders, weather, tutorial, saveNow, get gameId() { return gameId; },
       setAutosaveElapsed(ms) { game.autosaveMs = Math.max(0, Number(ms) || 0); },
       /** Override the weather for tests (null = back to the forecast). */
       setWeather(id) { game.forcedWeather = id; }, deleteAllSaves, audio, camera: renderer.camera, scene: renderer.scene, env: renderer.env, pickGround: renderer.pickGround,

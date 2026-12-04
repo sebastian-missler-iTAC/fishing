@@ -65,6 +65,9 @@ const f1 = n => Math.round(n * 10) / 10;
 const coinHtml = n => `<span class="value"><span class="coin-icon" aria-hidden="true"></span>${n}</span>`;
 const rarityHtml = (r, size) => rarityIcon(r, size);
 
+/** Which villager model stands behind each counter (portrait in the shop header and line). */
+const SHOP_OUTFITS = { store: "shopkeeper", tackle: "finn", lodgeKiosk: "birch", campKiosk: "tomas", hutKiosk: "ingrid", beachKiosk: "kai", hunter: "hugo" };
+
 export function createUI(handlers) {
   const el = {
     moon: $("hud-moon"), coins: $("hud-coins"), time: $("hud-time"), timeChip: $("hud-time-chip"),
@@ -114,7 +117,17 @@ export function createUI(handlers) {
     onOpened: () => { last.dialogOpenedAt = performance.now(); handlers.onDialogOpened?.(); },
     onClosed: () => handlers.onDialogClosed?.(),
     onSkipRequest: () => handlers.onTourSkip?.(),
+    npcPortrait: handlers.npcPortrait,
   });
+
+  /** An NPC's 3D-model photo as an <img>, or "" when there is none (no WebGL). */
+  const portraitHtml = outfit => { const src = outfit && handlers.npcPortrait?.(outfit); return src ? `<img src="${src}" alt="" draggable="false">` : ""; };
+  /** Swap a header icon slot for the NPC's portrait; without one the slot keeps its icon. */
+  function setHeadPortrait(slot, outfit, icon) {
+    const img = portraitHtml(outfit);
+    slot.classList.toggle("npc-portrait", !!img);
+    slot.innerHTML = img || icon;
+  }
 
   // --- Dialog wiring ------------------------------------------------------
   const dialogs = [el.unlock, el.shop, el.bag, el.cooler, el.garage, el.board, el.settings, el.skills, el.trophy, el.orders, el.sleep, el.permit, $("speech-dialog"), $("reward-dialog")];
@@ -888,8 +901,10 @@ export function createUI(handlers) {
     coolerNearby = (options.coolerNearby ?? false) && (shop.stock.includes("fish") || shop.stock.includes("game"));
     el.shopCoins.textContent = s.coins;
     el.shopTitle.innerHTML = `${shop.name}<span class="shop-keeper">${shop.keeper}</span>`;
+    setHeadPortrait(el.shop.querySelector(".panel-icon"), SHOP_OUTFITS[shop.id], ICONS.bag);
     const line = options.line;
     $("shop-keeper-note").hidden = !line;
+    $("shop-keeper-face").innerHTML = portraitHtml(SHOP_OUTFITS[shop.id]);
     el.shopLine.textContent = line ? `“${line.text}”` : "";
     const clue = $("shop-clue"), fact = $("shop-fact");
     clue.hidden = fact.hidden = !line?.clue;
@@ -908,7 +923,8 @@ export function createUI(handlers) {
     selectTab(Object.keys(tabs).find(k => tabs[k]));
     showModal(el.shop);
   }
-  function openSpeech(name, line) {
+  function openSpeech(name, line, outfit) {
+    setHeadPortrait($("speech-dialog").querySelector(".panel-icon"), outfit, ICONS.chat);
     $("speech-title").textContent = name;
     $("speech-text").textContent = line;
     showModal($("speech-dialog"));
@@ -926,19 +942,19 @@ export function createUI(handlers) {
     $("reward-items").innerHTML =
       (coins ? reward(ICONS.coin, `+${coins} coins`, "Added to your balance") : "")
       + (cosmetic ? reward(ICONS[keepsakeArt[cosmetic.id]] ?? ICONS.gift, cosmetic.name, "On your shelf at home") : "")
-      + (letter ? reward(ICONS.letter, letter.title, newLetter ? "Added to Letters on the collection board" : "In Letters on the collection board") : "");
+      + (letter ? reward(ICONS.letter, letter.title, newLetter ? "Added to the Letters tab on the collection board" : "Already in the Letters tab on the collection board") : "");
     if (onClose) dialog.addEventListener("close", onClose, { once: true });
     showModal(dialog);
   }
   function openBag() { renderBag(); showModal(el.bag); }
-  function openGarage(s) { state = s; renderGarage(); showModal(el.garage); }
+  function openGarage(s) { state = s; setHeadPortrait($("garage-dialog").querySelector(".panel-icon"), "rosa", ICONS.truck); renderGarage(); showModal(el.garage); }
   function openCooler(s) { state = s; renderCooler(); showModal(el.cooler); }
   function openBoard() { renderBoard(); showModal(el.board); }
-  function openOrders(which = "orders") { renderOrders(); selectNotice(which); showModal(el.orders); }
+  function openOrders(which = "orders") { setHeadPortrait($("orders-dialog").querySelector(".panel-icon"), "courier", ICONS.pin); renderOrders(); selectNotice(which); showModal(el.orders); }
   function openTrophies() { trophyPick = null; renderTrophies(); showModal(el.trophy); }
   function openSkills() { renderSkills(); el.skillsDetail.textContent = SKILL_HINT; showModal(el.skills); }
   /** The bed: wake up at the start of any time of day (later today or tomorrow). */
-  function openPermits(s) { state = s; permitFresh = null; renderPermits(); showModal(el.permit); }
+  function openPermits(s) { state = s; permitFresh = null; setHeadPortrait($("permit-head-ico"), "agnes", ICONS.permit); renderPermits(); showModal(el.permit); }
   function openSleep(s) {
     state = s;
     el.sleepBody.innerHTML = Object.keys(TIME_LABELS).map((b, i) => {
@@ -956,11 +972,12 @@ export function createUI(handlers) {
   }
 
   /** Generic confirm-purchase dialog: fishing rights, the boat at the dock. */
-  function openPurchase(s, { title, art, text, price, confirmLabel, onConfirm, blocked, jobs, extraAction }) {
+  function openPurchase(s, { title, art, outfit, text, price, confirmLabel, onConfirm, blocked, jobs, extraAction }) {
     state = s;
     purchase = { onConfirm, extraAction };
     el.unlockTitle.textContent = title;
-    $("unlock-art").innerHTML = ICONS[art] ?? "";
+    $("unlock-art").innerHTML = portraitHtml(outfit) || (ICONS[art] ?? "");
+    $("unlock-art").classList.toggle("npc-portrait", !!outfit && !!$("unlock-art").querySelector("img"));
     el.unlockText.textContent = text;
     el.unlockJobs.hidden = !jobs;
     el.unlockJobs.replaceChildren(...(jobs ?? []).map(({ icon, label, done }) => {

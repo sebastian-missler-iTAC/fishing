@@ -217,3 +217,7 @@ dialog::backdrop { background: rgb(40 32 26 / 0.35); }
   gap: var(--ui-gap);
   padding: 0 18px 14px;
 }
+
+/* NPC portraits: 3D-model photos in dialog heads (the icon slot keeps its icon when no portrait exists). */
+.panel-icon.npc-portrait, .permit-head-ico.npc-portrait { display: grid; flex: none; width: 46px; height: 46px; margin: -4px 0; }
+.npc-portrait img, .shop-keeper-face img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 2px rgb(40 28 18 / 0.18)); pointer-events: none; user-select: none; }

@@ -43,13 +43,18 @@ export const HUNTER_PORTRAIT = `<svg viewBox="0 0 64 64" aria-hidden="true">
   <path d="M42 21c3-5 7-8 11-9-2 4-5 8-10 10Z" fill="#e8d9a8" stroke="#b59c5d" stroke-width="1"/>
 </svg>`;
 
-export function createGuide({ onOpened, onClosed, onSkipRequest }) {
+export function createGuide({ onOpened, onClosed, onSkipRequest, npcPortrait }) {
   const el = {
     card: $("tour-card"), ico: $("tour-ico"), step: $("tour-step"), title: $("tour-title"), tip: $("tour-tip"), skip: $("tour-skip"),
     dialog: $("guide-dialog"), heading: $("guide-title"), body: $("guide-body"), actions: $("guide-actions"),
   };
   const portrait = $("guide-portrait");
-  portrait.innerHTML = GUIDE_PORTRAIT;
+  // The 3D-model photo when WebGL gave us one, else the hand-drawn SVG.
+  const setPortrait = hunter => {
+    const src = npcPortrait?.(hunter ? "hugo" : "guide");
+    portrait.innerHTML = src ? `<img src="${src}" alt="" draggable="false">` : hunter ? HUNTER_PORTRAIT : GUIDE_PORTRAIT;
+  };
+  setPortrait(false);
   el.skip.innerHTML = ICONS.close;
   el.skip.addEventListener("pointerdown", e => e.stopPropagation());
   el.skip.addEventListener("click", () => onSkipRequest());
@@ -91,7 +96,7 @@ export function createGuide({ onOpened, onClosed, onSkipRequest }) {
   function open(pages, { onFinish, onSkip, onReplay, hunter = false } = {}) {
     if (el.dialog.open) return;
     flow = { pages, index: 0, onFinish, onSkip, onReplay };
-    portrait.innerHTML = hunter ? HUNTER_PORTRAIT : GUIDE_PORTRAIT;
+    setPortrait(hunter);
     render();
     el.dialog.showModal();
     el.actions.querySelector(".primary").focus({ preventScroll: true });
