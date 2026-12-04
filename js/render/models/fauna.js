@@ -8,6 +8,7 @@ const BIRD = ["idle", "walk", "peck", "takeoff", "fly", "glide", "land"];
 const WATER_BIRD = [...BIRD, "swim"];
 const FLIGHT = ["idle", "takeoff", "fly", "glide", "land"];
 const TWO_PI = Math.PI * 2;
+const SMALL_WILDLIFE_SCALE = 1.4;
 const rockFace = new THREE.IcosahedronGeometry(1, 0);
 const pad = new THREE.CylinderGeometry(1, 1, 1, 6);
 const taper = new THREE.CylinderGeometry(0.27, 1, 1, 6);
@@ -26,7 +27,8 @@ function eye(parent, material, x, y, z, size) {
   bead.castShadow = false;
 }
 
-function stand(group, states, update) {
+function stand(group, states, update, scale = 1) {
+  group.scale.setScalar(scale);
   group.userData.states = states;
   group.update = update;
   group.update(0, 0, states[0]);
@@ -147,7 +149,7 @@ function mammal(spec, decorate) {
   }
   const rig = { motion, body, torso, head, tail, ears, legs, spec, paint };
   decorate(rig);
-  return stand(group, spec.states || MAMMAL, (_dt, t, state) => animateMammal(rig, t, state));
+  return stand(group, spec.states || MAMMAL, (_dt, t, state) => animateMammal(rig, t, state), spec.scale);
 }
 
 export function makeBear() {
@@ -167,6 +169,7 @@ export function makeBear() {
 
 export function makeSquirrel() {
   return mammal({
+    scale: SMALL_WILDLIFE_SCALE,
     paints: ["russet", "cream", "bark"], barrel: [0.19, 0.109, 0.113, 0.167],
     headAt: [0.26, 0.107], face: [0.094, 0.093, 0.088],
     ear: { x: 0.057, y: 0.069, z: -0.021, tilt: 0.29, size: [0.029, 0.049, 0.026] },
@@ -181,6 +184,7 @@ export function makeSquirrel() {
 
 export function makeHedgehog() {
   return mammal({
+    scale: SMALL_WILDLIFE_SCALE,
     paints: ["biscuit", "espresso", "bark"], barrel: [0.137, 0.123, 0.103, 0.164],
     headAt: [0.122, 0.112], face: [0.079, 0.067, 0.09],
     ear: { x: 0.057, y: 0.044, z: 0, tilt: 0.35, size: [0.022, 0.026, 0.019] },
@@ -401,7 +405,7 @@ function bird(spec, decorate) {
       leg.rotation.x = side * stride * 0.55 + step * 0.8;
       leg.position.y = shin + Math.max(0, -side * stride) * shin * 0.11;
     }
-  });
+  }, spec.scale);
 }
 
 export function makeOwl() {
@@ -478,6 +482,7 @@ export function makeGull() {
 
 export function makeChicken() {
   return bird({
+    scale: SMALL_WILDLIFE_SCALE,
     paints: ["cream", "berry", "espresso"], hull: accessory, breast: [0.192, 0.097, 0.106, 0.126],
     headAt: [0.309, 0.089], face: [0.057, 0.072, 0.056], eyes: [0.032, 0.012, 0.049, 0.012],
     bill: [-0.012, 0.068, 0.022, 0.019, 0.03], tail: [0.068, 0.054, 0.099], tailTilt: 0.64,
@@ -553,7 +558,7 @@ export function makeFrog() {
     body.scale.y = 1 - (sleep ? 0.14 : 0) + 0.12 * jump + 0.05 * Math.sin(t * 3.8);
     head.rotation.x = state === "graze" ? 0.23 : state === "alert" ? -0.17 : 0;
     legs.forEach((leg, i) => { leg.rotation.x = swim ? Math.sin(t * 17 + i * Math.PI) * 0.52 : jump * 0.58; });
-  });
+  }, SMALL_WILDLIFE_SCALE);
 }
 
 function insectWing(parent, material, side, fore, span, chord) {
@@ -638,7 +643,7 @@ export function makeSongbirdFlock() {
         state === "glide" ? 0.11 : moving ? Math.sin(beat * 2.4) * 0.81 : 0.78);
       });
     }
-  });
+  }, SMALL_WILDLIFE_SCALE);
 }
 
 export function makeCrab() {
@@ -676,7 +681,7 @@ export function makeCrab() {
     for (const { claw, side } of claws) claw.rotation.z = side * (
       state === "alert" ? 0.42 : state === "graze" ? -0.22 : 0.09 * Math.sin(t * 3));
     body.scale.y = state === "sleep" ? 0.81 : 1;
-  });
+  }, SMALL_WILDLIFE_SCALE);
 }
 
 export function makeSeal() {

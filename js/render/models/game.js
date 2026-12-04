@@ -1,3 +1,4 @@
+import { ANIMALS_DEMO } from "../../game/hunting.js";
 import { THREE, finish, pivot, mesh, egg, sphere, oval, accessory, boot, small, detail } from "./softKit.js";
 
 export const MAMMAL_STATES = ["idle", "walk", "run", "graze", "alert", "sleep", "rest"];
@@ -63,7 +64,7 @@ export function makeMammal(spec) {
   const {
     base, accent, dark = "bark", body: shape, height, face, neck, ears: earSize,
     leg, tail: tailSize, pace = 1.5, hop = 0, build, compact = false, heavy = false,
-    neutral = 0, scale = 1,
+    neutral = 0, scale = 1, snout = false,
   } = spec;
   const [rx, ry, rz] = shape;
   const [hx, hy, hz, headY, headZ] = face;
@@ -75,7 +76,8 @@ export function makeMammal(spec) {
 
   const root = new THREE.Group();
   const posture = pivot(root);
-  posture.scale.setScalar(scale);
+  if (Array.isArray(scale)) posture.scale.set(...scale);
+  else posture.scale.setScalar(scale);
   const body = pivot(posture);
   const torso = pivot(body, 0, height, 0);
   const [neckWidth, neckDepth, neckY, neckZ] = neck ?? [0, 0, headY, headZ];
@@ -100,8 +102,14 @@ export function makeMammal(spec) {
     ears.push(ear);
     eyes.push(dot(head, ink, side * hx * 0.61, hy * 0.14, hz * 0.77, hx * 0.11));
   }
-  egg(head, light, parts, 0, -hy * 0.33, hz * 0.70, hx * 0.64, hy * 0.49, hz * 0.53);
-  egg(head, ink, detail, 0, -hy * 0.18, hz * 1.18, hx * 0.25, hy * 0.18, hz * 0.13).castShadow = false;
+  if (snout) {
+    egg(head, coat, small, 0, -hy * 0.19, hz * 0.85, hx * 0.57, hy * 0.49, hz * 0.81);
+    egg(head, light, small, 0, -hy * 0.34, hz * 1.27, hx * 0.48, hy * 0.34, hz * 0.43);
+    egg(head, ink, detail, 0, -hy * 0.14, hz * 1.64, hx * 0.24, hy * 0.18, hz * 0.17).castShadow = false;
+  } else {
+    egg(head, light, parts, 0, -hy * 0.33, hz * 0.70, hx * 0.64, hy * 0.49, hz * 0.53);
+    egg(head, ink, detail, 0, -hy * 0.18, hz * 1.18, hx * 0.25, hy * 0.18, hz * 0.13).castShadow = false;
+  }
 
   const legs = [];
   for (const end of SIDES) {
@@ -129,9 +137,9 @@ export function makeMammal(spec) {
     const beat = t * TAU * pace * (running ? 1.66 : limping ? 0.72 : 1);
     const stride = moving ? Math.sin(beat) : 0;
     const breath = down ? 0 : Math.sin(t * (resting ? 1.5 : 2.45));
-    posture.position.y = down ? downLift : resting ? -hip * 0.30 : 0;
+    posture.position.y = down ? downLift : resting ? -hip * 0.30 * posture.scale.y : 0;
     posture.rotation.set(0, 0, down ? Math.PI / 2 : 0);
-    if (down) posture.position.x = height * scale;
+    if (down) posture.position.x = height * posture.scale.y;
     else posture.position.x = 0;
     body.position.y = moving
       ? -height * 0.029 * Math.cos(beat * 2) + (running ? hop * Math.abs(stride) : 0)
@@ -173,9 +181,24 @@ export function makeMammal(spec) {
   return root;
 }
 
-function huntMammal(spec, options) {
-  const root = makeMammal(spec);
-  if (!options?.protected) hitZones(root, ...spec.hit);
+function demoScale(shape, species) {
+  const x = species.body.rx / shape[0];
+  const z = species.body.rz / shape[2];
+  return [x, Math.sqrt(x * z), z];
+}
+
+function setDemoHit(root, species, height) {
+  root.userData.hit = { body: { ...species.body }, vital: { ...species.vital }, height };
+}
+
+function huntMammal(spec, options, demoId, boost = 1) {
+  const species = ANIMALS_DEMO[demoId];
+  const scale = species ? demoScale(spec.body, species) : (spec.scale ?? 1) * boost;
+  const root = makeMammal({ ...spec, scale });
+  if (options?.protected) return root;
+  const [body, vital, height] = spec.hit;
+  if (species) setDemoHit(root, species, height * scale[1] / (spec.scale ?? 1));
+  else hitZones(root, body.map(n => n * boost), vital.map(n => n * boost), height * boost);
   return root;
 }
 
@@ -185,7 +208,7 @@ const hare = {
   leg: [0.065, 0.106, 0.14, 0.032, 0.026], tail: [0.049, 0.047, 0.051],
   compact: true, hop: 0.13, pace: 2.25, hit: [[0.10, 0.191, 0], [0.052, 0.072, 0.07], 0.25],
 };
-export const makeHare = options => huntMammal(hare, options);
+export const makeHare = options => huntMammal(hare, options, "hare");
 
 function foxBrush() {
   const profile = [[0.041, 0], [0.079, 0.10], [0.104, 0.21], [0.11, 0.31],
@@ -234,7 +257,7 @@ const fox = {
     mesh(tail, light, tip);
   },
 };
-export const makeFox = options => huntMammal(fox, options);
+export const makeFox = options => huntMammal(fox, options, "fox");
 
 function branch(head, paint, points, radius) {
   const path = new THREE.CatmullRomCurve3(points.map(point => new THREE.Vector3(...point)));
@@ -287,16 +310,16 @@ const stag = {
   ...deer, base: "chestnut", body: [0.344, 0.408, 0.692], height: 1.15,
   face: [0.193, 0.225, 0.239, 1.58, 0.654], neck: [0.263, 0.283, 1.079, 0.326],
   ears: [0.057, 0.103, 0.041], leg: [0.214, 0.41, 0.948, 0.086, 0.087],
-  tail: [0.077, 0.111, 0.071], heavy: true,
+  tail: [0.077, 0.111, 0.071], heavy: true, snout: true,
   hit: [[0.34, 0.672, 0], [0.209, 0.263, 0.26], 1.5],
   build(parts) {
     antlers(parts, true);
   },
 };
 
-export const makeRoeDeer = options => huntMammal(deer, options);
-export const makeRedStag = options => huntMammal(stag, options);
-export const makeWhiteStag = options => huntMammal({ ...stag, base: "snow", accent: "fog", dark: "slate" }, options);
+export const makeRoeDeer = options => huntMammal(deer, options, "roe");
+export const makeRedStag = options => huntMammal(stag, options, "stag");
+export const makeWhiteStag = options => huntMammal({ ...stag, base: "snow", accent: "fog", dark: "slate" }, options, "stag");
 
 function boarFace({ head, light, ink, ears }) {
   const muzzle = pivot(head, 0, -0.119, 0.254);
@@ -318,7 +341,7 @@ const boar = {
     branch(parts.tail, parts.ink, [[0, 0, 0], [0.035, 0.075, -0.136], [0.017, 0.137, -0.191]], 0.026);
   },
 };
-export const makeWildBoar = options => huntMammal(boar, options);
+export const makeWildBoar = options => huntMammal(boar, options, "boar");
 
 const oldBoar = {
   ...boar, base: "bark", accent: "wheat", dark: "charcoal", body: [0.421, 0.49, 0.764], height: 0.825,
@@ -331,7 +354,7 @@ const oldBoar = {
     parts.ears[0].scale.set(0.91, 0.34, 1.44);
   },
 };
-export const makeOldOneEar = options => huntMammal(oldBoar, options);
+export const makeOldOneEar = options => huntMammal(oldBoar, options, null, 1.42);
 
 function hooks({ head, ink }, size) {
   for (const side of SIDES) {
@@ -353,7 +376,7 @@ const chamois = {
     }
   },
 };
-export const makeChamois = options => huntMammal(chamois, options);
+export const makeChamois = options => huntMammal(chamois, options, null, 1.28);
 
 const goat = {
   ...chamois, base: "oat", accent: "snow", body: [0.285, 0.315, 0.515], height: 0.792,
@@ -365,7 +388,7 @@ const goat = {
     egg(parts.head, parts.light, small, 0, -0.191, 0.114, 0.07, 0.137, 0.078);
   },
 };
-export const makeMountainGoat = options => huntMammal(goat, options);
+export const makeMountainGoat = options => huntMammal(goat, options, null, 1.28);
 
 const ram = {
   ...goat, base: "fog", accent: "slate", body: [0.325, 0.349, 0.585], height: 0.837, heavy: true,
@@ -378,12 +401,13 @@ const ram = {
     }
   },
 };
-export const makeSilverhornRam = options => huntMammal(ram, options);
+export const makeSilverhornRam = options => huntMammal(ram, options, null, 1.28);
 
 export function makeBird(spec) {
   const {
     base, accent, dark = "bark", body: shape, height, head: headShape, neck: neckShape,
     tail: tailShape, bill: billShape, wings: wingShape, pace = 1.8, water = false,
+    scale = [1, 1, 1], raiseInFlight = true,
     crest, build, smoothHead = false, roundedWings = false, headPaint = "accent", billPaint = "dark", wingPaint = "dark", toePaint = "dark",
   } = spec;
   const [rx, ry, rz] = shape;
@@ -393,6 +417,7 @@ export function makeBird(spec) {
   const paints = { base: finish(base), accent: finish(accent), dark: finish(dark) };
   const root = new THREE.Group();
   const posture = pivot(root);
+  posture.scale.set(...scale);
   const abdomen = pivot(posture, 0, height, 0);
   const neck = pivot(abdomen, 0, ry * 0.24, rz * 0.49);
   const [nx, ny, nz, rise, forward] = neckShape ?? [hx * 0.74, hy * 0.74, hz * 0.62, ry * 0.61, rz * 0.1];
@@ -447,10 +472,11 @@ export function makeBird(spec) {
     const step = Math.sin(t * TAU * pace);
     const progress = THREE.MathUtils.smoothstep(t, 0, 1.3);
     const peck = pecking ? Math.max(0, Math.sin(t * TAU * 1.6)) ** 1.8 : 0;
+    const lift = lifting ? progress * 0.44 : landing ? (1 - progress) * 0.44 : airborne ? 0.44 + 0.029 * flap : 0;
     posture.position.set(
-      down ? height : 0,
-      down ? downLift : swimming ? -height * 0.58 + 0.013 * breath
-        : lifting ? progress * 0.44 : landing ? (1 - progress) * 0.44 : airborne ? 0.44 + 0.029 * flap : 0,
+      down ? height * scale[1] : 0,
+      down ? downLift : swimming ? (-height * 0.58 + 0.013 * breath) * scale[1]
+        : raiseInFlight ? lift * scale[1] : 0,
       0,
     );
     posture.rotation.set(lifting ? -0.19 * (1 - progress) : landing ? 0.21 * (1 - progress) : 0, 0,
@@ -477,12 +503,18 @@ export function makeBird(spec) {
   return root;
 }
 
-function huntBird(spec, options) {
-  const root = makeBird(spec);
-  if (!options?.protected) {
-    const [rx, ry, rz] = spec.body;
-    hitZones(root, [rx, rz, 0], [rx * 0.58, rz * 0.35, rz * 0.29], spec.height + ry * 0.83);
-  }
+function huntBird(spec, options, demoId, legendId) {
+  const [rx, ry, rz] = spec.body;
+  const species = ANIMALS_DEMO[demoId];
+  const minimum = Math.max(1, 0.3 / rz);
+  const target = species ?? ANIMALS_DEMO[legendId];
+  const scale = target ? demoScale(spec.body, target) : [minimum, minimum, minimum];
+  const root = makeBird({ ...spec, scale, raiseInFlight: options?.raiseInFlight ?? true });
+  if (options?.protected) return root;
+  const height = (spec.height + ry * 0.83) * scale[1];
+  if (species) setDemoHit(root, species, height);
+  else hitZones(root, [rx * scale[0], rz * scale[2], 0],
+    [rx * 0.58 * scale[0], rz * 0.35 * scale[2], rz * 0.29 * scale[2]], height);
   return root;
 }
 
@@ -498,7 +530,7 @@ const pheasant = {
     }
   },
 };
-export const makePheasant = options => huntBird(pheasant, options);
+export const makePheasant = options => huntBird(pheasant, options, "pheasant");
 
 const turkey = {
   base: "chestnut", accent: "clay", dark: "bark", body: [0.139, 0.131, 0.184], height: 0.185,
@@ -571,7 +603,7 @@ export const makeWoodcock = options => huntBird(woodcock, options);
 export const makeGoldenPheasant = options => huntBird({
   ...pheasant, base: "honey", accent: "russet", dark: "espresso", crest: [0.034, 0.035, 0.065],
   headPaint: "base", wingPaint: "accent", build: null,
-}, options);
+}, options, null, "pheasant");
 
 export const makeGhostGoose = options => huntBird({
   ...goose, base: "fog", accent: "snow", dark: "slate",
