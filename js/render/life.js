@@ -5,7 +5,6 @@ import * as THREE from "three";
 import { G, WIND, bakeMeshes } from "./kit.js";
 import * as models from "./models.js";
 import { animatePerson, batchPerson, freezePerson, makeWorldPerson, syncPerson } from "./models/people.js";
-import { makeFox, makeHare, makeMountainGoat, makeRoeDeer } from "./models/game.js";
 import { makeDragonfly, makeEagle, makeFishJumpSplash, makeFrog, makeHeron, makeMarmot, makeSongbirdFlock } from "./models/fauna.js";
 import { MAP } from "../game/map.js";
 import { heightAt, regionAt } from "../game/terrain.js";
@@ -14,19 +13,18 @@ import { cottageVariant, worldPoint } from "../game/decor.js";
 const SHOW_RANGE = 55;
 const TAU = Math.PI * 2;
 const MAKERS = {
-  deer: () => makeRoeDeer(), rabbit: () => makeHare(), fox: () => makeFox(), heron: () => makeHeron({ inWorld: true }),
-  marmot: () => makeMarmot(), goat: () => makeMountainGoat(), eagle: () => makeEagle({ inWorld: true }),
+  heron: () => makeHeron({ inWorld: true }), marmot: () => makeMarmot(), eagle: () => makeEagle({ inWorld: true }),
   songbirds: () => makeSongbirdFlock({ inWorld: true, perches: false }), frog: () => makeFrog(), dragonfly: () => makeDragonfly({ inWorld: true }),
   fishJump: () => makeFishJumpSplash(),
 };
-// Startled animals: ground animals run (the deer bounds), the heron and the rest take to the air.
-const FLEE_STATE = { deer: "run", rabbit: "run", fox: "run", marmot: "run", goat: "run", frog: "run", heron: "fly" };
+// Startled animals: ground animals run, the heron and the rest take to the air. (Game animals live in render/hunt.js.)
+const FLEE_STATE = { marmot: "run", frog: "run", heron: "fly" };
 const ACTIVITIES = new Set(["fish", "water", "paint", "nets", "watch", "hop"]);
 const LOOKING = new Set(["paint", "watch"]);
 const SHADOWLESS = new Set(["eagle", "dragonfly", "fishJump", "songbirds"]);
 // Beyond NEAR_RANGE an actor is drawn as one frozen, merged copy (a couple of draw calls instead of ~30 with shadows).
 const NEAR_RANGE = 9;
-const STATIC_KINDS = new Set(["deer", "rabbit", "fox", "heron", "marmot", "goat", "frog"]);
+const STATIC_KINDS = new Set(["heron", "marmot", "frog"]);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const wrap = (v, size) => ((v % size) + size) % size;
 

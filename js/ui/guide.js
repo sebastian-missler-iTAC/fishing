@@ -2,6 +2,7 @@
 // Pure view: callers pass what happened in (step data) and callbacks out; the game decides what each choice does.
 import { GUIDE, JOURNEY, SPECIES_COUNT, STEP_IDS } from "../game/tutorial.js";
 import { LAKE_ORDER } from "../game/content.js";
+import { HUNTER } from "../game/huntTour.js";
 import { ICONS } from "./icons.js";
 
 const $ = id => document.getElementById(id);
@@ -26,12 +27,29 @@ export const GUIDE_PORTRAIT = `<svg viewBox="0 0 64 64" aria-hidden="true">
   <path d="M10 25c6-3 14-3.5 22-3.5s16 .5 22 3.5c-1 2-4 3-6 2.6-5-1.2-10-1.6-16-1.6s-11 .4-16 1.6c-2 .4-5-.6-6-2.6Z" fill="#f0bf3a" stroke="#c99422" stroke-width="1.4" stroke-linejoin="round"/>
 </svg>`;
 
+/** Hugo's portrait: green felt hat with a feather, grey-brown beard, fern jacket. */
+export const HUNTER_PORTRAIT = `<svg viewBox="0 0 64 64" aria-hidden="true">
+  <circle cx="32" cy="32" r="30" fill="#dfe6cf"/>
+  <path d="M13 53c2-10 9-14 19-14s17 4 19 14Z" fill="#5f7d44" stroke="#4a6334" stroke-width="1.5"/>
+  <path d="M28 40h8l-1 6h-6Z" fill="#c9a77a"/>
+  <ellipse cx="32" cy="31" rx="12" ry="12.5" fill="#e3b48c"/>
+  <path d="M20 32c0 10 5 14 12 14s12-4 12-14c-3 3-7 4-12 4s-9-1-12-4Z" fill="#8a6a4f"/>
+  <path d="M27 37c3-1.6 7-1.6 10 0" fill="none" stroke="#6b5039" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="27.5" cy="29.5" r="1.9" fill="#2a211c"/><circle cx="36.5" cy="29.5" r="1.9" fill="#2a211c"/>
+  <path d="M24.5 26.4l5-1M34.5 25.4l5 1" stroke="#6b5039" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M19 22c0-7 6-11 13-11s13 4 13 11Z" fill="#6f8a4a" stroke="#4f6533" stroke-width="1.4"/>
+  <path d="M19.5 21.5h25" stroke="#b5633a" stroke-width="2.4"/>
+  <path d="M11 24c6-3 14-3.4 21-3.4s15 .4 21 3.4c-1 2-4 2.8-6 2.4-5-1-10-1.4-15-1.4s-10 .4-15 1.4c-2 .4-5-.4-6-2.4Z" fill="#6f8a4a" stroke="#4f6533" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M42 21c3-5 7-8 11-9-2 4-5 8-10 10Z" fill="#e8d9a8" stroke="#b59c5d" stroke-width="1"/>
+</svg>`;
+
 export function createGuide({ onOpened, onClosed, onSkipRequest }) {
   const el = {
     card: $("tour-card"), ico: $("tour-ico"), step: $("tour-step"), title: $("tour-title"), tip: $("tour-tip"), skip: $("tour-skip"),
     dialog: $("guide-dialog"), heading: $("guide-title"), body: $("guide-body"), actions: $("guide-actions"),
   };
-  $("guide-portrait").innerHTML = GUIDE_PORTRAIT;
+  const portrait = $("guide-portrait");
+  portrait.innerHTML = GUIDE_PORTRAIT;
   el.skip.innerHTML = `${ICONS.compass}<span>Skip tour</span>`;
   el.skip.addEventListener("pointerdown", e => e.stopPropagation());
   el.skip.addEventListener("click", () => onSkipRequest());
@@ -60,7 +78,7 @@ export function createGuide({ onOpened, onClosed, onSkipRequest }) {
 
   function run(act) {
     if (act === "next") { flow.index++; render(); return; }
-    if (act === "ask-skip") { flow.pages = [skipPage()]; flow.index = 0; render(); return; }
+    if (act === "ask-skip") { flow.pages = [flow.skipPage?.() ?? skipPage()]; flow.index = 0; render(); return; }
     // Swap pages in place: closing and reopening would let the old dialog's close event reset the new one.
     if (act === "replay") { flow = { pages: introPages(true), index: 0, onFinish: flow.onReplay }; render(); return; }
     const { onFinish, onSkip } = flow;
@@ -70,9 +88,10 @@ export function createGuide({ onOpened, onClosed, onSkipRequest }) {
     if (act === "skip") onSkip?.();
   }
 
-  function open(pages, { onFinish, onSkip, onReplay } = {}) {
+  function open(pages, { onFinish, onSkip, onReplay, hunter = false } = {}) {
     if (el.dialog.open) return;
     flow = { pages, index: 0, onFinish, onSkip, onReplay };
+    portrait.innerHTML = hunter ? HUNTER_PORTRAIT : GUIDE_PORTRAIT;
     render();
     el.dialog.showModal();
     el.actions.querySelector(".primary").focus({ preventScroll: true });
@@ -88,6 +107,17 @@ export function createGuide({ onOpened, onClosed, onSkipRequest }) {
       html: `<p class="guide-lead">No problem! You can explore on your own.</p>
         <div class="guide-rows">${row("pin", `Nell's first order waits at the notice board: ${LAKE_ORDER.count} lake fish for ${coins(LAKE_ORDER.coins)}.`)}</div>`,
       secondary: { label: "Keep touring", act: flow?.resume ? "back" : "close" },
+      primary: { label: "Skip tour", act: "skip" },
+    };
+  }
+
+  function huntSkipPage() {
+    if (flow && flow.pages[flow.index] && !flow.pages[flow.index].isSkip) flow.resume = { pages: flow.pages, index: flow.index };
+    return {
+      isSkip: true, title: "Skip the hunting tour?",
+      html: `<p class="guide-lead">Fair enough, you know your way around a bow.</p>
+        <div class="guide-rows">${row("paw", "The Whispering Woods are right behind my lodge. Bring me what you find.")}</div>`,
+      secondary: { label: "Keep going", act: flow?.resume ? "back" : "close" },
       primary: { label: "Skip tour", act: "skip" },
     };
   }
@@ -176,7 +206,68 @@ export function createGuide({ onOpened, onClosed, onSkipRequest }) {
       }], handlers);
     },
 
-    /** HUD objective card. view: null, or { step, tip } while the tour runs. */
+    /** Hugo, right after buying a weapon: what hunting is, then the first objective. */
+    huntIntro(weapon, firstStep, firstTip, handlers) {
+      const touch = isTouch();
+      const pages = weapon === "rifle" ? [{
+        title: "A rifle, eh?",
+        html: `<p class="guide-lead">She reaches far, but she's loud.</p>
+          <div class="guide-rows">
+            ${row("target", "More than twice the bow's range. Open ground is where she shines.")}
+            ${row("paw", "Every shot scares off everything nearby, and the area stays quiet for a minute.")}
+            ${row("compass", touch ? "The tool button switches between rod, bow and rifle." : `${key("Q")} switches between rod, bow and rifle.`)}
+          </div>`,
+        primary: { label: "Let's try it", act: "finish" },
+      }] : [{
+        title: `I'm ${HUNTER.name}`,
+        html: `<p class="guide-lead">A fine first bow! Let me show you how we hunt around here.</p>
+          <div class="guide-rows">
+            ${row("paw", "Animals live in the hunting grounds, starting with the Whispering Woods behind the lodge.")}
+            ${row("bow", touch ? "The tool button switches between rod and bow. The cast button becomes your shoot button." : `${key("Q")} switches between rod and bow. Arrows are free.`)}
+            ${row("bag", "Game goes into the same bag as your fish. I pay full price for it.")}
+          </div>`,
+        secondary: { label: "I know how", act: "ask-skip" }, primary: { label: "Next", act: "next" },
+      }, {
+        title: "Your first hunt",
+        html: `<div class="guide-rows">
+            ${row("feather", touch ? "Move slowly. Animals notice you by distance and noise." : `Hold ${key("Shift")} to sneak. Animals notice you by distance and noise.`)}
+            ${row("target", touch ? "Hold the shoot button: the circle shrinks while you stand still. Let go to shoot." : "Point with the mouse, hold the button or Space to steady the circle, let go to shoot.")}
+            ${row("pin", `<b>First:</b> ${escapeHtml(firstStep.title)}. ${escapeHtml(firstTip)}`)}
+          </div>`,
+        secondary: { label: "I know how", act: "ask-skip" }, primary: { label: "Off I go", act: "finish" },
+      }];
+      open(pages, { ...handlers, hunter: true });
+      flow.skipPage = huntSkipPage;
+    },
+    huntTalk(step, tip, handlers) {
+      open([{
+        title: HUNTER.name,
+        html: `<p class="guide-lead">Next:</p><div class="guide-rows">${row(step.icon, `<b>${escapeHtml(step.title)}</b><br>${escapeHtml(tip)}`)}</div>`,
+        secondary: { label: "Skip tour", act: "ask-skip" }, primary: { label: "Got it", act: "close" },
+      }], { ...handlers, hunter: true });
+      flow.skipPage = huntSkipPage;
+    },
+    confirmHuntSkip(handlers) {
+      if (el.dialog.open) return;
+      flow = null;
+      open([huntSkipPage()], { ...handlers, hunter: true });
+    },
+    huntFinish(weapon) {
+      const touch = isTouch();
+      open([{
+        title: "That's hunting!",
+        html: `<p class="guide-lead">${weapon === "rifle" ? "Clean work at that distance." : "Well done, hunter! A few last words:"}</p>
+          <div class="guide-rows">
+            ${row("compass", "Wind drifts arrows a little, more in rain and storms. Running animals need a little lead.")}
+            ${row("target", "Clean chest shots are worth more than wounded game.")}
+            ${row("sprout", "Hunting gives XP on the same bar as fishing.")}
+            ${row("bag", touch ? "Sell game to me at full price, or at Mira's and the kiosks for 90%." : `${key("I")} shows your bag. I pay full price for game, Mira and the kiosks 90%.`)}
+          </div>`,
+        primary: { label: "Good hunting!", act: "close" },
+      }], { hunter: true });
+    },
+
+    /** HUD objective card. view: null, or { step, tip, n?, total?, label? } while a tour runs. */
     updateCard(view) {
       const sig = view ? `${view.step.id}|${view.tip}|${isTouch()}` : "";
       if (last.sig === sig) return;
@@ -185,9 +276,9 @@ export function createGuide({ onOpened, onClosed, onSkipRequest }) {
       last.stepId = view?.step.id ?? null;
       el.card.hidden = !view;
       if (!view) return;
-      const n = STEP_IDS.indexOf(view.step.id) + 1;
+      const n = view.n ?? STEP_IDS.indexOf(view.step.id) + 1;
       el.ico.innerHTML = ICONS[view.step.icon];
-      el.step.textContent = `Tour · ${n} / ${STEP_IDS.length}`;
+      el.step.textContent = `${view.label ?? "Tour"} · ${n} / ${view.total ?? STEP_IDS.length}`;
       el.title.textContent = view.step.title;
       el.tip.textContent = view.tip;
       if (advanced) {

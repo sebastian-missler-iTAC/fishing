@@ -259,14 +259,9 @@ function habitat(id, kind, anchor, offsets = [[0, 0]], options = {}) {
   });
 }
 
-habitat("deer", "deer", poi("wild_deer"), [[-3, 1], [3.8, 3]]);
-habitat("rabbits-clearing", "rabbit", poi("wild_deer"), [[7, -5]]);
-habitat("rabbits-meadow", "rabbit", { x: -57, z: 28 }, [[-4, 3], [3, -2]]);
-habitat("rabbits-lodge", "rabbit", { x: -74, z: -68 }, [[0, -2]]);
-habitat("fox", "fox", poi("wild_foxes"), [[-1.6, -2], [4.5, 6]]);
+// Only small creatures are ambient: every deer, fox, hare and goat is game (js/game/hunt.js), so none roam here unhuntable.
 habitat("heron", "heron", poi("wild_heron"), [[9.4, 0.5]]);
 habitat("marmot", "marmot", poi("wild_marmots"), [[-2.6, -1], [2.4, 3]]);
-habitat("goat", "goat", poi("wild_marmots"), [[-6.4, -4.6], [-2.7, -5.2]]);
 habitat("eagle", "eagle", poi("wild_marmots"), [[-3.1, -3.2]]);
 habitat("eagle-bend", "eagle", poi("view_eagle_bend"), [[1.8, -4.2]]);
 habitat("songbirds-village", "songbirds", { x: -29, z: 20 });
@@ -298,12 +293,8 @@ for (const area of ["offshore", "trench"]) {
 }
 
 const animalRules = {
-  deer: { scared: 7.8, stroll: 1.13, sprint: 6.4, radius: 11, idle: [4, 12] },
-  rabbit: { scared: 4.2, stroll: 1.4, sprint: 5.1, radius: 6, idle: [3, 8] },
-  fox: { scared: 5.8, stroll: 1.5, sprint: 6.0, radius: 12, idle: [3, 9] },
   heron: { scared: 7.2, stroll: 0.65, radius: 3, idle: [10, 23] },
   marmot: { scared: 5.3, stroll: 1.12, sprint: 4.65, radius: 5, idle: [7, 17] },
-  goat: { scared: 4.8, stroll: 1.22, sprint: 4.85, radius: 7, idle: [5, 13] },
   frog: { scared: 2.8, stroll: 1.25, sprint: 2.4, radius: 4, idle: [3, 11] },
 };
 
@@ -314,10 +305,9 @@ function makeAnimal(habitat, seed, index) {
 }
 
 function activityIn(kind, bucket, weather) {
-  if (kind === "fox") return bucket === "dusk" || bucket === "night";
   if (kind === "frog" || kind === "dragonfly") return bucket === "day" && (kind === "frog" || weather !== "storm");
   if (kind === "songbirds" || kind === "eagle") return bucket !== "night" && weather !== "storm";
-  return bucket !== "night" || kind === "fishJump" || kind === "deer";
+  return bucket !== "night" || kind === "fishJump";
 }
 
 function groundHeight(actor) {

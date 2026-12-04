@@ -48,8 +48,10 @@ Demo: `tools/hunt-demo.html`, logic `js/game/hunting.js`, checks `node tools/hun
   - **New:** spawns happen only inside hunting grounds, each with its own species table.
 - [x] **H1 core.** Done: `js/game/hunt.js`, `js/render/hunt.js`, `WEAPONS` / `GAME_SPECIES` / `HUNT_TUNING` in `content.js`. Open gaps:
   - Buildings don't block shots (only trees and rocks do).
-  - The ambient `wild_deer` (-14, -100) in the woods can't be shot; remove it in H2.
-  - There is no first-time hint for hunting, and the empty bag text still says "Go fishing!".
+  - The empty bag text still says "Go fishing!".
+  - There is no wind indicator, although wind drifts arrows.
+- [x] **No ambient big animals** (user rule): deer, fox, goat and rabbit ambience are removed from `js/game/life.js`. Every deer, fox, hare and goat is game. Only small creatures stay ambient (heron, marmots, eagles, frogs, songbirds, ducks).
+- [x] **Hugo's hunting tour** (`js/game/huntTour.js`, `state.huntTour`): starts when the player buys the bow (5 steps: sneak up, shoot, bring down, pick up, sell to Hugo), using the same card and beacon as Wren's tour, with Hugo's portrait. The rifle has its own 3-step tour ready for H5 (a long shot, down, pick-up). It can be skipped; players who already own the bow don't get it.
   - Hugo's Hunter's Lodge at the edge of the Whispering Woods. It opens with the Forest Lake permit.
   - Hugo sells the bow (200). He buys game at full price; Mira and the kiosks pay 90%.
   - `Q` switches between rod and bow. The mouse reticle aims; holding Space or the mouse button draws, and releasing shoots.

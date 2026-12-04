@@ -6,6 +6,7 @@ import { sanitizeLakeOrder, sanitizeOrders } from "./orders.js";
 import { milestoneDone } from "./collection.js";
 import { sanitizeRumour } from "./rumours.js";
 import { sanitizeTutorial } from "./tutorial.js";
+import { sanitizeHuntTour } from "./huntTour.js";
 import { MAP } from "./map.js";
 import { sanitizeBait } from "./bait.js";
 import { defaultParking, isVehicleWalkable } from "./vehicles.js";
@@ -62,6 +63,7 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     weapons: [], // hunting weapons bought from Hugo (js/game/hunt.js)
     tool: "rod", // in hand: "rod" or a weapon id (Q switches)
     huntLog: {}, // { speciesId: { count, bestKg, clean } } game animals picked up
+    huntTour: null, // { weapon, done: [step ids] } while Hugo's hunting tour runs (js/game/huntTour.js)
     waypoint: null, // { x, z } map pin that drives the ground arrow and beacon, or null
     tutorial: null, // { done: [step ids] } while Wren's new-game tour runs (see tutorial.js); a New Game starts it
     rngSeed: seed >>> 0,
@@ -112,6 +114,7 @@ export function serialize(state, rng) {
     weapons: [...state.weapons],
     tool: state.tool,
     huntLog: structuredClone(state.huntLog),
+    huntTour: state.huntTour ? { weapon: state.huntTour.weapon, done: [...state.huntTour.done] } : null,
     waypoint: state.waypoint ? { x: state.waypoint.x, z: state.waypoint.z } : null,
     rngSeed: rng ? rng.seed : state.rngSeed,
   };
@@ -223,6 +226,7 @@ export function deserialize(data) {
   s.weapons = hunterOpen(s) ? sanitizeWeapons(data.weapons) : []; // Hugo only sells to Forest Lake permit holders
   s.tool = sanitizeTool(data.tool, s.weapons);
   s.huntLog = sanitizeHuntLog(data.huntLog);
+  s.huntTour = sanitizeHuntTour(data.huntTour, s.weapons);
   return s;
 }
 

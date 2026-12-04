@@ -21,6 +21,7 @@ import * as clues from "./game/clues.js";
 import { doneMilestones, milestoneEffects, claimable, claimMilestone } from "./game/collection.js";
 import { createHunt, aimSpread, firstObstacle, shotHeight } from "./game/hunting.js";
 import * as huntLogic from "./game/hunt.js";
+import * as huntTour from "./game/huntTour.js";
 import { createInput } from "./input/input.js";
 import { createUI } from "./ui/ui.js";
 import { createMapView, createMinimap } from "./ui/mapView.js";
@@ -217,12 +218,14 @@ const ui = createUI({
     queueToast(() => ui.toast(`Nell's rumours taught you something about ${learned.length} creature${learned.length > 1 ? "s" : ""}. Check the collection board.`));
   },
   sellOne(uid, rate = 1) {
+    const game0 = gameCount();
     const v = economy.sellOne(state, uid, rate);
-    if (v) { ui.toast(`Sold for ${v} coins`); audio.play("coin"); afterChange(); tourEvent("shop"); }
+    if (v) { ui.toast(`Sold for ${v} coins`); audio.play("coin"); afterChange(); tourEvent("shop"); soldGame(game0); }
   },
   sellAll(rate = 1) {
+    const game0 = gameCount();
     const v = economy.sellAll(state, rate);
-    if (v) { ui.toast(`Sold everything for ${v} coins`); audio.play("coin"); setTimeout(() => audio.play("coin"), 140); afterChange(); tourEvent("shop"); }
+    if (v) { ui.toast(`Sold everything for ${v} coins`); audio.play("coin"); setTimeout(() => audio.play("coin"), 140); afterChange(); tourEvent("shop"); soldGame(game0); }
   },
   buyVehicle(id) {
     if (!economy.buyVehicle(state, id)) { audio.play("denied"); return; }
@@ -237,8 +240,9 @@ const ui = createUI({
   },
   sellCooler(rate = 1) {
     if (!truckCanSell()) return;
+    const game0 = gameCount();
     const value = economy.sellCooler(state, rate);
-    if (value) { ui.toast(`Cooler sold for ${value} coins`); audio.play("coin"); afterChange(); tourEvent("shop"); }
+    if (value) { ui.toast(`Cooler sold for ${value} coins`); audio.play("coin"); afterChange(); tourEvent("shop"); soldGame(game0); }
   },
   onTourSkip: askSkipTour,
   buyBait(id, shopId) {
@@ -311,8 +315,10 @@ const ui = createUI({
   onCatchContinue: closeCatchCard,
   buyWeapon(id) {
     if (!huntLogic.buyWeapon(state, id)) { audio.play("denied"); return; }
-    ui.toast(`The ${content.WEAPONS[id].name} is yours and in your hands! Hold Space or the mouse to aim, release to shoot. Q switches back to the rod.`);
     audio.play("buy");
+    state.huntTour = huntTour.startHuntTour(id) ?? state.huntTour; // Hugo walks every new hunter through a first hunt
+    if (state.huntTour?.weapon === id) queueToast(() => showHuntIntro(id));
+    else ui.toast(`The ${content.WEAPONS[id].name} is yours and in your hands!`);
     afterChange();
   },
   cycleTool: () => cycleTool(),
@@ -343,6 +349,11 @@ function talkToGuide() {
 }
 
 function askSkipTour() {
+  if (!state.tutorial && state.huntTour && !game.menu && !game.session && !ui.anyDialogOpen() && !gameMenu.anyDialogOpen()) {
+    const run = state;
+    ui.guide.confirmHuntSkip({ onSkip: () => { if (state === run) skipHuntTourNow(); } });
+    return;
+  }
   if (!state.tutorial || game.menu || game.travelling || game.session || ui.anyDialogOpen() || gameMenu.anyDialogOpen()) return;
   const run = state;
   ui.guide.confirmSkip({ onSkip: () => { if (state === run && !game.menu) skipTour(); } });
@@ -378,6 +389,65 @@ function replayTour() {
 function tourTip(step) {
   const s = game.session && !game.session.practice && game.session.phase !== "done" ? game.session : null;
   return tutorial.stepTip(step, { touch: document.body.classList.contains("touch"), phase: s?.phase, lost: game.tourLost });
+}
+
+// --- Hugo's hunting tour (after buying a weapon) ---------------------------------------------------------------
+/** Game items in the bag and the cooler (selling one completes the tour's "sell" step). */
+const gameCount = () => state.inventory.filter(i => i.kind === "game").length + state.cooler.filter(i => i.kind === "game").length;
+function soldGame(before) { if (gameCount() < before) huntTourEvent("sell"); }
+
+function huntTourEvent(id) {
+  const weapon = state.huntTour?.weapon;
+  const result = huntTour.completeHuntStep(state, id);
+  if (!result) return;
+  progressChanged();
+  if (result === "step") audio.play("chime");
+  if (result === "done") {
+    audio.play("levelup");
+    queueToast(() => ui.guide.huntFinish(weapon));
+    saveTourChoice();
+  }
+}
+
+function showHuntIntro(weapon) {
+  const run = state, step = huntTour.currentHuntStep(state);
+  if (!step || state.huntTour?.weapon !== weapon) return;
+  ui.guide.huntIntro(weapon, step, huntTourTip(step), { onSkip: () => { if (state === run) skipHuntTourNow(); } });
+}
+
+function skipHuntTourNow() {
+  if (!huntTour.skipHuntTour(state)) return;
+  progressChanged();
+  ui.toast("Hunting tour skipped. The Whispering Woods are behind Hugo's lodge.");
+  saveTourChoice();
+}
+
+const huntTourTip = step => huntTour.huntStepTip(step, {
+  touch: document.body.classList.contains("touch"),
+  wounded: !!game.hunt?.animals.some(a => a.hits > 0 && a.state !== "down"),
+});
+
+/** The closest living animal (for the beacon and the "spot" step). */
+function nearestAnimal() {
+  const p = state.player;
+  let best = null, bd = Infinity;
+  for (const a of game.hunt?.animals ?? []) {
+    if (a.state === "down") continue;
+    const d = Math.hypot(a.x - p.x, a.z - p.z);
+    if (d < bd) { best = a; bd = d; }
+  }
+  return best ? { animal: best, dist: bd } : null;
+}
+
+/** Per frame while the tour runs: spotting an animal, and a quick first animal in the woods. */
+function observeHuntTour() {
+  const step = huntTour.currentHuntStep(state);
+  if (!step || game.travelling) return;
+  const near = nearestAnimal();
+  if (step.id === "spot" && near && near.dist < 18) huntTourEvent("spot");
+  // The first animal of the tour shouldn't take 45 s: the director spawns one soon after the player is in a ground.
+  const hunt = game.hunt;
+  if (hunt && hunt.ground && !near && (step.id === "spot" || step.id === "shot" || step.id === "down" || step.id === "long")) hunt.spawnTimer = Math.min(hunt.spawnTimer, 4);
 }
 
 // --- Clues, letters and secrets (Phase 8) -------------------------------------------------------------------
@@ -1332,12 +1402,16 @@ const animalName = id => content.GAME_BY_ID[id].name.toLowerCase();
 /** Sounds, texts and bundles for this frame's hunt events. */
 function handleHuntEvents(events) {
   for (const e of events) {
-    if (e.type === "shot") audio.play(e.weapon === "bow" ? "bowshot" : "rifleshot");
+    if (e.type === "shot") {
+      audio.play(e.weapon === "bow" ? "bowshot" : "rifleshot");
+      huntTourEvent("shot");
+      if (e.dist >= 20) huntTourEvent("long");
+    }
     else if (e.type === "blocked") audio.play("thud");
     else if (e.type === "hit") {
       audio.play("thud");
       if (e.quality === "wounded" && !game.woundTip) { game.woundTip = true; ui.toast("Wounded! It limps off slower. A second hit drops it."); }
-    } else if (e.type === "down") ui.toast(`${e.quality === "clean" ? "Clean shot! " : ""}The ${animalName(e.speciesId)} is down. Pick it up.`);
+    } else if (e.type === "down") { huntTourEvent("down"); ui.toast(`${e.quality === "clean" ? "Clean shot! " : ""}The ${animalName(e.speciesId)} is down. Pick it up.`); }
     else if (e.type === "despawn" && e.reason === "down") {
       game.bundles.push({ id: e.id, x: e.x, z: e.z, speciesId: e.speciesId, quality: e.quality, until: game.elapsed + BUNDLE_S });
     } else if (e.type === "despawn" && e.reason === "escaped") ui.toast(`The wounded ${animalName(e.speciesId)} got away.`);
@@ -1386,6 +1460,7 @@ function pickUpBundle(b) {
   if (res.first) audio.play("discover");
   ui.toast(`${res.first ? "First " : ""}${sp.name} · ${res.item.weightKg} kg · ${content.GAME_QUALITY[b.quality].label} shot · +${xp} XP`);
   afterChange();
+  huntTourEvent("pickup");
 }
 
 // --- Main loop -------------------------------------------------------------
@@ -1425,6 +1500,7 @@ function frame(now) {
     }
     game.ordersSeen = true;
     if (!game.travelling) { const reached = tutorial.observeTutorial(state); if (reached) tourEvent(reached); }
+    if (state.huntTour) observeHuntTour();
   }
   wasActive = active;
   checkMilestones();
@@ -1535,10 +1611,12 @@ function frame(now) {
   const questReady = (!state.lakeOrder.done && state.lakeOrder.progress >= content.LAKE_ORDER.count)
     || !!state.orders?.list.some(o => orders.canHandIn(state, o));
   const tourStep = game.menu ? null : tutorial.currentStep(state);
-  ui.guide.updateCard(tourStep ? { step: tourStep, tip: tourTip(tourStep) } : null);
+  const huntStep = game.menu || tourStep ? null : huntTour.currentHuntStep(state); // Wren's tour goes first
+  ui.guide.updateCard(tourStep ? { step: tourStep, tip: tourTip(tourStep) }
+    : huntStep ? { step: huntStep, tip: huntTourTip(huntStep), label: "Hunting", n: huntTour.stepsOf(state).indexOf(huntStep) + 1, total: huntTour.stepsOf(state).length } : null);
   // Outside the tour Wren walks home to the lake path (no marker).
   const waypointTarget = state.waypoint && state.player.area === "land" ? state.waypoint : null;
-  const tour = game.menu ? null : { spot: tutorial.guideSpot(state), target: game.session || game.travelling ? null : tutorial.guideTarget(state) ?? waypointTarget };
+  const tour = game.menu ? null : { spot: tutorial.guideSpot(state), target: game.session || game.travelling ? null : tutorial.guideTarget(state) ?? (huntStep ? huntTour.huntTourTarget(state, { animal: nearestAnimal()?.animal, bundle: bundleNear(Infinity) }) : null) ?? waypointTarget };
   // Villagers and animals stand still while a dialog or the menu is open.
   const lifeFrame = game.menu ? null : life.update(active && !dialogOpen && !game.travelling ? dt : 0, state, { weather: wx, vehicle: !!state.riding });
   game.lastLifeFrame = lifeFrame;
