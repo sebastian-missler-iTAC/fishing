@@ -40,7 +40,7 @@ they land. The Codex plan for the same work is `docs/codex-next.md` (its resume 
 - [ ] **Turn the inn and the bakery to face the camera.** Their doors face north, away from the camera, so Martha and
   Pip now stand beside the door rather than in front of it (`39a71f3`). Turning a building touches paths, the walk
   grid and decor.
-- [ ] **Music:** dusk has no new calm track yet (the older tracks stay in the shuffle, user decision).
+- [x] **Music:** dusk has no new calm track yet (the older tracks stay in the shuffle, user decision).
 - [ ] The Village Pond is now a small starter pool: only 3 regular species at dawn and night. Watch whether it feels
   too thin early on.
 - [ ] Check how much of the map-variety list the merged branch covers: more tree kinds, 2–3 dense forests with their

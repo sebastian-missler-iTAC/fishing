@@ -17,10 +17,10 @@ const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 const MUSIC_DIR = "assets/music/"; // relative to the page, so it works under any sub-path
 export const PLAYLISTS = {
   menu: ["cozy-farming-village.m4a"],
-  dawn: ["breakfast-in-the-orchard.m4a", "sunlit-turnip-path-2.m4a", "sunlit-turnip-path.m4a"],
-  day: ["the-winding-garden-path.m4a", "sunlit-turnip-path.m4a", "sunlit-turnip-path-2.m4a"],
-  dusk: ["cedar-hearth-loop.m4a", "cedar-hearth-loop-2.m4a"],
-  night: ["after-the-candle-fades.m4a", "glowspore-cavern.m4a", "glowspore-cavern-2.m4a"],
+  dawn: ["breakfast-in-the-orchard.m4a", "sunlit-turnip-path-2.m4a", "sunlit-turnip-path.m4a", "orchard-at-daybreak.m4a"],
+  day: ["the-winding-garden-path.m4a", "sunlit-turnip-path.m4a", "sunlit-turnip-path-2.m4a", "still-water-rhythm.m4a"],
+  dusk: ["cedar-hearth-loop.m4a", "cedar-hearth-loop-2.m4a", "last-light-over-the-orchard.m4a"],
+  night: ["after-the-candle-fades.m4a", "glowspore-cavern.m4a", "glowspore-cavern-2.m4a", "when-the-lanterns-dim.m4a"],
 };
 const BIOME_FADE = 3; // seconds to cross from one biome's ambience into the next
 const NATURE_BIOMES = new Set(["village", "forest", "mountain", "river", "beach", "sea", "pond", "meadow", "home"]);
