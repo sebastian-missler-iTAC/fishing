@@ -44,10 +44,16 @@ canvas#world { position: fixed; inset: 0; width: 100vw; height: 100dvh; display:
 }
 .time-dial::before { content: ""; position: absolute; inset: 5px; background: var(--ui-cell); border-radius: 50%; }
 .time-hand { position: absolute; inset: 0; rotate: var(--day-angle, 0deg); }
-.time-hand::before { content: ""; position: absolute; top: 0; left: 50%; width: 3px; height: 6px; border-radius: 2px; background: var(--ink); translate: -50% 0; }
-.time-dial .weather-ico { position: relative; display: grid; place-items: center; margin-left: -5px; }
+/* A knob riding the ring marks the time of day. */
+.time-hand::before {
+  content: ""; position: absolute; top: -2px; left: 50%; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--ui-cell); border: 2px solid var(--ink); translate: -50% 0; box-sizing: border-box;
+}
+.time-dial .weather-ico { position: relative; display: grid; place-items: center; }
 .time-dial .weather-ico .ico { width: 25px; height: 25px; }
-.time-dial .moon-phase { position: absolute; right: 7px; bottom: 8px; width: 12px; height: 12px; }
+.time-chip .moon-phase { width: 16px; height: 16px; margin-left: -3px; }
+/* The moon phase (it changes which fish bite) only shows while the moon is up. */
+.time-chip:is([data-bucket="dawn"], [data-bucket="day"]) .moon-phase { display: none; }
 :root { --hotbar-slot: 54px; --hotbar-zoom: var(--ui-scale); }
 body { --hotbar-clearance: 0px; }
 body.has-hotbar { --hotbar-clearance: calc((var(--hotbar-slot) + 22px) * var(--hotbar-zoom)); }
