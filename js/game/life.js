@@ -59,9 +59,9 @@ const VILLAGER_ROLES = {
     outfit: "toby", activity: "hop", meet: PLAZA[3], evening: PLAZA[2],
     lines: { dawn: "I heard two frogs before breakfast. I'm looking for the third!", day: "If you stand very still, a dragonfly might land right on your boot.", dusk: "Grandpa Abe says the best puddles are on the way home.", rain: "My boots are full, but I'm still looking for a bigger puddle." },
     clues: [
-      { speciesId: "lake_tench", facts: ["weather"], place: "the Village Pond", text: "When it rains the tench come up to look at the raindrops! I think they like puddles too." },
+      { speciesId: "lake_tench", facts: ["weather"], place: "the Village Pond", text: "When it rains the tench at the Forest Lake come up to look at the raindrops! I think they like puddles too." },
       { speciesId: "lake_rain_dace", facts: ["weather"], place: "the Village Pond", text: "The little silver fish with raindrop spots only comes out in the rain. I counted, it was seven." },
-      { speciesId: "myth_crystal_koi", facts: ["time","need"], place: "the Village Pond", text: "Grandpa Abe says a glass fish comes at first light, but only if you've met every fish in the pond. I have met nine!" },
+      { speciesId: "myth_crystal_koi", facts: ["time","need"], place: "the Village Pond", text: "Grandpa Abe says a glass fish comes at first light, but only if you've met every fish in the pond. I have met five!" },
     ],
   },
   elsie: {

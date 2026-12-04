@@ -1,0 +1,55 @@
+// Species per water and per hunting ground: how many catchable creatures of each kind, what an average catch pays in coins
+// and XP (reference tackle, clear weather, village price) and the best regular fish. Use it after moving species between
+// waters or changing values: every newly unlocked place should offer at least as much variety as the one before and pay
+// more per catch. Usage: node tools/species-table.mjs
+import * as C from "../js/game/content.js";
+import { createState } from "../js/game/state.js";
+import { perCast } from "./progression-sim.mjs";
+import { gearAt, REFERENCE_TIER } from "./balance-sim.mjs";
+import { gameValue } from "../js/game/hunt.js";
+import { catchXp } from "../js/game/skills.js";
+import { salePrice } from "../js/game/fishing.js";
+
+const kind = f => (f.mythic ? "myth" : f.legendary ? "legend" : f.giant ? "giant" : f.special ? "odd" : f.weather ? "weather" : f.bait ? "bait" : "fish");
+const KINDS = ["fish", "weather", "bait", "odd", "giant", "legend", "myth"];
+
+console.log("Fish per water: species by kind, average value and XP per landed catch (reference tackle), best regular fish");
+console.log("water".padEnd(15), "total", KINDS.map(k => k.padStart(7)).join(""), "  coins/catch  XP/catch  best regular (base value)");
+const totals = {};
+for (const loc of C.LOCATIONS) {
+  const list = C.FISH.filter(f => f.location === loc);
+  const n = Object.fromEntries(KINDS.map(k => [k, list.filter(f => kind(f) === k).length]));
+  const state = createState(7);
+  state.gear = gearAt(REFERENCE_TIER[loc]);
+  const r = perCast(state, loc, {});
+  const regular = list.filter(f => kind(f) === "fish");
+  const best = regular.reduce((a, f) => (f.baseValue > a.baseValue ? f : a), regular[0]);
+  totals[loc] = list.length;
+  console.log(C.LOCATION_LABELS[loc].padEnd(15), String(list.length).padStart(5), KINDS.map(k => String(n[k]).padStart(7)).join(""),
+    `  ${r.fullPrice.toFixed(1).padStart(10)}  ${(r.xp / r.land).toFixed(1).padStart(8)}  ${best.name} (${best.baseValue})`);
+}
+const order = C.LOCATIONS.map(l => totals[l]);
+const dips = C.LOCATIONS.filter((l, i) => i > 0 && totals[l] < totals[C.LOCATIONS[i - 1]]);
+console.log(dips.length ? `\nVariety dips at: ${dips.map(l => C.LOCATION_LABELS[l]).join(", ")}` : `\nVariety never drops: ${order.join(" <= ")}`);
+
+console.log("\nFish tables per time of day (regular fish + odd catches without gear or weather conditions):");
+for (const loc of C.LOCATIONS) {
+  const row = C.TIME_BUCKETS.map(b => C.FISH.filter(f => f.location === loc && !f.legendary && !f.weather && !f.bait && !f.gear && f.times.includes(b)).length);
+  console.log(C.LOCATION_LABELS[loc].padEnd(15), C.TIME_BUCKETS.map((b, i) => `${b} ${row[i]}`).join("   "));
+}
+
+console.log("\nHunting grounds: species, value per clean kill at mid weight (time-weighted average) and XP");
+console.log("ground".padEnd(18), "species legends  avg coins  best coins  avg XP");
+for (const g of C.HUNT_GROUNDS) {
+  const list = C.GAME_SPECIES.filter(sp => sp.grounds.includes(g.id) && !sp.legend);
+  const legends = C.GAME_SPECIES.filter(sp => sp.grounds.includes(g.id) && sp.legend).length;
+  let w = 0, v = 0, xp = 0;
+  for (const sp of list) for (const b of C.TIME_BUCKETS) {
+    const wt = sp.weights[b] ?? 0, mid = (sp.weightKg[0] + sp.weightKg[1]) / 2;
+    w += wt; v += wt * gameValue(sp.id, "clean", mid); xp += wt * sp.xp * 1.25;
+  }
+  const best = Math.max(...list.map(sp => sp.value));
+  console.log(g.name.padEnd(18), String(list.length).padStart(7), String(legends).padStart(7), (v / w).toFixed(0).padStart(10), String(best).padStart(11), (xp / w).toFixed(0).padStart(8), "  ", list.map(sp => sp.id).join(" "));
+}
+// (the unused imports keep the helpers handy when poking at single species from the REPL)
+void catchXp; void salePrice;

@@ -9,14 +9,14 @@ Simulated timeline (`node tools/progression-sim.mjs`, minutes of play when the i
 | Forest Lake permit | 300 | 6 min | 6 min | 6 min |
 | Mountain River permit | 500 | 21 min | 13 min | 7 min |
 | Forest River permit | 1,150 | 34 min | 22 min | 9 min |
-| Mountain Lake permit | 2,000 | 56 min | 37 min | 15 min |
-| Bike | 700 | — | 42 min | — |
-| Sea Shore permit | 4,800 | 1 h 18 | 57 min | 20 min |
-| Boat | 14,000 | 1 h 46 | 1 h 33 | 36 min |
-| Truck | 12,000 | — | 1 h 43 | — |
-| Trawler | 45,000 | 2 h 31 | 2 h 23 | 40 min after the truck |
-| Harpoon | 75,000 | 2 h 59 | 2 h 49 | 26 min |
-| Last tier-4 part | 50,000 | 3 h 53 | 3 h 37 | 48 min |
+| Mountain Lake permit | 2,000 | 56 min | 36 min | 14 min |
+| Bike | 700 | — | 40 min | — |
+| Sea Shore permit | 4,800 | 1 h 18 | 56 min | 20 min |
+| Boat | 14,000 | 1 h 46 | 1 h 30 | 34 min |
+| Truck | 12,000 | — | 1 h 40 | — |
+| Trawler | 45,000 | 2 h 31 | 2 h 20 | 40 min after the truck |
+| Harpoon | 75,000 | 2 h 59 | 2 h 45 | 25 min |
+| Last tier-4 part | 50,000 | 3 h 53 | 3 h 32 | 47 min |
 
 Purchase order in the sim: Forest Lake, Mountain River and Forest River permits, then the tier-1 set (rod, reel, line), the Mountain Lake permit, the bike, the Sea permit, the tier-2 set and the Big Creel, the boat, the truck, the tier-3 set, the trawler, the harpoon and the tier-4 set. The rivers and the lakes are done at tier 0–1 (win rates 97–100%); tier 2 arrives at the sea because the boat and offshore need it.
 
@@ -29,7 +29,7 @@ Every number lives in `js/game/content.js`.
 - `node tools/balance-sim.mjs [fights]` plays the real catch minigame with a human-like bot (220 ms reaction delay, slight aim noise, lets go near the tension limit). It prints win rates per place and gear tier, for odd catches, and with a few Angler skills. Before the balance pass, the bot won 99–100% everywhere except the trench, which matched the player's experience.
 - `node tools/progression-sim.mjs` estimates purchase timing from average catch income. It includes Nell's lake order and assumes the sea trial and survey are complete when you can afford repairs.
 
-  The budget model reaches the Forest Lake permit at roughly 6 minutes, the sea at 57, the boat at 1 h 30, the trawler at 2 h 21 and the harpoon at 2 h 47. It buys the last tier-4 upgrade at about 3 h 35 min. Hunt scheduling, exploration and collection completion vary by player and save.
+  The budget model reaches the Forest Lake permit at roughly 6 minutes, the sea at 56, the boat at 1 h 30, the trawler at 2 h 20 and the harpoon at 2 h 45. It buys the last tier-4 upgrade at about 3 h 30 min. Hunt scheduling, exploration and collection completion vary by player and save.
 
   **Open-world assumptions** (all in the sim, so they can be changed in one place):
 
@@ -79,14 +79,14 @@ Average coins per landed fish at the village price (rarity, odd catches and the 
 
 | Place | Reference gear | Coins per fish | Coins/min on foot | With bike | With bike and truck |
 |---|---|---|---|---|---|
-| Village Pond | T0 | ~13 | 50 | 52 | 62 |
-| Forest Lake | T0 | ~26 | 72k | 87 | 111 |
-| Mountain River | T0 | ~46 | 120k | 145 | 183 |
-| Forest River | T1 | ~66 | 159k | 212 | 274 |
-| Mountain Lake | T1 | ~87 | 218k | 218k | 322 |
-| Sea Shore | T1 | ~107 | 281 | 306 | 370 |
-| Offshore | T2 | ~315 | 582k | 728 | 969 |
-| Deep Trench | T3 | ~568 | 997k | 1,189 | 1,700 |
+| Village Pond | T0 | ~12 | 47 | 47 | 58 |
+| Forest Lake | T0 | ~26 | 91k | 86 | 116 |
+| Mountain River | T0 | ~48 | 162k | 155 | 204 |
+| Forest River | T1 | ~71 | 205k | 216 | 292 |
+| Mountain Lake | T1 | ~93 | 279k | 279k | 327k |
+| Sea Shore | T1 | ~117 | 299 | 313 | 387 |
+| Offshore | T2 | ~307 | 722k | 725 | 1,006 |
+| Deep Trench | T3 | ~589 | 1,241k | 1,241k | 1,740 |
 
 Travel is a real cost in the open world: on foot the far waters earn 25–45% less per minute than with a bike and truck, which is what the vehicles and the Big Creel are for.
 
@@ -119,7 +119,7 @@ Village orders are about the two best reachable places, so their rewards grow wi
 
 ## XP and levels
 
-- **XP per catch:** `LOCATION_XP` (lake 5, river 8, sea 12, offshore 18, trench 25) × rarity × `KIND_XP` (odd ×3, giant ×5, legend ×12, myth ×20) × up to +50% for size.
+- **XP per catch:** `LOCATION_XP` (pond 5, Forest Lake 6, river 8, Forest River 10, Mountain Lake 12, sea 14, offshore 19, trench 26) × rarity × `KIND_XP` (odd ×3, giant ×5, legend ×12, myth ×20) × up to +50% for size.
 - **Bonuses:** a first catch adds 40, a perfect hook 3.
 - **Level curve:** `xpToNext(L) = 150 + 80(L−1) + 6(L−1)²`, cap 25. In the simulation that gives level 5 at the Mountain Lake permit, level 6 at the sea permit, level 10 at about 1.5 h, and level ~19 when everything is bought; levels 21–25 come from the collection.
 
@@ -145,18 +145,18 @@ Saves from before v9 get every skill point refunded.
 
 ## Open-world fish
 
-The catalog has 125 species across eight waters. The commands below benchmark all eight locations. The purchase simulation follows the open-world permits and travel times (see above).
+The catalog has 125 species across eight waters (see *Species per water* below for how they are spread). The commands below benchmark all eight locations. The purchase simulation follows the open-world permits and travel times (see above).
 
 | Location | Reference gear tier | Win rate at reference tier | Tier 0 | Tier 1 | Tier 2 | Tier 3 | Tier 4 | Coins / landed fish |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Village Pond | 0 | 100% | 100% | 100% | 100% | 100% | 100% | 13.22 |
-| Forest Lake | 0 | 99% | 99% | 100% | 100% | 100% | 100% | 25.58 |
-| Mountain River | 0 | 97% | 97% | 100% | 100% | 100% | 100% | 45.51 |
-| Forest River | 1 | 100% | 99% | 100% | 100% | 100% | 100% | 66.28 |
-| Mountain Lake | 1 | 100% | 96% | 100% | 100% | 100% | 100% | 86.54 |
-| Sea Shore | 1 | 99% | 88% | 99% | 100% | 100% | 100% | 107.21 |
-| Offshore | 2 | 98% | 25% | 87% | 98% | 100% | 100% | 314.89 |
-| Deep Trench | 3 | 96% | 1% | 40% | 80% | 96% | 100% | 567.70 |
+| Village Pond | 0 | 100% | 100% | 100% | 100% | 100% | 100% | 12.35 |
+| Forest Lake | 0 | 99% | 99% | 100% | 100% | 100% | 100% | 26.41 |
+| Mountain River | 0 | 97% | 97% | 100% | 100% | 100% | 100% | 48.48 |
+| Forest River | 1 | 100% | 99% | 100% | 100% | 100% | 100% | 70.69 |
+| Mountain Lake | 1 | 100% | 96% | 100% | 100% | 100% | 100% | 92.56 |
+| Sea Shore | 1 | 99% | 88% | 99% | 100% | 100% | 100% | 117.45 |
+| Offshore | 2 | 98% | 25% | 87% | 98% | 100% | 100% | 307.24 |
+| Deep Trench | 3 | 96% | 1% | 40% | 80% | 96% | 100% | 588.99 |
 
 - `node tools/balance-sim.mjs` ran 300 hooked fights per location and tier, on the ordinary clear-weather species pool with no skills. At one tier above the reference gear, Rare odd catches landed at 100% in the five freshwater locations, 97% at the shore, 98% offshore and 96% in the trench.
 - `node tools/progression-sim.mjs` estimated coins per landed fish from the clear-weather rod tables across all four time buckets, including odd catches. It used the reference gear, the depth bonus and the village price, and omitted skills, streaks and named hunts for the income comparison. The purchase plan finishes at about 3.6 hours and level 19.
@@ -166,3 +166,47 @@ The catalog has 125 species across eight waters. The commands below benchmark al
 - **Kiosk rate 0.9** (was 0.75): kiosks sit at the end of long trips, so selling there is now a small convenience tax, not a punishment. With 0.9 the permit timeline ran 8-13% faster from the Forest River on, so the permits were nudged up to keep the pacing: Forest River 1,000 to 1,150, Mountain Lake 1,500 to 2,000, Sea Shore 3,500 to 4,800 and the boat 12,000 to 14,000. The Forest Lake and Mountain River permits stay as they were.
 - **Hook & Reel** (Finn) now sells the gear tiers (unchanged prices); Mira keeps bags and the skill refund.
 - **Bait is an optional, modest sink** (`node tools/progression-sim.mjs` prints the table): one bait is spent per bite, and the cheapest pack that suits each water costs about 5-12% of an average fish there (Mountain River and the Forest River 5-7%, Sea Shore 11%, the Deep Trench 5%); only the Village Pond is higher (23%), where crickets are not needed. The progression sim plays with worms only, so worm-only play stays on the timeline above. Bait pays back through its boost (faster bites, more predators or rarer fish, and the bait-only Burbot, Oilfish and Barreleye), not through a big income change (`tools/bait-check.mjs`).
+
+## Species per water and hunting ground
+
+The first waters used to be lopsided: the free Village Pond held 17 species, the Forest Lake only 8, the Mountain River 17 again, and the Forest River and Mountain Lake 8 each. Unlocking the next water could mean *fewer* creatures to find. The 125 species were redistributed (same ids, no new species or art, nothing deleted) so that each newly opened water offers at least as many species as the one before, and the later waters hold the fish that suit them (`node tools/species-table.mjs` prints the current table).
+
+Species per water (fish = ordinary fish; weather = weather-only; bait = needs a bait; odd catches; giants = harpoon only; legend/myth = hunts):
+
+| Water | Before: total (fish / wx / bait / odd / legend / myth) | Now: total | fish | wx | bait | odd | giant | legend | myth | avg coins per catch before → now | avg XP per catch before → now |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Village Pond | 17 (10 / 2 / 0 / 3 / 1 / 1) | **9** | 5 | 1 | 0 | 1 | 0 | 1 | 1 | 13.2 → 12.4 | 7.9 → 7.8 |
+| Forest Lake | 8 (5 / 1 / 0 / 1 / 1 / 0) | **11** | 6 | 2 | 0 | 2 | 0 | 1 | 0 | 25.6 → 26.4 | 10.0 → 10.0 |
+| Mountain River | 17 (10 / 1 / 1 / 3 / 1 / 1) | **12** | 5 | 1 | 1 | 3 | 0 | 1 | 1 | 45.5 → 48.5 | 13.5 → 13.7 |
+| Forest River | 8 (5 / 1 / 0 / 1 / 1 / 0) | **13** | 9 | 1 | 0 | 2 | 0 | 1 | 0 | 66.3 → 70.7 | 15.1 → 17.4 |
+| Mountain Lake | 8 (5 / 1 / 0 / 1 / 1 / 0) | **13** | 10 | 1 | 0 | 1 | 0 | 1 | 0 | 86.5 → 92.6 | 17.9 → 20.8 |
+| Sea Shore | 23 | **22** | 11 | 1 | 0 | 7 | 0 | 1 | 2 | 107.2 → 117.4 | 22.5 → 26.7 |
+| Offshore | 22 | **22** | 11 | 2 | 0 | 6 | 0 | 1 | 2 | 314.9 → 307.2 | 36.4 → 37.4 |
+| Deep Trench | 22 | **23** | 7 | 0 | 2 | 7 | 4 | 0 | 3 | 567.7 → 589.0 | 52.9 → 55.2 |
+
+Total per water now only ever grows (9 ≤ 11 ≤ 12 ≤ 13 ≤ 13 ≤ 22 ≤ 22 ≤ 23). The freshwater total is fixed at 58 species, so a strictly rising 9 / 11 / 12 / 13 / 14 was not possible without inventing species; the Forest River and the Mountain Lake tie at 13, but the lake has 10 ordinary fish against 9 and the highest prices. The ordinary-fish pools that can bite at a time of day (odd catches included) also rise from water to water (3-4 at the pond, 4-5 at the Forest Lake and the river, 6-7 at the Forest River and the Mountain Lake, 7-9 at the sea, 7-8 offshore, 8-12 in the trench).
+
+What moved (the pond stays a small starter pool of bluegill, largemouth bass, catfish, rudd and stickleback, plus the Ramshorn Snail, the rain-only Rain Dace, Old Whiskers and the Crystal Koi):
+
+- Pond to Forest Lake: Pumpkinseed, Tench (rain), Snapping Turtle (odd; its Strong Line gate stays).
+- Pond to Forest River: Golden Carp, Bitterling, Crayfish (odd).
+- Pond to Mountain Lake: Northern Pike, Zander (cold, deep lake predators).
+- Mountain River to Forest River: Salmon, Barbel. To Mountain Lake: Arctic Char, Mountain Whitefish, Mottled Sculpin.
+- Sea Shore to Offshore: Cod. Offshore to Deep Trench: Oilfish (still bait-only, squid strip).
+- Some `times` were widened so that later waters never have fewer fish in a given part of the day than the one before (Pumpkinseed, river Perch, Carp, Trout and Dace, Arctic Char, Herring, Mullet, offshore Mahi-mahi, Barracuda, Pomfret and Marlin, Cod, and four trench fish).
+- Crayfish, Snapping Turtle odd weights were lowered (0.16 to 0.09, 0.12 to 0.07) because their new waters have bigger tables.
+
+Prices: every species got a base value from the water it now lives in. Ordinary fish: pond 6-12, Forest Lake 17-26, river 26-60, Forest River 36-64, Mountain Lake 52-84, sea 30-120 (sea values were raised about 15% so the sea clearly beats the Mountain Lake), offshore 116-290 (Cod 150), trench 158-580. Weather fish and bait-only fish pay about 1.6x their water's average. Odd catches and legends keep their values (Snapping Turtle 70 to 120 for its new water). Legend and myth prices are unchanged. The coins per catch now rise at every unlock (about x1.9, x1.8, x1.5, x1.3, x1.3, x2.6, x1.9) and the progression timeline moved by 0-5% (table at the top).
+
+XP: `LOCATION_XP` went from 5 / 6 / 8 / 9 / 10 / 12 / 18 / 25 to 5 / 6 / 8 / 10 / 12 / 14 / 19 / 26, so every unlock now adds 17-37% XP per catch (before the Forest River to Mountain Lake to sea steps were only 11-20%). The simulated run ends at level 20 instead of 19.
+
+Hunting grounds (`GAME_SPECIES[].grounds`; a species may live on several grounds):
+
+| Ground | Before: species / legends | Now: species / legends | Species now | Avg coins per clean kill | Avg XP |
+|---|---|---|---|---|---|
+| Whispering Woods | 6 / 1 | **4** / 1 | hare, pheasant, roe deer, wild boar | 146 → 130 | 44 → 43 |
+| Far Bank Heath | 5 / 1 | **5** / 1 | pheasant, wild boar, red fox, red stag, wild turkey | 293 → 342 | 59 → 68 |
+| Westmoor Marsh | 4 / 2 | **5** / 2 | hare, woodcock, mallard, greylag goose, grouse | 513 → 445 | 81 → 74 |
+| Highland Slopes | 3 / 1 | **3** / 1 | chamois, mountain goat, ptarmigan | 3,254 → 3,254 | 289 → 289 |
+
+The woods lost the fox (now on the heath) and gained nothing; the woodcock moved to the marsh, the hare left the heath for the marsh, and the boar and pheasant now also live on the heath. No game value or XP had to change: every intended setup stays inside 0.7-1.3x of fishing (`node tools/hunt-sim.mjs`: woods bow 0.80, heath bow 1.15, marsh bow 0.95, heath longbow 0.97, marsh longbow 0.79, highlands rifle 0.87). The highlands stay at three species on purpose: any cheap shared animal (hare, fox, stag) there either lets a bow hunter farm the slopes or dilutes the rifle income (0.41-0.54x of fishing in the sim), and a highland animal already pays about 25 times what a woods animal does. Making them richer would need ground-specific animal variants in `hunting.js`.

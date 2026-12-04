@@ -155,7 +155,7 @@ You asked about the old whiskered fellow under the pier. Eleven winters I tried 
     from: "Toby",
     body: `To anybody with a pond,
 
-I saw a koi made of window glass! It was right at first light and I was supposed to be asleep. Grandpa Abe says it only shows up to someone who has met every other fish in the pond, because it is shy and wants references. I have met nine. Is there a fish whose job is to be the tenth?`,
+I saw a koi made of window glass! It was right at first light and I was supposed to be asleep. Grandpa Abe says it only shows up to someone who has met every other fish in the pond, because it is shy and wants references. I have met five. Is there a fish whose job is to be the sixth?`,
     clues: [{ speciesId: "myth_crystal_koi", facts: ["water", "time", "need"] }],
   },
   {

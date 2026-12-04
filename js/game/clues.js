@@ -156,7 +156,7 @@ export const KEEPER_CLUES = {
   beachKiosk: [
     { speciesId: "legend_coral_queen", facts: ["time", "gear"], text: "When the sunset paints the old pier, the queen of the reef rises. Carbon Rod and Braided Line, I'd say." },
     { speciesId: "myth_moonglow", facts: ["moon", "time"], text: "Full moon, deep night, and something glows back at the sky. Don't ask me how I know." },
-    { speciesId: "offshore_oilfish", facts: ["bait"], text: "The offshore oilfish only goes for a strip of squid. Nothing else is oily enough for it." },
+    { speciesId: "offshore_oilfish", facts: ["bait"], text: "The oilfish down in the trench only goes for a strip of squid. Nothing else is oily enough for it." },
     { speciesId: "sea_mimic_octopus", facts: ["gear"], text: "That octopus pretends to be a rock and plays tug of war. A Fiberglass Rod or better." },
   ],
   // Hugo at the Hunter's Lodge: gossip about the game legends.
