@@ -1656,7 +1656,7 @@ function frame(now) {
   updateMinimap(now);
   if (mapView.isOpen()) mapView.render(mapViewData());
 
-  ui.updateHud(state, bucket, bucketProgress(state.timeMs), regionName(state.player));
+  ui.updateHud(state, bucket, regionName(state.player));
   ui.setWeather(wx, weather.nextWeather(state));
   ui.updateRumour(wx);
   ui.updateFishing(game.session);

@@ -67,8 +67,8 @@ const rarityHtml = (r, size) => rarityIcon(r, size);
 
 export function createUI(handlers) {
   const el = {
-    moon: $("hud-moon"), coins: $("hud-coins"), time: $("hud-time"), timeChip: $("hud-time-chip"), timeBar: $("hud-time-bar"),
-    region: $("hud-region"), collection: $("hud-collection"), lakeGoal: $("hud-lake-goal"), bagCount: $("bag-count"),
+    moon: $("hud-moon"), coins: $("hud-coins"), time: $("hud-time"), timeChip: $("hud-time-chip"),
+    region: $("hud-region"), lakeGoal: $("hud-lake-goal"), lakeText: $("hud-lake-text"), bagCount: $("bag-count"),
     action: $("action-btn"), actionLabel: $("action-label"),
     fishing: $("fishing"), status: $("fishing-status"), statusIco: $("fishing-status-ico"), statusText: $("fishing-status-text"), minigame: $("minigame"),
     mgBehavior: $("mg-behavior"), mgBehaviorIco: $("mg-behavior-ico"), mgPhase: $("mg-phase"), zone: $("mg-zone"), laneFish: $("mg-fish"),
@@ -86,7 +86,7 @@ export function createUI(handlers) {
     unlockJobs: $("unlock-jobs"), unlockCost: $("unlock-cost"), unlockExtra: $("unlock-extra"),
     catchExtra: $("catch-extra"), catchXp: $("catch-xp"),
     settings: $("settings-dialog"),
-    level: $("hud-level"), levelChip: $("hud-level-chip"), xpBar: $("hud-xp-bar"), skillPoints: $("skill-points"), finder: $("finder"),
+    level: $("hud-level"), levelChip: $("hud-level-chip"), xpBar: $("hud-xp-bar"), xpMeter: $("hud-xp"), skillPoints: $("skill-points"), finder: $("finder"),
     skills: $("skills-dialog"), skillsBody: $("skills-body"), skillsLevel: $("skills-level"), skillsXpFill: $("skills-xp-fill"), skillsXpText: $("skills-xp-text"),
     skillsPoints: $("skills-points"), skillsDetail: $("skills-detail"),
     trophy: $("trophy-dialog"), trophyBody: $("trophy-body"),
@@ -132,6 +132,7 @@ export function createUI(handlers) {
   $("btn-skills").insertAdjacentHTML("afterbegin", ICONS.sprout);
   $("cooler-title").insertAdjacentHTML("afterbegin", ICONS.crate);
   $("hud-streak-ico").innerHTML = ICONS.flame;
+  $("hud").querySelectorAll("[data-hud-icon]").forEach(node => { node.innerHTML = ICONS[node.dataset.hudIcon]; });
   function selectTab(name) {
     shopTabs.forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === name)));
     el.market.hidden = name !== "market";
@@ -993,20 +994,23 @@ export function createUI(handlers) {
       if (last.castIcon !== icon) { last.castIcon = icon; el.castState.innerHTML = icon ? ICONS[icon] : ""; }
     },
 
-    updateHud(s, bucket, bucketProgress, region) {
+    updateHud(s, bucket, region) {
       state = s;
       setText(el.coins, "coins", String(s.coins));
       setText(el.time, "time", TIME_LABELS[bucket]);
       if (last.bucket !== bucket) { last.bucket = bucket; el.timeChip.dataset.bucket = bucket; }
-      el.timeBar.style.width = `${Math.round(bucketProgress * 100)}%`;
+      const angle = Math.round(s.timeMs * 360 / DAY_LENGTH_MS);
+      if (last.clockAngle !== angle) {
+        last.clockAngle = angle;
+        el.timeChip.style.setProperty("--day-angle", `${angle}deg`);
+      }
       const phase = moonPhase(s.day);
       if (last.moon !== phase) {
         last.moon = phase;
         el.moon.innerHTML = moonSvg(phase);
-        el.moon.title = el.moon.ariaLabel = MOON.names[phase];
+        el.moon.title = MOON.names[phase];
       }
       setText(el.region, "region", region);
-      setText(el.collection, "collection", `${s.discovered.length} / ${FISH.length}`);
       el.lakeGoal.hidden = s.permits.includes("forestLake");
       if (!el.lakeGoal.hidden) {
         const { done, progress } = s.lakeOrder;
@@ -1014,7 +1018,7 @@ export function createUI(handlers) {
         const goal = done ? (s.coins >= cost ? "Forest Lake permit funded · visit the Permit Office" : `Forest Lake permit · ${s.coins} / ${cost} coins`)
           : progress >= LAKE_ORDER.count ? `Collect ${LAKE_ORDER.coins} coins from Nell at the notice board`
           : `Catch ${LAKE_ORDER.count} lake fish for Nell · ${progress} / ${LAKE_ORDER.count}`;
-        setText(el.lakeGoal, "lakeGoal", goal);
+        setText(el.lakeText, "lakeGoal", goal);
       }
       const cap = bagCapacity(s);
       setText(el.bagCount, "bag", `${s.inventory.length}/${cap}`);
@@ -1024,8 +1028,13 @@ export function createUI(handlers) {
       el.streak.classList.toggle("max", s.streak >= STREAK.maxFish);
       const info = levelInfo(s.xp), free = pointsFree(s);
       setText(el.level, "level", `Lv ${info.level}`);
-      el.xpBar.style.width = info.maxed ? "100%" : pct(info.into / info.needed);
-      el.levelChip.title = info.maxed ? `Level ${info.level} (max)` : `Level ${info.level} · ${info.into} / ${info.needed} XP`;
+      if (last.xp !== s.xp) {
+        last.xp = s.xp;
+        el.xpBar.style.width = info.maxed ? "100%" : pct(info.into / info.needed);
+        el.xpMeter.setAttribute("aria-valuemax", info.maxed ? 1 : info.needed);
+        el.xpMeter.setAttribute("aria-valuenow", info.maxed ? 1 : info.into);
+        el.levelChip.title = info.maxed ? `Level ${info.level} (max)` : `Level ${info.level} · ${info.into} / ${info.needed} XP`;
+      }
       setText(el.skillPoints, "points", String(free));
       el.skillPoints.hidden = free <= 0;
     },
@@ -1057,11 +1066,11 @@ export function createUI(handlers) {
       const key = `${id}>${next}`;
       if (last.weather === key) return;
       last.weather = key;
-      const chip = $("hud-weather"), wx = WEATHER[id];
-      chip.dataset.weather = id;
+      const wx = WEATHER[id];
       $("hud-weather-ico").innerHTML = ICONS[`wx_${id}`];
-      $("hud-weather-text").textContent = wx.label;
-      chip.title = `${wx.label}${wx.hint ? ` — ${wx.hint}` : ""}. Later: ${WEATHER[next].label}`;
+      const forecast = `${wx.label}${wx.hint ? ` · ${wx.hint}` : ""}. Later: ${WEATHER[next].label}`;
+      el.timeChip.title = forecast;
+      el.timeChip.setAttribute("aria-description", forecast);
     },
 
     levelUp() {

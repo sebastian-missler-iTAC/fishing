@@ -32,38 +32,39 @@
     </div>
   </section>
 
-  <header class="hud" id="hud">
-    <div class="hud-card">
-      <span class="level-chip" id="hud-level-chip" title="Level">
-        <span id="hud-level">Lv 1</span>
-        <span class="xp-bar" aria-hidden="true"><span id="hud-xp-bar"></span></span>
-      </span>
-      <span class="coins" title="Coins"><span class="coin-icon" aria-hidden="true"></span><span id="hud-coins">30</span></span>
-      <span class="time-chip" id="hud-time-chip">
-        <span class="time-icon" id="hud-time-icon" aria-hidden="true"></span>
+  <header class="hud ui-frame" id="hud" aria-label="Status">
+    <div class="hud-summary">
+      <div class="time-chip" id="hud-time-chip">
+        <span class="time-dial" aria-hidden="true">
+          <span class="time-hand"></span>
+          <span class="weather-ico" id="hud-weather-ico"></span>
+          <span class="moon-phase" id="hud-moon"></span>
+        </span>
         <span id="hud-time">Dawn</span>
-        <span class="time-bar" aria-hidden="true"><span id="hud-time-bar"></span></span>
-        <span class="moon-phase" id="hud-moon" role="img"></span>
-      </span>
-      <span class="weather-chip" id="hud-weather" data-weather="clear"><span class="weather-ico" id="hud-weather-ico" aria-hidden="true"></span><span id="hud-weather-text">Clear</span></span>
+      </div>
+      <div class="hud-stats">
+        <span class="coins" title="Coins"><span class="coin-icon" aria-hidden="true"></span><span id="hud-coins">30</span></span>
+        <span class="level-chip" id="hud-level-chip" title="Level">
+          <span id="hud-level">Lv 1</span>
+          <span class="xp-bar ui-progress" id="hud-xp" role="progressbar" aria-label="Experience" aria-valuemin="0"><span id="hud-xp-bar"></span></span>
+        </span>
+      </div>
     </div>
-    <div class="hud-card hud-sub">
-      <span id="hud-region">Village</span>
-      <span class="dot" aria-hidden="true">·</span>
-      <span>Collection <strong id="hud-collection">0</strong></span>
-      <span class="streak-chip" id="hud-streak" hidden title="Catch streak: bonus sell value on fish caught in a row"><span id="hud-streak-ico"></span><span id="hud-streak-text"></span></span>
+    <div class="hud-location">
+      <span data-hud-icon="pin"></span><strong id="hud-region">Village</strong>
+      <span class="streak-chip ui-chip" id="hud-streak" hidden title="Catch streak: bonus sell value on fish caught in a row"><span id="hud-streak-ico"></span><span id="hud-streak-text"></span></span>
     </div>
-    <div id="tour-card" class="hud-card tour-card" hidden>
+    <div id="tour-card" class="hud-row tour-card" hidden>
       <span class="tour-ico" id="tour-ico" aria-hidden="true"></span>
       <div class="tour-text" role="status" aria-live="polite">
         <span class="tour-step" id="tour-step"></span>
         <strong class="tour-title" id="tour-title"></strong>
         <span class="tour-tip" id="tour-tip"></span>
       </div>
-      <button type="button" class="tour-skip" id="tour-skip" title="Skip the tour"></button>
+      <button type="button" class="tour-skip" id="tour-skip" aria-label="Skip the tour" title="Skip the tour"></button>
     </div>
-    <div id="hud-lake-goal" class="hud-card hud-sub" hidden></div>
-    <div id="hud-rumour" class="hud-card hud-sub" hidden></div>
+    <div id="hud-lake-goal" class="hud-row" hidden><span data-hud-icon="permit"></span><span id="hud-lake-text"></span></div>
+    <div id="hud-rumour" class="hud-row" hidden></div>
   </header>
 
   <nav class="hud-buttons" aria-label="Menus">

@@ -50,7 +50,7 @@ export function createGuide({ onOpened, onClosed, onSkipRequest }) {
   };
   const portrait = $("guide-portrait");
   portrait.innerHTML = GUIDE_PORTRAIT;
-  el.skip.innerHTML = `${ICONS.compass}<span>Skip tour</span>`;
+  el.skip.innerHTML = ICONS.cross;
   el.skip.addEventListener("pointerdown", e => e.stopPropagation());
   el.skip.addEventListener("click", () => onSkipRequest());
   el.dialog.addEventListener("click", e => { if (e.target === el.dialog || e.target.closest("[data-close]")) el.dialog.close(); });
