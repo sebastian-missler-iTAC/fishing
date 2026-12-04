@@ -524,13 +524,13 @@ function openSecret(it) {
   renderer.secrets.play(result.secret.id, () => {
     if (state !== run || game.menu) return;
     game.secretBusy = false;
-    ui.toast(result.text);
-    if (result.coins) { setTimeout(() => ui.toast(`+${result.coins} coins`), 500); audio.play("coin"); }
-    if (result.cosmetic) setTimeout(() => ui.toast(`Keepsake: ${result.cosmetic.name}. It's on the shelf at home.`), 900);
+    ui.openReward(result, () => {
+      if (state === run && !game.menu && result.letter && result.newLetter) readLetter(result.letter, { fresh: true });
+    });
+    if (result.coins) audio.play("coin");
     renderer.setKeepsakes(secretsLogic.keepsakes(state));
     audio.play("record");
     afterChange();
-    if (result.letter && result.newLetter) setTimeout(() => { if (state === run && !game.menu) { readLetter(result.letter, { fresh: true }); } }, 1100);
   });
 }
 
@@ -1034,7 +1034,7 @@ function interact(it) {
     case "permits": openPermitOffice(); break;
     case "shop":
       if (it.shop === "hunter" && !huntLogic.hunterOpen(state)) {
-        ui.toast(`Hugo: “Hunting grounds start past the Forest Lake. Come back once Agnes has stamped your ${content.PERMIT_BY_ID[content.HUNTER_UNLOCK].name} permit.”`);
+        ui.openSpeech("Hugo", `Hunting grounds start past the Forest Lake. Come back once Agnes has stamped your ${content.PERMIT_BY_ID[content.HUNTER_UNLOCK].name} permit.`);
         audio.play("ui");
         break;
       }
@@ -1048,8 +1048,8 @@ function interact(it) {
     case "guide": talkToGuide(); break;
     case "villager": {
       const { line, clue } = life.talk(it.id, state, weatherNow());
-      if (line) { ui.toast(`${it.name}: “${line}”`); audio.play("ui"); }
-      if (clue) setTimeout(() => learnClue(clues.speciesById(clue.speciesId), clue.facts), 450);
+      if (line) ui.openSpeech(it.name, line);
+      if (clue) learnClue(clues.speciesById(clue.speciesId), clue.facts, { queue: true });
       break;
     }
     case "secret": openSecret(it); break;

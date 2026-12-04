@@ -10,6 +10,9 @@ export const ICONS = {
   menu: svg(`<rect x="4" y="4.5" width="16" height="15" rx="3" fill="#e9d2a8" stroke="#775235"/><path d="M8 9h8m-8 3h8m-8 3h8" stroke="#775235"/>`),
   longbow: svg(`<path d="M6 2.8c7 3 11 10 8 18.4L6 2.8Z" fill="#cea46d" stroke="#775235"/><path d="m4 16 15-7" stroke="#775235"/><path d="m17 8 3.6.1-2.2 2.8Z" fill="#aec4bd" stroke="#775235"/>`),
   scale: svg(`<path d="m8 16 8-8m-5 0h5v5M5 11V5h6m2 14h6v-6" ${ink}/>`),
+  bottle: svg(`<path d="M4 10c0-2 2-3 5-3h7l1.5 2h3v6h-3L16 17H9c-3 0-5-1-5-3Z" fill="#b9d5d0" stroke="#516c60"/><path d="m7 13 3 2h5l1-2m-5-5v5m0-4 3 3h-3" stroke="#516c60" fill="#f3d9a8"/>`),
+  fossil: svg(`<path d="m4 8 7-5 8 3 2 9-5 6-10-2-3-5Z" fill="#cfb790" stroke="#79664d"/><path d="m7 13 9-1 2-2v4l-2-2m-5-3-1 4 2 3m2-6-1 3 2 2" fill="none" stroke="#79664d"/><circle cx="7" cy="12.8" r="1.2" fill="#79664d"/>`),
+  lantern: svg(`<path d="M9 8V5a3 3 0 0 1 6 0v3" fill="none" stroke="#654834"/><path d="M6 9h12l1 11H5Z" fill="#eed58d" stroke="#654834"/><path d="M4.5 8h15m-15 12.5h15m-7.5-9v5.5" stroke="#654834"/><circle cx="12" cy="16" r="2" fill="#d78a51"/>`),
   // Gear slots (full colour)
   rod: svg(`<path d="m4 20 3-5L18.5 3.5l1 1L8 16 5 21Z" fill="#c59b6a" stroke="#67472f"/><path d="M19 4.5c2 4 2 7 0 11" fill="none" stroke="#67472f"/><circle cx="18.2" cy="17" r="1.6" fill="#c3604d" stroke="#67472f"/><circle cx="9.5" cy="16.5" r="2" fill="#b0bfc0" stroke="#67472f"/>`),
   reel: svg(`<circle cx="11" cy="13" r="7" fill="#9aa0a6" stroke="#5f656b"/><circle cx="11" cy="13" r="3.6" fill="#c9ced3" stroke="#5f656b"/><circle cx="11" cy="13" r="1.2" fill="#5f656b"/><path d="M11 13 19 6" stroke="#5f656b"/><circle cx="19.5" cy="5.5" r="2" fill="#c8a070" stroke="#8a6242"/>`),

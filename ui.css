@@ -81,17 +81,34 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 
 /* Panels (dialogs) ------------------------------------------------------ */
 dialog.panel {
-  width: min(640px, calc(100vw - 24px)); max-height: min(640px, calc(100dvh - 32px));
-  padding: 0; border: none; border-radius: 20px; background: var(--paper); color: var(--ink);
-  box-shadow: 0 18px 50px rgb(40 28 18 / 0.4); overflow: hidden; display: none; flex-direction: column;
+  width: min(var(--panel-width, 640px), (100vw - 24px) / var(--ui-scale));
+  max-height: min(660px, (100dvh - 24px) / var(--ui-scale));
+  padding: 0; border: 2px solid var(--ui-frame-edge); border-radius: var(--radius);
+  background: var(--ui-frame-surface); color: var(--ink);
+  box-shadow: var(--ui-frame-shadow); overflow: hidden; display: none; flex-direction: column;
+  zoom: var(--ui-scale);
 }
 dialog.panel[open] { display: flex; }
-dialog.panel.wide { width: min(820px, calc(100vw - 24px)); }
+dialog.panel.wide { --panel-width: 820px; }
+dialog.panel.small { --panel-width: 420px; }
 dialog::backdrop { background: rgb(40 32 26 / 0.35); }
-.panel-head { display: flex; align-items: center; gap: 14px; padding: 14px 18px; background: var(--paper-2); border-bottom: 3px solid #e2d3b4; }
-.panel-head h2 { margin: 0; font-size: 20px; flex: 1; }
-.close { width: 40px; height: 40px; border: none; border-radius: 50%; background: var(--paper); font-size: 18px; font-weight: 800; }
-.panel-body { padding: 14px 18px 18px; overflow-y: auto; user-select: text; }
+.panel-head {
+  display: flex; align-items: center; flex: none; gap: var(--ui-gap); padding: 9px 14px;
+  background: var(--paper-2); border-bottom: 1px solid var(--ui-border);
+}
+.panel-head h2 { margin: 0; font-size: var(--ui-large); flex: 1; }
+.panel-icon { display: grid; place-items: center; flex: none; }
+.panel-icon .ico { width: 23px; height: 23px; }
+.close {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0;
+  border: 1px solid var(--ui-border); border-radius: 9px; background: var(--ui-cell);
+}
+.close .ico { width: 18px; height: 18px; }
+.panel-body {
+  padding: 14px 18px 18px; min-height: 0; overflow-y: auto;
+  overscroll-behavior: contain; touch-action: pan-y; user-select: text;
+}
+.panel-body:only-of-type { flex: 1; }
 
 /* Scrollbars: a slim wooden handle on a paper groove, without the system arrow buttons. */
 ::-webkit-scrollbar { width: 14px; height: 14px; }
@@ -105,9 +122,17 @@ dialog::backdrop { background: rgb(40 32 26 / 0.35); }
 @supports not selector(::-webkit-scrollbar) {
   * { scrollbar-width: thin; scrollbar-color: #c9a274 var(--paper-2); }
 }
-.tabs { display: flex; gap: 6px; padding: 10px 18px 0; }
-.tabs button { flex: 1; min-height: 40px; border: none; border-radius: 12px 12px 0 0; background: var(--paper-2); font-weight: 800; color: var(--ink-soft); }
-.tabs button[aria-selected="true"] { background: var(--wood); color: #fff; }
+.tabs, .board-tabs { display: flex; gap: 6px; flex: none; padding: 8px 14px; }
+.tabs button, .ui-tab {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 37px;
+  padding: 3px 9px; border: 1px solid var(--ui-border); border-radius: 8px;
+  background: var(--ui-cell); font-size: var(--ui-small); font-weight: 800; color: var(--ink-soft);
+}
+.tabs button { flex: 1; }
+.tabs button[aria-selected="true"], .ui-tab[aria-selected="true"] {
+  border-color: var(--wood); background: var(--paper-2); color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--wood);
+}
 
 .bar { height: 14px; border-radius: 7px; background: var(--paper-2); overflow: hidden; box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.15); }
 .bar-fill { height: 100%; width: 0; border-radius: 7px; }
@@ -151,7 +176,7 @@ dialog::backdrop { background: rgb(40 32 26 / 0.35); }
   margin: 0;
   gap: var(--ui-gap);
   list-style: none;
-  grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--ui-cell-width, 126px), 100%), 1fr));
 }
 .ui-count {
   display: inline-flex;
