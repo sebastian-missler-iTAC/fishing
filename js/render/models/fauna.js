@@ -639,11 +639,11 @@ export const makeButterfly = (color = "honey", { inWorld = false } = {}) => inse
 export const makeBlueButterfly = () => makeButterfly("ocean");
 export const makeRoseButterfly = () => makeButterfly("rose");
 
-export function makeSongbirdFlock({ inWorld = false } = {}) {
+export function makeSongbirdFlock({ inWorld = false, perches = inWorld } = {}) {
   const group = new THREE.Group();
   const [coat, cream, dark] = ["sage", "cream", "charcoal"].map(finish);
   const count = inWorld ? 8 : 5;
-  if (inWorld) {
+  if (perches) {
     for (const side of [-1, 1]) {
       const x = side * 0.94;
       cord(group, dark, [[x - 0.17, 0.07, 0], [x, 0.26, 0.015], [x, 0.49, 0.015]], 0.055, 4);
@@ -685,7 +685,7 @@ export function makeSongbirdFlock({ inWorld = false } = {}) {
         const progress = flying ? THREE.MathUtils.smoothstep(travel, 0, 1) : 0;
         const lift = flying ? Math.sin(Math.PI * travel) : 0;
         const z = (i % 4 - 1.5) * 0.365;
-        bird.position.set(side * 0.94 * (1 - 2 * progress), 0.62 + z * 0.125 + lift * (0.58 + i % 3 * 0.12),
+        bird.position.set(side * 0.94 * (1 - 2 * progress), (perches ? 0.62 + z * 0.125 : 0.06 + z * 0.02) + lift * (0.58 + i % 3 * 0.12),
           z + lift * Math.sin(i * 1.93) * 0.13);
         bird.rotation.set(flying ? -0.27 * Math.cos(travel * Math.PI) : 0,
           -side * (flying ? 1.57 : 0.42) + (flying ? 0 : Math.sin(t * 3 + i) * 0.28), lift * 0.09);
