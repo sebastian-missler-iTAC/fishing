@@ -34,8 +34,8 @@ file if they ever disagree.
 
 | Wave | Workstreams (in parallel) |
 |---|---|
-| 1 | A (people in the world), C (UI readability), D (map variety), E (vehicle lights) |
-| 2 | B (small ambient animals; after A, it shares `js/game/life.js`), F (hunting follow-ups), G (bug list) |
+| 1 | A (people in the world), C (UI style system and HUD redesign), D (map variety), E (vehicle lights) |
+| 2 | B (small ambient animals; after A, it shares `js/game/life.js`), F (hunting follow-ups; its wind arrow and bag text after C), G (bug list) |
 | 3 | H (Phase 9: tour, docs, performance pass), then the optional `main.js` split (needs the user's OK) |
 
 ---
@@ -109,20 +109,92 @@ bridges; save/reload has no effect on them (they are not saved).
 - **Performance:** bake or batch distant ones like `bakeActor` does for butterflies in `js/render/scene.js`. Stay under
   250 draw calls at dusk.
 
-## C. UI readability (user requests, `TODO.md` §3c)
+## C. UI style system and HUD redesign (user request)
 
-**Branch** `codex/ui-readability`. **Owns:** `style.css` (dialog and toast sections), `index.html`, `js/ui/guide.js`,
-`js/ui/ui.js` (dialog layout only), a new settings field in the settings UI.
+**Branch** `codex/ui-hud`. One subagent, in sequence: the steps share `style.css`, `index.html` and `js/ui/ui.js`.
+**Owns:** `style.css`, a new `ui.css` (or `css/ui-kit.css`), `index.html`, `js/ui/ui.js`, `js/ui/icons.js`,
+`js/ui/guide.js`, `js/ui/mapView.js` (minimap only), the HUD parts of `js/main.js`. Nobody else touches these
+files while C runs.
 
-1. Dialog lines (villagers, keepers, Wren and Hugo) sit at the **bottom** of the screen, are **bigger**, and use the
-   **letter font** (the handwritten font of the bottle letters, `--letter-hand` in `style.css`).
-2. **Treasure and easter-egg reward card:** replace the small, quickly fading popup with a card that stays until closed
-   (`E` or a click). It names the reward clearly (coins with the amount, a cosmetic with a picture, a new letter) and
-   says where it went (shelf, Letters tab).
-3. **Fixed dialog sizes:** tabbed dialogs (Village orders: Orders and Rumours, the collection board, the shops) must not
-   jump in size between tabs. Give each a fixed width and height (sized for its largest tab) and let the body scroll.
-4. **UI size slider** in Settings (80–140%), via a CSS variable or root font size, saved with the other settings in
-   `localStorage`. Check 1280×720, 1440×900 and 844×390 at 80% and 140%.
+**The problem the user sees:** the HUD and the dialogs are separate pieces that don't belong together.
+- The top left has a level chip, coins, a time chip with a moon, a weather chip, a region line, the collection count,
+  a streak chip, the tour card, the lake goal and the rumour. Each card has its own shape and spacing.
+- The bag, skills, cooler, map and menu pills sit in one corner, the bait, tool and cast buttons in another, and the
+  minimap is on its own.
+- Icons vary in stroke weight, size and style.
+
+**Direction:** the comfortable feel of farming and life sims, like Stardew Valley's bottom hotbar and its one
+consistent framed style. Use only the layout idea and the coherence. Do **not** copy its art, frames, fonts or
+colours. Keep our own warm palette (`--paper`, `--wood`, `--leaf`, `--coin`), the rounded font and the soft low-poly
+look. Icons over text everywhere.
+
+1. **A shared UI kit stylesheet** (do this first; everything else builds on it).
+   - One file for design tokens and components, precached in `sw.js`:
+     - colours, including the existing map and letter variants as themes;
+     - a type scale, spacing, radii, borders, shadows, z-index layers;
+     - the UI scale variable for step 6.
+   - Components:
+     - the frame or panel (one wooden or paper frame used by every HUD card and dialog);
+     - the slot (an item cell with a count badge and selected, locked and empty states);
+     - buttons and icon buttons;
+     - tabs, badges and chips, progress bars (XP, time of day, cast power, tension);
+     - tooltips and toasts, the dialog shell (header with an icon, scrolling body, footer).
+   - Move the existing rules onto these classes. Delete the duplicates in `style.css`; it holds about 1,560 lines
+     today and many dialogs restyle the same things.
+   - Add a short `docs/ui-style.md`: the tokens, the components, and "use these, don't invent new card styles".
+     AGENTS.md links to it.
+2. **Top-left status cluster, redesigned as one piece.** One framed panel shows:
+   - level and XP;
+   - coins;
+   - a clock with a day-phase dial, with weather and moon as small icons on the dial;
+   - the region name.
+   Streak, rumour, lake goal and tour become compact rows or chips attached under it in the same frame style, not
+   loose cards. The collection count moves to the house board (it is noise on the HUD).
+3. **Bottom hotbar**, centred, in the slot style:
+   - Slots:
+     - tools: rod, bow, longbow or rifle (only the owned ones);
+     - the equipped bait with its stock count (clicking it opens the bait picker above the bar);
+     - the bag with a fill count;
+     - the cooler (only when the truck is near).
+   - The selected tool is highlighted. `1`–`6` select slots: today digits are used only inside the sleep dialog
+     (`ui.js` around line 303), so they are free in the world. `Q`, `B` and `I` keep working.
+   - The menus (skills, map, pause) become a small icon group at the bar's end or the top right, in the same style.
+   - Touch: the bar stays at the bottom. The cast or shoot button sits at the bottom right above it and must not
+     cover it. The catch minigame meters, the hunting reticle and the cast meter must not overlap the bar. Check this
+     at 844×390.
+   - Hide or dim the bar while riding, at home, in dialogs and during the catch fight, as the current buttons do.
+4. **Minimap:**
+   - a round or rounded-square frame in the kit style;
+   - a north marker and the player arrow;
+   - icons for shops, kiosks, the permit office, the lodge and the pinned rumour, from the same icon set as the big
+     map (`mapView.js`);
+   - a smooth rotation or position update every frame, not jumpy;
+   - it never collides with the hotbar or the top-left panel at any of the test sizes.
+5. **One icon set.**
+   - Redraw `js/ui/icons.js` (and the bait icons in `js/ui/baitIcons.js`) on one grid, for example 24×24, with one
+     stroke weight, rounded caps, a fill plus an outline in the palette, and the same visual size.
+   - Keep the exported names so callers don't change.
+   - Check every icon side by side in a small gallery page, `tools/icons.html` (like `tools/portraits.html`).
+6. **Dialogs on the kit** (the user requests from `TODO.md` §3c):
+   - Dialog lines (villagers, keepers, Wren, Hugo) sit at the bottom of the screen, bigger, in the letter font
+     (`--letter-hand`).
+   - The treasure and easter-egg reward card stays until closed (`E` or a click), names the reward clearly (coins with
+     the amount, a cosmetic with a picture, a new letter) and says where it went (shelf, Letters tab).
+   - Tabbed dialogs (village orders, the collection board, the shops) keep a fixed size per dialog with a scrolling
+     body. They no longer jump between tabs.
+   - The bag, the cooler and the shops use the same slot grid as the hotbar.
+   - A UI size slider in Settings (80–140%), saved with the other settings in `localStorage`.
+
+**Checks:**
+- 1280×720, 1440×900 and 844×390, each at 80% and 140% UI size;
+- every dialog opened once: bag, cooler, every shop type, skills, permits, map, board tabs, letters, orders and
+  rumours, the pause menu, sleep, the catch card, the gold card, the guide;
+- keyboard only, `E`/`Esc`/`Space` behaviour unchanged (catching inputs never close the catch card);
+- no console errors; offline reload (the new CSS file is precached);
+- screenshots before and after in the report.
+
+**Commits:** the kit plus migration with no visual change intended, then the top left, the hotbar, the minimap, the
+icons and the dialogs, each separately.
 
 ## D. Map variety (`TODO.md` §2)
 
@@ -190,7 +262,6 @@ out of files owned by a workstream running at the same time.
 - The secret glint is very subtle, even after two enlargements.
 - The keeper clue chip in the shop header: verify it in the real game (it works for Hugo; check a kiosk too).
 - The bait model on the bobber is tiny.
-- The bait picker brushes the minimap at 844×390.
 - A road-cap bulge where roads meet bridges.
 - About 101 Mountain Lake shore samples are unreachable on foot: check whether good casting spots are lost.
 - The aim arc starts high, at the rod tip.
@@ -199,7 +270,7 @@ out of files owned by a workstream running at the same time.
 
 ## H. Phase 9: tour, docs, performance (`TODO.md` §4)
 
-**Branch** `codex/phase9`. Start after C (it shares `js/ui/guide.js`).
+**Branch** `codex/phase9`. Start after C is merged (it shares `js/ui/guide.js`, and the tour must point at the new hotbar).
 
 1. **Wren's tour for the open world** (`js/game/tutorial.js`, `js/ui/guide.js`): village, cast at the pond, the Permit
    Office, a kiosk, the map, the garage. Keep step events (`tourEvent(id)` in `js/main.js`); old saves keep working.
