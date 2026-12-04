@@ -77,7 +77,7 @@ Demo: `tools/hunt-demo.html`, logic `js/game/hunting.js`, checks `node tools/hun
   - Clues are generic (`speciesById`, new facts `ground` and `weapon`): Rowan and Hazel have 2 lines each, Hugo has 4 keeper lines.
   - 8 sighting notes (letter kind `note`, a `ground` field, ruled notebook paper), rolled at 12% per picked-up animal on that ground. Every legend has a note, and `clues-check` verifies every legend fact is teachable.
   - The board's Game tab has a Legends row with clue tooltips. A legend pick-up shows the catch card (gold the first time).
-  - Gaps: the legend ellipses are estimates.
+  - Legend hit ellipses checked against the models from above: they fit. The goose, Ghost Goose and turkey models were smaller than their hit ellipses and now are scaled to fill them (models only, no balance change).
 - [x] **H5.** Longbow, rifle, balance, docs.
   - Weapons get a `kind` ("bow" | "rifle"). The **Longbow** (1,800: range 15, falloff 18, aim 1.0 s) replaces the bow in the `Q` cycle and is drawn 22% taller. The **rifle** is for sale (6,000, needs level 12; the shop shows a "Lv 12" badge until then) and starts Hugo's rifle tour.
   - **Balance changed on request:** hunting is meant to earn about as much as fishing at the same stage, not less. `tools/hunt-sim.mjs` runs a bot on the real hunting rules (sneak, freeze when stared at, full aim, lead, chase wounded animals, pick up, sell trips, terrain factor 0.8) and checks each intended setup at 0.7–1.3x of fishing: woods/heath/marsh with the bow vs the Mountain River and Forest River, heath/marsh with the longbow vs the Sea Shore, highlands with the rifle vs Offshore. Today all six land at 0.85–1.03x.

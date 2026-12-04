@@ -1,4 +1,5 @@
 import { ANIMALS_DEMO } from "../../game/hunting.js";
+import { GAME_BY_ID } from "../../game/content.js";
 import { THREE, finish, pivot, mesh, egg, sphere, oval, accessory, boot, small, detail } from "./softKit.js";
 
 export const MAMMAL_STATES = ["idle", "walk", "run", "graze", "alert", "sleep", "rest"];
@@ -503,11 +504,15 @@ export function makeBird(spec) {
   return root;
 }
 
-function huntBird(spec, options, demoId, legendId) {
+/**
+ * demoId: a shared demo species whose ellipses the model takes over. legendId: a demo species to size the model by.
+ * fitId: a game species (content.js) to size the model by, so the bird fills its hit ellipse (geese, turkey).
+ */
+function huntBird(spec, options, demoId, legendId, fitId) {
   const [rx, ry, rz] = spec.body;
   const species = ANIMALS_DEMO[demoId];
   const minimum = Math.max(1, 0.3 / rz);
-  const target = species ?? ANIMALS_DEMO[legendId];
+  const target = species ?? ANIMALS_DEMO[legendId] ?? GAME_BY_ID[fitId];
   const scale = target ? demoScale(spec.body, target) : [minimum, minimum, minimum];
   const root = makeBird({ ...spec, scale, raiseInFlight: options?.raiseInFlight ?? true });
   if (options?.protected) return root;
@@ -545,7 +550,7 @@ const turkey = {
     egg(head, accent, detail, 0.028, -0.039, 0.058, 0.017, 0.046, 0.016);
   },
 };
-export const makeWildTurkey = options => huntBird(turkey, options);
+export const makeWildTurkey = options => huntBird(turkey, options, null, null, "turkey");
 
 const mallard = {
   base: "fog", accent: "spruce", dark: "wheat", body: [0.102, 0.090, 0.169], height: 0.121,
@@ -564,7 +569,7 @@ const goose = {
   wings: [0.151, 0.028, 0.191], tail: [0.071, 0.029, 0.101, 0.17], bill: [0.035, 0.023, 0.053],
   wingPaint: "accent", water: true, pace: 1.38, smoothHead: true, roundedWings: true,
 };
-export const makeGreylagGoose = options => huntBird(goose, options);
+export const makeGreylagGoose = options => huntBird(goose, options, null, null, "goose");
 
 const grouse = {
   base: "wheat", accent: "chestnut", dark: "charcoal", body: [0.125, 0.105, 0.119], height: 0.125,
@@ -607,7 +612,7 @@ export const makeGoldenPheasant = options => huntBird({
 
 export const makeGhostGoose = options => huntBird({
   ...goose, base: "fog", accent: "snow", dark: "slate",
-}, options);
+}, options, null, null, "game_ghost_goose");
 
 function bundle(clothName, tieName) {
   const root = new THREE.Group();
