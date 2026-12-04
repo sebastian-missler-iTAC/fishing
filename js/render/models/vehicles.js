@@ -157,7 +157,15 @@ export function makeBike(M) {
     }
   });
   const seat = part(bike, "seat", [0, 1.025, -0.27], new THREE.Object3D());
-  bike.userData = { wheelFront, wheelRear, handlebar, pedals, seat };
+  const headlight = part(handlebar, "headlight", [0, 0.172, 0.36]);
+  const lens = M.lampGlass.clone();
+  lens.emissiveIntensity = 0;
+  addParts(headlight, k => {
+    k.part(G.cyl(0.071, 0.066, 0.075, 10), M.metal, [0, 0, -0.038], FORWARD);
+    k.part(G.sphere(0.058, 10, 5), lens, [0, 0, 0.004], [0, 0, 0], [1, 1, 0.42]);
+  });
+  const beamSockets = [part(headlight, "beamSocket", [0, 0, 0.029])];
+  bike.userData = { wheelFront, wheelRear, handlebar, pedals, seat, lens, beamSockets };
   return bike;
 }
 
@@ -183,7 +191,7 @@ function pane(points) {
 
 /**
  * Same axes and origin as the bike. userData exposes wheels, steering, the driver hip anchor
- * (seat), and horizontal fishSlots. Raise headlights.material.emissiveIntensity at night.
+ * (seat), horizontal fishSlots, and the headlight lens and beam sockets.
  */
 export function makeTruck(M) {
   const truck = new THREE.Group();
@@ -295,11 +303,12 @@ export function makeTruck(M) {
   });
 
   const headlights = part(truck, "headlights", [0, 0, 0]);
-  headlights.material = M.lampGlass.clone();
-  headlights.material.emissiveIntensity = 0;
+  const lens = M.lampGlass.clone();
+  lens.emissiveIntensity = 0;
+  const beamSockets = [-0.64, 0.64].map(x => part(headlights, "beamSocket", [x, 0.99, 2.181]));
   addParts(headlights, k => {
-    for (const x of [-0.64, 0.64]) {
-      k.part(G.sphere(0.151, 10, 5), headlights.material, [x, 0.99, 2.127], [0, 0, 0], [1, 1, 0.35]);
+    for (const socket of beamSockets) {
+      k.part(G.sphere(0.151, 10, 5), lens, [socket.position.x, 0.99, 2.127], [0, 0, 0], [1, 1, 0.35]);
     }
   });
 
@@ -324,7 +333,7 @@ export function makeTruck(M) {
     rollers.push(truckWheel(wheels, `wheelRear${label}`, [side * axleX, TRUCK_RADIUS, rearZ], side, M, tire));
   }
   const seat = part(truck, "seat", [-0.40, 1.08, 0.25], new THREE.Object3D());
-  truck.userData = { wheels: rollers, frontPivots, steering, seat, headlights, fishSlots };
+  truck.userData = { wheels: rollers, frontPivots, steering, seat, lens, beamSockets, fishSlots };
   return truck;
 }
 
