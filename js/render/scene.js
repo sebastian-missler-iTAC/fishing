@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { WORLD, NPCS, INTERACTIONS } from "../game/world.js";
 import { FISH_BY_ID, BOAT_PRICE, TRAWLER, HARPOON_GAME, NIBBLE, WEAPONS } from "../game/content.js";
 import { dayFraction, bucketProgress } from "../game/time.js";
+import { createFauna } from "../game/fauna.js";
 import { GUIDE, guideRoute } from "../game/tutorial.js";
 import { makeBait } from "./models/bait.js";
 import { makeButterfly, makeGull, makePondDucks } from "./models/fauna.js";
@@ -18,6 +19,7 @@ import { createVehicleView } from "./vehicles.js";
 import { createLifeView } from "./life.js";
 import { createSecretsView } from "./secrets.js";
 import { createHuntView } from "./hunt.js";
+import { createFaunaView } from "./fauna.js";
 import { makeKeepsake } from "./models/treasure.js";
 
 const CAMERA_OFFSET = new THREE.Vector3(9, 26, 22);
@@ -564,6 +566,8 @@ export function createRenderer(canvas) {
     return b;
   });
   const smoke = Array.from({ length: 8 }, (_, i) => { const s = new THREE.Mesh(G.ico(0.35, 0), M.smoke.clone()); s.userData.phase = i / 8; scene.add(s); return s; });
+  const sampleWildlife = createFauna();
+  const wildlife = createFaunaView(scene, M);
   const flyCount = 46;
   const flyPos = new Float32Array(flyCount * 3);
   const flySeeds = Array.from({ length: flyCount }, (_, i) => [-14 + ((i * 13.7) % 28), -10 + ((i * 7.9) % 20), i * 0.61]); // offsets around the camera focus
@@ -1087,6 +1091,7 @@ export function createRenderer(canvas) {
     rideBoats(p, elapsed);
     vehicles.update(state, ride, dt);
     lifeView.update({ frame: life, player: p, dt, elapsed, focus: camLook });
+    wildlife.update(sampleWildlife(p, state.timeMs, weather, elapsed), p, dt, elapsed);
     npcs.forEach(n => { n.rig.root.visible = overworld; });
     animateNpcs(p, dt, elapsed, !!session);
     updateGuide(tour, state, dt, elapsed);
