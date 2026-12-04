@@ -65,7 +65,7 @@ export function makeMammal(spec) {
   const {
     base, accent, dark = "bark", body: shape, height, face, neck, ears: earSize,
     leg, tail: tailSize, pace = 1.5, hop = 0, build, compact = false, heavy = false,
-    neutral = 0, scale = 1, snout = false,
+    neutral = 0, scale = 1, snout = false, trunk, muzzle = true, earInner = true,
   } = spec;
   const [rx, ry, rz] = shape;
   const [hx, hy, hz, headY, headZ] = face;
@@ -86,7 +86,8 @@ export function makeMammal(spec) {
   const head = pivot(neckJoint, 0, headY - neckY, headZ - neckZ);
   const tail = pivot(torso, 0, ry * 0.2, -rz * 0.86);
   const parts = compact ? detail : small;
-  egg(torso, coat, compact ? boot : heavy ? sphere : oval, 0, 0, 0, rx, ry, rz);
+  if (trunk) trunk(torso, { coat, light, ink });
+  else egg(torso, coat, compact ? boot : heavy ? sphere : oval, 0, 0, 0, rx, ry, rz);
   if (neck) mesh(neckJoint, coat, neckMesh(neckWidth, neckDepth, headY - neckY, headZ - neckZ));
   if (tailSize) {
     const [tx, ty, tz, tilt] = tailSize;
@@ -99,11 +100,11 @@ export function makeMammal(spec) {
   for (const side of SIDES) {
     const ear = pivot(head, side * hx * 0.65, hy * 0.62, -hz * 0.21);
     egg(ear, coat, taper ? pointedEar : parts, 0, ery * 0.55, 0, erx, ery, erz);
-    egg(ear, taper ? ink : light, detail, 0, ery * 0.60, erz * 0.82, erx * 0.58, ery * 0.7, erz * 0.25);
+    if (earInner) egg(ear, taper ? ink : light, detail, 0, ery * 0.60, erz * 0.82, erx * 0.58, ery * 0.7, erz * 0.25);
     ears.push(ear);
     eyes.push(dot(head, ink, side * hx * 0.61, hy * 0.14, hz * 0.77, hx * 0.11));
   }
-  if (snout) {
+  if (!muzzle) { /* the spec builds its own face */ } else if (snout) {
     egg(head, coat, small, 0, -hy * 0.19, hz * 0.85, hx * 0.57, hy * 0.49, hz * 0.81);
     egg(head, light, small, 0, -hy * 0.34, hz * 1.27, hx * 0.48, hy * 0.34, hz * 0.43);
     egg(head, ink, detail, 0, -hy * 0.14, hz * 1.64, hx * 0.24, hy * 0.18, hz * 0.17).castShadow = false;
@@ -125,7 +126,7 @@ export function makeMammal(spec) {
     }
   }
 
-  build?.({ body, torso, head, tail, ears, coat, light, ink });
+  build?.call(spec, { body, torso, head, tail, ears, coat, light, ink });
   let downLift = rx;
   root.update = (_dt, t, state = "idle") => {
     const moving = state === "walk" || state === "run" || state === "wounded";
@@ -313,47 +314,76 @@ const stag = {
   ears: [0.057, 0.103, 0.041], leg: [0.214, 0.41, 0.948, 0.086, 0.087],
   tail: [0.077, 0.111, 0.071], heavy: true, snout: true,
   hit: [[0.34, 0.672, 0], [0.209, 0.263, 0.26], 1.5],
+  mane: "bark",
   build(parts) {
     antlers(parts, true);
+    // Shaggy neck mane: the dark ruff on the shoulders is what makes a stag read as a stag from above.
+    const mane = finish(this.mane);
+    egg(parts.body, mane, small, 0, 1.22, 0.56, 0.25, 0.35, 0.27);
   },
 };
 
 export const makeRoeDeer = options => huntMammal(deer, options, "roe");
 export const makeRedStag = options => huntMammal(stag, options, "stag");
-export const makeWhiteStag = options => huntMammal({ ...stag, base: "snow", accent: "fog", dark: "slate" }, options, "stag");
+export const makeWhiteStag = options => huntMammal({ ...stag, base: "snow", accent: "fog", dark: "slate", mane: "fog" }, options, "stag");
 
-function boarFace({ head, light, ink, ears }) {
-  const muzzle = pivot(head, 0, -0.119, 0.254);
-  egg(muzzle, ink, small, 0, 0, 0.051, 0.143, 0.082, 0.12);
-  for (const side of SIDES) {
-    branch(muzzle, light, [[side * 0.125, -0.029, 0.078], [side * 0.171, -0.003, 0.119],
-      [side * 0.174, 0.053, 0.151]], 0.022);
-    egg(muzzle, light, detail, side * 0.053, 0.026, 0.158, 0.019, 0.014, 0.012).castShadow = false;
+/** A row of upright bristles (one mesh): each point is [y, z, height, half-width], tips swept back. */
+function bristles(parent, paint, points) {
+  const positions = [];
+  for (const [y, z, h, w] of points) {
+    const base = [[-w, y, z + w], [w, y, z + w], [w, y, z - w], [-w, y, z - w]];
+    const tip = [0, y + h, z - w * 2.2];
+    for (let i = 0; i < 4; i++) positions.push(...base[i], ...base[(i + 1) % 4], ...tip);
   }
-  ears.forEach(ear => { ear.scale.set(1.13, 0.82, 1.26); });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  mesh(parent, paint, geometry);
 }
-const boar = {
-  base: "umber", accent: "biscuit", body: [0.369, 0.391, 0.642], height: 0.691,
-  face: [0.272, 0.257, 0.299, 0.716, 0.496], ears: [0.082, 0.109, 0.057],
-  leg: [0.24, 0.355, 0.50, 0.111, 0.076], pace: 1.44, heavy: true, neutral: 0.12,
-  hit: [[0.35, 0.61, 0], [0.219, 0.228, 0.214], 0.99],
-  build(parts) {
-    boarFace(parts);
-    branch(parts.tail, parts.ink, [[0, 0, 0], [0.035, 0.075, -0.136], [0.017, 0.137, -0.191]], 0.026);
-  },
-};
+
+/**
+ * Wild boar. The silhouette that separates it from a bear: a deep, heavy front with a high shoulder hump and a bristle
+ * crest, a slim low rump, short thin legs, a long wedge head ending in a flat dark snout disc, small upright pointed
+ * ears, tusks and a thin straight tail with a tuft. `k` scales the design (Old One-Ear is a bigger boar).
+ */
+function boarSpec(k, extra) {
+  const K = n => n * k;
+  return {
+    base: "espresso", accent: "cream", dark: "charcoal", body: [K(0.369), K(0.391), K(0.642)], height: K(0.58),
+    face: [K(0.17), K(0.18), K(0.24), K(0.60), K(0.66)], ears: [K(0.075), K(0.15), K(0.05), true],
+    leg: [K(0.2), K(0.44), K(0.30), K(0.062), K(0.07)], pace: 1.44, neutral: 0.06, muzzle: false, earInner: false,
+    hit: [[0.35, 0.61, 0], [0.219, 0.228, 0.214], 0.99],
+    trunk(torso, { coat, ink }) {
+      egg(torso, coat, oval, 0, K(-0.05), K(-0.27), K(0.30), K(0.28), K(0.42)); // slim, low rump
+      egg(torso, coat, sphere, 0, K(0.02), K(0.19), K(0.369), K(0.35), K(0.43)); // deep heavy chest
+      egg(torso, coat, oval, 0, K(0.2), K(0.12), K(0.27), K(0.2), K(0.36)); // shoulder hump
+      bristles(torso, ink, [[0.17, 0.52, 0.07, 0.04], [0.31, 0.40, 0.095, 0.045], [0.38, 0.29, 0.11, 0.05],
+        [0.40, 0.17, 0.115, 0.05], [0.38, 0.05, 0.10, 0.045], [0.32, -0.07, 0.09, 0.045], [0.25, -0.2, 0.075, 0.04],
+        [0.19, -0.33, 0.06, 0.036], [0.13, -0.46, 0.05, 0.034]].map(point => point.map((n, i) => K(i > 1 ? n * 0.85 : n))));
+    },
+    build({ head, tail, coat, light, ink, ears }) {
+      egg(head, coat, small, 0, K(-0.04), K(0.27), K(0.105), K(0.10), K(0.22)); // long wedge muzzle
+      egg(head, ink, small, 0, K(-0.04), K(0.485), K(0.1), K(0.09), K(0.038)).castShadow = false; // flat snout disc
+      for (const side of SIDES) {
+        branch(head, light, [[side * K(0.08), K(-0.09), K(0.35)], [side * K(0.125), K(-0.07), K(0.45)],
+          [side * K(0.122), K(0.04), K(0.495)]], K(0.026)); // tusks
+      }
+      branch(tail, coat, [[0, 0, 0], [0, K(-0.06), K(-0.07)], [0, K(-0.15), K(-0.1)]], K(0.013));
+      egg(tail, ink, detail, 0, K(-0.19), K(-0.105), K(0.03), K(0.06), K(0.03));
+      extra?.({ ears });
+    },
+  };
+}
+const boar = boarSpec(1);
 export const makeWildBoar = options => huntMammal(boar, options, "boar");
 
 const oldBoar = {
-  ...boar, base: "bark", accent: "wheat", dark: "charcoal", body: [0.421, 0.49, 0.764], height: 0.825,
-  face: [0.292, 0.289, 0.334, 0.838, 0.595],
-  leg: [0.267, 0.437, 0.597, 0.131, 0.082],
-  hit: [[0.407, 0.734, 0], [0.246, 0.257, 0.294], 1.2],
-  build(parts) {
-    boar.build(parts);
+  ...boarSpec(1.19, ({ ears }) => {
     // A shortened, folded ear establishes the silhouette without a visible injury.
-    parts.ears[0].scale.set(0.91, 0.34, 1.44);
-  },
+    ears[0].scale.set(0.91, 0.34, 1.44);
+  }),
+  base: "bark", accent: "wheat", dark: "charcoal",
+  hit: [[0.407, 0.734, 0], [0.246, 0.257, 0.294], 1.2],
 };
 export const makeOldOneEar = options => huntMammal(oldBoar, options, null, 1.42);
 
