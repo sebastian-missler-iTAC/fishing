@@ -259,11 +259,12 @@ export const MAP = {
     { id: "lodgeKeeper", name: "Birch", role: "Forest Lodge kiosk", home: [-66, -90], work: [-62.6, -86.7] },
     { id: "campKeeper", name: "Tomas", role: "River Camp kiosk", home: [140, -30], work: [140, -26] },
     { id: "hutKeeper", name: "Ingrid", role: "Mountain Hut kiosk", home: [30, -216], work: [30, -212.3] },
-    { id: "beachKeeper", name: "Kai", role: "Beach Kiosk", home: [15, 52], work: [-28, 85.5] },
-    { id: "hunter", name: "Hugo", role: "Hunter's Lodge: bows, game", home: [10, -84], work: [5.1, -84] },
+    // Work spots sit on the camera side (south or east) of their building, so the building never hides the keeper.
+    { id: "beachKeeper", name: "Kai", role: "Beach Kiosk", home: [15, 52], work: [-24.4, 85.5] },
+    { id: "hunter", name: "Hugo", role: "Hunter's Lodge: bows, game", home: [10, -84], work: [5.4, -78.6] },
     // Villagers
-    { id: "baker", name: "Pip", role: "Baker", home: [-16, 8], work: [-16, 3] },
-    { id: "innkeeper", name: "Martha", role: "Innkeeper", home: [-10, 30], work: [-10, 25] },
+    { id: "baker", name: "Pip", role: "Baker", home: [-16, 8], work: [-11.6, 4.2] },
+    { id: "innkeeper", name: "Martha", role: "Innkeeper", home: [-10, 30], work: [-3.2, 25.2] },
     { id: "miller", name: "Otto", role: "Miller at the windmill", home: [-42, -24], work: [-50, -35] },
     { id: "oldAbe", name: "Grandpa Abe", role: "Retired fisherman, tall tales at the pond", home: [-30, 45], work: [-31, 12] },
     { id: "juniper", name: "Juniper", role: "Gardener, tends the plaza flowerbeds", home: [-32, -44], work: [6, 6] },
