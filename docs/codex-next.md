@@ -35,7 +35,9 @@ file if they ever disagree.
 | Wave | Workstreams (in parallel) |
 |---|---|
 | 1 | A (people in the world), C (UI style system and HUD redesign), D (map variety), E (vehicle lights) |
-| 2 | B (small ambient animals; after A, it shares `js/game/life.js`), F (hunting follow-ups; its wind arrow and bag text after C), G (bug list) |
+| 2 | B (small ambient animals; after A, it shares `js/game/life.js`), G (bug list) |
+
+F (hunting follow-ups) is done by Claude in parallel. Don't start it; see section F for the files to leave alone.
 | 3 | H (Phase 9: tour, docs, performance pass), then the optional `main.js` split (needs the user's OK) |
 
 ---
@@ -185,6 +187,8 @@ look. Icons over text everywhere.
    - The bag, the cooler and the shops use the same slot grid as the hotbar.
    - A UI size slider in Settings (80–140%), saved with the other settings in `localStorage`.
 
+7. **Hunting HUD bits** (moved here from F): the wind arrow and the neutral empty-bag text, see section F.
+
 **Checks:**
 - 1280×720, 1440×900 and 844×390, each at 80% and 140% UI size;
 - every dialog opened once: bag, cooler, every shop type, skills, permits, map, board tabs, letters, orders and
@@ -230,27 +234,28 @@ icons and the dialogs, each separately.
 
 **Checks:** no shader-recompile stutter when the lights switch on; draw calls at night with both vehicles in view.
 
-## F. Hunting follow-ups
+## F. Hunting follow-ups: Claude is doing these, not Codex
 
-**Branch** `codex/hunting-followups`. **Owns:** `js/game/hunting.js`, `js/game/hunt.js`, `js/render/hunt.js`, the
-hunting parts of `js/game/content.js` and `js/main.js`, `tools/hunt-sim.mjs`.
+**Do not work on F.** Claude is doing F1–F4 right now, directly on `main`:
+- saving the legend sightings;
+- the "all 5 legends" milestone with a home trophy;
+- the Golden Pheasant at the reed edge;
+- the highland blocked-shot terrain factor in `tools/hunt-sim.mjs`.
 
-1. **Save the legend sightings:** `game.legendSeen` (legend id → the game day it appeared) is not saved, so a reload
-   allows a second sighting the same day. Move it into the state (v12, safe default `{}`), sanitize it in
-   `deserialize()`, and keep only known legend ids.
-2. **"All 5 legends" milestone** (`MILESTONES` in `content.js`, `milestoneProgress` in `js/game/collection.js`) with a
-   cosmetic reward at home, for example a mounted white antler crown or a legend plaque wall in `js/render/scene.js`.
-   Fish milestones must not change.
-3. **Golden Pheasant at the reed edge:** today it is dawn + rain anywhere in the marsh. Let it spawn only near reeds or
-   pools (`REGION_DECOR` pools in `js/game/terrain.js`), via a spawn-spot filter for that species in `createHunt`.
-4. **Highland obstacles in the sim:** the scree blocks many rifle shots in the real game (2 of 6 test shots). Measure
-   the share of blocked lines of sight on the Highland Slopes (sample shooter and animal points 15–22 apart on walkable
-   ground against `terrain.rocks()`/`trees()`), give `tools/hunt-sim.mjs` a per-ground terrain factor from that, and
-   re-tune highland values (only those) so the rifle row stays at 0.7–1.3x of fishing. Explain the numbers in the
-   commit.
-5. **Wind indicator:** wind pushes arrows but the player cannot see it. Add a small HUD wind arrow (icon) shown only
-   while a bow is in hand.
-6. The bag's empty text says "Go fishing!" even for hunters; make it neutral.
+While that runs, **do not edit:**
+- `js/game/hunting.js`, `js/game/hunt.js`, `js/render/hunt.js`;
+- `tools/hunt-sim.mjs`, `tools/hunt-check.mjs`;
+- the hunting and `MILESTONES` parts of `js/game/content.js`, and `js/game/collection.js`;
+- the home trophy and shelf code in `js/render/scene.js`.
+
+`js/main.js` and `js/game/state.js` get small edits from Claude (`legendSeen` moves into the state). Rebase on `main`
+before merging your branch.
+
+Two small hunting UI items belong to **C** instead. Do them after the hotbar:
+- **Wind indicator:** wind pushes arrows, but the player cannot see it. Add a small HUD wind arrow (an icon), shown
+  only while a bow or longbow is in hand. Use `huntWind()` in `js/main.js`, which returns
+  `{ dx, dz, speed }`.
+- The bag's empty text says "Go fishing!" even for hunters. Make it neutral.
 
 ## G. Bug and polish list (`TODO.md` §3 and §4)
 
