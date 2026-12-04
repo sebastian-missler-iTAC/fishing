@@ -216,11 +216,11 @@ dialog::backdrop { background: rgb(40 32 26 / 0.35); }
   display: flex;
   justify-content: flex-end;
   gap: var(--ui-gap);
-  padding: 2px 14px 10px;
+  padding: 0 12px 8px;
 }
 /* A body above a footer gives up its bottom padding to the footer, so the action row hugs the content. */
 .panel-body:has(+ .panel-footer) { padding-bottom: 8px; }
-.panel-footer .primary, .panel-footer .secondary { min-height: 38px; padding-block: 5px; }
+.panel-footer .primary, .panel-footer .secondary { min-height: 32px; padding: 3px 16px; font-size: 14px; }
 body.touch .panel-footer .primary, body.touch .panel-footer .secondary { min-height: 44px; }
 
 /* NPC portraits: 3D-model photos in dialog heads (the icon slot keeps its icon when no portrait exists). */

@@ -72,24 +72,33 @@ body.has-hotbar { --hotbar-clearance: calc((var(--hotbar-slot) + 22px + var(--hu
 }
 .hotbar-tools { display: flex; gap: 4px; }
 .hotbar .ui-slot { width: var(--hotbar-slot); height: var(--hotbar-slot); }
-.hotbar .ui-icon-btn :is(.ico, .bait-ico) { width: 30px; height: 30px; }
 .hotbar.is-riding :disabled, .hotbar[inert] { opacity: 0.6; }
-/* Key badges: the number of a hotbar slot sits top left, the letter shortcut top right. */
+/* Key badges never cover an icon. Hotbar slots keep a badge strip on top (number left, key right) and the icon sits below it;
+   the HUD buttons are wider, icon left and key chip right. */
 .hotbar .ui-slot::before, .ui-slot[data-key]::after {
-  position: absolute; top: 2px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 5px;
+  min-width: 14px; height: 14px; padding: 0 3px; border-radius: 5px;
   display: grid; place-items: center; background: rgb(46 37 29 / 0.78); color: var(--ui-cell);
   font-size: 10px; font-weight: 800; line-height: 1; pointer-events: none;
 }
+.hotbar .ui-slot::before, .hotbar .ui-slot[data-key]::after { position: absolute; top: 2px; }
 .hotbar .ui-slot::before { content: attr(data-shortcut); left: 3px; }
 .hotbar .ui-slot[data-shortcut=""]::before { display: none; }
-.ui-slot[data-key]::after { content: attr(data-key); right: 3px; }
+.ui-slot[data-key]::after { content: attr(data-key); }
+.hotbar .ui-slot[data-key]::after { right: 3px; }
+.hotbar .ui-slot { padding-top: 14px; }
+.hotbar .ui-icon-btn :is(.ico, .bait-ico) { width: min(28px, calc(var(--hotbar-slot) - 20px)); height: min(28px, calc(var(--hotbar-slot) - 20px)); }
 .hotbar .ui-count, .hud-buttons .ui-count { position: absolute; right: 2px; bottom: 2px; }
 .hud-buttons { top: 10px; right: max(8px, env(safe-area-inset-right)); }
-.hud-buttons .ui-icon-btn { width: 40px; height: 40px; }
+.hud-buttons .ui-icon-btn { display: flex; align-items: center; justify-content: center; gap: 5px; width: 68px; height: 40px; }
+.hud-buttons .ui-count { top: -5px; right: -5px; bottom: auto; }
+body.touch .hud-buttons .ui-icon-btn { width: 40px; }
+body.touch .hud-buttons .ui-count { top: auto; right: 2px; bottom: 2px; }
 @media (hover: hover) {
   :is(.hotbar, .hud-buttons) .ui-icon-btn:not(:disabled):hover { border-color: var(--wood); }
 }
 body.touch .hotbar .ui-slot::before, body.touch .ui-slot[data-key]::after { display: none; }
+body.touch .hotbar .ui-slot { padding-top: 0; }
+body.touch .hotbar .ui-icon-btn :is(.ico, .bait-ico) { width: 30px; height: 30px; }
 body.fishing .hud-buttons { opacity: 0.65; }
 .wind-arrow {
   width: 18px; height: 18px; flex: none; background: var(--leaf-dark); rotate: var(--wind-direction);
@@ -1058,7 +1067,6 @@ dialog.map-dialog::backdrop { background: rgb(37 42 27 / 0.57); }
   cursor: crosshair;
   touch-action: none;
 }
-.map-canvas:active, .map-canvas.is-dragging { cursor: grabbing; }
 .map-canvas:focus-visible { outline-offset: -5px; }
 .map-compass {
   position: absolute;
@@ -1189,8 +1197,9 @@ body.at-title .minimap { visibility: hidden; }
 .letter-dialog[open] { display: flex; }
 .letter-scroll { width: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; outline: none; }
 .letter-sheet { padding: clamp(8px, 2.2vw, 16px); }
-.letter-actions { display: flex; justify-content: flex-end; padding: 0 14px 10px; }
-.letter-actions button { min-height: 44px; }
+.letter-actions { display: flex; justify-content: flex-end; padding: 0 12px 8px; }
+.letter-actions button { min-height: 32px; padding: 3px 16px; font-size: 14px; }
+body.touch .letter-actions button { min-height: 44px; }
 
 .letter-paper {
   --letter-ink: #4a2f21;
@@ -1251,6 +1260,7 @@ body.at-title .minimap { visibility: hidden; }
   --letter-ink: #33404a;
   --letter-edge: #c9c2ae;
   --letter-stock: var(--ui-cell);
+  padding-left: 58px; /* the red margin line sits at 38-40px: text starts well right of it */
   border-radius: 3px 3px 9px 4px / 3px 3px 6px 8px;
   background:
     linear-gradient(90deg, transparent 38px, #d96a5a66 38px, #d96a5a66 40px, transparent 40px),

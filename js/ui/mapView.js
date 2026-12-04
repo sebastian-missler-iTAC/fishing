@@ -32,7 +32,7 @@ function mapMarkup() {
         <span class="map-mark">${ICONS.map}</span>
         <h2 id="map-title">Driftwood Cove</h2>
       </div>
-      <p class="map-hint" id="map-instructions">Drag or use the arrow keys to pan. Scroll or pinch to zoom. Tap to pin a waypoint, then tap it again to clear.</p>
+      <p class="map-hint" id="map-instructions">Scroll or pinch to zoom, arrow keys to move. Tap to pin a waypoint, then tap it again to clear.</p>
       <ul class="map-legend" aria-label="Map symbols">
         <li><span class="map-legend-glyph">${playerIcon}</span>You</li>
         <li><span class="map-legend-glyph">${waypointIcon}</span>Waypoint</li>
@@ -233,6 +233,7 @@ export function createMapView(container, { onSetWaypoint, onClearWaypoint } = {}
   let focusZ = mapCenter.z;
   const pointers = new Map();
   let dragged = false;
+  let tapStart = null;
 
   function project(x, z) {
     const scale = fit * zoom;
@@ -317,9 +318,14 @@ export function createMapView(container, { onSetWaypoint, onClearWaypoint } = {}
     reframe(center, center, zoom * factor);
   }
 
+  // The dialog is CSS-zoomed by the UI size setting: the rect is in zoomed pixels while the surface (clientWidth)
+  // is not, so convert the pointer into canvas pixels or taps land off the marker by the zoom factor.
   function localPoint(event) {
     const rect = canvas.getBoundingClientRect();
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    return {
+      x: (event.clientX - rect.left) * (surface.width / rect.width || 1),
+      y: (event.clientY - rect.top) * (surface.height / rect.height || 1),
+    };
   }
 
   function hitMap(point) {
@@ -337,35 +343,31 @@ export function createMapView(container, { onSetWaypoint, onClearWaypoint } = {}
   const midpoint = ([a, b]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
   const spacing = ([a, b]) => Math.hypot(a.x - b.x, a.y - b.y);
 
+  // No drag-to-pan: a tap pins a waypoint, a two-finger pinch zooms around the fingers.
   canvas.addEventListener("pointerdown", event => {
     if (event.button !== 0 || pointers.size >= 2) return;
-    if (pointers.size === 0) dragged = false;
-    else dragged = true;
+    dragged = pointers.size > 0;
     pointers.set(event.pointerId, localPoint(event));
+    if (!dragged) tapStart = pointers.get(event.pointerId);
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener("pointermove", event => {
-    const previous = pointers.get(event.pointerId);
-    if (!previous) return;
+    if (!pointers.has(event.pointerId)) return;
     const point = localPoint(event);
-    if (pointers.size === 2) {
-      const before = [...pointers.values()];
-      pointers.set(event.pointerId, point);
-      const after = [...pointers.values()];
-      reframe(midpoint(before), midpoint(after), zoom * Math.max(8, spacing(after)) / Math.max(8, spacing(before)));
+    if (pointers.size !== 2) {
+      if (tapStart && Math.hypot(point.x - tapStart.x, point.y - tapStart.y) > 6) dragged = true; // a drag is not a tap
       return;
     }
-    if (!dragged && Math.hypot(point.x - previous.x, point.y - previous.y) < 5) return;
-    dragged = true;
-    canvas.classList.add("is-dragging");
+    const before = [...pointers.values()];
     pointers.set(event.pointerId, point);
-    reframe(previous, point);
+    const after = [...pointers.values()];
+    const center = midpoint(after);
+    reframe(center, center, zoom * Math.max(8, spacing(after)) / Math.max(8, spacing(before)));
   });
 
   function endPointer(event) {
     if (!pointers.delete(event.pointerId)) return;
     if (pointers.size) return;
-    canvas.classList.remove("is-dragging");
     if (event.type === "pointerup" && !dragged) hitMap(localPoint(event));
   }
   for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(name, endPointer);
@@ -413,7 +415,6 @@ export function createMapView(container, { onSetWaypoint, onClearWaypoint } = {}
     for (const id of pointers.keys()) if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
     pointers.clear();
     dragged = false;
-    canvas.classList.remove("is-dragging");
   }
 
   function close() {

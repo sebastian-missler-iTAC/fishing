@@ -1026,6 +1026,9 @@ export function createUI(handlers) {
 
   return {
     bind(s) { state = s; },
+    /** Which key-toggled panel (bag, skills, orders, cooler) is open, for the I/K/O/C/Tab keys that also close it. */
+    keyPanelOpen: () => ["bag", "skills", "orders", "cooler"].find(name => el[name].open) ?? null,
+    closeKeyPanel() { for (const name of ["bag", "skills", "orders", "cooler"]) if (el[name].open) el[name].close(); },
     anyDialogOpen: () => dialogs.some(dialog => dialog.open) || guide.dialogOpen() || letterDialog.open,
     guide,
     /** Opens the letter paper (E or Esc closes it, see handleLetterKey in letterCard.js). */

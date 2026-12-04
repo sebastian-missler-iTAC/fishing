@@ -105,7 +105,7 @@ addEventListener("click", e => {
   if (buttonAt(e)?.closest(".title-screen, .game-menu-dialog, #settings-dialog, #guide-dialog, #btn-game-menu, .tour-skip, .close")) audio.play("click");
 }, { capture: true });
 // The focus ring is for keyboard navigation only, not for the button a dialog focuses by itself.
-addEventListener("keydown", e => { if (e.code === "Tab") document.body.classList.add("keyboard-nav"); }, { capture: true });
+addEventListener("keydown", e => { if (e.code === "Tab" && (isTextField(e.target) || !tabIsGameKey())) document.body.classList.add("keyboard-nav"); }, { capture: true });
 addEventListener("pointerdown", () => document.body.classList.remove("keyboard-nav"), { capture: true });
 
 function buyBoat() {
@@ -910,14 +910,30 @@ addEventListener("keydown", e => {
   consume();
 }, { capture: true });
 
+// Panel keys toggle: the key that opens a panel also closes it (like Esc). With another panel open, its key swaps to it.
+const isTextField = t => t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && /^(text|search|number|email|url|password)$/.test(t.type));
+const PANEL_KEYS = { KeyI: () => ui.openBag(), Tab: () => ui.openBag(), KeyK: () => ui.openSkills(), KeyO: openOrders, KeyC: openCooler, KeyM: () => { if (canOpenMap()) openMap(); } };
+/** Tab belongs to the game only while playing with no dialog, except the bag, which Tab closes again. */
+const tabIsGameKey = () => !game.menu && !gameMenu.anyDialogOpen() && !mapView.isOpen() && (!ui.anyDialogOpen() || ui.keyPanelOpen() === "bag");
 addEventListener("keydown", e => {
-  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || mapView.isOpen() || game.menu || gameMenu.anyDialogOpen() || ui.anyDialogOpen() || game.session) return;
+  if (e.code !== "Tab" || e.ctrlKey || e.altKey || e.metaKey || isTextField(e.target) || !tabIsGameKey()) return;
+  e.preventDefault(); // no browser focus-cycling over the HUD while playing
+}, { capture: true });
+addEventListener("keydown", e => {
+  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || mapView.isOpen() || game.menu || gameMenu.anyDialogOpen() || game.session || isTextField(e.target)) return;
+  const open = ui.keyPanelOpen();
+  if (open && PANEL_KEYS[e.code]) {
+    if (e.code === "Tab" && open !== "bag") return; // Tab keeps cycling focus inside the other panels
+    e.preventDefault();
+    ui.closeKeyPanel();
+    const ownKeys = { bag: ["KeyI", "Tab"], skills: ["KeyK"], orders: ["KeyO"], cooler: ["KeyC"] }[open];
+    if (!ownKeys.includes(e.code)) PANEL_KEYS[e.code]();
+    return;
+  }
+  if (ui.anyDialogOpen()) return;
   if (/^Digit[1-6]$/.test(e.code) && ui.activateSlot(Number(e.code.at(-1)))) { e.preventDefault(); return; }
-  if (e.code === "KeyM" && canOpenMap()) openMap();
-  if (e.code === "KeyI") ui.openBag();
-  if (e.code === "KeyK") ui.openSkills();
-  if (e.code === "KeyO") openOrders();
-  if (e.code === "KeyC") openCooler();
+  if (PANEL_KEYS[e.code]) { PANEL_KEYS[e.code](); return; }
+  if (e.code === "KeyB" && ui.closeBaitPicker()) return; // B closes the picker the HUD button opened
   if (e.code === "KeyB" && !game.travelling && !state.riding && state.player.area !== "home") cycleBait();
   if (e.code === "KeyQ" && !game.travelling && !state.riding) cycleTool();
   if (e.code === "KeyH" && state.riding && !game.travelling) {
