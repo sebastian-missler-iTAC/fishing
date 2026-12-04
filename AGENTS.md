@@ -71,6 +71,8 @@ Don't "fix" these back to the spec.
   - `I` opens the bag, `K` the skill tree, and `Esc` closes. There is no collection hotkey: the collection board and trophy shelf only open inside the house.
 - The user prefers icons over text in the UI and a warm, cozy look over generic styling.
 
+See [UI style](docs/ui-style.md) for shared tokens and components.
+
 ## Code quality
 
 - Keep an eye on code quality. When features have left slop behind (duplicated helpers, dead code, demo leftovers, files that grew too big), cleaning it up is welcome.
