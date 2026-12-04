@@ -22,32 +22,32 @@ export const ANIMALS_DEMO = {
   hare: {
     id: "hare", name: "Hare", kind: "mammal", value: 30, weights: { dawn: 3, day: 3, dusk: 3, night: 1 },
     walk: 1.4, flee: 8.5, alertRadius: 7, alertTime: 1.2, groupSize: [1, 1], bodyHits: 1, wander: 4,
-    body: { rx: 0.25, rz: 0.42, cz: 0 }, vital: { rx: 0.14, rz: 0.16, cz: 0.1 },
+    body: { rx: 0.25, rz: 0.42, cz: 0 }, vital: { rx: 0.11, rz: 0.12, cz: 0.2 },
   },
   pheasant: {
     id: "pheasant", name: "Pheasant", kind: "bird", value: 45, weights: { dawn: 3, day: 2, dusk: 2, night: 0 },
     walk: 1.0, flee: 9, alertRadius: 6, alertTime: 0.9, groupSize: [1, 2], bodyHits: 1, wander: 3,
-    body: { rx: 0.24, rz: 0.34, cz: 0 }, vital: { rx: 0.13, rz: 0.15, cz: 0.06 },
+    body: { rx: 0.24, rz: 0.34, cz: 0 }, vital: { rx: 0.1, rz: 0.11, cz: 0.15 },
   },
   roe: {
     id: "roe", name: "Roe deer", kind: "mammal", value: 110, weights: { dawn: 4, day: 1.5, dusk: 4, night: 1 },
     walk: 1.5, flee: 8, alertRadius: 10, alertTime: 2.4, groupSize: [1, 3], bodyHits: 2, wander: 6,
-    body: { rx: 0.38, rz: 0.8, cz: 0 }, vital: { rx: 0.31, rz: 0.33, cz: 0.28 },
+    body: { rx: 0.38, rz: 0.8, cz: 0 }, vital: { rx: 0.17, rz: 0.18, cz: 0.42 },
   },
   boar: {
     id: "boar", name: "Wild boar", kind: "mammal", value: 160, weights: { dawn: 1, day: 1, dusk: 2, night: 3 },
     walk: 1.3, flee: 6.5, alertRadius: 8, alertTime: 3, groupSize: [1, 3], bodyHits: 3, wander: 5,
-    body: { rx: 0.5, rz: 0.88, cz: 0 }, vital: { rx: 0.27, rz: 0.3, cz: 0.3 },
+    body: { rx: 0.5, rz: 0.88, cz: 0 }, vital: { rx: 0.2, rz: 0.22, cz: 0.45 },
   },
   fox: {
     id: "fox", name: "Red fox", kind: "mammal", value: 120, weights: { dawn: 1.2, day: 0.4, dusk: 3, night: 3 },
     walk: 1.6, flee: 9, alertRadius: 9, alertTime: 1.3, groupSize: [1, 1], bodyHits: 1, wander: 7, lookBack: true,
-    body: { rx: 0.27, rz: 0.55, cz: 0 }, vital: { rx: 0.18, rz: 0.2, cz: 0.18 },
+    body: { rx: 0.27, rz: 0.55, cz: 0 }, vital: { rx: 0.12, rz: 0.13, cz: 0.28 },
   },
   stag: {
     id: "stag", name: "White stag", kind: "mammal", value: 800, weights: { dawn: 0.45, day: 0.05, dusk: 0.3, night: 0.1 },
     walk: 1.4, flee: 8.5, alertRadius: 13, alertTime: 2.2, groupSize: [1, 1], bodyHits: 2, wander: 6, rare: true,
-    body: { rx: 0.44, rz: 0.92, cz: 0 }, vital: { rx: 0.25, rz: 0.28, cz: 0.34 },
+    body: { rx: 0.44, rz: 0.92, cz: 0 }, vital: { rx: 0.19, rz: 0.2, cz: 0.48 },
   },
 };
 
@@ -83,7 +83,48 @@ export function hitTest(a, x, z, vitalScale = 1) {
   return null;
 }
 
-export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, isWalkable = () => true, bucket = "day", sought = null, tuning = {} } = {}) {
+/** Height of a shot at fraction u of its flight: arrows arc, bullets fly flat and dip a little at the end. */
+export function shotHeight(p, w, u) {
+  return 1.1 + w.arc * p.flight * 4 * u * (1 - u) - (w.arc ? 0.9 : 0.4) * u * u;
+}
+
+/** Where segment a→b first enters the unit circle around the origin, as a fraction 0..1 (0 if it starts inside), or null. */
+function enterUnitCircle(ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, A = dx * dx + dz * dz, B = 2 * (ax * dx + az * dz), C = ax * ax + az * az - 1;
+  if (C <= 0) return 0;
+  if (A < 1e-12) return null;
+  const disc = B * B - 4 * A * C;
+  if (disc < 0) return null;
+  const t = (-B - Math.sqrt(disc)) / (2 * A);
+  return t >= 0 && t <= 1 ? t : null;
+}
+
+/** Fraction along a→b where the segment enters a zone ellipse of animal `a`, or null. */
+export function segmentZone(a, zone, ax, az, bx, bz, vitalScale = 1) {
+  const e = animalZone(a, zone, vitalScale), s = Math.sin(a.facing), c = Math.cos(a.facing);
+  const local = (x, z) => { const dx = x - e.x, dz = z - e.z; return [(dx * c - dz * s) / e.rx, (dx * s + dz * c) / e.rz]; };
+  const [px, pz] = local(ax, az), [qx, qz] = local(bx, bz);
+  return enterUnitCircle(px, pz, qx, qz);
+}
+
+/**
+ * First obstacle (trees, rocks: { x, z, r } circles) on the segment a→b, or null. Obstacles the segment starts inside
+ * (the shooter standing against a trunk) are ignored. Returns { t, x, z, obstacle }.
+ */
+export function firstObstacle(obstacles, ax, az, bx, bz, heightAt = null) {
+  let best = null;
+  for (const o of obstacles) {
+    if (Math.hypot(ax - o.x, az - o.z) <= o.r) continue;
+    const t = enterUnitCircle((ax - o.x) / o.r, (az - o.z) / o.r, (bx - o.x) / o.r, (bz - o.z) / o.r);
+    // o.h = obstacle height (trees have none: the canopy catches everything). A shot above it flies over.
+    if (t !== null && heightAt && o.h !== undefined && heightAt(t) > o.h) continue;
+    if (t !== null && (!best || t < best.t)) best = { t, obstacle: o };
+  }
+  if (best) { best.x = ax + (bx - ax) * best.t; best.z = az + (bz - az) * best.t; }
+  return best;
+}
+
+export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, isWalkable = () => true, bucket = "day", sought = null, tuning = {}, obstacles = [] } = {}) {
   const T = { spawning: true, groupBudget: 2, spawnDist: 28, spawnInterval: [20, 45], pityN: 4, vitalScale: 1, despawnDist: 45, quietAfterLoud: 60, ...tuning };
   const hunt = {
     animals: [], projectiles: [], events: [], groups: [], tuning: T, bounds,
@@ -314,17 +355,11 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     emit({ type: "down", id: a.id, speciesId: a.speciesId, quality, value: a.sp.value, x: a.x, z: a.z });
   }
 
-  function landShot(p) {
+  /** Resolve a shot where it stopped: hit = { animal, zone } when it struck an animal, blocked = it struck a tree or rock. */
+  function landShot(p, hit = null, blocked = false) {
     const w = WEAPONS[p.wid];
     const living = animals.filter(alive);
-    let best = null, bestZone = null, bestD = Infinity;
-    for (const a of living) {
-      const zone = hitTest(a, p.x, p.z, T.vitalScale);
-      if (!zone) continue;
-      const d = Math.hypot(a.x - p.x, a.z - p.z);
-      const better = !best || (zone === "vital" && bestZone !== "vital") || (zone === bestZone && d < bestD);
-      if (better) { best = a; bestZone = zone; bestD = d; }
-    }
+    const best = hit?.animal ?? null, bestZone = hit?.zone ?? null;
     const shooter = { x: p.fromX, z: p.fromZ };
     if (best) {
       const a = best;
@@ -349,7 +384,8 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       }
     } else {
       hunt.stats.misses++;
-      emit({ type: "miss", weapon: p.wid, x: p.x, z: p.z });
+      if (blocked) hunt.stats.blocked = (hunt.stats.blocked ?? 0) + 1;
+      emit({ type: blocked ? "blocked" : "miss", weapon: p.wid, x: p.x, z: p.z, dirX: p.dirX, dirZ: p.dirZ });
     }
     // Everything that heard it. Loud shots send all of it running; quiet ones only startle what is close.
     let scared = 0;
@@ -372,8 +408,12 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     const dist = Math.hypot(target.x - from.x, target.z - from.z);
     const spread = aimSpread(w, { aimTime, moving, dist });
     const ang = rng.range(0, TAU), rr = spread * Math.sqrt(rng.next());
-    const toX = target.x + Math.cos(ang) * rr, toZ = target.z + Math.sin(ang) * rr;
-    const flight = Math.hypot(toX - from.x, toZ - from.z);
+    let toX = target.x + Math.cos(ang) * rr, toZ = target.z + Math.sin(ang) * rr;
+    let flight = Math.hypot(toX - from.x, toZ - from.z);
+    const dirX = flight > 1e-6 ? (toX - from.x) / flight : 0, dirZ = flight > 1e-6 ? (toZ - from.z) / flight : 1;
+    // A bullet does not stop at the reticle: it keeps going along the line until it hits something or runs out.
+    // An arrow comes down where it was aimed.
+    if (!w.arc) { flight = Math.max(flight, w.falloff + 6); toX = from.x + dirX * flight; toZ = from.z + dirZ * flight; }
     let targetId = null, nearest = 2.5;
     for (const a of animals) {
       const d = Math.hypot(a.x - target.x, a.z - target.z);
@@ -381,7 +421,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     }
     const p = {
       id: hunt.nextId++, wid: w.id, fromX: from.x, fromZ: from.z, toX, toZ, x: from.x, z: from.z, y: 1.1,
-      t: 0, T: Math.max(0.02, flight / w.speed), flight, spread, aimX: target.x, aimZ: target.z, dist, targetId,
+      t: 0, T: Math.max(0.02, flight / w.speed), flight, spread, aimX: target.x, aimZ: target.z, dist, targetId, dirX, dirZ,
     };
     projectiles.push(p);
     hunt.stats.shots++;
@@ -399,12 +439,32 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       // Wind pushes the landing point while the shot is in the air.
       const push = speed * w.drift * 0.35 * dt;
       p.toX += dx * push; p.toZ += dz * push;
-      const u = Math.min(1, p.t / p.T);
-      p.x = p.fromX + (p.toX - p.fromX) * u;
-      p.z = p.fromZ + (p.toZ - p.fromZ) * u;
-      p.y = 1.1 + w.arc * p.flight * 4 * u * (1 - u) - 0.9 * u * u;
+      const u = Math.min(1, p.t / p.T), px = p.x, pz = p.z;
+      const nx = p.fromX + (p.toX - p.fromX) * u, nz = p.fromZ + (p.toZ - p.fromZ) * u;
+      // Sweep this tick's stretch of the line: the first tree, rock or animal on it stops the shot.
+      const u0 = Math.min(1, (p.t - dt) / p.T);
+      const heightAt = t => shotHeight(p, w, u0 + (u - u0) * t);
+      const block = firstObstacle(obstacles, px, pz, nx, nz, heightAt);
+      let hit = null;
+      for (const a of animals) {
+        if (!alive(a)) continue;
+        const t = segmentZone(a, "body", px, pz, nx, nz);
+        // An arrow high in its arc sails over an animal; it only strikes on the way down.
+        if (t !== null && heightAt(t) <= (a.flying ? 3 : a.sp.height ?? 1.3) && (!hit || t < hit.t)) hit = { t, animal: a };
+      }
+      const stopT = Math.min(block?.t ?? 2, hit?.t ?? 2);
+      const k = stopT <= 1 ? stopT : 1;
+      p.x = px + (nx - px) * k; p.z = pz + (nz - pz) * k;
+      p.y = shotHeight(p, w, u0 + (u - u0) * k);
       p.u = u;
-      if (u >= 1) { projectiles.splice(i, 1); landShot(p); }
+      if (hit && hit.t === stopT) {
+        // Struck the body; the vital zone counts if the line through the animal crosses the chest.
+        const ex = p.x + p.dirX * 3, ez = p.z + p.dirZ * 3;
+        hit.zone = segmentZone(hit.animal, "vital", p.x, p.z, ex, ez, T.vitalScale) !== null ? "vital" : "body";
+        projectiles.splice(i, 1); landShot(p, hit);
+      } else if (block && block.t === stopT) {
+        projectiles.splice(i, 1); landShot(p, null, true);
+      } else if (u >= 1) { projectiles.splice(i, 1); landShot(p); }
     }
   }
 
@@ -422,7 +482,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
   }
 
   Object.assign(hunt, {
-    update, fire, spawnNow, aimSpread, spawn: (speciesId, x, z, count) => makeGroup(speciesId, x, z, count),
+    obstacles, update, fire, spawnNow, aimSpread, spawn: (speciesId, x, z, count) => makeGroup(speciesId, x, z, count),
     setBucket(b) { if (TIME_BUCKETS.includes(b)) hunt.bucket = b; },
     setSought(id) { hunt.sought = ANIMALS_DEMO[id] ? id : null; hunt.pity = 0; },
     setTuning(partial) { Object.assign(T, partial); },

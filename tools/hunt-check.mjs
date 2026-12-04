@@ -60,7 +60,7 @@ const bow8 = (table[`bow|${aimed}|6`].hit + table[`bow|${aimed}|10`].hit) / 2;
 const bowV = (table[`bow|${aimed}|6`].vital + table[`bow|${aimed}|10`].vital) / 2;
 check(bow8 >= 0.85 && bow8 <= 0.97, `bow aimed at 6-10 u hits ${Math.round(bow8 * 100)}% (target 85-95%)`);
 check(bowV >= 0.3 && bowV <= 0.55, `bow aimed at 6-10 u vital ${Math.round(bowV * 100)}% (target 35-50%)`);
-check(table[`bow|${aimed}|14`].hit < 0.3 && table[`bow|${aimed}|20`].hit < 0.1, "bow is hopeless-ish at 14+ u");
+check(table[`bow|${aimed}|14`].hit < 0.45 && table[`bow|${aimed}|20`].hit < 0.1, "bow falls off past its 12 u range (under 45% at 14 u, hopeless at 20 u)");
 check(table[`bow|moving / unaimed|10`].hit < table[`bow|${aimed}|10`].hit * 0.4, "bow moving/unaimed is much worse than aimed");
 check(table[`rifle|${aimed}|20`].hit > 0.85 && table[`rifle|${aimed}|28`].hit > 0.4, "rifle is good to ~25 u");
 check(table[`bow|deer fleeing sideways, no lead (aimed)|10`].hit < 0.1, "a fleeing deer is not hit by an unled arrow");

@@ -4,7 +4,7 @@ import { createMaterials, Batch, Kit, G, TIME, WIND } from "../js/render/kit.js"
 import { tree, bush, rock, grassTuft, flowerCluster, fern, mushrooms, makePlayer, animateCharacter } from "../js/render/models.js";
 import { makeDeer, makeRabbit, makeMountainGoat, makeFox } from "../js/render/models/wildlife.js";
 import { createRng } from "../js/game/rng.js";
-import { createHunt, WEAPONS, ANIMALS_DEMO, TIME_BUCKETS, aimSpread, animalZone } from "../js/game/hunting.js";
+import { createHunt, WEAPONS, ANIMALS_DEMO, TIME_BUCKETS, aimSpread, animalZone, firstObstacle, shotHeight } from "../js/game/hunting.js";
 
 const HALF = 60, BOUNDS = { minX: -HALF, maxX: HALF, minZ: -HALF, maxZ: HALF };
 const CAMERA_OFFSET = new THREE.Vector3(9, 26, 22);
@@ -55,8 +55,8 @@ const wrng = createRng(2024);
 const obstacles = [], grid = new Map();
 const CELL = 4;
 const cellKey = (x, z) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
-function addObstacle(x, z, r) {
-  const o = { x, z, r };
+function addObstacle(x, z, r, h) {
+  const o = h === undefined ? { x, z, r } : { x, z, r, h };
   obstacles.push(o);
   const key = cellKey(x, z);
   if (!grid.has(key)) grid.set(key, []);
@@ -107,7 +107,7 @@ const inClearing = (x, z, k = 1) => clearings.some(([cx, cz, r]) => Math.hypot(x
     const x = wrng.range(-HALF, HALF), z = wrng.range(-HALF, HALF), s = wrng.range(0.6, 1.2);
     if (inClearing(x, z, 0.5) || !walkable(x, z, 1.5)) continue;
     k.push(x, 0, z); rock(k, M, s, i); k.pop();
-    addObstacle(x, z, 0.85 * s);
+    addObstacle(x, z, 0.85 * s, 1.3 + 0.3 * s); // Tall enough to stop flat rifle shots; a high arrow arc can still clear it.
   }
   for (let i = 0; i < 520; i++) {
     const x = wrng.range(-R, R), z = wrng.range(-R, R);
@@ -387,7 +387,7 @@ function sfx(kind) {
 // State, hunt
 // ---------------------------------------------------------------------------------------------------------
 const rng = createRng(Date.now() & 0xffff);
-const hunt = createHunt(rng, { bounds: BOUNDS, isWalkable: (x, z) => walkable(x, z, 0.4), bucket: "dusk" });
+const hunt = createHunt(rng, { bounds: BOUNDS, isWalkable: (x, z) => walkable(x, z, 0.4), bucket: "dusk", obstacles });
 const state = {
   weapon: "bow", aiming: false, aimTime: 0, reload: 0, elapsed: 0,
   player: { x: 0, z: 6, facing: Math.PI, moving: false, sneak: false },
@@ -561,12 +561,18 @@ function tick(dt) {
   rangeFar.position.set(pl.x, 0.06, pl.z); rangeFar.scale.set(w.falloff, 1, w.falloff);
   aimArc.visible = state.aiming;
   if (state.aiming) {
+    // Line of fire: a tree or rock between the player and the reticle catches the shot, so the line turns red and stops there.
+    const probe = { flight: dist }, blockAt = firstObstacle(obstacles, pl.x, pl.z, state.aim.x, state.aim.z, t => shotHeight(probe, w, t));
+    state.blocked = !!blockAt;
+    const lineEnd = blockAt ? blockAt.t : 1;
     const pos = aimArc.geometry.attributes.position, n = pos.count, h = w.arc * dist * 1.1;
     for (let i = 0; i < n; i++) {
       const u = i / (n - 1);
-      pos.setXYZ(i, pl.x + (state.aim.x - pl.x) * u, 1.1 + h * 4 * u * (1 - u) * 0.9, pl.z + (state.aim.z - pl.z) * u);
+      pos.setXYZ(i, pl.x + (state.aim.x - pl.x) * u * lineEnd, 1.1 + h * 4 * u * (1 - u) * 0.9, pl.z + (state.aim.z - pl.z) * u * lineEnd);
     }
     pos.needsUpdate = true;
+    aimArc.material.color.set(state.blocked ? "#e0392b" : "#fff7e0");
+    aimArc.material.opacity = state.blocked ? 0.95 : 0.5;
   }
   state.spread = spread;
   state.overAnimal = !!over;
@@ -706,6 +712,17 @@ function handleEvents(events) {
         mesh.rotation.set(0.9, Math.random() * 6.28, 0);
         scene.add(mesh);
         stuck.push({ mesh, life: 5 });
+      }
+    } else if (e.type === "blocked") {
+      sfx("thud");
+      puff(e.x, e.z, 1.0, "leaf", 12, 0.6);
+      logLine("blocked · hit a tree or rock", "miss");
+      if (e.weapon === "bow") {
+        const mesh = arrowMesh();
+        mesh.position.set(e.x - (e.dirX ?? 0) * 0.5, 1.0, e.z - (e.dirZ ?? 0) * 0.5);
+        mesh.lookAt(e.x + (e.dirX ?? 0), 1.0, e.z + (e.dirZ ?? 0));
+        scene.add(mesh);
+        stuck.push({ mesh, life: 6 });
       }
     } else if (e.type === "scare") {
       logLine(`scared off ${e.count}`, "miss");
