@@ -23,6 +23,7 @@ import { createHunt, aimSpread, firstObstacle, shotHeight } from "./game/hunting
 import * as huntLogic from "./game/hunt.js";
 import * as huntTour from "./game/huntTour.js";
 import { gamePortrait } from "./render/gamePortraits.js";
+import { npcPortrait } from "./render/npcPortraits.js";
 import { createInput } from "./input/input.js";
 import { createUI } from "./ui/ui.js";
 import { createMapView, createMinimap } from "./ui/mapView.js";
@@ -325,6 +326,7 @@ const ui = createUI({
   },
   cycleTool: () => cycleTool(),
   gamePortrait,
+  npcPortrait,
 });
 
 // --- Wren's new-game tour ------------------------------------------------------
