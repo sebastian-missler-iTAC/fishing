@@ -109,7 +109,7 @@ export function makeBeekeeper() {
   egg(hat, main, small, 0, 0.268, -0.006, 0.252, 0.043, 0.236);
   veil(hat, dark);
 
-  const hive = pivot(arms[0].fore, -0.094, -0.113, 0.039);
+  const hive = pivot(arms[0].fore, -0.125, -0.113, 0.039);
   hive.rotation.set(1.12, 0, -0.18);
   mesh(hive, main, new THREE.BoxGeometry(0.255, 0.19, 0.22));
   mesh(hive, trim, new THREE.BoxGeometry(0.285, 0.044, 0.25), 0, 0.106);
@@ -172,8 +172,8 @@ export function makeWoodcarver() {
   egg(carving, trim, detail, 0, 0.031, 0, 0.054, 0.087, 0.044);
   box(carving, trim, 0.065, 0.06, 0.055, 0.036, 0.102, 0.014).rotation.z = 0.25;
   const knife = pivot(arms[1].hand, 0, -0.032, 0.015);
-  box(knife, dark, 0.038, 0.08, 0.037, 0, 0.016, 0);
-  box(knife, trim, 0.021, 0.065, 0.036, 0, 0.082, 0).rotation.x = -0.32;
+  box(knife, dark, 0.038, 0.08, 0.037, 0, 0, 0);
+  box(knife, trim, 0.021, 0.065, 0.036, 0, -0.07, 0).rotation.x = 0.32;
   addCarryBox(rig);
   animatePerson(rig, 0);
   return rig;
@@ -249,7 +249,7 @@ function knit(rig, pom = false) {
   const { hat, trim, main, shape } = rig;
   const [width, height, depth] = shape.face;
   egg(hat, trim, oval, 0, height * 0.64, -0.049, width * 1.078, height * 0.77, depth * 1.11);
-  egg(hat, main, small, 0, height * 0.63, -0.015, width * 1.093, 0.047, depth * 1.1);
+  egg(hat, main, oval, 0, height * 0.63, -0.049, width * 1.125, 0.047, depth * 1.155);
   if (pom) egg(hat, trim, small, 0, height * 1.43, -0.06, 0.083, 0.079, 0.076);
 }
 
@@ -467,8 +467,8 @@ export function makePlayer(variant = 0) {
   return person("regular", variant ? ["ocean", "biscuit", "espresso", "rust", "bark"] : ["ocean", "linen", "peach", "rust", "bark"], rig => {
     const capBase = cap(rig);
     const faceRadius = rig.shape.face[0];
-    const band = mesh(capBase, finish("rust"), new THREE.CylinderGeometry(faceRadius * 1.005, faceRadius * 1.01, 0.033, 8, 1, true), 0, 0.038, -0.023);
-    band.scale.z = 0.925;
+    const band = mesh(capBase, finish("rust"), new THREE.CylinderGeometry(faceRadius * 1.065, faceRadius * 1.07, 0.033, 16, 1, true), 0, 0.038, -0.023);
+    band.scale.z = 0.95;
     rig.band = band;
     rig.materials.band = band.material;
     canvasVest(rig);
@@ -634,6 +634,7 @@ export function makeMartha() {
     hair(rig, "bun");
     apron(rig);
     const tray = propInHand(rig, 0, -0.2, -0.95);
+    tray.rotation.x = 1.15; // forearm pitch (0.2 + 0.95) cancelled, so the disc is level
     spool(tray, rig.dark, 0.17, 0.157, 0.026, 0, 0, 0, 9);
     spool(tray, rig.trim, 0.055, 0.042, 0.082, -0.067, 0.05, 0.015, 6);
     spool(tray, rig.trim, 0.052, 0.046, 0.075, 0.051, 0.047, -0.048, 6);
@@ -716,6 +717,7 @@ export function makeGus() {
     knit(rig);
     beard(rig);
     const net = propInHand(rig, 1, -0.09, -0.7);
+    net.rotation.x = 0.9; // swing the hoop forward, out of his chest
     spool(net, rig.dark, 0.023, 0.02, 0.33, 0, -0.009, -0.009, 6);
     mesh(net, rig.trim, new THREE.TorusGeometry(0.118, 0.014, 4, 8), 0, 0.229, 0);
     for (const angle of [-0.72, 0.72]) {
@@ -784,10 +786,11 @@ export function makeKid(variant = 0) {
       egg(hand, rig.trim, boot, 0, -0.028, 0.07, 0.099, 0.099, 0.099);
       egg(hand, rig.main, small, 0, -0.029, 0.137, 0.069, 0.076, 0.035);
     } else {
-      cord(hand, rig.dark, [[0, 0, 0], [0.1, 0.09, 0.028], [0.22, 0.266, -0.092]], 0.006, 5);
-      const kite = box(hand, rig.trim, 0.17, 0.17, 0.015, 0.238, 0.293, -0.086);
-      kite.rotation.z = 0.78;
-      box(hand, rig.main, 0.017, 0.201, 0.016, 0.238, 0.293, -0.069);
+      // Outward is -x for this hand; the kite used to fly through the kid's own chest.
+      cord(hand, rig.dark, [[0, 0, 0], [-0.1, 0.09, 0.028], [-0.22, 0.266, -0.092]], 0.006, 5);
+      const kite = box(hand, rig.trim, 0.17, 0.17, 0.015, -0.238, 0.293, -0.086);
+      kite.rotation.z = -0.78;
+      box(hand, rig.main, 0.017, 0.201, 0.016, -0.238, 0.293, -0.069);
     }
   });
 }
@@ -800,7 +803,7 @@ export function makeForester(variant = 0) {
     axe.parent.remove(axe);
     rig.backSocket.add(axe);
     rig.handProps = [];
-    axe.position.set(0.06, 0.34, -0.015);
+    axe.position.set(0.06, 0.34, 0.14); // handle against the back, not hanging behind it
     axe.rotation.set(0.22, 0.13, -0.37);
     rig.shape.armPitch[1] = -0.012;
     rig.shape.elbow[1] = -0.15;
@@ -1162,9 +1165,10 @@ export function animatePerson(rig, t, state = "idle", options = NO_POSE_OPTIONS)
       break;
     case "carry":
       torso.rotation.x = 0.063;
-      for (const { arm, fore } of arms) {
-        arm.rotation.x = -0.58;
-        fore.rotation.x = -0.89;
+      for (const [i, { arm, fore }] of arms.entries()) {
+        // Reach out and slightly in so both hands hold the crate's ends.
+        arm.rotation.set(-1.2, 0, -(i * 2 - 1) * 0.1);
+        fore.rotation.x = -0.1;
       }
       break;
     case "ride":
