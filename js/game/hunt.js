@@ -2,6 +2,7 @@
 // map, game items in the bag and the hunting log. The shot and animal rules live in hunting.js.
 import { WEAPONS, GAME_BY_ID, GAME_QUALITY, HUNT_GROUNDS, HUNTER_UNLOCK } from "./content.js";
 import { regionAt } from "./terrain.js";
+import { levelOf } from "./skills.js";
 
 const GROUND_BY_REGION = Object.fromEntries(HUNT_GROUNDS.map(g => [g.region, g.id]));
 
@@ -22,8 +23,19 @@ export function legendReady(sp, { bucket, weather, day, seenDay }) {
 /** The Hunter's Lodge opens with the Forest Lake permit. */
 export const hunterOpen = state => state.permits.includes(HUNTER_UNLOCK);
 
-/** Tools the player can hold: the rod, then every owned weapon in shop order. */
-export const ownedTools = state => ["rod", ...Object.keys(WEAPONS).filter(id => state.weapons.includes(id))];
+/** Tools the player can hold: the rod, then every owned weapon in shop order (the longbow replaces the bow). */
+export const ownedTools = state => ["rod", ...Object.keys(WEAPONS).filter(id => state.weapons.includes(id) && !(id === "bow" && state.weapons.includes("longbow")))];
+
+/** Why a weapon can't be bought yet ("level", "lodge", "coins", "owned"), or null. */
+export function weaponBlock(state, id) {
+  const w = WEAPONS[id];
+  if (!w || w.forSale === false) return "missing";
+  if (state.weapons.includes(id)) return "owned";
+  if (!hunterOpen(state)) return "lodge";
+  if (w.level && levelOf(state.xp) < w.level) return "level";
+  if (state.coins < w.price) return "coins";
+  return null;
+}
 
 /** Next tool in the cycle (Q). Returns the tool id. */
 export function cycleTool(state) {
@@ -36,7 +48,7 @@ export const weaponInHand = state => (state.tool !== "rod" && WEAPONS[state.tool
 
 export function buyWeapon(state, id) {
   const w = WEAPONS[id];
-  if (!w || w.forSale === false || state.weapons.includes(id) || !hunterOpen(state) || state.coins < w.price) return false;
+  if (weaponBlock(state, id)) return false;
   state.coins -= w.price;
   state.weapons.push(id);
   state.tool = id; // the new weapon goes straight into the hands

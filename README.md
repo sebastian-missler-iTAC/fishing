@@ -21,6 +21,9 @@ Open http://localhost:8080/. Append `?debug` to expose a `window.cozy` test hook
 | Cast: hold to charge, release to throw (turn with the movement keys) | Hold `Space` | Hold the cast button |
 | Hook on a bite | `Space` or mouse click | Tap |
 | Reel (minigame) | Hold `Space` or hold the mouse button | Press & hold |
+| Switch tool (rod, bow or longbow, rifle) | `Q` | Tool button |
+| Aim and shoot (weapon in hand): hold to steady, release to shoot | Hold the mouse button or `Space`, point with the mouse | Hold the shoot button |
+| Sneak (weapon in hand) | Hold `Shift` | Move slowly |
 | Bag / Skills / close | `I` / `K` / `Esc` | Buttons (top right) |
 | Game menu (pause) | `Esc` | Menu button (top right) |
 | Cheat: +10000 coins | `X` `X` `X` (three quick presses) | — |
@@ -56,6 +59,16 @@ Nell's **Rumours** tab lists creatures from waters you can already fish. Pin one
 **Catch streaks:** every fish landed in a row adds +2% sell value to the fish caught during the streak (up to +10% from the 5th fish on). A snapped line, an escape, a missed hook or a spooked fish resets it; reeling in an empty line doesn't.
 
 Every landed species is added to the **Collection Showroom** automatically, including fish released when your bag is full. First catches still get a golden card. Visit the showroom inside your house to see portraits and your longest catch of each species, even after selling it. The bag holds 8 sellable fish, with upgrades to 14 slots for 900 coins or 20 for 5,000. You can still take a fish out of your bag to display on the separate three-slot trophy shelf.
+
+## Hunting
+
+Hunting is a second career next to fishing: slower per animal, but each animal is worth more, so an hour of hunting at a ground earns about what an hour of fishing earns at the same stage (`node tools/hunt-sim.mjs` checks this).
+
+- **Hugo's Hunter's Lodge** stands at the south edge of the Whispering Woods and opens with the Forest Lake permit. He sells the **Hunting Bow (200)**, the **Longbow (1,800**: farther and steadier, it replaces the bow in hand) and the **Hunting Rifle (6,000, level 12**: twice the reach, but loud, so the area stays empty for a minute after each shot). Arrows and bullets never run out. Hugo pays full price for game, Mira and the kiosks pay 90%, and the truck cooler holds game too. Buying the bow or the rifle starts Hugo's short hunting tour.
+- **Hunting grounds:** animals only live on four grounds. The **Whispering Woods** (roe deer, wild boar, fox, woodcock, pheasant, hare) pay the least and suit the bow. **Far Bank Heath** (red stag, wild turkey, fox, pheasant, hare) and **Westmoor Marsh** (mallard, greylag goose, grouse, hare) pay more. The **Highland Slopes** (chamois, mountain goat, ptarmigan) pay the most, but their animals are skittish: they bolt the moment they notice you, from farther than any bow reaches. That is rifle country.
+- **The hunt:** animals notice you by distance and noise (sneaking with `Shift` shrinks that distance, walking grows it). An alert animal stares for a moment; back off or freeze and it may calm down. Stand still to tighten the aim circle, aim at the chest for a clean kill, and mind trees and rocks (they stop shots) and the wind (it pushes arrows). A body hit wounds the animal; follow it and shoot again. Pick up the fur or feather bundle with `E`; it goes into the bag like a fish.
+- **Legends:** five legendary animals (Old One-Ear, White Stag, Ghost Goose, Golden Pheasant, Silverhorn Ram) only show up when their ground, time of day and weather are right, at most once a game day. Rowan, Hazel and Hugo know clues, villagers leave sighting notes near hunted animals, and Nell's board can pin a legend: it is then guaranteed after four animal groups that met its conditions. The first one of each gets a gold card.
+- **Skills and collection:** the **Hunter** skill branch (Steady Aim, Light Step, Clean Shot, Game Dealer) opens with the first weapon. The collection board's **Game** tab shows every species per ground plus the legends, with ground pennants and a set of antlers at home as milestones.
 
 ## Easter eggs and clues
 

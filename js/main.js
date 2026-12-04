@@ -1417,7 +1417,7 @@ function handleHuntEvents(events) {
       ui.toast("Something rare is moving nearby. Go quietly.");
       audio.play("chime");
     } else if (e.type === "shot") {
-      audio.play(e.weapon === "bow" ? "bowshot" : "rifleshot");
+      audio.play(content.WEAPONS[e.weapon]?.kind === "bow" ? "bowshot" : "rifleshot");
       huntTourEvent("shot");
       if (e.dist >= 20) huntTourEvent("long");
     }

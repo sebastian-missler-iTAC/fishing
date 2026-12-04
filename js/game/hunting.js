@@ -300,7 +300,8 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     if (d > T.despawnDist) { removeAnimal(a, a.hits > 0 ? "escaped" : "far"); return; }
 
     if (a.state === "graze" || a.state === "walk") {
-      if (d < noticeRadius(a) && hunt.time >= a.calmUntil) { startAlert(a, player); return; }
+      // Skittish animals (open mountain slopes) skip the stare and bolt the moment they notice you.
+      if (d < noticeRadius(a) && hunt.time >= a.calmUntil) { if (sp.skittish) startFlee(a, player); else startAlert(a, player); return; }
       a.timer -= dt;
       if (a.state === "graze") {
         if (a.timer <= 0) {

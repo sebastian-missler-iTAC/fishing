@@ -4,7 +4,8 @@ import * as THREE from "three";
 import { G } from "./kit.js";
 import { GAME, makeArrow, makeFurBundle, makeFeatherBundle } from "./models/game.js";
 import { standHeight } from "../game/terrain.js";
-import { GAME_BY_ID } from "../game/content.js";
+import { GAME_BY_ID, WEAPONS } from "../game/content.js";
+const isBow = id => WEAPONS[id]?.kind === "bow";
 
 const MAKERS = Object.fromEntries(GAME.map(g => [g.id, g.make]));
 const ANIM_OF = { graze: "graze", walk: "walk", alert: "alert", trot: "walk", flee: "run", wounded: "wounded" };
@@ -106,7 +107,7 @@ export function createHuntView(scene) {
       seen.add(p.id);
       let m = projViews.get(p.id);
       if (!m) {
-        m = p.wid === "bow" ? makeArrow() : new THREE.Mesh(G.box(0.04, 0.04, 2.4), tracerMat);
+        m = isBow(p.wid) ? makeArrow() : new THREE.Mesh(G.box(0.04, 0.04, 2.4), tracerMat);
         root.add(m);
         projViews.set(p.id, m);
       }
@@ -141,10 +142,10 @@ export function createHuntView(scene) {
       else if (e.type === "down") puff(e.x, e.z, 0.5, bird ? "feather" : "leaf", 30, 1.1);
       else if (e.type === "miss") {
         puff(e.x, e.z, 0.1, "dust", 8, 0.5);
-        if (e.weapon === "bow") stickArrow(e.x, e.z, 0.25, 0, 0, 0.9);
+        if (isBow(e.weapon)) stickArrow(e.x, e.z, 0.25, 0, 0, 0.9);
       } else if (e.type === "blocked") {
         puff(e.x, e.z, 1.0, "leaf", 12, 0.6);
-        if (e.weapon === "bow") stickArrow(e.x - (e.dirX ?? 0) * 0.5, e.z - (e.dirZ ?? 0) * 0.5, 1.0, e.x + (e.dirX ?? 0), e.z + (e.dirZ ?? 0));
+        if (isBow(e.weapon)) stickArrow(e.x - (e.dirX ?? 0) * 0.5, e.z - (e.dirZ ?? 0) * 0.5, 1.0, e.x + (e.dirX ?? 0), e.z + (e.dirZ ?? 0));
       }
     }
   }

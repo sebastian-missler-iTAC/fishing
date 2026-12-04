@@ -5,7 +5,7 @@ import {
   LOCATIONS, COLLECTION, KINDS, KIND_LABELS, kindOf, MOON, MILESTONES, LAKE_ORDER, PERMITS, PERMIT_BY_ID, FREE_WATER, VEHICLES,
   SHOP_BY_ID, KIOSK_RATE, shopRate, itemRate, WEAPONS, GAME_BY_ID, GAME_QUALITY, GAME_SPECIES, HUNT_GROUNDS,
 } from "../game/content.js";
-import { hunterOpen } from "../game/hunt.js";
+import { hunterOpen, weaponBlock } from "../game/hunt.js";
 import { priceOf, priceAt, inventoryWorth, bagCapacity, bagFull, streakBonus, permitStatus, coolerWorth } from "../game/economy.js";
 import { BAITS, BAITS_BY_ID, DEFAULT_BAIT, MAX_BAIT_STOCK, baitsSoldAt, ownedBaits, baitCount } from "../game/bait.js";
 import { baitIcon, baitStackBadge } from "./baitIcons.js";
@@ -436,13 +436,20 @@ export function createUI(handlers) {
     if (stock.includes("weapons")) {
       for (const w of Object.values(WEAPONS)) {
         if (w.forSale === false) continue;
-        const owned = state.weapons.includes(w.id);
-        const stats = `<span class="stat" title="Good range">${ICONS.target}<span>${w.range} m</span></span><span class="stat" title="Steady aim after">${ICONS.timer}<span>${w.aimTime} s</span></span>`;
+        if (w.id === "bow" && state.weapons.includes("longbow") && !state.weapons.includes("bow")) continue; // no downgrade
+        const owned = state.weapons.includes(w.id), block = weaponBlock(state, w.id);
+        const stats = `<span class="stat" title="Good range">${ICONS.target}<span>${w.range} m</span></span><span class="stat" title="Steady aim after">${ICONS.timer}<span>${w.aimTime} s</span></span>`
+          + (w.loud ? `<span class="stat" title="Loud: animals nearby flee and the area stays quiet for a minute">${ICONS.wx_storm ?? ""}<span>Loud</span></span>` : "");
         const action = owned ? `<span class="max-badge">Owned</span>`
-          : `<button type="button" class="buy" data-buy-weapon="${w.id}" ${state.coins < w.price || !hunterOpen(state) ? "disabled" : ""} aria-label="Buy the ${w.name} for ${w.price} coins">${coinHtml(w.price)}</button>`;
-        cards.push(`<article class="gear-card" aria-label="${w.name}"><div class="gear-art" title="${w.name}">${ICONS.bow}</div>
+          : block === "level" ? `<span class="max-badge" title="Reach level ${w.level} to buy it">${ICONS.star} Lv ${w.level}</span>`
+          : `<button type="button" class="buy" data-buy-weapon="${w.id}" ${block ? "disabled" : ""} aria-label="Buy the ${w.name} for ${w.price} coins">${coinHtml(w.price)}</button>`;
+        const note = owned ? (w.id === "bow" && state.weapons.includes("longbow") ? "Retired: the longbow took its place" : "Press Q to take it in hand")
+          : w.id === "longbow" ? "Reaches farther and steadies faster than the bow, and replaces it in hand"
+          : w.kind === "rifle" ? "Twice the reach of a bow, for wary animals on open slopes"
+          : "Hold Space or the mouse to aim, release to shoot";
+        cards.push(`<article class="gear-card" aria-label="${w.name}"><div class="gear-art" title="${w.name}">${ICONS[w.kind] ?? ICONS.bow}</div>
           <div class="gear-main"><div class="gear-title">${w.name}</div><div class="stats">${stats}</div>
-          <div class="next-name">${owned ? "Press Q to take it in hand" : "Hold Space or the mouse to aim, release to shoot"}</div></div>${action}</article>`);
+          <div class="next-name">${note}</div></div>${action}</article>`);
       }
     }
     const spent = pointsSpent(state), cost = respecCost(state);
@@ -950,7 +957,7 @@ export function createUI(handlers) {
       el.castBtn.hidden = !show;
       if (last.castTool === tool) return;
       last.castTool = tool;
-      const icon = ICONS[tool === "rod" ? "rod" : "bow"];
+      const icon = ICONS[tool === "rod" ? "rod" : WEAPONS[tool]?.kind ?? "bow"];
       $("cast-ico").innerHTML = icon;
       $("cast-meter-ico").innerHTML = icon;
       el.castBtn.setAttribute("aria-label", tool === "rod" ? "Hold to cast" : "Hold to aim, release to shoot");
@@ -971,8 +978,8 @@ export function createUI(handlers) {
       if (last.toolKey === key) return;
       last.toolKey = key;
       el.toolBtn.hidden = !show;
-      el.toolBtn.innerHTML = `${ICONS[tool === "rod" ? "rod" : "bow"]}<span class="key">Q</span>`;
-      el.toolBtn.setAttribute("aria-label", tool === "rod" ? "Rod in hand: switch to the bow" : "Bow in hand: switch to the rod");
+      el.toolBtn.innerHTML = `${ICONS[tool === "rod" ? "rod" : WEAPONS[tool]?.kind ?? "bow"]}<span class="key">Q</span>`;
+      el.toolBtn.setAttribute("aria-label", tool === "rod" ? "Rod in hand: switch tools" : `${WEAPONS[tool]?.name ?? "Weapon"} in hand: switch tools`);
     },
     /** Charge meter while holding: { value 0..1, distance, kind } or null. */
     setCharge(charge) {

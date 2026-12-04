@@ -1120,6 +1120,7 @@ export function animatePerson(rig, t, state = "idle", options = NO_POSE_OPTIONS)
     bow.position.set(0, bowAim ? 0 : 0.34, 0);
     bow.rotation.set(0, 0, 0);
     bow.scale.z = 1;
+    bow.scale.x = bow.scale.y = bow.userData.long ? 1.22 : 1; // the longbow: the same bow, drawn taller
     if (!bowAim) setBowDraw(bow, 0);
   }
   if (rifle) rifle.visible = Boolean(rifleAim);

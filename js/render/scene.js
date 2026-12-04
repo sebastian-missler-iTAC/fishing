@@ -1,7 +1,7 @@
 // Three.js view of the game state. Holds no gameplay rules; reads plain state each frame.
 import * as THREE from "three";
 import { WORLD, NPCS, INTERACTIONS } from "../game/world.js";
-import { FISH_BY_ID, BOAT_PRICE, TRAWLER, HARPOON_GAME, NIBBLE } from "../game/content.js";
+import { FISH_BY_ID, BOAT_PRICE, TRAWLER, HARPOON_GAME, NIBBLE, WEAPONS } from "../game/content.js";
 import { dayFraction, bucketProgress } from "../game/time.js";
 import { GUIDE, guideRoute } from "../game/tutorial.js";
 import { makeBait } from "./models/bait.js";
@@ -803,7 +803,8 @@ export function createRenderer(canvas) {
     else if (mode === "fight") playerOptions.held = !!session.reelHeld;
     else if (mode === "harpoon") { playerOptions.thrown = !!session.harpoon?.flight; playerOptions.stowRod = true; }
     const armed = !!hunting && hunting.tool !== "rod";
-    P.stowsBow = hunting?.tool === "bow";
+    P.stowsBow = WEAPONS[hunting?.tool]?.kind === "bow";
+    if (P.bow) P.bow.userData.long = hunting?.tool === "longbow"; // the longbow is the same bow, drawn taller
     if (armed && hunting.pose && hunting.moving) {
       const before = walkPhase;
       walkPhase += dt * (hunting.sneak ? 6.5 : 11);

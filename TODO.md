@@ -61,7 +61,7 @@ Demo: `tools/hunt-demo.html`, logic `js/game/hunting.js`, checks `node tools/hun
   - Whispering Woods: roe, boar, fox, woodcock, pheasant, hare.
   - Far Bank Heath (east bank): hare, pheasant, fox, red stag, wild turkey. Heather, birch clumps, hay bales, 2 hides.
   - Westmoor Marsh (west meadows): hare, mallard, greylag goose, grouse. Reed beds, bog pools (not fishable, they block walking), 1 hide.
-  - Highland Slopes (western peaks): chamois, mountain goat, ptarmigan. Alert radii of 14–17 are beyond bow range, so this ground needs the rifle (H5).
+  - Highland Slopes (western peaks): chamois, mountain goat, ptarmigan. In H5 they became skittish (no alert stare) with alert radii of 24–26, beyond any bow: rifle country.
   - Legends (Old One-Ear, White Stag, Ghost Goose, Golden Pheasant, Silverhorn Ram) come in H4.
   - Open: the hit ellipses of the 8 new species are estimates. Check them with debug lines like in the demo.
 - [x] **H3 skills and board.**
@@ -78,7 +78,12 @@ Demo: `tools/hunt-demo.html`, logic `js/game/hunting.js`, checks `node tools/hun
   - 8 sighting notes (letter kind `note`, a `ground` field, ruled notebook paper), rolled at 12% per picked-up animal on that ground. Every legend has a note, and `clues-check` verifies every legend fact is teachable.
   - The board's Game tab has a Legends row with clue tooltips. A legend pick-up shows the catch card (gold the first time).
   - Gaps: Golden Pheasant has no "reed edge" spawn rule (rain + dawn instead). Legend sightings per day are not saved (a reload allows another one). There is no "all legends" milestone yet. The legend ellipses are estimates.
-- [ ] **H5.** Longbow (~1,800), rifle (6,000, level 12), `tools/hunt-sim.mjs` (hunting must earn less than fishing), docs.
+- [x] **H5.** Longbow, rifle, balance, docs.
+  - Weapons get a `kind` ("bow" | "rifle"). The **Longbow** (1,800: range 15, falloff 18, aim 1.0 s) replaces the bow in the `Q` cycle and is drawn 22% taller. The **rifle** is for sale (6,000, needs level 12; the shop shows a "Lv 12" badge until then) and starts Hugo's rifle tour.
+  - **Balance changed on request:** hunting is meant to earn about as much as fishing at the same stage, not less. `tools/hunt-sim.mjs` runs a bot on the real hunting rules (sneak, freeze when stared at, full aim, lead, chase wounded animals, pick up, sell trips, terrain factor 0.8) and checks each intended setup at 0.7–1.3x of fishing: woods/heath/marsh with the bow vs the Mountain River and Forest River, heath/marsh with the longbow vs the Sea Shore, highlands with the rifle vs Offshore. Today all six land at 0.85–1.03x.
+  - Game values rose about 2x (woods) to 18x (highlands), and XP 1.4x–4.5x; legends are worth 2,000–12,000.
+  - Highland animals are `skittish` (they bolt on notice, no alert stare) with alert radii of 24–26, so even a sneaking hunter is noticed beyond a longbow's reach. The longbow there earns 0.4x of fishing, the rifle 0.9x.
+  - Gaps: the highlands have a lot of scree that blocks rifle shots (2 of 6 test shots hit rocks), so the sim's flat terrain factor may flatter them. Late-game fishing (the trench, ~3,000 coins/min) stays far above anything hunting pays, because hunting has no gear past the rifle. The sim plays without Hunter skills or legends.
 
 ## 3c. UI readability (user request)
 

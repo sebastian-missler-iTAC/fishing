@@ -1,0 +1,156 @@
+// Hunting income check: a human-like bot plays the real hunting rules (js/game/hunting.js) on each hunting ground with
+// each weapon and reports kills, coins and XP per minute next to what fishing pays at the same stage of the game
+// (progression-sim.mjs). Hunting is meant to be a career of its own: about as good as fishing at the matching stage,
+// slower per animal but worth more per animal. Usage: node tools/hunt-sim.mjs [sim minutes per cell]
+//
+// The bot sneaks toward the nearest animal, stops just outside the distance it would be noticed at (or at the weapon's
+// range when the animal is warier than that), aims fully at the vital zone with a human aim error, leads running
+// targets, chases wounded animals at walking pace and walks over to pick up what it downed. The real map has trees,
+// rocks and water in the way and animals spawn behind cover, so the result is scaled by TERRAIN.
+import { pathToFileURL } from "node:url";
+import * as C from "../js/game/content.js";
+import { createHunt, animalZone, TIME_BUCKETS } from "../js/game/hunting.js";
+import { gameValue } from "../js/game/hunt.js";
+import { createRng } from "../js/game/rng.js";
+import { createState } from "../js/game/state.js";
+import { perCast } from "./progression-sim.mjs";
+import { gearAt, REFERENCE_TIER } from "./balance-sim.mjs";
+
+const MINUTES = Number(process.argv[2] ?? 120);
+const DT = 0.05;
+const WALK = 6.5, SNEAK = WALK * 0.55; // u/s (main.js: speedMult 0.55 while sneaking with a weapon)
+const PICKUP_S = 2.5; // stepping onto the bundle, E, the toast
+const TERRAIN = 0.8; // blocked shots, detours around trees, rocks and pools, spawns behind cover
+const BOUNDS = { minX: -400, maxX: 400, minZ: -400, maxZ: 400 };
+const XP_CLEAN = 1.25; // main.js pickUpBundle
+
+// Selling: where each ground's game goes and the round trip there. Hugo's lodge stands in the woods (full price);
+// everywhere else the local kiosk (KIOSK_RATE) is closer than the village.
+export const GROUND_SALE = {
+  woods: { rate: 1, rt: 30 },
+  heath: { rate: C.KIOSK_RATE, rt: 55 },
+  marsh: { rate: C.KIOSK_RATE, rt: 55 },
+  highlands: { rate: C.KIOSK_RATE, rt: 45 },
+};
+const SELL_UI_S = 15;
+
+const gauss = rng => Math.sqrt(-2 * Math.log(1 - rng.next())) * Math.cos(2 * Math.PI * rng.next());
+
+/** Play `minutes` of hunting on a ground with a weapon. Returns per-minute rates and shot stats. */
+export function huntRun(ground, weaponId, { minutes = MINUTES, seed = 11, capacity = 14, legends = false } = {}) {
+  const weapon = C.WEAPONS[weaponId];
+  const species = Object.fromEntries(C.GAME_SPECIES.filter(sp => sp.grounds.includes(ground) && (legends || !sp.legend)).map(sp => [sp.id, sp]));
+  const rng = createRng(seed), aimRng = createRng(seed * 7 + 1);
+  const hunt = createHunt(rng, { bounds: BOUNDS, species, tuning: C.HUNT_TUNING, bucket: "dawn" });
+  const me = { x: 0, z: 0 };
+  let t = 0, coins = 0, xp = 0, kills = 0, clean = 0, walkS = 0;
+  let aim = 0, reload = 0, target = null, last = new Map();
+  const total = minutes * 60;
+  while (t < total) {
+    hunt.setBucket(TIME_BUCKETS[Math.floor(t / (total / 4))] ?? "night"); // a quarter of the time in each part of the day
+    reload = Math.max(0, reload - DT);
+    // Pick the nearest animal worth going after: grazing or alert ones, or a wounded one still in reach.
+    const live = hunt.animals.filter(a => a.state !== "down" && !a.flying);
+    if (!target || !live.includes(target) || (target.state === "flee" && !target.limp)) {
+      target = live.filter(a => a.state !== "flee" || a.limp).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0] ?? null;
+      aim = 0;
+    }
+    let moving = false, sneak = true;
+    if (target) {
+      const d = Math.hypot(target.x - me.x, target.z - me.z);
+      const notice = target.sp.alertRadius * 0.7 * hunt.effects.notice;
+      const chasing = target.limp;
+      // Shooting distance: a little inside its notice radius is too close, so stop just outside it, or at the weapon's
+      // comfortable range when the animal is warier than that.
+      // Skittish animals bolt the moment they notice you: take the long shot from outside their radius instead.
+      const want = chasing ? weapon.range * 0.8 : target.sp.skittish ? notice * 1.04 : Math.max(4, Math.min(weapon.range * 0.9, notice * 0.92));
+      const alert = target.state === "alert";
+      // An alert animal farther than 0.85x its notice radius calms down again: freeze and wait. Closer, it will bolt,
+      // so shoot as soon as the aim allows.
+      const bolting = alert && d < notice * 0.85;
+      if (!alert && d > want) {
+        const step = (chasing ? WALK : SNEAK) * DT;
+        me.x += (target.x - me.x) / d * step; me.z += (target.z - me.z) / d * step;
+        moving = true; sneak = !chasing; aim = 0; walkS += DT;
+      } else if (d <= Math.max(weapon.range * 1.05, want + 0.5)) {
+        aim += DT; // standing still steadies the aim, also while it stares
+        const need = chasing ? weapon.aimTime * 0.5 : bolting ? Math.min(weapon.aimTime, target.timer * 0.8) : weapon.aimTime * 1.05;
+        if ((!alert || bolting) && aim >= need && reload <= 0) {
+          const v = animalZone(target, "vital", hunt.effects.vital);
+          const prev = last.get(target.id) ?? { x: target.x, z: target.z };
+          const vx = (target.x - prev.x) / DT, vz = (target.z - prev.z) / DT, flight = d / weapon.speed;
+          const err = 0.07 + 0.012 * d; // a human's hand and judgement of the lead
+          hunt.fire(weapon, { from: { ...me }, target: { x: v.x + vx * flight + gauss(aimRng) * err, z: v.z + vz * flight + gauss(aimRng) * err }, aimTime: aim, moving: false });
+          reload = weapon.reload; aim = 0;
+        }
+      }
+    }
+    for (const a of hunt.animals) last.set(a.id, { x: a.x, z: a.z });
+    hunt.update(DT, { player: { x: me.x, z: me.z, moving, sneak }, wind: { dx: 1, dz: 0, speed: 0.6 } });
+    t += DT;
+    for (const e of hunt.events) {
+      if (e.type !== "down") continue;
+      const sp = C.GAME_BY_ID[e.speciesId], mid = (sp.weightKg[0] + sp.weightKg[1]) / 2;
+      const walk = Math.hypot(e.x - me.x, e.z - me.z) / WALK + PICKUP_S;
+      me.x = e.x; me.z = e.z; t += walk; walkS += walk;
+      kills++; if (e.quality === "clean") clean++;
+      coins += gameValue(e.speciesId, e.quality, mid);
+      xp += sp.xp * (e.quality === "clean" ? XP_CLEAN : 1);
+    }
+  }
+  // Selling: a trip per full bag, at the ground's rate.
+  const sale = GROUND_SALE[ground];
+  const sellS = kills / capacity * (SELL_UI_S + sale.rt);
+  const mins = (t + sellS) / 60 / TERRAIN;
+  const s = hunt.stats;
+  return {
+    killsPerMin: kills / mins, coinsPerMin: coins * sale.rate / mins, xpPerMin: xp / mins, coinsPerKill: kills ? coins * sale.rate / kills : 0,
+    clean: kills ? clean / kills : 0, hitRate: s.shots ? s.hits / s.shots : 0, shots: s.shots,
+  };
+}
+
+/** Mean of several runs (seeds), field by field. */
+const average = runs => Object.fromEntries(Object.keys(runs[0]).map(k => [k, runs.reduce((sum, r) => sum + r[k], 0) / runs.length]));
+
+/** Fishing coins and XP per minute at a place with its reference tackle (no skills), on foot or by bike. */
+export function fishingRate(loc, own = {}) {
+  const state = createState(7);
+  state.gear = gearAt(REFERENCE_TIER[loc]);
+  const r = perCast(state, loc, own);
+  return { coinsPerMin: r.value / r.secs * 60, xpPerMin: r.xp / r.secs * 60 };
+}
+
+// Which fishing stage each hunting setup belongs to: the bow comes with the Forest Lake permit, the longbow costs
+// about what the Mountain Lake permit does, the rifle needs level 12 (around the boat and the truck).
+export const STAGES = [
+  { ground: "woods", weapon: "bow", vs: "river", capacity: 8, check: true, note: "bow: just after the Forest Lake permit" },
+  { ground: "heath", weapon: "bow", vs: "forestRiver", capacity: 8, check: true },
+  { ground: "marsh", weapon: "bow", vs: "forestRiver", capacity: 8, check: true },
+  { ground: "heath", weapon: "longbow", vs: "sea", capacity: 14, check: true, note: "longbow: around the Mountain Lake and Sea Shore" },
+  { ground: "marsh", weapon: "longbow", vs: "sea", capacity: 14, check: true },
+  { ground: "highlands", weapon: "rifle", vs: "offshore", capacity: 14, check: true, note: "rifle: level 12, around the boat" },
+  // Off-stage (informational): the early woods later on, the highlands without a rifle (meant to be poor), the rifle
+  // on open heath (its noise empties the area for a minute after every shot).
+  { ground: "woods", weapon: "longbow", vs: "mountainLake", capacity: 14, note: "off-stage, for comparison" },
+  { ground: "highlands", weapon: "longbow", vs: "sea", capacity: 14, poor: true },
+  { ground: "heath", weapon: "rifle", vs: "offshore", capacity: 14 },
+];
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  console.log(`Hunting vs fishing per minute (3 x ${MINUTES} sim min per row, terrain factor ${TERRAIN}, no skills).`);
+  console.log("ground     weapon    kills/min  coins/kill  hit%  clean%   coins/min   XP/min  |  fishing at          coins/min   XP/min   ratio");
+  let bad = 0;
+  for (const st of STAGES) {
+    if (st.note) console.log(`-- ${st.note}`);
+    const h = average([11, 23, 37].map(seed => huntRun(st.ground, st.weapon, { capacity: st.capacity, seed })));
+    const f = fishingRate(st.vs, st.weapon === "bow" ? {} : { bike: true });
+    const ratio = h.coinsPerMin / f.coinsPerMin;
+    const flag = st.check ? (ratio < 0.7 || ratio > 1.3 ? "  <-- off" : "") : st.poor && ratio > 0.6 ? "  <-- should be poor" : "";
+    if (flag) bad++;
+    console.log(`${st.ground.padEnd(10)} ${st.weapon.padEnd(8)} ${h.killsPerMin.toFixed(2).padStart(9)}  ${h.coinsPerKill.toFixed(0).padStart(10)}  ${(h.hitRate * 100).toFixed(0).padStart(4)}  ${(h.clean * 100).toFixed(0).padStart(6)}  ${h.coinsPerMin.toFixed(0).padStart(10)}  ${h.xpPerMin.toFixed(0).padStart(7)}  |  ${C.LOCATION_LABELS[st.vs].padEnd(16)} ${f.coinsPerMin.toFixed(0).padStart(9)}  ${f.xpPerMin.toFixed(0).padStart(7)}  ${ratio.toFixed(2).padStart(6)}${flag}`);
+  }
+  console.log("\nGame legends (once a day each, when their conditions hold): value at a clean kill");
+  for (const sp of C.GAME_LEGENDS) console.log(`${sp.name.padEnd(16)} ${String(gameValue(sp.id, "clean", (sp.weightKg[0] + sp.weightKg[1]) / 2)).padStart(6)} coins  ${sp.xp} XP`);
+  console.log(bad ? `\n${bad} row(s) off target` : "\nEvery intended setup earns 0.7-1.3x of fishing at its stage; the highlands without a rifle stay poor.");
+  process.exit(bad ? 1 : 0);
+}
