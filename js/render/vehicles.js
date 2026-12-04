@@ -9,6 +9,8 @@ import { animateVehicle, makeBike, makeTruck } from "./models/vehicles.js";
 
 const UP = new THREE.Vector3(0, 1, 0);
 const VEHICLE_MODELS = { bike: makeBike, truck: makeTruck };
+// Beyond the play view and the reach of a vehicle's dusk shadow.
+const SHADOW_RANGE = 42;
 
 function addGroundLight(truck) {
   const light = new THREE.SpotLight("#ffe0a2", 0, 15, 0.39, 0.75, 2);
@@ -90,10 +92,12 @@ export function createVehicleView(scene, materials, player) {
   let seated = false;
 
   function syncCargo(truck, cooler) {
+    let changed = false;
     for (const [i, slot] of truck.userData.fishSlots.entries()) {
       const species = FISH_BY_ID[cooler[i]?.speciesId];
       const id = species?.id ?? null;
       if ((slot.userData.speciesId ?? null) === id) continue;
+      changed = true;
       slot.clear();
       slot.userData.speciesId = id;
       if (species) {
@@ -101,6 +105,16 @@ export function createVehicleView(scene, materials, player) {
         slot.add(cargo.get(id).clone());
       }
     }
+    return changed;
+  }
+
+  function updateShadows(model, active, cargoChanged) {
+    if (model.userData.shadowsActive === active && !cargoChanged) return;
+    model.userData.shadowsActive = active;
+    model.traverse(object => {
+      if (object.castShadow) object.userData.vehicleShadowCaster = true;
+      if (object.userData.vehicleShadowCaster) object.castShadow = active;
+    });
   }
 
   function place(model, { x, z, facing }, dt) {
@@ -185,10 +199,10 @@ export function createVehicleView(scene, materials, player) {
       lens.emissiveIntensity = dark ? 2.25 : 0;
       beamStrength.value = dark ? 0.26 : 0;
 
-      if (kind === "truck") {
-        groundLight.intensity = dark ? 72 : 0;
-        syncCargo(model, state.cooler ?? []);
-      }
+      if (groundLight) groundLight.intensity = dark ? 72 : 0;
+      const cargoChanged = kind === "truck" && syncCargo(model, state.cooler ?? []);
+      const near = (location.x - state.player.x) ** 2 + (location.z - state.player.z) ** 2 < SHADOW_RANGE ** 2;
+      updateShadows(model, near, cargoChanged);
     }
     if (seated && !rider) {
       player.root.scale.setScalar(player.worldScale);
