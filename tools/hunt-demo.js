@@ -562,13 +562,14 @@ function tick(dt) {
   aimArc.visible = state.aiming;
   if (state.aiming) {
     // Line of fire: a tree or rock between the player and the reticle catches the shot, so the line turns red and stops there.
-    const probe = { flight: dist }, blockAt = firstObstacle(obstacles, pl.x, pl.z, state.aim.x, state.aim.z, t => shotHeight(probe, w, t));
+    const probe = { flight: dist, dist }, blockAt = firstObstacle(obstacles, pl.x, pl.z, state.aim.x, state.aim.z, t => shotHeight(probe, w, t));
     state.blocked = !!blockAt;
     const lineEnd = blockAt ? blockAt.t : 1;
-    const pos = aimArc.geometry.attributes.position, n = pos.count, h = w.arc * dist * 1.1;
+    // The line follows the shot's real path and ends on the ground at the reticle centre (or at the obstacle).
+    const pos = aimArc.geometry.attributes.position, n = pos.count;
     for (let i = 0; i < n; i++) {
-      const u = i / (n - 1);
-      pos.setXYZ(i, pl.x + (state.aim.x - pl.x) * u * lineEnd, 1.1 + h * 4 * u * (1 - u) * 0.9, pl.z + (state.aim.z - pl.z) * u * lineEnd);
+      const u = (i / (n - 1)) * lineEnd;
+      pos.setXYZ(i, pl.x + (state.aim.x - pl.x) * u, shotHeight(probe, w, u), pl.z + (state.aim.z - pl.z) * u);
     }
     pos.needsUpdate = true;
     aimArc.material.color.set(state.blocked ? "#e0392b" : "#fff7e0");

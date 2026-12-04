@@ -83,9 +83,14 @@ export function hitTest(a, x, z, vitalScale = 1) {
   return null;
 }
 
-/** Height of a shot at fraction u of its flight: arrows arc, bullets fly flat and dip a little at the end. */
+/**
+ * Height of a shot at fraction u of its flight. It leaves the bow or rifle at 1.1 and comes down to the ground exactly
+ * at the aimed point (p.dist away), so the aim line, the shot and the reticle centre all line up in the iso view.
+ * Arrows add an arc on top; a bullet keeps skimming low past the reticle.
+ */
 export function shotHeight(p, w, u) {
-  return 1.1 + w.arc * p.flight * 4 * u * (1 - u) - (w.arc ? 0.9 : 0.4) * u * u;
+  const s = w.arc ? u : Math.min(1, (u * p.flight) / Math.max(0.01, p.dist ?? p.flight));
+  return 1.1 - 1.05 * s + w.arc * p.flight * 4 * u * (1 - u);
 }
 
 /** Where segment a→b first enters the unit circle around the origin, as a fraction 0..1 (0 if it starts inside), or null. */
