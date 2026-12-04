@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { MAP } from "../game/map.js";
 import { WORLD, INTERACTIONS } from "../game/world.js";
 import { PLAZA_FLOWERBEDS, PLAZA_BENCHES, BEACH_UMBRELLAS } from "../game/decor.js";
-import { heightAt, standHeight, waterAt, trees, rocks, decor, detailOk, roadEdgeAt, bridgeHeightAt, regionAt, deckAt } from "../game/terrain.js";
+import { heightAt, slopeAt, standHeight, waterAt, trees, rocks, decor, detailOk, roadEdgeAt, bridgeHeightAt, regionAt, woodlandAt, deckAt } from "../game/terrain.js";
 import { G, Kit, Batch, ChunkedBatch, bakeMeshes } from "./kit.js";
 import * as models from "./models.js";
 import { buildBuilding } from "./models/buildings.js";
@@ -108,6 +108,11 @@ const REGION_DETAIL = {
   westmoor: { reedClump: 0.12, tuft: 0.5, flower: 0.03 },
   highlands: { tuft: 0.12, shrub: 0.08, scree: 0.12, flower: 0.015 },
 };
+const WOODLAND_DETAIL = {
+  pine: { shrub: 0.075, fern: 0.09, scree: 0.09, mushroom: 0.025, tuft: 0.09 },
+  birch: { fern: 0.38, tuft: 0.08, mushroom: 0.035, flower: 0.025 },
+  oldGrowth: { fern: 0.24, mushroom: 0.08, moss: 0.22, tuft: 0.08 },
+};
 const DCELL = 1.5;
 
 /** Walk-through ground detail of one chunk: tufts, flowers, ferns, mushrooms, shrubs, pebbles, reeds and lily pads. */
@@ -132,7 +137,8 @@ function chunkDetail(key, k, batch, M) {
       if (roll < 0.22 && detailOk(x, z, { water: 0, slope: 0.9 })) put(x, z, groundHeight(x, z), ry, sc, () => models.pebbles(k, M, i, 3));
       continue;
     }
-    const region = regionAt(x, z), odds = REGION_DETAIL[region.id] ?? DETAIL[region.biome];
+    const region = regionAt(x, z), woods = woodlandAt(x, z);
+    const odds = WOODLAND_DETAIL[woods?.id] ?? REGION_DETAIL[region.id] ?? DETAIL[region.biome];
     if (!odds) continue;
     const nearRoad = roadEdgeAt(x, z) < 3 ? 1.3 : 1;
     let type = null, acc = 0;
@@ -151,6 +157,9 @@ function chunkDetail(key, k, batch, M) {
     else if (type === "scree") put(x, z, y, ry, sc, () => models.pebbles(k, M, i, 2 + (i % 3)));
     else if (type === "beachGrass") put(x, z, y, ry, sc, () => models.beachGrass(k, M, i));
     else if (type === "shell") put(x, z, y, ry, 0.8, () => models.prop(k, M, "shell", i));
+    else if (type === "moss") put(x, z, y - 0.03, ry, sc, () => {
+      k.part(G.ico(1, 0), M.moss, [0, 0.05, 0], [0.2, 0, 0], [0.54, 0.13, 0.43]);
+    });
   }
 }
 
@@ -198,6 +207,10 @@ function queueDecor(queue, M) {
   // The beach: umbrellas and towels by the kiosk.
   BEACH_UMBRELLAS.forEach(([x, z], i) => put(x, z, i * 1.3, 1, k => models.prop(k, M, "umbrella", i)));
   [[-32, 86.2, 0.2], [-21.5, 85.6, -0.3]].forEach(([x, z, ry], i) => put(x, z, ry, 1, k => models.prop(k, M, "towel", i)));
+  MAP.roadside.forEach(([type, x, z, s, ry], i) => put(x, z, ry, s, k => {
+    if (type === "haybale") models.haybale(k, M);
+    else models.prop(k, M, type, i);
+  }, -0.055));
   // Solid decoration shared with the walk grid (terrain.js decor()).
   decor().forEach(([type, x, z, s, ry], i) => {
     if (type === "bush") put(x, z, ry, s, k => models.bush(k, M, 1, i));
@@ -238,7 +251,7 @@ export function buildEnvironment(M) {
   // --- Queue everything that stands in the world, per chunk -----------------------------------------
   const queue = new ChunkedBatch(chunkOf);
   trees().forEach(([x, z, s, kind], i) => queue.place(x, z, (k, batch) => {
-    const y = groundHeight(x, z) - 0.05;
+    const y = groundHeight(x, z) - 0.05 - 0.23 * s * slopeAt(x, z);
     batch.ground = y;
     k.push(x, y, z, i * 1.7);
     if (kind === "alpine") models.alpinePine(k, M, s); else models.tree(k, M, kind, s);
