@@ -682,6 +682,7 @@ function openOrders() {
   orders.ensureOrders(state);
   state.ordersSeenDay = state.day;
   ui.openOrders();
+  tourEvent("orders"); // the O key and HUD button read the same board as Nell
 }
 
 function toggleFlashlight() {
@@ -705,7 +706,8 @@ function mapViewData() {
   });
   return { player: { x: p.x, z: p.z, facing: p.facing }, vehicles, waypoint: state.waypoint, permits: permitsFor(state), secretsFound: state.secretsFound, rumour: rumours.pinnedSpecies(state) };
 }
-function openMap() { input.releaseAll(); mapView.render(mapViewData()); mapView.open(); }
+document.getElementById("hotbar").addEventListener("click", () => tourEvent("hotbar")); // any quick slot counts for the tour
+function openMap() { input.releaseAll(); mapView.render(mapViewData()); mapView.open(); tourEvent("map"); }
 function updateMinimap() {
   const show = !game.menu && !game.session && state.player.area === "land";
   if (minimapEl.hidden === show) minimap.setVisible(show);
@@ -953,6 +955,7 @@ addEventListener("keydown", e => {
     return;
   }
   if (ui.anyDialogOpen()) return;
+  if (e.code === "KeyI" || e.code === "Tab" || e.code === "KeyB") tourEvent("hotbar");
   if (/^Digit[1-6]$/.test(e.code) && ui.activateSlot(Number(e.code.at(-1)))) { e.preventDefault(); return; }
   if (PANEL_KEYS[e.code]) { PANEL_KEYS[e.code](); return; }
   if (e.code === "KeyB" && ui.closeBaitPicker()) return; // B closes the picker the HUD button opened
@@ -1091,7 +1094,7 @@ function interact(it) {
       else if (!state.harpoonOwned) ui.toast(`Giants need a harpoon. The ${content.HARPOON.name} hangs on the rack at the old pier.`);
       else startHarpoon(it);
       break;
-    case "garage": ui.openGarage(state); break;
+    case "garage": ui.openGarage(state); tourEvent("garage"); break;
     case "permits": openPermitOffice(); break;
     case "shop":
       if (it.shop === "hunter" && !huntLogic.hunterOpen(state)) {
@@ -1100,9 +1103,10 @@ function interact(it) {
         break;
       }
       ui.openShop(state, { shop: it.shop, coolerNearby: truckCanSell(), line: keeperLine(it.shop) });
+      if (it.shop.endsWith("Kiosk")) tourEvent("kiosk");
       if (!state.inventory.length && it.shop === "store") tourEvent("shop"); // nothing to sell: seeing the shop is enough
       break;
-    case "board": ui.openBoard(it.section); tourEvent("collection"); break;
+    case "board": ui.openBoard(it.section); break;
     case "trophies": ui.openTrophies(); break;
     case "bed": ui.openSleep(state); break;
     case "quests": openOrders(); tourEvent("orders"); break;
@@ -1641,7 +1645,6 @@ function frame(now) {
       ui.toast("New orders and rumours on the notice board");
     }
     game.ordersSeen = true;
-    if (!game.travelling) { const reached = tutorial.observeTutorial(state); if (reached) tourEvent(reached); }
     if (state.huntTour) observeHuntTour();
   }
   wasActive = active;

@@ -274,6 +274,7 @@ export function createGuide({ onOpened, onClosed, onSkipRequest, npcPortrait }) 
 
     /** HUD objective card. view: null, or { step, tip, n?, total?, label? } while a tour runs. */
     updateCard(view) {
+      document.body.classList.toggle("tour-hotbar", view?.step.id === "hotbar");
       const sig = view ? `${view.step.id}|${view.tip}|${isTouch()}` : "";
       if (last.sig === sig) return;
       const advanced = view && last.stepId && last.stepId !== view.step.id;

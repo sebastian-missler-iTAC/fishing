@@ -986,6 +986,7 @@ body.at-title :is(.hud, .hotbar, .hud-buttons, .action-btn, .joystick, .toasts, 
 
 /* New-game tour: Wren's objective card and talk dialog ------------------------------ */
 .tour-card { align-items: start; }
+.tour-hotbar .hotbar { outline: 2px solid var(--coin); outline-offset: 3px; }
 .tour-card.advance { animation: tour-light 0.45s ease-out; }
 @keyframes tour-light { from { background: #e6efd9; } }
 .tour-ico { display: grid; place-items: center; color: var(--leaf-dark); }
@@ -1008,9 +1009,9 @@ body.fishing .tour-skip { display: none; }
 .guide-row { display: grid; grid-template-columns: 26px 1fr; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 12px; background: var(--ui-cell); border: 2px solid var(--paper-2); font-size: 14px; line-height: 1.35; }
 .guide-row .ico { width: 24px; height: 24px; }
 .guide-row .key { font-size: 0.8em; }
-.journey { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 2px 0 12px; }
+.journey { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 2px 0 12px; }
 .journey-stop { position: relative; display: grid; justify-items: center; gap: 1px; padding: 6px 2px 5px; border-radius: 12px; background: var(--ui-cell); border: 2px solid var(--paper-2); font-size: 12px; }
-.journey-stop:not(:last-child)::after { content: "›"; position: absolute; right: -11px; top: 50%; translate: 0 -50%; font-weight: 900; font-size: 18px; color: var(--wood); }
+.journey-stop:not(:nth-child(4n)):not(:last-child)::after { content: "›"; position: absolute; right: -11px; top: 50%; translate: 0 -50%; font-weight: 900; font-size: 18px; color: var(--wood); }
 .journey-stop .ico { width: 28px; height: 28px; }
 .journey-stop b { font-size: 13px; white-space: nowrap; }
 .journey-stop small { color: var(--leaf-dark); font-weight: 800; }

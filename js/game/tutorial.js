@@ -30,19 +30,14 @@ export const TUTORIAL_STEPS = [
     guide: { x: -21.4, z: -8.6, facing: 0.2 }, target: "guide",
   },
   {
-    id: "orders", icon: "pin", title: "Meet Nell at the notice board",
-    tip: `Nell posts village orders. Her first one: ${LAKE_ORDER.count} lake fish.`,
+    id: "hotbar", icon: "bag", title: "Try your quick slots",
+    tip: { desk: "The bar at the bottom holds your rod, bait and bag. Click a slot, or press 1, B (bait) or I (bag).", touch: "The bar at the bottom holds your rod, bait and bag. Tap a slot to try it." },
+    guide: { x: -21.4, z: -8.6, facing: 0.2 }, target: "guide",
+  },
+  {
+    id: "orders", icon: "pin", title: "Open the notice board",
+    tip: { desk: `Nell posts village orders and rumours. Talk to her, or press O from anywhere. First order: ${LAKE_ORDER.count} pond fish.`, touch: `Nell posts village orders and rumours. Talk to her, or tap the orders button. First order: ${LAKE_ORDER.count} pond fish.` },
     guide: { x: 1.9, z: 0.6, facing: -0.5 }, target: at("notices"),
-  },
-  {
-    id: "home", icon: "house", title: "Step inside your house",
-    tip: "Your home keeps your collection, trophies and bed.",
-    guide: { x: -21.6, z: -12.0, facing: -0.6 }, target: at("enter_home"),
-  },
-  {
-    id: "collection", icon: "board", title: "Look at the collection board",
-    tip: "Every new species lands here. The bed lets you sleep until any time of day.",
-    guide: { x: -21.6, z: -12.0, facing: -0.6 }, target: at("board"),
   },
   {
     id: "lake", icon: "rod", title: "Catch a fish at the Village Pond",
@@ -62,9 +57,24 @@ export const TUTORIAL_STEPS = [
     guide: { x: 22.4, z: -9.2, facing: 0.6 }, target: at("shop"),
   },
   {
+    id: "garage", icon: "bike", title: "Peek into Rosa's garage",
+    tip: "Rosa sells bikes and trucks for covering ground faster. Just looking is free.",
+    guide: { x: 39.2, z: -19.6, facing: 0.5 }, target: at("garage"),
+  },
+  {
     id: "permits", icon: "permit", title: "Visit the Permit Office",
     tip: `Agnes sells fishing permits for new waters. The Forest Lake permit costs ${PERMIT_BY_ID.forestLake.price} coins.`,
     guide: { x: -7.4, z: -17.2, facing: -1.9 }, target: at("permits"),
+  },
+  {
+    id: "map", icon: "map", title: "Open your map",
+    tip: { desk: "Press M (or the map button) to see the whole region, your permits and every shop.", touch: "Tap the map button to see the whole region, your permits and every shop." },
+    guide: { x: -7.4, z: -17.2, facing: -1.9 }, target: "guide",
+  },
+  {
+    id: "kiosk", icon: "coin", title: "Visit the Beach Kiosk",
+    tip: "Kiosks out in the wild buy fish at 90% and sell the bait that suits the water. Follow the road south.",
+    guide: { x: -21.6, z: 82.4, facing: 0.8 }, target: at("shop_beachKiosk"),
   },
   {
     id: "done", icon: "chat", title: `Talk to ${GUIDE.name}`,
@@ -77,11 +87,10 @@ const STEP_BY_ID = Object.fromEntries(TUTORIAL_STEPS.map(s => [s.id, s]));
 
 /** The journey Wren explains in her greeting (all numbers come from the game content). */
 export const JOURNEY = [
-  { icon: "fish", label: "Lake", coins: 0 },
-  { icon: "permit", label: "River", coins: PERMIT_BY_ID.river.price },
-  { icon: "permit", label: "Sea", coins: PERMIT_BY_ID.sea.price },
+  { icon: "pond", label: "Village Pond", coins: 0 },
+  ...PERMITS.map(p => ({ icon: p.icon, label: p.name, coins: p.price })),
   { icon: "boat", label: "Boat", coins: BOAT_PRICE },
-  { icon: "trawler", label: "Trench", coins: TRAWLER.price },
+  { icon: "trawler", label: "Deep Trench", coins: TRAWLER.price },
 ];
 export const SPECIES_COUNT = FISH.length;
 
@@ -124,14 +133,6 @@ export function skipTutorial(state) {
   if (!state.tutorial) return false;
   state.tutorial = null;
   return true;
-}
-
-/** Steps the player completes just by being somewhere (checked every frame). Returns the step id or null. */
-export function observeTutorial(state) {
-  if (!state.tutorial) return null;
-  const p = state.player, done = state.tutorial.done;
-  if (!done.includes("home") && p.area === "home") return "home";
-  return null;
 }
 
 /** Where Wren stands: at the current step's stop, otherwise at her own spot. */

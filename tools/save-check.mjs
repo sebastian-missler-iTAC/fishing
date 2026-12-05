@@ -126,6 +126,13 @@ check("rich save", rich);
   if (s.cooler.length !== rich.cooler.length) fail("rich save lost cooler items", `${rich.cooler.length} -> ${s.cooler.length}`);
 }
 
+// An older tour (before the open-world steps): unknown or old step ids are dropped and the tour continues.
+{
+  const old = deserialize({ version: 12, tutorial: { done: ["meet", "home", "collection", "orders", "nope", 7] } });
+  if (JSON.stringify(old.tutorial) !== JSON.stringify({ done: ["meet", "orders"] })) fail("old tour state did not migrate", JSON.stringify(old.tutorial));
+  for (const bad of [{ done: "meet" }, { done: null }, 5, "x"]) if (deserialize({ version: 12, tutorial: bad }).tutorial !== null) fail("broken tour state must mean no tour", JSON.stringify(bad));
+}
+
 // v12 retained the heaviest weight and totals, but no specimen rarity or sale history.
 {
   const legacy = deserialize({ version: 12, inventory: [{ uid: 3, kind: "game", speciesId: "roe", quality: "clean", weightKg: 15 }],
