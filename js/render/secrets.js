@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { makeSecretProp, makeSparkle, makeChest, makeBottle, makeAncientTablet } from "./models/treasure.js";
 import { SECRETS, SPARKLE_RADIUS, secretSpot, secretStatus } from "../game/letters.js";
 import { heightAt } from "../game/terrain.js";
+import { bakeMeshes } from "./kit.js";
 
 const SPARKLE_Y = { tree: 1.5, mine: 1.3, waterfall: 1.1, stump: 1.0, dig: 0.7, tidepool: 0.6, mushroom: 0.65, rock: 1.2, wreck: 0.8, bridge: 0.65 };
 const ANIM = { chest: 1.7, dig: 1.5, bottle: 1.5 };
@@ -22,6 +23,7 @@ export function createSecretsView(scene) {
     group.position.set(spot.x, heightAt(spot.x, spot.z), spot.z);
     group.rotation.y = (spot.x * 7.3 + spot.z * 3.1) % (Math.PI * 2);
     const prop = makeSecretProp(secret.type);
+    bakeMeshes(prop); // the props are static: a few draw calls instead of one per part
     const sparkle = makeSparkle({ marker: true });
     sparkle.position.set(0, SPARKLE_Y[secret.type] ?? 0.9, 0.15);
     sparkle.scale.setScalar(5.4);

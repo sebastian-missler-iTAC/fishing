@@ -9,7 +9,7 @@ import { GUIDE, guideRoute } from "../game/tutorial.js";
 import { makeBait } from "./models/bait.js";
 import { makeButterfly, makeGull, makePondDucks } from "./models/fauna.js";
 import { animatePerson, batchPerson, freezePerson, makeWorldPerson, makeWorldPlayer, setPlayerHatBand, syncPerson } from "./models/people.js";
-import { createMaterials, TIME, WAVE_GAIN, TRENCH_GAIN, TRENCH_WAVES, G, Kit, Batch, GroupSink, waveHeight, bakeMeshes } from "./kit.js";
+import { createMaterials, TIME, WAVE_GAIN, TRENCH_GAIN, TRENCH_WAVES, G, Kit, Batch, GroupSink, waveHeight, bakeMeshes, skipTinyShadows } from "./kit.js";
 import { buildTrench } from "./trench.js";
 import { buildEnvironment, buildHome, SEA_Y, LAKE_Y } from "./environment.js";
 import { MAP } from "../game/map.js";
@@ -251,6 +251,7 @@ export function createRenderer(canvas) {
   // Player, rod line, bobber, splash
   const P = batchPerson(makeWorldPlayer());
   P.root.name = "Player";
+  skipTinyShadows(P.root);
   const vehicles = createVehicleView(scene, M, P);
   scene.add(P.root);
   const flashlight = createFlashlightView(P);
@@ -305,6 +306,7 @@ export function createRenderer(canvas) {
     state: null, walkPhase: 0, look: 0, near: false, waveUntil: 0,
   };
   guide.rig.root.name = "Wren";
+  skipTinyShadows(guide.rig.root);
   guide.rig.root.visible = false;
   scene.add(guide.rig.root);
   const beacon = (() => {

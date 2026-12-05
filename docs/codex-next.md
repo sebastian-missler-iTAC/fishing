@@ -1,13 +1,12 @@
 # Codex: what is left for Driftwood Cove
 
-Written 2026-12-05 (`main` at `a405512`, cache v123). Read `AGENTS.md` first: its rules (stack, code placement,
+Written 2026-12-05 (`main` at `a405512`, cache v123); sections A to E marked done the same day. Read `AGENTS.md` first: its rules (stack, code placement,
 service worker, saves, controls, code quality, git) apply to every task here and win over this file if they ever
 disagree. `TODO.md` is the short checklist of the same work.
 
-## Claude is doing these right now: don't touch them
+## Claude's changes (landed on `main`, kept for reference)
 
-These land on `main` soon. **Start every Codex branch from `main` after they are committed** (check `git log`), because
-they touch `js/main.js`, `js/game/hunting.js`, `js/game/fauna.js`, `js/game/content.js` and `sw.js`.
+These are merged. They touch `js/main.js`, `js/game/hunting.js`, `js/game/fauna.js`, `js/game/content.js` and `sw.js`.
 
 1. **Huntable wildlife:**
    - Every wild ambient animal becomes huntable: squirrel, beaver, otter, goose on the lake, owl, woodpecker, hedgehog,
@@ -60,110 +59,31 @@ they touch `js/main.js`, `js/game/hunting.js`, `js/game/fauna.js`, `js/game/cont
 | 2 | C (tour and journey), E (hunting leftovers, after Claude's wildlife change) |
 | 3 | F (docs and performance) |
 
-## A. Night lights: player flashlight and bike light (new, user request)
+## A. Night lights (DONE)
 
-**Owns:** `js/render/vehicles.js`, a new `js/render/flashlight.js`, and the light hook in `js/render/scene.js`. Small
-edits in `js/main.js` (key), `js/game/hunting.js` (scare rule), `index.html`/`style.css` (HUD chip) and `README.md`.
+Done: the `F` flashlight (warm cone, HUD chip, runtime only, off while riding and indoors, animals notice it sooner with a "Your light scared it" tip) and a bike ground light (one per mounted bike).
 
-- **Flashlight for the player:**
-  - The new hotkey **`F`** toggles it (free today; check `js/main.js` keydown).
-  - It is a warm, soft `SpotLight` cone from the player's hand in the facing direction. Add a faint additive beam like
-    the vehicle beams in `vehicles.js` (`addHeadlightBeams`, unique `customProgramCacheKey`).
-  - It works on foot; it is off while riding and in the house.
-  - It only shows at dusk and night. At dawn and day `F` gives a short tip instead ("It's bright enough").
-  - Keep the light object in the scene all the time and switch only its intensity. Adding or removing a light
-    recompiles every material and stutters; the truck's ground light already does it this way.
-- **The flashlight scares animals:**
-  - While it is on, animals inside its cone or close by notice the player sooner: for example `alertRadius` × 1.6 in
-    the cone and × 1.2 elsewhere.
-  - Use the noticing rule in `js/game/hunting.js` as Claude leaves it, and its scare tip, with a new reason: "Your light
-    scared it, switch it off (F)".
-  - It is a trade-off: you see more but hunt worse. Document it in `README.md` and `AGENTS.md` (controls list).
-- **State:** runtime only (`game.flashlight`), not saved, so there is no save change. It resets to off on load.
-- **HUD:** a small lamp icon chip with the `F` key badge in the HUD style (`docs/ui-style.md`), lit while on. It shows
-  only at dusk and night, or always as a dim icon; pick whichever is calmer.
-- **Bike light:**
-  - Today the bike has only the faint beam mesh (`addHeadlightBeams`). The ground light (`addGroundLight`) is
-    truck-only, so on the bike you see almost nothing at night.
-  - Give the bike a smaller ground `SpotLight` with a shorter range and a narrower cone, on at dusk and night like the
-    truck's.
-  - Use one bike light per mounted bike only, not per parked bike, to keep the light count low. Check draw calls and
-    frame time.
-- **Checks:** at night, the flashlight toggles with `F`, the cone points where you walk, and animals flee earlier with
-  it on (tip shown). The bike lights the road. No recompile stutter on toggle. Dusk draw calls under 250.
+## B. UI leftovers (DONE)
 
-## B. UI leftovers (`TODO.md` §1)
+Done: Agnes's portrait framing, the boat art in the purchase dialog, a distinct `O` badge, animal portraits in bag and shops, no arrow-key map panning, `C` and `B` toggles checked. Open: only the optional hover aim ring.
 
-**Owns:** `js/render/npcPortraits.js`, `js/ui/ui.js`, `js/ui/mapView.js`, `ui.css`, plus small `js/main.js` edits.
+## C. Wren's tour and the journey strip (DONE)
 
-- Agnes's portrait crops her hair at the top edge. Fix the framing in `js/render/npcPortraits.js`.
-- The boat purchase dialog shows Olsen's portrait instead of the boat. Show the boat picture, or both.
-- The `O` key badge reads like a zero in the badge font. Use a font or glyph where O and 0 differ.
-- Animals in the bag and shops show a paw or feather icon. Use the animal portrait (`js/render/gamePortraits.js`, as
-  the collection board does), with the icon as a fallback.
-- Arrow keys still pan a zoomed map (mouse and touch drag are already off). Turn that off too.
-- Test the toggle keys `C` (cooler) and `B` (bait picker) in the browser. `C` must not close another open panel when no
-  truck is near.
-- Optional: an aim ring while hovering with the rod before pressing. Only after Claude's controls change is merged,
-  because it changes aiming.
+Done: a 10-step open-world tour (hotbar, pond, permits, kiosk, map, garage; `O` counts for the board step) and a journey strip that follows the permit chain.
 
-## C. Wren's tour and the journey strip (`TODO.md` §2)
+## D. World polish (DONE)
 
-**Owns:** `js/game/tutorial.js`, `js/ui/guide.js`, the tour bits in `js/render/scene.js`.
+Done: the inn and the bakery face the camera, map variety (tree kinds, forests, roadside props), weak spots fixed (bridge approaches, peaks, glint, bait on the bobber). Open: the thin Village Pond, unreachable Mountain Lake shore samples, the aim arc height.
 
-- **The tour for the open world:** show the hotbar, the pond, the Permit Office, a kiosk, the map and the garage.
-  Steps stay event-based (`tourEvent(id)`).
-- Decide whether the `O` key counts for the "open the board" step. It should, because it opens the same orders and
-  rumours.
-- **The journey strip** (`JOURNEY`) still has 5 stops (Lake, River, Sea, Boat, Trench). It should follow the permit
-  chain: Pond, Forest Lake, Mountain River, Forest River, Mountain Lake, Sea, boat, trench.
+## E. Hunting leftovers (DONE)
 
-## D. World polish (`TODO.md` §4 and §5)
+Done: hit ellipses fitted to the models, 6 highland species (rifle game), `LOS_BLOCKED` refreshed, fewer articulated animals in crowds.
 
-**Owns:** `js/game/map.js`, `js/game/terrain.js`, `js/render/environment.js`, `js/render/models.js`.
+## F. Docs and performance (docs done, performance pass done once)
 
-- **The inn and the bakery face north,** away from the camera, so Martha and Pip stand beside their doors. Turning a
-  building touches paths, the walk grid and decor. **Propose the plan to the user first**: it is a larger
-  restructuring.
-- **The Village Pond is a small starter pool** with only 3 regular species at dawn and at night. Check whether that
-  feels thin, and report rather than changing balance alone.
-- **Map variety:** check how much of the list exists, and fill the gaps with shared materials:
-  - more tree kinds;
-  - 2–3 dense forests with their own character;
-  - objects along the roads: fences, haystacks, carts, signposts, picnic spots, ruins and viewpoints.
-- Known weak spots:
-  - the secret glint is still very subtle;
-  - the bait model on the bobber is tiny;
-  - the road cap bulges where roads meet bridges;
-  - the mountain peaks are not visible as a backdrop;
-  - the aim arc starts high, at the rod tip;
-  - about 101 Mountain Lake shore samples are unreachable on foot (check that no good casting spots are lost);
-  - the bait picker brushes the minimap at 844×390.
+Done 2026-12-05: README, the AGENTS.md divergence list, `docs/ui-style.md` and `TODO.md` are current. The performance pass cut the plaza from 224 to about 195 draw calls at dusk (shadow pass trimmed: window panes and lamp glass, tiny player, guide and bike meshes, baked secret props). Draw calls at dusk, headless software GL (before to after): plaza 224 to 196, market 142 to 128, inn 137 to 129, beach 90 to 65, woods 90 to 82, heath 64 to 59, marsh 111 to 92, highlands 76 to 62, forest lake 109 to 110, sea on the boat 81 to 75. More room needs bigger changes (see the open items below).
 
-## E. Hunting leftovers (after Claude's wildlife change is on `main`)
-
-**Owns:** `js/game/hunting.js`, `tools/hunt-sim.mjs`, `tools/hunt-check.mjs`, the hit ellipses in
-`js/game/content.js`.
-
-- Check every species' hit ellipse against its model with debug lines, as in the demo. Start with the 8 ground species
-  and all the new wildlife species.
-  - Old One-Ear's new boar model sticks out about 7–11% past his ellipse, mostly at the rear.
-  - The goose, Ghost Goose and turkey are already checked.
-- The Highland Slopes have only 3 species. Richer highlands need ground-specific variants. The constraint: a cheap
-  shared animal lets a bow hunter earn there, or drags rifle income down to about 0.5x of fishing.
-- Refresh `LOS_BLOCKED` in `tools/hunt-sim.mjs`. It is 1 point below the `--los` measurement on a few rows.
-- Hunting must keep earning about as much as fishing at the same stage. Report `hunt-sim` before and after.
-
-## F. Docs and performance (last)
-
-- **Docs:**
-  - `README.md`: controls (`F` flashlight, no click-to-walk, `O`, `Tab`, `Q`), map, progression, hunting, new animals.
-  - The divergence list in `AGENTS.md`: the HUD and hotbar, UI size slider, villager rounds and cyclists, map variety,
-    vehicle lights, flashlight, huntable wildlife.
-  - `docs/ui-style.md` for the cursor and the flashlight chip.
-- **Performance pass:** the plaza is the busiest spot (194 of 250 draw calls in headless software GL, up to 241 seen
-  in the real game). Find savings: batching, freezing distant villagers, culling, and shadow casters. Report a before
-  and after per spot: plaza, market, inn, beach, woods, a lake with wildlife.
+Still open from this section: more draw-call room in the plaza (villagers' separate shoe and knee meshes, scenery split by sway variant), and the open items in `TODO.md`.
 
 ## Housekeeping (the user does this)
 

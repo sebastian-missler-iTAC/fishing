@@ -2,7 +2,7 @@
 // It only reads the frame produced by game/life.js (positions and behaviours) and pools the models it needs.
 // Nothing outside ~55 units of the player is updated or shown (the game side already culls at 80).
 import * as THREE from "three";
-import { G, WIND, bakeMeshes } from "./kit.js";
+import { G, WIND, bakeMeshes, skipTinyShadows } from "./kit.js";
 import * as models from "./models.js";
 import { animatePerson, batchPerson, freezePerson, makeWorldPerson, syncPerson } from "./models/people.js";
 import { makeDragonfly, makeFishJumpSplash, makeFrog, makeSongbirdFlock } from "./models/fauna.js";
@@ -171,6 +171,7 @@ export function createLifeView(scene, materials, camera) {
     batchPerson(rig);
     // The body's skin casts the shadow; small live props (tools, knees, shoes) skip theirs to save draw calls.
     rig.root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.castShadow = false; });
+    if (pose.vehicle === "bike") skipTinyShadows(model, 400); // wheel and frame silhouettes stay; spokes, cranks and bars skip
     model.name = pose.id;
     model.visible = false;
     root.add(model, far);

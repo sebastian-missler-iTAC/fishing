@@ -365,6 +365,11 @@ export function bakeMeshes(root, keep = new Set(), { skip = [] } = {}) {
   return root;
 }
 
+/** Small separate meshes (shoes, spokes, cranks) add a shadow-pass draw call each for a shadow nobody can see: skip them. Skinned bodies keep theirs. */
+export function skipTinyShadows(root, maxVerts = 100) {
+  root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && o.geometry.attributes.position.count < maxVerts) o.castShadow = false; });
+}
+
 /** Collects static parts and merges them per material. `ground` is the ground height under the object being added. */
 export class Batch {
   constructor() { this.byMat = new Map(); this.ground = 0; }

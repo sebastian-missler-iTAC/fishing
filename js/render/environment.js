@@ -322,7 +322,7 @@ export function buildEnvironment(M) {
     group.add(terrainChunk(c.key)); // roads and trails are painted into the terrain itself
     let scenery = null;
     if (queue.has(c.key)) {
-      scenery = queue.build(c.key, batch => new Kit(batch), { noShadow: [M.grassLight] }); // tufts, ferns, marram never cast
+      scenery = queue.build(c.key, batch => new Kit(batch), { noShadow: [M.grassLight, M.window, M.lampGlass] }); // tufts, ferns, marram, window panes and lamp glass never cast (the wall or lamp behind them does)
       for (const m of scenery.merged.children) m.castShadow = false; // the shadow toggle turns it on near the player
       group.add(scenery.group);
       for (const object of scenery.dynamic) { group.add(object); dynamics.push({ object, chunk: c }); }
