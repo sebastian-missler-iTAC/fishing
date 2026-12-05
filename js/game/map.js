@@ -90,6 +90,14 @@ export const MAP = {
         [110, 96], [130, 94], [160, 92], [160, 140], [-160, 140]] },
   ],
 
+  // Decorative streams (no fishing, no `waterAt`): the terrain gets a shallow channel and the view draws one continuous
+  // ribbon. `surfaceAt` and `halfAt` (half width) are per path point; the last point sits on the lip of a fall.
+  streams: [
+    // Mountain Lake's outflow: from the lake's neck (x 92) across the plateau to the lip of the Skyfall Falls.
+    { id: "skyfallOutflow", depth: 0.5, path: [[90.6, -240.6], [95, -237.7], [98, -235.3], [99.6, -233.4], [100, -231.5]],
+      surfaceAt: [13.62, 13.6, 13.57, 13.52, 13.45], halfAt: [1.1, 1.25, 1.5, 1.9, 2.2] },
+  ],
+
   roads: [
     // --- Truck roads (~5 wide) ---
     // Ring around the plaza (18 x 18, notice board in the middle); the four main roads start on it.

@@ -127,6 +127,63 @@ function riverMeshes(w, mat) {
   return ribbon(pts, half, surface, flow, mat);
 }
 
+/** A decorative stream as one smooth ribbon (Catmull-Rom through the path, width and height per point, one draw call). */
+function streamMesh(s, mat) {
+  const P = s.path, n = P.length;
+  const at = (arr, i, t) => lerp(arr[i], arr[Math.min(i + 1, n - 1)], t);
+  const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+  const sections = [];
+  let run = 0;
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(n - 1, i + 2)];
+    const steps = Math.max(2, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 0.9));
+    for (let j = i ? 1 : 0; j <= steps; j++) {
+      const t = j / steps, x = cr(p0[0], p1[0], p2[0], p3[0], t), z = cr(p0[1], p1[1], p2[1], p3[1], t);
+      sections.push({ x, z, y: at(s.surfaceAt, i, t) + 0.04, half: at(s.halfAt, i, t) + 0.12 });
+    }
+  }
+  const total = sections.reduce((a, c, k) => { c.v = k ? run += Math.hypot(c.x - sections[k - 1].x, c.z - sections[k - 1].z) : 0; return run; }, 0);
+  const pos = [], uv = [], fl = [], index = [];
+  sections.forEach((c, k) => {
+    const a = sections[Math.max(0, k - 1)], b = sections[Math.min(sections.length - 1, k + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    const nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l, f = c.v / total;
+    // Speeds up toward the lip, foamy only where it gathers (start blends into the lake, the end tumbles over).
+    const flow = [lerp(0.9, 2.4, f * f), 0.05 + 0.5 * smooth(0.55, 1, f), 0.4 + 0.6 * smooth(0, 0.1, f)];
+    for (const side of [-1, 1]) { pos.push(c.x + nx * c.half * side, c.y, c.z + nz * c.half * side); uv.push(side, c.v); fl.push(...flow); }
+    if (k) index.push(2 * k - 2, 2 * k - 1, 2 * k, 2 * k - 1, 2 * k + 1, 2 * k);
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute("aFlow", new THREE.Float32BufferAttribute(fl, 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  geo.setIndex(index);
+  geo.computeBoundingSphere();
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  mesh.renderOrder = 1;
+  return mesh;
+}
+
+/** A soft foam disc (ellipse): vertex alpha 0.85 in the middle fading to 0 at the rim; same material as the shore foam. */
+function foamDisc(cx, cz, rx, rz, y, mat) {
+  const K = 18, pos = [cx, y, cz], col = [1, 1, 1, 0.55], index = [];
+  for (let k = 0; k < K; k++) {
+    const a = (k / K) * Math.PI * 2;
+    pos.push(cx + Math.cos(a) * rx, y, cz + Math.sin(a) * rz);
+    col.push(1, 1, 1, 0);
+    index.push(0, 1 + ((k + 1) % K), 1 + k); // faces up
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 4));
+  geo.setIndex(index);
+  geo.computeBoundingSphere();
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.renderOrder = 2;
+  return mesh;
+}
+
 // --- Skyfall Falls ------------------------------------------------------------------------------------------
 /** Terrain z (south of the lip) at which the cliff face reaches height y, found along the line x. */
 function cliffZ(x, y, z0, z1) {
@@ -157,13 +214,13 @@ function fallsMeshes(M) {
   sheet.renderOrder = 3;
   group.add(sheet);
 
-  // A shallow stream carries the lake's outflow across the plateau to the lip.
-  const path = [[89.5, -241.5], [93.5, -238.8], [97, -235.6], [100, -232.4]];
-  const lenOf = path.map((p, i) => (i < path.length - 1 ? Math.hypot(path[i + 1][0] - p[0], path[i + 1][1] - p[1]) : 1));
-  const stream = ribbon(path, 1.25, (i, t) => lerp(heightAt(...path[i]), heightAt(...path[Math.min(i + 1, path.length - 1)]), t) + 0.12 - 0.03,
-    (i, t) => [lerp(1.0, 2.2, (i + t) / 3), 0.05 + (i + t) / 3 * 0.35, smooth(0, 0.3, i + t)], M.river, 0.03);
-  void lenOf;
-  group.add(stream);
+  // The lake's outflow: one continuous ribbon from the lake's neck to the lip (the terrain carries a matching channel,
+  // see carveStream), widening into the sheet, with soft foam on the lip and a churning pool at the foot.
+  for (const s of MAP.streams ?? []) group.add(streamMesh(s, M.river));
+  const lipY = top + 0.02, lipZ = MAP.streams?.[0]?.path.at(-1)[1] ?? -231.5;
+  const lip = foamStrip([[cx - width / 2 - 0.1, lipZ], [cx, lipZ], [cx + width / 2 + 0.1, lipZ]], false, 0.15, -1.3, lipY + 0.06, M.shoreFoam, 0.85);
+  group.add(lip);
+  group.add(foamDisc(cx, -229.6, 3.6, 2.4, 5.2 + 0.09, M.shoreFoam));
 
   // Spray at the foot: drifting soft discs.
   const COUNT = 26, seeds = Array.from({ length: COUNT }, (_, i) => [Math.sin(i * 12.9) * 0.5 + 0.5, Math.sin(i * 7.7) * 0.5 + 0.5, i / COUNT]);

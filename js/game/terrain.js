@@ -303,6 +303,35 @@ function carveRiver(w) {
   }
 }
 
+/**
+ * Carve a decorative stream (MAP.streams): a shallow bed whose banks meet the surface exactly at `halfAt`, so the view's
+ * ribbon has no gaps. It never digs into lake polygons or raises cells that already fall away (the cliff at the lip).
+ */
+function carveStream(s) {
+  const pts = s.path, lakes = WATER.filter(w => w.poly), reach = Math.max(...s.halfAt) + 2.2;
+  const best = new Map();
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+    const ix0 = Math.max(0, Math.floor(Math.min(ax, bx) - reach - X0)), ix1 = Math.min(SX, Math.ceil(Math.max(ax, bx) + reach - X0));
+    const iz0 = Math.max(0, Math.floor(Math.min(az, bz) - reach - Z0)), iz1 = Math.min(SZ, Math.ceil(Math.max(az, bz) + reach - Z0));
+    for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
+      const d = nearestOnSegment(X0 + ix, Z0 + iz, ax, az, bx, bz), idx = iz * NX + ix, cur = best.get(idx);
+      if (!cur || d < cur.d) best.set(idx, { d, surf: lerp(s.surfaceAt[i], s.surfaceAt[i + 1], seg.t), half: lerp(s.halfAt[i], s.halfAt[i + 1], seg.t) });
+    }
+  }
+  for (const [idx, { d, surf, half }] of best) {
+    const x = X0 + (idx % NX), z = Z0 + Math.floor(idx / NX), nat = grid[idx];
+    if (d > half + 2.2 || lakes.some(w => pointInPolygon(x, z, w.poly))) continue;
+    const floor = surf - s.depth;
+    let h;
+    if (d <= half - 0.4) h = Math.min(nat, floor);
+    else if (d <= half) h = Math.min(nat, lerp(floor, surf - 0.05, smooth(half - 0.4, half, d)));
+    else if (nat < surf - 0.6) continue;
+    else h = lerp(surf - 0.05, Math.max(nat, surf + 0.12), smooth(half, half + 2.2, d));
+    grid[idx] = h;
+  }
+}
+
 function buildHeights() {
   grid = new Float32Array(NX * NZ);
   roadEdge = new Float32Array(NX * NZ).fill(999);
@@ -342,6 +371,7 @@ function buildHeights() {
   applyRoads();
   for (const w of WATER) if (w.poly) carvePolygon(w);
   for (const w of WATER) if (w.path) carveRiver(w);
+  for (const s of MAP.streams ?? []) carveStream(s);
   // Steepness per 1x1 cell.
   steep = new Uint8Array(SX * SZ);
   for (let iz = 0; iz < SZ; iz++) for (let ix = 0; ix < SX; ix++) {
