@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { G, WIND, bakeMeshes, skipTinyShadows } from "./kit.js";
 import * as models from "./models.js";
-import { animatePerson, batchPerson, freezePerson, makeWorldPerson, syncPerson } from "./models/people.js";
+import { animatePerson, batchCyclistLegs, batchPerson, freezePerson, makeWorldPerson, syncPerson } from "./models/people.js";
 import { makeDragonfly, makeFishJumpSplash, makeFrog, makeSongbirdFlock } from "./models/fauna.js";
 import { animateVehicle, makeBike } from "./models/vehicles.js";
 import { MAP } from "../game/map.js";
@@ -169,6 +169,10 @@ export function createLifeView(scene, materials, camera) {
     }
     animatePerson(rig, 0);
     batchPerson(rig);
+    if (pose.vehicle === "bike") {
+      seatCyclist(rig, model);
+      batchCyclistLegs(rig);
+    }
     // The body's skin casts the shadow; small live props (tools, knees, shoes) skip theirs to save draw calls.
     rig.root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.castShadow = false; });
     if (pose.vehicle === "bike") skipTinyShadows(model, 400); // wheel and frame silhouettes stay; spokes, cranks and bars skip

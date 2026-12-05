@@ -17,21 +17,21 @@ function std(color, extra = {}) {
  */
 function applyFx(mat) {
   const fx = mat.userData.fx;
-  mat.customProgramCacheKey = () => `fx:${fx.sway ? fx.sway.join(":") : "-"}`;
+  mat.customProgramCacheKey = () => `fx:${fx.perVertex ? "vertexSway" : fx.sway.join(":")}`;
   mat.onBeforeCompile = shader => {
-    if (fx.sway) {
-      const [amount, base] = fx.sway;
-      shader.uniforms.uTime = TIME;
-      shader.uniforms.uWind = WIND;
-      // aGround is the ground height under the object (merged batches write it), so sway grows with height above the ground.
-      shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uWind;\nattribute float aGround;")
-        .replace("#include <begin_vertex>", `#include <begin_vertex>
-          float swayH = max(0.0, transformed.y - aGround - ${base.toFixed(2)});
-          float swayP = uTime * 1.6 + transformed.x * 0.35 + transformed.z * 0.27;
-          transformed.x += sin(swayP) * ${amount.toFixed(3)} * swayH * uWind;
-          transformed.z += cos(swayP * 0.8) * ${(amount * 0.6).toFixed(3)} * swayH * uWind;`);
-    }
+    const [amount, base] = fx.sway ?? [];
+    const sway = fx.perVertex ? "aSway * vec3(0.01, 0.001, 0.001)" : `vec3(${base.toFixed(2)}, ${amount.toFixed(3)}, ${(amount * 0.6).toFixed(3)})`;
+    shader.uniforms.uTime = TIME;
+    shader.uniforms.uWind = WIND;
+    // aGround is the ground height under the object (merged batches write it), so sway grows with height above the ground.
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", `#include <common>\nuniform float uTime;\nuniform float uWind;\nattribute float aGround;${fx.perVertex ? "\nattribute vec3 aSway;" : ""}`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+        vec3 sway = ${sway};
+        float swayH = max(0.0, transformed.y - aGround - sway.x);
+        float swayP = uTime * 1.6 + transformed.x * 0.35 + transformed.z * 0.27;
+        transformed.x += sin(swayP) * sway.y * swayH * uWind;
+        transformed.z += cos(swayP * 0.8) * sway.z * swayH * uWind;`);
   };
   mat.needsUpdate = true;
   return mat;
@@ -290,12 +290,15 @@ function bakeKey(mat) {
   const sway = mat.userData.fx?.sway;
   return `${mat.roughness}:${mat.metalness}:${sway ? sway.join(":") : "-"}`;
 }
-function bakedMaterial(key, mat) {
+function bakedMaterial(key, mat, perVertex = false) {
   let m = bakedCache.get(key);
   if (!m) {
     m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: mat.roughness, metalness: mat.metalness, flatShading: true });
     const sway = mat.userData.fx?.sway;
-    if (sway) withSway(m, sway[0], sway[1]);
+    if (perVertex) {
+      fxOf(m).perVertex = true;
+      applyFx(m);
+    } else if (sway) withSway(m, sway[0], sway[1]);
     bakedCache.set(key, m);
   }
   return m;
@@ -383,27 +386,53 @@ export class Batch {
     const normalMatrix = new THREE.Matrix3();
     const v = new THREE.Vector3();
     const groups = new Map(); // output material -> [[mat, parts], ...]
+    // Keep the original shadow policy for each sway preset (e.g. fern shares the shadowless grass preset).
+    const shadowless = new Set(noShadow.filter(mat => this.byMat.has(mat)).map(mat => bake ? bakeKey(mat) ?? mat : mat));
+    const swayKeys = new Map();
+    const swayPresets = new Map();
+    const packedSways = new Map();
+    if (bake) for (const mat of this.byMat.keys()) {
+      if (!mat.userData.fx?.sway) continue;
+      const preset = bakeKey(mat);
+      if (!preset) continue;
+      const [amount, base] = mat.userData.fx.sway;
+      // Use the same precision as the uniform material and leave out-of-range presets in their own batch.
+      const packed = [Math.round(base * 100), Math.round(amount * 1000), Math.round(amount * 600)];
+      if (packed.some(value => value < 0 || value > 255)) continue;
+      packedSways.set(mat, packed);
+      const key = `${mat.roughness}:${mat.metalness}:vertexSway:${shadowless.has(preset)}`;
+      swayKeys.set(mat, key);
+      if (!swayPresets.has(key)) swayPresets.set(key, new Set());
+      swayPresets.get(key).add(preset);
+    }
     for (const [mat, parts] of this.byMat) {
       const key = bake ? bakeKey(mat) : null;
-      const out = key ? bakedMaterial(key, mat) : mat;
+      const skipShadow = shadowless.has(key ?? mat);
+      const swayKey = swayKeys.get(mat);
+      const out = swayPresets.get(swayKey)?.size > 1
+        ? bakedMaterial(swayKey, mat, true)
+        : key ? bakedMaterial(key, mat) : mat;
       if (!groups.has(out)) groups.set(out, []);
-      groups.get(out).push([mat, parts, !!key]);
+      groups.get(out).push([mat, parts, !!key, skipShadow]);
     }
     for (const [out, sources] of groups) {
       let count = 0;
       const flat = [];
+      const perVertex = out.userData.fx?.perVertex;
       for (const [mat, parts, baked] of sources) {
+        const sway = perVertex ? packedSways.get(mat) : null;
         for (const [geo, m, ground] of parts) {
           const g = geo.index ? cached(geo.uuid + "ni", () => geo.toNonIndexed()) : geo;
           count += g.attributes.position.count;
-          flat.push([g, m, ground, baked ? mat.color : null]);
+          flat.push([g, m, ground, baked ? mat.color : null, sway]);
         }
       }
-      const baked = sources[0][2], sways = !!out.userData.fx?.sway;
+      const baked = sources[0][2], sways = perVertex || out.userData.fx?.sway;
       const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
       const uv = baked ? null : new Float32Array(count * 2), col = baked ? new Float32Array(count * 3) : null, gnd = sways ? new Float32Array(count) : null;
+      const swayData = perVertex ? new Uint8Array(count * 3) : null;
       let o = 0;
-      for (const [g, m, ground, color] of flat) {
+      for (const [g, m, ground, color, sway] of flat) {
         normalMatrix.getNormalMatrix(m);
         const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
         for (let i = 0; i < P.count; i++, o++) {
@@ -414,6 +443,7 @@ export class Batch {
           if (uv && U) { uv[o * 2] = U.getX(i); uv[o * 2 + 1] = U.getY(i); }
           if (col) { col[o * 3] = color.r; col[o * 3 + 1] = color.g; col[o * 3 + 2] = color.b; }
           if (gnd) gnd[o] = ground;
+          if (sway) swayData.set(sway, o * 3);
         }
       }
       const geo = new THREE.BufferGeometry();
@@ -422,10 +452,12 @@ export class Batch {
       if (uv) geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
       if (col) geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
       if (gnd) geo.setAttribute("aGround", new THREE.BufferAttribute(gnd, 1));
+      if (swayData) geo.setAttribute("aSway", new THREE.BufferAttribute(swayData, 3));
       geo.computeBoundingSphere();
       const mesh = new THREE.Mesh(geo, out);
-      mesh.castShadow = castShadow && !sources.some(([mat]) => noShadow.includes(mat));
-      if (sources.some(([mat]) => noShadow.includes(mat))) mesh.userData.noShadow = true;
+      const skipShadow = sources[0][3];
+      mesh.castShadow = castShadow && !skipShadow;
+      if (skipShadow) mesh.userData.noShadow = true;
       mesh.receiveShadow = receiveShadow;
       group.add(mesh);
     }

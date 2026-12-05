@@ -1299,7 +1299,7 @@ const compactPaint = new THREE.MeshStandardMaterial({ vertexColors: true, roughn
 const localMatrix = new THREE.Matrix4(), localInverse = new THREE.Matrix4();
 const localNormal = new THREE.Matrix3(), vertex = new THREE.Vector3();
 
-function buildPersonMesh(rig, stationary) {
+function buildPersonMesh(rig, stationary, shadowlessParts = null) {
   const { root, shoes, knees, rod, heldFish, carry, stool, bow, rifle, band, handProps } = rig;
   const movingParts = new Set([rod, heldFish, rig.carryAlways ? null : carry, stool, bow, rifle, band, ...(handProps ?? []), ...(knees ?? []), ...(knees ? shoes : [])]);
   const sources = [];
@@ -1341,7 +1341,11 @@ function buildPersonMesh(rig, stationary) {
     }
     for (let i = 0; i < (index?.count ?? P.count); i++) indices.push(start + (index ? index.getX(i) : i));
   }
-  visit(root);
+  if (shadowlessParts) {
+    for (const part of shadowlessParts) visit(part);
+  } else {
+    visit(root);
+  }
   const buffer = new THREE.BufferGeometry();
   buffer.setIndex(indices);
   buffer.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
@@ -1363,10 +1367,15 @@ function buildPersonMesh(rig, stationary) {
   skin.bindMode = THREE.DetachedBindMode;
   skin.bind(new THREE.Skeleton(bones, bindInverses), new THREE.Matrix4());
   skin.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.89, 0), 1.33);
-  skin.castShadow = true;
+  skin.castShadow = !shadowlessParts;
   for (const source of sources) source.visible = false;
   root.add(skin);
-  rig.skinDriver = { sources, bones };
+  if (rig.skinDriver) {
+    rig.skinDriver.sources.push(...sources);
+    rig.skinDriver.bones.push(...bones);
+  } else {
+    rig.skinDriver = { sources, bones };
+  }
   return skin;
 }
 
@@ -1379,6 +1388,13 @@ export function freezePerson(rig) {
 export function batchPerson(rig) {
   buildPersonMesh(rig, false);
   return rig;
+}
+
+/** Batch the cyclist's visible shins and shoes after posing them on the pedals. */
+export function batchCyclistLegs(rig) {
+  const parts = rig.knees.flatMap(knee => knee.children.filter(child => child.isMesh));
+  for (const shoe of rig.shoes) parts.push(...shoe.children);
+  buildPersonMesh(rig, false, parts);
 }
 
 export function syncPerson(rig) {
