@@ -79,7 +79,6 @@ function pickSpecies(rng, table, oddWeightMult = 1, bait = null) {
 export function huntGear(state, species) {
   return Object.fromEntries(Object.entries(species.hunt.gear).map(([slot, tier]) => [slot, [tier, state.gear[slot]]]));
 }
-export const gearReady = (state, species) => Object.values(huntGear(state, species)).every(([need, has]) => has >= need);
 export const inHuntWindow = (species, bucket, progress) => species.hunt.bucket === bucket && progress >= species.hunt.window[0] && progress <= species.hunt.window[1];
 
 /** Every condition of a hunt besides the time window, each with { icon, label, ok } (shown as ✓ / ✗ in the Rumours). */

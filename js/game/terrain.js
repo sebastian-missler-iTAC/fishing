@@ -435,8 +435,6 @@ export function bridgeHeightAt(b, lz = 0) {
   const { hA, hB, arch } = bridgeShape(b), u = clamp(lz / b.length + 0.5, 0, 1), t = u * 2 - 1;
   return lerp(hA, hB, u) + arch * (1 - t * t);
 }
-/** Deck height at the middle of a bridge (the highest point). */
-export const bridgeDeckY = b => bridgeHeightAt(b, 0);
 
 /** The pier or bridge deck at a point: { kind, id, y } or null. `inset` shrinks the deck (walking margin). */
 export function deckAt(x, z, inset = 0) {
@@ -791,13 +789,6 @@ export function isLandWalkable(x, z) {
   if (!walk) buildWalk();
   const ix = Math.floor((x - X0) / CELL), iz = Math.floor((z - Z0) / CELL);
   return ix >= 0 && iz >= 0 && ix < WX && iz < WZ && walk[iz * WX + ix] === 0;
-}
-
-/** Why a land cell is blocked (bit flags, see BLOCK), for debugging; 0 = free. */
-export function blockFlags(x, z) {
-  if (!walk) buildWalk();
-  const ix = Math.floor((x - X0) / CELL), iz = Math.floor((z - Z0) / CELL);
-  return ix >= 0 && iz >= 0 && ix < WX && iz < WZ ? walk[iz * WX + ix] : BLOCK.edge;
 }
 
 /** The raw walk grid (Uint8Array, row-major z then x) with its geometry, for tools (BFS, minimaps). */

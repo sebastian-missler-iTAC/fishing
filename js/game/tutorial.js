@@ -103,17 +103,10 @@ export function sanitizeTutorial(data) {
   return done.length >= STEP_IDS.length ? null : { done };
 }
 
-export const tutorialActive = state => !!state.tutorial;
-
 /** The first step not yet done, or null when no tour runs. */
 export function currentStep(state) {
   if (!state.tutorial) return null;
   return TUTORIAL_STEPS.find(s => !state.tutorial.done.includes(s.id)) ?? null;
-}
-
-export function stepNumber(state) {
-  const step = currentStep(state);
-  return step ? STEP_IDS.indexOf(step.id) + 1 : 0;
 }
 
 /**

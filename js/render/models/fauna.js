@@ -205,7 +205,6 @@ function bearModel(brown) {
 
 export const makeBlackBear = () => bearModel(false);
 export const makeBrownBear = () => bearModel(true);
-export const makeBear = makeBrownBear;
 
 export function makeSquirrel() {
   return mammal({
