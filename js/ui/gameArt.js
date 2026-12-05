@@ -199,8 +199,12 @@ const mammalArt = {
 };
 
 
+// Highland variants share the portrait of the animal whose model they use.
+const ART_ALIAS = { mountain_hare: "hare", hoary_marmot: "marmot", crag_eagle: "eagle" };
+
 export function gameSvg(species) {
-  const art = birdArt[species.id] ?? mammalArt[species.id];
+  const id = ART_ALIAS[species.id] ?? species.id;
+  const art = birdArt[id] ?? mammalArt[id];
   if (!art) return ICONS[species.kind === "bird" ? "feather" : "paw"];
   return `<svg viewBox="0 0 120 86" aria-hidden="true" focusable="false" stroke-linecap="round" stroke-linejoin="round">${art}</svg>`;
 }

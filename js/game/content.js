@@ -180,6 +180,17 @@ export const GAME_SPECIES = [
   { id: "ptarmigan", name: "Ptarmigan", kind: "bird", size: "small", model: "ptarmigan", grounds: ["highlands"], value: 1370, xp: 125, weightKg: [0.4, 0.7],
     weights: { dawn: 2.5, day: 2.5, dusk: 2, night: 0 }, walk: 0.9, flee: 9.5, alertRadius: 24, skittish: true, alertTime: 0.7, groupSize: [1, 3], bodyHits: 1, wander: 3,
     body: { rx: 0.29, rz: 0.29, cz: 0 }, vital: { rx: 0.09, rz: 0.1, cz: 0.1 }, height: 0.45 },
+  // More slope variety on the models the mountain rocks already use. They are skittish like the rest (radius x 0.7 > a
+  // longbow's reach), so only the rifle really gets them; their values sit below the big game so the mix keeps the rifle's pay.
+  { id: "mountain_hare", name: "Mountain Hare", kind: "mammal", size: "small", model: "hare", grounds: ["highlands"], value: 1150, xp: 110, weightKg: [2.5, 4.5],
+    weights: { dawn: 2.5, day: 2, dusk: 2.5, night: 0.5 }, walk: 1.4, flee: 9, alertRadius: 26, skittish: true, alertTime: 0.8, groupSize: [1, 2], bodyHits: 1, wander: 5,
+    body: { rx: 0.25, rz: 0.44, cz: 0.04 }, vital: { rx: 0.11, rz: 0.12, cz: 0.2 }, height: 0.59 },
+  { id: "hoary_marmot", name: "Hoary Marmot", kind: "mammal", size: "small", model: "marmot", grounds: ["highlands"], value: 1500, xp: 130, weightKg: [4, 7],
+    weights: { dawn: 1.5, day: 3, dusk: 1.5, night: 0 }, walk: 1.1, flee: 7, alertRadius: 26, skittish: true, alertTime: 0.9, groupSize: [1, 2], bodyHits: 1, wander: 4,
+    body: { rx: 0.19, rz: 0.38, cz: -0.02 }, vital: { rx: 0.1, rz: 0.11, cz: 0.19 }, height: 0.49 },
+  { id: "crag_eagle", name: "Crag Eagle", kind: "bird", size: "small", model: "eagle", grounds: ["highlands"], value: 2600, xp: 190, weightKg: [4, 7],
+    weights: { dawn: 0.8, day: 1.5, dusk: 0.8, night: 0 }, walk: 0.7, flee: 9.5, alertRadius: 28, skittish: true, alertTime: 0.8, groupSize: [1, 1], bodyHits: 1, wander: 3,
+    body: { rx: 0.36, rz: 0.41, cz: -0.06 }, vital: { rx: 0.18, rz: 0.12, cz: 0.17 }, height: 0.68 },
   // Small game and wildlife (once ambient and unshootable): they live at forest edges, on lakes and rivers, on the banks, on
   // the beach and on the mountain rocks as well as in the grounds. Cheap on purpose: running around should show animals.
   { id: "squirrel", name: "Red Squirrel", kind: "mammal", size: "small", model: "squirrel", grounds: ["woods"], habitats: ["trees"], value: 20, xp: 8, weightKg: [0.3, 0.6],
