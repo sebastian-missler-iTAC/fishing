@@ -68,11 +68,19 @@ export function loadGames() {
   });
 }
 
+// Ask the browser once not to evict our storage under pressure (the result is irrelevant; never throws).
+let persistAsked = false;
+function askPersist() {
+  if (persistAsked) return;
+  persistAsked = true;
+  try { Promise.resolve(globalThis.navigator?.storage?.persist?.()).catch(() => {}); } catch { /* unsupported */ }
+}
+
 export function writeSave(data, game) {
   return tx("readwrite", store => {
     store.put(data, saveKey(game));
     store.delete(oldAutoKey(game));
-  });
+  }).then(result => { askPersist(); return result; });
 }
 
 /** Store a new game under the next free number, in one transaction so existing games can't be overwritten. */

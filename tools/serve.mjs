@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const port = Number(process.argv[2] ?? process.env.PORT ?? 8080);
+// Loopback only by default; HOST=0.0.0.0 exposes it on the network (e.g. phone testing over Wi-Fi).
+const host = process.env.HOST ?? "127.0.0.1";
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".json": "application/json", ".webmanifest": "application/manifest+json",
@@ -36,4 +38,4 @@ createServer(async (req, res) => {
     res.writeHead(404, { "Content-Type": "text/plain" });
     res.end("Not found");
   }
-}).listen(port, () => console.log(`Serving ${root} at http://localhost:${port}/`));
+}).listen(port, host, () => console.log(`Serving ${root} at http://${host === "0.0.0.0" ? "localhost" : host}:${port}/ (bound to ${host})`));

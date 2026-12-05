@@ -32,5 +32,29 @@ const manifest = JSON.parse(readFileSync(join(root, "manifest.webmanifest"), "ut
 const manifestPaths = [manifest.start_url, manifest.scope, manifest.id, ...manifest.icons.map(i => i.src)].filter(Boolean);
 const badManifest = manifestPaths.filter(p => p.startsWith("/") || (p !== "./" && !existsSync(join(root, p))));
 if (badManifest.length) console.error("Manifest paths must be relative and exist:", badManifest);
-if (missingFiles.length || notCached.length || badManifest.length || musicProblems.length) process.exit(1);
+// The shipped set: what deploy.yml copies into _site and what desktop/assemble.mjs copies must both cover every
+// PRECACHE and MUSIC entry and every local file index.html links (a missing file fails the service worker install).
+const deployYml = readFileSync(join(root, ".github/workflows/deploy.yml"), "utf8");
+const cpLine = /^\s*cp -r (.+?) _site\/\s*$/m.exec(deployYml);
+const assembleSrc = readFileSync(join(root, "desktop/assemble.mjs"), "utf8");
+const filesDecl = /const FILES = \[([^\]]*)\]/.exec(assembleSrc);
+const shippers = {
+  ".github/workflows/deploy.yml": cpLine ? cpLine[1].trim().split(/\s+/) : null,
+  "desktop/assemble.mjs": filesDecl ? [...filesDecl[1].matchAll(/"([^"]+)"/g)].map(m => m[1]) : null,
+};
+const html = readFileSync(join(root, "index.html"), "utf8");
+const linked = [...html.matchAll(/(?:href|src)="([^"#]+)"/g)].map(m => m[1])
+  .concat([...html.matchAll(/"(\.\/[^"]+)"/g)].map(m => m[1]))
+  .filter(u => !/^([a-z]+:)?\/\//i.test(u) && !u.startsWith("data:") && !u.startsWith("/"))
+  .map(u => u.replace(/^\.\//, ""));
+const mustShip = [...new Set([...files, ...music, ...linked])];
+const shipProblems = [];
+for (const [name, entries] of Object.entries(shippers)) {
+  if (!entries) { shipProblems.push(`${name}: could not parse the shipped file list`); continue; }
+  const covered = f => entries.some(e => f === e || f.startsWith(`${e}/`));
+  for (const f of mustShip) if (!covered(f)) shipProblems.push(`${name} does not ship ${f}`);
+  for (const e of entries) if (!existsSync(join(root, e))) shipProblems.push(`${name} lists a missing path: ${e}`);
+}
+if (shipProblems.length) { console.error("Deploy/assemble file lists out of sync with PRECACHE, MUSIC or index.html:"); for (const p of shipProblems) console.error("  " + p); }
+if (shipProblems.length || missingFiles.length || notCached.length || badManifest.length || musicProblems.length) process.exit(1);
 console.log(`PRECACHE ok: ${files.size} files, ${music.length} music tracks cached on first play`);
