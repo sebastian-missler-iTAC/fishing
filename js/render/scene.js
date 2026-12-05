@@ -688,6 +688,12 @@ export function createRenderer(canvas) {
   // Hidden spots, the bottle on the line and the keepsakes from secrets on the house shelf.
   const secrets = createSecretsView(scene);
   const huntView = createHuntView(scene); // game animals, arrows, the aim reticle and bundles (js/render/hunt.js)
+  /** Empty a group and free the GPU buffers of geometry only its models owned. Shared geometry (kit.js `G`, softKit and
+   * module constants carry userData.shared) and all materials stay alive for the next model. */
+  function disposeUnshared(group) {
+    group.traverse(o => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });
+    group.clear();
+  }
   const keepsakeGroup = new THREE.Group();
   scene.add(keepsakeGroup);
   let keepsakeKey = "";
@@ -695,7 +701,7 @@ export function createRenderer(canvas) {
     const key = list.map(k => k.id).join();
     if (key === keepsakeKey) return;
     keepsakeKey = key;
-    keepsakeGroup.clear();
+    disposeUnshared(keepsakeGroup);
     const h = WORLD.home;
     list.forEach((k, i) => {
       const item = makeKeepsake(k.id);
@@ -730,7 +736,7 @@ export function createRenderer(canvas) {
     if (key === trophyKey) return;
     trophyKey = key;
     trophies.forEach((t, i) => {
-      trophyGroups[i].clear();
+      disposeUnshared(trophyGroups[i]);
       if (!t) return;
       const f = displayFish(t.speciesId, { plaque: true, sizeCm: t.sizeCm });
       trophyGroups[i].add(f);

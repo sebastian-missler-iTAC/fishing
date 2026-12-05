@@ -1,6 +1,6 @@
 // Treasure models use local +Z as the front. Held items are centered; scenery sits at y = 0.
 import * as THREE from "three";
-import { G, GroupSink, Kit } from "../kit.js";
+import { G, GroupSink, Kit, markShared } from "../kit.js";
 
 const { PI, cos, sin } = Math;
 const ACROSS = [0, 0, PI / 2];
@@ -37,12 +37,12 @@ function kit(group, castShadow = true) {
   return new Kit(new GroupSink(group, { castShadow }));
 }
 
-const BOTTLE_GLASS = new THREE.LatheGeometry([
+const BOTTLE_GLASS = markShared(new THREE.LatheGeometry([
   [0, -0.37], [0.13, -0.37], [0.17, -0.33], [0.174, -0.27],
   [0.174, 0.045], [0.158, 0.10], [0.12, 0.144], [0.072, 0.188],
   [0.064, 0.22], [0.064, 0.274], [0.078, 0.281], [0.078, 0.31],
   [0.055, 0.31], [0.055, 0.27],
-].map(([radius, y]) => new THREE.Vector2(radius, y)), 10);
+].map(([radius, y]) => new THREE.Vector2(radius, y)), 10));
 
 /** Sea-green glass and a crooked, wax-bound scroll sized for the catch pose. */
 export function makeBottle() {
@@ -85,8 +85,8 @@ export function makeAncientTablet() {
 }
 
 const LID_RAD = 0.3;
-const LID = new THREE.CylinderGeometry(LID_RAD, LID_RAD, 0.89, 8, 1, false, 0, PI);
-const LID_BAND = new THREE.CylinderGeometry(LID_RAD + 0.008, LID_RAD + 0.008, 0.052, 8, 1, true, 0, PI);
+const LID = markShared(new THREE.CylinderGeometry(LID_RAD, LID_RAD, 0.89, 8, 1, false, 0, PI));
+const LID_BAND = markShared(new THREE.CylinderGeometry(LID_RAD + 0.008, LID_RAD + 0.008, 0.052, 8, 1, true, 0, PI));
 
 /** A wooden coffer with a brass clasp and a rear hinge. Call open(angle) in radians. */
 export function makeChest() {
@@ -156,7 +156,7 @@ function moundGeometry() {
   return geo;
 }
 
-const MOUND = moundGeometry();
+const MOUND = markShared(moundGeometry());
 const glintTextures = new Map();
 function sparkleTexture(marker) {
   if (glintTextures.has(marker)) return glintTextures.get(marker);

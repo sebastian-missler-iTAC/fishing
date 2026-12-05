@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { markShared } from "../kit.js";
 
 export { THREE };
 
@@ -12,12 +13,12 @@ export const palette = {
   fog: 0xb5c4c0, wheat: 0xb79165, spruce: 0x486454, charcoal: 0x393631, snow: 0xf2eee3, soot: 0x2b2724,
 };
 
-export const sphere = new THREE.SphereGeometry(1, 18, 8);
-export const oval = new THREE.SphereGeometry(1, 14, 6);
-export const accessory = new THREE.SphereGeometry(1, 12, 6);
-export const boot = new THREE.SphereGeometry(1, 10, 5);
-export const small = new THREE.SphereGeometry(1, 8, 4);
-export const detail = new THREE.SphereGeometry(1, 5, 3);
+export const sphere = markShared(new THREE.SphereGeometry(1, 18, 8));
+export const oval = markShared(new THREE.SphereGeometry(1, 14, 6));
+export const accessory = markShared(new THREE.SphereGeometry(1, 12, 6));
+export const boot = markShared(new THREE.SphereGeometry(1, 10, 5));
+export const small = markShared(new THREE.SphereGeometry(1, 8, 4));
+export const detail = markShared(new THREE.SphereGeometry(1, 5, 3));
 
 const finishes = new Map();
 

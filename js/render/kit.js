@@ -242,11 +242,14 @@ export function createMaterials() {
   return M;
 }
 
+/** Flag a geometry as shared between many meshes: renderers that drop a model must not dispose it (scene.js disposeUnshared). */
+export const markShared = g => { g.userData.shared = true; return g; };
+
 // Geometry cache so identical primitives are shared.
 const geoCache = new Map();
 function cached(key, make) {
   let g = geoCache.get(key);
-  if (!g) { g = make(); geoCache.set(key, g); }
+  if (!g) { g = make(); g.userData.shared = true; geoCache.set(key, g); }
   return g;
 }
 export const G = {
