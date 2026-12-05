@@ -774,6 +774,16 @@ function buildWalk() {
   };
   for (const b of piers()) clearDeck(b, b.w / 2 - 0.2, b.d / 2 - 0.1);
   for (const b of MAP.bridges) clearDeck(b, b.width / 2 - 0.15, b.length / 2);
+  // Railings: a thin wall along each side of every bridge, for the whole length of the deck (the ends stay open to the
+  // road). A band half-thickness of 0.36 (just over half a cell diagonal) cannot be crossed between cell centres at any
+  // bridge angle; a truck (radius 1.2) still fits between the walls of the 5-wide road bridges.
+  for (const b of MAP.bridges) {
+    const rail = b.width / 2 - 0.02, band = 0.36, r = Math.hypot(rail + band, b.length / 2);
+    eachCell(b.x - r, b.z - r, b.x + r, b.z + r, (ix, iz, x, z) => {
+      const [lx, lz] = toLocal(b, x, z);
+      if (Math.abs(lz) <= b.length / 2 && Math.abs(Math.abs(lx) - rail) <= band) walk[iz * WX + ix] |= BLOCK.prop;
+    });
+  }
 }
 
 /** Is the land cell under (x, z) free? (Dynamic NPC circles are checked by world.js.) */
