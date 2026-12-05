@@ -587,7 +587,11 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
   // ---- public ----------------------------------------------------------------------------------------------
   function update(dt, { player: pl, wind } = {}) {
     events.splice(0, delivered);
-    if (pl) { player.x = pl.x; player.z = pl.z; player.moving = !!pl.moving; player.sneak = !!pl.sneak; }
+    if (pl) {
+      player.x = pl.x; player.z = pl.z; player.moving = !!pl.moving; player.sneak = !!pl.sneak;
+      player.facing = pl.facing ?? player.facing;
+      player.flashlight = !!pl.flashlight;
+    }
     if (groundAt) hunt.ground = groundAt(player.x, player.z);
     if (wind) { hunt.wind.dx = wind.dx; hunt.wind.dz = wind.dz; hunt.wind.speed = wind.speed; }
     hunt.time += dt;

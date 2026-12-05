@@ -1651,7 +1651,7 @@ function frame(now) {
     if (game.reveal.t >= game.reveal.dur) endReveal();
   }
   const bucket = timeBucket(state.timeMs);
-  if ((!["dusk", "night"].includes(bucket) || state.player.area !== "land" || state.riding) && game.flashlight) {
+  if ((!["dusk", "night"].includes(bucket) || state.player.area === "home" || state.riding) && game.flashlight) {
     game.flashlight = false;
     flashlightButton.setAttribute("aria-pressed", "false");
   }

@@ -56,7 +56,7 @@ export function createFlashlightView(player) {
   return {
     update(state) {
       const dark = ["dusk", "night"].includes(timeBucket(state.timeMs));
-      const on = dark && state.player.area === "land" && !state.riding && !!state.flashlight;
+      const on = dark && state.player.area !== "home" && !state.riding && !!state.flashlight;
       spot.intensity = on ? 40 : 0;
       material.uniforms.strength.value = on ? 0.105 : 0;
     },
