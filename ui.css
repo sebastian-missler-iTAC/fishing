@@ -259,3 +259,8 @@ body:not(.touch) :where(button, a[href], summary, label[for], select, input[type
 body:not(.touch) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"]), textarea) { cursor: text; }
 body:not(.touch).cursor-weapon #world { cursor: var(--cursor-cross); }
 body:not(.touch).cursor-rod #world { cursor: var(--cursor-ring); }
+/* style.css loads after this block and sets its own cursor on a few controls (selected tab, skill node states, map canvas, the
+   rumour summary, disabled buttons): these rules out-rank them so no native cursor shows. Inactive things get the arrow. */
+body:not(.touch) :is(button:disabled, [aria-disabled="true"], .tabs button[aria-selected="true"], .ui-tab[aria-selected="true"], .notice-tabs button[aria-pressed="true"], .skill-node.idle, .skill-node.locked) { cursor: var(--cursor-arrow); }
+body:not(.touch) .rumour-group summary { cursor: var(--cursor-hand); }
+body:not(.touch) .map-canvas { cursor: var(--cursor-cross); }
