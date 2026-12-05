@@ -317,27 +317,25 @@ function birdMallard(sil) {
 }
 
 function birdWoodpecker(sil) {
-  let grain = "";
-  for (const x of [80, 84.5, 89, 93.5]) grain += `M${x} ${14 + (x % 3)}C${x + 1.4} 34 ${x - 1.4} 56 ${x} 80`;
-  const trunk = sil ? "" : `<path d="M76 14L80 9.6L86 14L92 9L98 14.6V80H76Z" fill="#8a6a4a" stroke="#4a3626" stroke-width="1"/>`
-    + (sil ? "" : `<path d="M76 14L80 9.6L86 14L92 9L98 14.6V32H76Z" fill="#a8855e" opacity="0.5"/><path d="${grain}" stroke="#4e3a2a" stroke-width="0.9" fill="none" opacity="0.5"/>
-      <path d="M92 18Q96 20 97 28" stroke="#d3b283" stroke-width="1.4" fill="none" opacity="0.5"/><ellipse cx="91" cy="26.4" rx="2.6" ry="3.8" fill="#2b2018"/>`)
-    + ``;
-  const behind = trunk + `<path d="M50 60C50 70 54 78 60 85L68 84C66 76 64 68 62 60Z" fill="#2c3032" stroke="#161819" stroke-width="0.9"/>`;
-  const marks = `<path d="M62 26C68 20 80 22 82 28C80 33 70 36 62 30Z" fill="#e8dfcf"/>
-    <path d="M54 62C58 64 64 62 70 60L70 66C64 70 57 70 54 66Z" fill="#c4574a"/>
-    <path d="M60 22C62 13 72 11 79 17L74 20C69 18 64 19 63 24Z" fill="#c4352c"/>`;
-  const spots = sil ? "" : [[58, 44], [62, 41], [60, 52], [64, 50], [59, 58], [62, 59]].map(([x, y]) => dot(x, y, 1.1, "#f2ead9")).join("");
-  const front = spots + `<path d="M79.6 22.4L96 26L79.6 28.6Z" fill="#a9a7a3" stroke="#4d4a47" stroke-width="0.8"/>${fishEye(74.4, 23.4, 1.9, "#e8dfcf", "#b2402f")}`
-    + `<path d="M64 31Q72 34 80 29" stroke="#25282a" stroke-width="1.8" fill="none"/>`;
-  const toes = (x, y) => `<path d="M${x} ${y}l5 -2.4M${x} ${y}l5.4 1.4M${x} ${y}l4.6 4" stroke="#4a4a48" stroke-width="1.5" fill="none"/>`;
-  const legs = seg([[70, 38], [76, 40]], 2.4, "#3c3e3c") + toes(76, 40) + seg([[68, 50], [76, 52]], 2.8, "#4a4a48") + toes(76, 52);
+  const branch = sil ? "" : `<path d="M33 76Q62 75 86 69L97 63L99 65L93 70L105 69L106 73Q76 76 35 81Z" fill="#8a6a4a" stroke="#4a3626" stroke-width="1"/>
+    <path d="M38 77Q70 75 103 70" stroke="#d3b283" stroke-width="0.9" fill="none" opacity="0.7"/>`;
+  const behind = branch + `<path d="M36 51C28 57 18 64 9 74C22 73 38 68 49 58Z" fill="#2c3032" stroke="#161819" stroke-width="0.9"/>`;
+  const marks = `<path d="M71 29C74 25 86 25 92 31C89 37 78 39 71 35Z" fill="#e8dfcf"/>
+    <path d="M76 37C83 37 87 38 89 41C86 51 77 61 66 64C56 67 46 64 40 60C53 56 68 46 76 37Z" fill="#e8dfcf"/>
+    <path d="M32 51C39 52 46 57 52 63C42 64 33 60 30 55Z" fill="#c4574a"/>
+    <path d="M68 28C72 21 80 20 85 24L81 27C77 25 73 27 70 31Z" fill="#c4352c"/>
+    <path d="M73 33Q78 38 88 35" stroke="#25282a" stroke-width="1.7" fill="none"/>`;
+  const wingMarks = sil ? "" : `<path d="M39 48C46 39 60 36 69 38C64 45 52 48 39 48Z" fill="#e8dfcf"/>`
+    + [[33, 54], [40, 54], [46, 52], [36, 58], [43, 57], [50, 55]].map(([x, y]) => dot(x, y, 1.1, "#f2ead9")).join("");
+  const front = wingMarks + `<path d="M91 28.4L111 30.2L91 34Z" fill="#a9a7a3" stroke="#4d4a47" stroke-width="0.8"/>`
+    + (sil ? "" : fishEye(86.4, 28.8, 2.1, "#e8dfcf", "#b2402f"));
+  const legs = birdLegs([[59, 60], [59, 74]], [[70, 57], [73, 72]], "#595550", 2.4);
   return birdPortrait(sil, {
-    horizontal: true, tones: ["#232628", "#3c4244", "#d9d0bf"],
-    body: "M52 33C54 23 61 17 70 17C78 17 83 22 81 30C79 36 74 41 73 50C72 58 70 64 64 67C57 67 52 62 51 52C50 44 51 38 52 33Z",
-    box: [48, 14, 86, 70], sheen: [58, 40, 3, 16], behind, marks, front, legs,
-    wing: { d: "M54 35C60 33 66 39 67 48C66 57 63 62 58 63C53 60 52 46 54 35Z", c: "#272b2d", box: [46, 30, 70, 66], lines: "M54 42Q60 44 63 50M53 50Q59 52 61 58" },
-    shadow: ["ground", 62, 82, 34],
+    tones: ["#232628", "#3c4244", "#d9d0bf"],
+    body: "M29 52C38 40 55 36 65 34C68 26 75 21 83 22C91 22 95 27 93 33C92 37 89 40 88 45C84 57 73 64 62 65C49 66 37 62 31 58C28 56 28 54 29 52Z",
+    box: [28, 21, 94, 66], sheen: [56, 38, 13, 2], behind, marks, front, legs,
+    wing: { d: "M34 47C42 38 60 34 69 37C75 39 75 44 72 49C63 56 43 62 27 62C27 56 29 51 34 47Z", c: "#272b2d", box: [27, 35, 75, 63], lines: "M34 51Q50 48 65 41M32 56Q50 54 65 48" },
+    shadow: ["ground", 60, 82, 47],
   });
 }
 
@@ -364,23 +362,27 @@ function birdOwl(sil) {
   });
 }
 
-function birdEagle(sil) {
+function birdEagle(sil, crag = false) {
+  const tones = crag ? ["#414344", "#757676", "#a9a9a0"] : ["#3c2a1f", "#6f4c34", "#a47c4c"];
+  const nape = crag ? "#e5e2d5" : "#d9a647";
+  const neckShade = crag ? "#908b81" : "#8d6a22";
+  const breast = crag ? "#c3c4bd" : "#c19a63";
   const behind = `<path d="M26 79L108 79" stroke="#3d2b22" stroke-width="6.6" fill="none"/><path d="M26 79L108 79" stroke="${sil ? "#888" : "#7a5c3e"}" stroke-width="5" fill="none"/>`
     + (sil ? "" : `<path d="M30 77.6L100 77.6" stroke="#b09068" stroke-width="1" opacity="0.6"/>`)
-    + `<path d="M52 58L33 78L45 83L68 68Z" fill="#4d392e" stroke="#2f241f" stroke-width="0.9"/>`
-    + (sil ? "" : `<path d="M44 66L39 76M50 63L45 79M57 62L52 80" stroke="#8e6d4a" stroke-width="0.9" opacity="0.6"/>`);
-  const marks = `<path d="M70 16C76 10 88 13 93 20L92 25C88 25 84 27 82 33C77 35 71 32 67 27Z" fill="#d9a647"/>
-    <path d="M72 18Q80 14 90 18M74 24Q82 22 88 24" stroke="#8d6a22" stroke-width="0.8" fill="none" opacity="0.6"/>
-    <ellipse cx="84" cy="48" rx="6" ry="14" fill="#c19a63" opacity="0.5"/>`;
+    + `<path d="M52 58L33 78L45 83L68 68Z" fill="${crag ? "#565b5e" : "#4d392e"}" stroke="${shade(tones[0], -0.3)}" stroke-width="0.9"/>`
+    + (sil ? "" : `<path d="M44 66L39 76M50 63L45 79M57 62L52 80" stroke="${neckShade}" stroke-width="0.9" opacity="0.6"/>`);
+  const marks = `<path d="M70 16C76 10 88 13 93 20L92 25C88 25 84 27 82 33C77 35 71 32 67 27Z" fill="${nape}"/>
+    <path d="M72 18Q80 14 90 18M74 24Q82 22 88 24" stroke="${neckShade}" stroke-width="0.8" fill="none" opacity="0.6"/>
+    <ellipse cx="84" cy="48" rx="6" ry="14" fill="${breast}" opacity="0.5"/>`;
   const front = `<path d="M91.6 19.4C100 19.4 105 24.6 103 31.6C101 28.4 98 27.4 93 27.6Z" fill="#e0b84a" stroke="#6b4c37" stroke-width="0.9"/>`
-    + `<path d="M80 17.4Q86 15.6 92 19" stroke="#3d2b22" stroke-width="1.8" fill="none"/>${fishEye(85, 21.4, 2.2, "#d9a647", "#e8b436")}`;
+    + `<path d="M80 17.4Q86 15.6 92 19" stroke="#3d2b22" stroke-width="1.8" fill="none"/>${fishEye(85, 21.4, 2.2, nape, "#e8b436")}`;
   const talon = (x, y, c) => `<path d="M${x} ${y}l6 .6M${x} ${y}l5-1.8M${x} ${y}l-3.4 1.2" stroke="${c}" stroke-width="2" fill="none"/>`;
   const legs = seg([[78, 66], [80, 76]], 3.4, "#a67f2c") + talon(80, 76.4, "#a67f2c") + seg([[70, 68], [70, 76]], 3.8, "#d6a63c") + talon(70, 76.6, "#d6a63c");
   return birdPortrait(sil, {
-    tones: ["#3c2a1f", "#6f4c34", "#a47c4c"],
+    tones,
     body: "M78 14C84 12 91 15 92 21C92 26 90 29 88 31C88 40 86 52 80 62C76 69 66 72 58 70L46 70C44 60 48 46 56 34C62 24 68 17 78 14Z",
     box: [44, 10, 94, 72], sheen: [66, 30, 3, 16], behind, marks, front, legs,
-    wing: { d: "M48 44C56 33 70 31 78 40C80 52 74 64 66 68L46 82L42 76L48 56C46 52 46 48 48 44Z", c: "#4f372b", box: [40, 30, 82, 84], lines: "M52 46Q64 40 76 46M52 54Q64 49 77 55M52 62Q63 58 74 64" },
+    wing: { d: "M48 44C56 33 70 31 78 40C80 52 74 64 66 68L46 82L42 76L48 56C46 52 46 48 48 44Z", c: crag ? "#52595d" : "#4f372b", box: [40, 30, 82, 84], lines: "M52 46Q64 40 76 46M52 54Q64 49 77 55M52 62Q63 58 74 64" },
     shadow: ["ground", 68, 83, 40],
   });
 }
@@ -443,6 +445,7 @@ const birdArt = {
   woodpecker: birdWoodpecker,
   owl: birdOwl,
   eagle: birdEagle,
+  crag_eagle: sil => birdEagle(sil, true),
   heron: birdHeron,
   puffin: birdPuffin,
 };
@@ -490,7 +493,7 @@ function mamDraw(sil, o) {
   const shadeC = shade(back, -0.2);
   const marks = sil ? "" : `<g clip-path="url(#${id}c)">
     ${(o.shades ?? []).map(([cx, cy, rx, ry, op = 0.28]) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${shadeC}" opacity="${op}"/>`).join("")}
-    ${o.marks ?? ""}${(o.fur ?? []).map(a => furStrokes(...a)).join("")}
+    ${typeof o.marks === "function" ? o.marks(id) : o.marks ?? ""}${(o.fur ?? []).map(a => furStrokes(...a)).join("")}
     ${(o.hl ?? []).map(([cx, cy, rx, ry, op = 0.14]) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#fff" opacity="${op}"/>`).join("")}</g>`;
   const glow = o.glow ? mamGlow(id, sil, o.glow.color, o.glow.edge ?? "#e3c97d", o.glow.sparks) : "";
   const [scx, scy, srx] = o.ground;
@@ -500,8 +503,8 @@ function mamDraw(sil, o) {
 
 const mamAntlers = (paths, w, c) => paths.map(d => `<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none"/>`).join("");
 
-function hareArt(sil) {
-  const back = "#80583a", mid = "#b88a5a", belly = "#ecdcc0";
+function hareArt(sil, mountain = false) {
+  const [back, mid, belly] = mountain ? ["#8a898b", "#cbc9c4", "#f7f3e8"] : ["#80583a", "#b88a5a", "#ecdcc0"];
   return mamDraw(sil, {
     back, mid, belly, gy: [32, 68], ground: [52, 80, 44], tf: "translate(-4 -0.5) scale(1.07)",
     body: "M19 58C16 49 26 40 40 37C52 34 62 36 68 40C72 35 78 32 85 32C92 31 99 35 101 40C103 43 102 46 99 48C95 50 92 52 88 54C86 60 82 65 74 67C62 69 42 69 31 67C23 65 20 62 19 58Z",
@@ -513,7 +516,7 @@ function hareArt(sil) {
       + (sil ? "" : P("M71.5 12C72 9 73 7 74.4 5.8C77 5 78.5 7 80 10C77 9.5 74 10.5 71.5 12Z", "#2d2420") + P("M92 11C93 9 94.5 7.6 96 7C99 7 99.2 10 98.6 13C96 11.5 94 11.5 92 11Z", "#2d2420")),
     shades: [[44, 56, 12, 12, 0.26], [76, 52, 8, 10, 0.2]],
     marks: `<path d="M26 56C28 46 42 44 48 52C52 60 46 68 36 68C28 66 25 62 26 56Z" fill="${mid}" opacity="0.5" stroke="${shade(back, -0.3)}" stroke-width="0.7"/>
-      <ellipse cx="92" cy="38.4" rx="5" ry="3.6" fill="#f1e3c8" opacity="0.5"/><ellipse cx="97" cy="45" rx="6" ry="4" fill="#f3e4cc" opacity="0.6"/>`,
+      <ellipse cx="92" cy="38.4" rx="5" ry="3.6" fill="${shade(belly, 0.18)}" opacity="0.5"/><ellipse cx="97" cy="45" rx="6" ry="4" fill="${shade(belly, 0.23)}" opacity="0.6"/>`,
     fur: [[[22, 38, 100, 64], 40, shade(back, -0.2), 2.4, 0.32], [[22, 50, 90, 66], 22, "#f4e6cc", 2.2, 0.3]],
     hl: [[52, 38, 26, 2.4, 0.16]],
     front: ({ sil, P }) => sil ? "" : P("M99 43Q102 42.4 102 44.6Q101 46.6 98.6 46Z", "#c9867f", shade(back, -0.4), 0.5)
@@ -534,7 +537,8 @@ function roeArt(sil) {
       [[[27, 53], [30.5, 65], [26.5, 73], [27, 81]], [5.6, 3.2, 2.2], true], [[[72, 55], [74.5, 68], [73.5, 81]], [4.4, 2.4], true]],
     between: () => mamAntlers(far, 2.5, dark) + mamAntlers(far, 1.2, shade(light, -0.1)),
     shades: [[64, 50, 10, 12, 0.28], [30, 50, 10, 10, 0.24]],
-    marks: `<path d="M18 44C21 41 25 42 26 46C26 50 23 54 19 53Z" fill="#fff3e0" opacity="0.9"/>
+    marks: id => `<defs><radialGradient id="${id}rump" cx="0.24" cy="0.59" r="0.68"><stop offset="0" stop-color="#fff3e0" stop-opacity="0.92"/><stop offset="0.53" stop-color="#fff3e0" stop-opacity="0.72"/><stop offset="1" stop-color="#fff3e0" stop-opacity="0"/></radialGradient></defs>
+      <path d="M13 44C20 39 27 43 31 49C33 55 27 61 19 62L13 58Z" fill="url(#${id}rump)"/>
       <path d="M92 37Q90 42 88 47L84 47Q88 42 89 37Z" fill="#fff" opacity="0.55"/><ellipse cx="102.5" cy="35" rx="4.4" ry="2.4" fill="#f3ead7" opacity="0.85"/>`,
     fur: [[[19, 38, 100, 58], 34, shade(back, -0.12), 2.4, 0.26], [[30, 38, 88, 56], 14, "#fff", 2.4, 0.5]],
     hl: [[52, 41.4, 28, 2.4, 0.4]],
@@ -546,27 +550,30 @@ function roeArt(sil) {
 }
 
 function redStagArt(sil) {
-  const back = "#5e3425", mid = "#a2603c", belly = "#dcb98c", dark = "#6a4e3b", light = "#d9c8a0", mane = "#573322";
-  const beams = ["M91 21C86 16 82 10 83 3C83.4 -1 86 -4 90 -6"];
-  const tines = ["M90 19.6Q95.5 18.5 100 12.5", "M86 13.8Q92 13 97 7", "M83.3 7.2Q89 5.5 93 -0.5", "M86 -3.4L83.6 -8.4", "M90 -6L92.6 -9.4"];
-  const antlerSvg = (dk, lt, k) => mamAntlers(beams, 3.4 * k, dk) + mamAntlers(tines, 2.5 * k, dk) + mamAntlers(beams, 1.8 * k, lt) + mamAntlers(tines, 1.2 * k, lt);
+  const back = "#5e3425", mid = "#a2603c", belly = "#dcb98c", dark = "#6a4e3b", light = "#d9c8a0";
+  const nearBeam = ["M89 22C88 15 79 11 72 7C65 3 62 -2 62 -8"];
+  const nearTines = ["M87 17Q96 17 100 9", "M79 11Q80 4 77 -1", "M71 6Q65 7 59 3Q55 0 54 -4", "M65 0Q69 -4 68 -9"];
+  const farBeam = ["M92 22C93 15 91 11 87 7C82 3 81 -2 83 -7"];
+  const farTines = ["M92 17Q100 15 103 10", "M90 12Q94 7 93 1", "M85 5Q79 4 75 -3"];
+  const antlerSvg = (beam, tines, dk, lt, k) => mamAntlers(beam, 3.4 * k, dk) + mamAntlers(tines, 2.5 * k, dk)
+    + mamAntlers(beam, 1.8 * k, lt) + mamAntlers(tines, 1.2 * k, lt);
   return mamDraw(sil, {
     back, mid, belly, gy: [22, 66], ground: [58, 80, 40], tf: "translate(7 12) scale(0.85)",
     body: "M14 53C13 43 22 38 36 38C48 39 58 37 66 34C70 29 74 25 80 22C84 20 90 20 94 22C99 24 104 29 108 33C110 36 108 39 105 39C101 39 98 37 94 37C92 42 90 48 88 54C86 61 82 66 74 67C62 69 42 69 30 67C20 66 14 60 14 53Z",
     legs: [[[[34, 62], [37, 71], [34.5, 79.5]], [5.4, 3], false], [[[80, 60], [83, 70], [82, 79.5]], [5, 2.8], false],
       [[[25, 57], [29, 68], [24.5, 74], [25, 79.5]], [7.4, 4.2, 3], true], [[[72, 60], [75, 70], [74, 79.5]], [6, 3.2], true]],
-    between: () => `<g transform="translate(8 1.5)">${antlerSvg(shade(dark, -0.15), shade(light, -0.2), 0.85)}</g>`,
+    between: () => antlerSvg(farBeam, farTines, shade(dark, -0.15), shade(light, -0.2), 0.85),
     shades: [[66, 50, 11, 13, 0.28], [28, 52, 12, 11, 0.24]],
-    marks: `<path d="M14 47C18 43 24 44 25 50C25 56 20 60 15 59Z" fill="#ead2a4" opacity="0.95"/><ellipse cx="106" cy="35.6" rx="5" ry="3" fill="#cdb08a" opacity="0.8"/>`,
+    marks: id => `<defs><linearGradient id="${id}neck" x1="0" y1="0" x2="0.8" y2="0.8"><stop offset="0" stop-color="#573322" stop-opacity="0"/><stop offset="0.65" stop-color="#573322" stop-opacity="0.75"/><stop offset="1" stop-color="#573322" stop-opacity="0.9"/></linearGradient></defs>
+      <path d="M92 33C89 37 83 39 80 46C77 52 76 60 70 67C83 68 88 60 90 53L96 37Z" fill="url(#${id}neck)"/>
+      <path d="M14 47C18 43 24 44 25 50C25 56 20 60 15 59Z" fill="#ead2a4" opacity="0.95"/><ellipse cx="106" cy="35.6" rx="5" ry="3" fill="#cdb08a" opacity="0.8"/>`,
     fur: [[[16, 38, 100, 62], 40, shade(back, -0.15), 2.6, 0.26], [[26, 44, 86, 62], 18, "#f1d6aa", 2.4, 0.25]],
     hl: [[52, 38.6, 30, 2.6, 0.2]],
-    front: ({ sil, P, E }) => antlerSvg(dark, light, 1)
-      + E("M68 37C72 31 76 27 82 25C88 24 92 26 94 31C95 34 96 37 97 40L99 45L94 45L96 50L90 49L90 55L85 51L83 57L79 52L76 56L74 50L69 49L71 44L66 43Z", mane, 0.6)
-      + (sil ? "" : furStrokes([68, 30, 94, 50], 26, "#8a5a3c", 3, 0.5)
-        + P("M83.5 23.6Q78.6 18.6 75.6 19.4Q77.4 23 84 25.6Z", "#e8bfb8")
+    front: ({ sil, P, E }) => antlerSvg(nearBeam, nearTines, dark, light, 1)
+      + E("M86 24Q78 15 71 17Q73 24 85 28Z", mid)
+      + (sil ? "" : P("M83.5 24.7Q78.6 19.6 75.6 19.4Q77.4 23.8 84 26.4Z", "#c58975")
         + `<ellipse cx="108.4" cy="34.2" rx="2.4" ry="2" fill="#2b211d"/><path d="M106.6 37.4Q101 37.8 97 35.6" stroke="${shade(back, -0.4)}" stroke-width="0.9" fill="none"/>`
-        + fishEye(98.6, 27.4, 2.2, back, "#8a5a2c"))
-      + E("M86 24Q78 15 71 17Q73 24 85 28Z", mid),
+        + fishEye(98.6, 27.4, 2.2, back, "#8a5a2c")),
   });
 }
 
@@ -699,21 +706,26 @@ function badgerArt(sil) {
   });
 }
 
-function marmotArt(sil) {
-  const back = "#7c5e3f", mid = "#b8955d", belly = "#e2cb9b";
+function marmotArt(sil, hoary = false) {
+  const [back, mid, belly] = hoary ? ["#575458", "#8c8885", "#e5ded2"] : ["#7c5e3f", "#b8955d", "#e2cb9b"];
+  const muzzle = hoary ? "#eae6df" : "#e8d8b4";
   return mamDraw(sil, {
-    back, mid, belly, gy: [34, 68], ground: [59, 79.6, 50], tf: "translate(-5.5 -6) scale(1.15)", hoof: "#4a3a2c",
-    body: "M22 57C20 45 30 37 46 36C58 35 68 34 76 36C82 33 90 34 96 38C101 41 103 46 101 50C99 53 95 54 91 55C90 61 86 65 78 66C64 69 42 69 32 66C25 64 22 61 22 57Z",
-    legs: [[[[42, 65], [43, 73.6]], 4.4, false, "paw"], [[[84, 63], [86, 73.6]], 4.2, false, "paw"],
-      [[[31, 62], [29.5, 73.6]], 5.6, true, "paw"], [[[75, 65], [76, 73.6]], 5, true, "paw"]],
-    between: ({ E }) => E("M23 51C15 48 10 52 11 58C15 61 21 60 24 58Z", "#7a5a3f", 0.8),
-    shades: [[40, 54, 14, 10, 0.22]],
-    marks: `<ellipse cx="98" cy="47" rx="6.4" ry="4.6" fill="#e8d8b4" opacity="0.8"/><ellipse cx="97" cy="40" rx="4" ry="3" fill="#eadcba" opacity="0.5"/>`,
-    fur: [[[24, 37, 96, 64], 46, shade(back, -0.2), 2.6, 0.3], [[24, 48, 92, 66], 24, "#f0dfb8", 2.4, 0.3]],
-    hl: [[52, 36.4, 26, 2.4, 0.16]],
-    front: ({ sil, P, E }) => E("M85 37C85 33.6 88.6 33 90.6 35.4C91.4 37 90 38.6 87.6 38.8Z", "#6f5238", 0.7)
-      + (sil ? "" : P("M98.4 51.6h2.2v2.6h-2.2Z", "#f4ecd8", shade(back, -0.4), 0.4) + `<ellipse cx="102" cy="45.4" rx="1.8" ry="1.4" fill="#2a201b"/><path d="M100 52.2Q96 52.8 93 51.6" stroke="${shade(back, -0.4)}" stroke-width="0.8" fill="none"/>`
-        + fishEye(94.4, 41, 2.1, back, "#5a3d28")),
+    back, mid, belly, gy: [27, 73], ground: [56, 80, 46],
+    body: "M25 63C24 53 31 44 43 40C51 37 60 38 66 33C69 28 72 22 79 21C85 19 92 22 95 27C99 29 104 31 106 35C107 39 103 42 98 43L90 43C85 46 84 54 80 61C75 70 66 75 54 76C38 77 27 73 25 63Z",
+    legs: [[[[52, 64], [56, 76], [67, 77]], [6, 3.8], false, "paw"], [[[78, 50], [85, 59], [95, 57]], [4.5, 3], false, "paw"],
+      [[[45, 64], [49, 74], [60, 79]], [7, 4], true, "paw"]],
+    between: ({ E }) => E("M30 61C24 64 18 70 8 71C3 72 5 77 11 78C22 79 31 74 37 69Z", shade(back, -0.08)),
+    shades: [[43, 61, 14, 11, 0.24]],
+    marks: `<path d="M79 40C83 36 87 36 93 39L90 48C88 58 79 67 72 69C74 60 72 48 79 40Z" fill="${muzzle}" opacity="0.64"/>
+      <path d="M91 32C96 29 103 32 106 35C107 39 103 43 98 43C92 43 88 38 91 32Z" fill="${muzzle}" opacity="0.88"/>
+      <path d="M34 65C31 58 39 51 46 52C55 53 57 62 52 70" fill="none" stroke="${back}" stroke-width="1" opacity="0.62"/>`,
+    fur: [[[26, 27, 104, 75], 62, shade(back, -0.2), 2.8, 0.32], [[29, 34, 99, 73], 42, shade(belly, 0.28), 2.6, 0.4]],
+    hl: [[46, 42, 14, 2.8, 0.16]],
+    front: ({ sil, P, E }) => E("M74 29C69 28 70 21 74 21C79 20 81 25 78 29Z", shade(back, -0.14), 0.8)
+      + E("M73 50C76 50 79 53 82 56L91 55C96 54 98 58 94 61L82 64C77 64 72 59 70 56", shade(mid, -0.12), 0.8)
+      + (sil ? "" : P("M101 41l2.5 -1l0.2 3.1l-2.4 0.8Z", "#f4ecd8", shade(back, -0.4), 0.45)
+        + `<ellipse cx="104.5" cy="34.8" rx="2.1" ry="1.6" fill="#2a201b"/><path d="M104 39.5Q100 43 94 41M92 57l2 1.7M89 58.2l2 1.9" stroke="${shade(back, -0.4)}" stroke-width="0.8" fill="none"/>`
+        + fishEye(90.5, 28.9, 2.2, back, "#8e6847")),
   });
 }
 
@@ -799,6 +811,7 @@ function silverhornArt(sil) {
 
 const mammalArt = {
   hare: hareArt,
+  mountain_hare: sil => hareArt(sil, true),
   roe: roeArt,
   stag: redStagArt,
   game_white_stag: stagPortrait,
@@ -812,18 +825,16 @@ const mammalArt = {
   hedgehog: hedgehogArt,
   badger: badgerArt,
   marmot: marmotArt,
+  hoary_marmot: sil => marmotArt(sil, true),
   otter: otterArt,
   beaver: beaverArt,
   seal: sealArt,
 };
 
-// Highland variants share the portrait of the animal whose model they use.
-const ART_ALIAS = { mountain_hare: "hare", hoary_marmot: "marmot", crag_eagle: "eagle" };
-
 let silhouetteId = 0;
 
 export function gameSvg(species, { silhouette = false, size = 96 } = {}) {
-  const id = ART_ALIAS[species.id] ?? species.id;
+  const id = species.id;
   const entry = birdArt[id] ?? mammalArt[id];
   const art = typeof entry === "function" ? entry(silhouette) : entry;
   const icon = ICONS[species.kind === "bird" ? "feather" : "paw"];
