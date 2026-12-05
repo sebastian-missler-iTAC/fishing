@@ -22,10 +22,9 @@ const nightfall = bucketSeconds * 3;
 const lightsOut = nightfall + bucketSeconds / 8;
 
 const PLAZA = [[-4.3, 5.2], [4.1, 3.5], [1.1, 6.7], [-4.7, -4.1], [4.9, -4.8]];
-// The inn and bakery doors face north, away from the camera: these spots stand far enough out front (or to the east)
-// that the building never hides the villagers.
-const INN = [[-10.9, 18.4], [-7.8, 18.9], [-2.4, 23.8], [-10.2, 18.8], [-6.1, 19.2]];
-const BAKERY = [[-16.0, -0.8], [-14.0, 0.4], [-12.6, 1.2], [-11.2, 6.2]];
+// The inn and bakery doors face south, towards the camera: these spots stand in the yards in front of them.
+const INN = [[-13.2, 38.0], [-7.8, 38.1], [-4.4, 37.0], [-11.6, 38.9], [-6.2, 38.9]];
+const BAKERY = [[-17.8, 13.6], [-15.0, 14.0], [-12.6, 13.2], [-10.8, 12.0]];
 
 const VILLAGER_ROLES = {
   baker: {
