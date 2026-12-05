@@ -7,6 +7,7 @@ import { VILLAGER_CLUES } from "../game/life.js";
 import { ICONS } from "./icons.js";
 import { baitIcon } from "./baitIcons.js";
 import { fishSvg } from "./fishArt.js";
+import { gameSvg } from "./gameArt.js";
 
 const esc = text => String(text).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const small = (body, extra = "") => `<svg viewBox="0 0 24 24" class="ico clue-ico ${extra}" aria-hidden="true" focusable="false">${body}</svg>`;
@@ -78,12 +79,10 @@ export function clueRowsHtml(state, fish) {
 }
 
 /** A toast with the creature's silhouette for a newly learned clue. */
-export function clueToastNode(fish, text, facts, { portrait = null } = {}) {
+export function clueToastNode(species, text, facts) {
   const node = document.createElement("div");
   node.className = "toast toast-clue";
-  // Game animals have no SVG portrait: their rendered portrait (or a paw) as a silhouette.
-  const art = !fish.grounds ? fishSvg(fish, { silhouette: true, size: 54 })
-    : portrait ? `<img class="silhouette-img" src="${portrait}" alt="" draggable="false">` : ICONS.paw;
+  const art = (species.grounds ? gameSvg : fishSvg)(species, { silhouette: true, size: 54 });
   node.innerHTML = `<span class="toast-clue-art">${art}</span>
     <span class="toast-clue-text"><b>${ICONS.eye} Clue learned</b>${text ? `<span>${esc(text)}</span>` : ""}<small>${esc(facts)}</small></span>`;
   return node;

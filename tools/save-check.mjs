@@ -144,6 +144,14 @@ check("rich save", rich);
       deserialize(serialize(legacy, null)).inventory[0].value !== 136) fail("v12 bag animal lost its original price");
   const item = roll => makeGameItem({ range: () => 24, next: () => roll }, "roe", "clean");
   const common = item(0), rare = item(0.98), legendary = item(0.998);
+  const partial = deserialize({ version: 12, huntLog: { roe: { bestKg: 24, count: 1, clean: 1,
+    record: { weightKg: 24, quality: "clean" } } } });
+  const roundTrip = deserialize(serialize(partial, null));
+  const oldRecord = roundTrip.huntLog.roe?.record;
+  if (oldRecord?.weightKg !== 24 || oldRecord.quality !== "clean" || "rarity" in oldRecord || "value" in oldRecord ||
+      Object.keys(roundTrip.huntLog.roe.rarities).length) fail("partial hunting record did not survive reloading");
+  addGame(roundTrip, common, 8);
+  if (roundTrip.huntLog.roe.record.rarity !== "common") fail("an equally heavy catch should complete a partial record");
   if (!(common.value < rare.value && rare.value < legendary.value &&
       common.rarity === "common" && rare.rarity === "rare" && legendary.rarity === "legendary")) fail("wildlife rarity must increase price");
   for (const specimen of [common, rare, legendary]) addGame(legacy, specimen, 8);

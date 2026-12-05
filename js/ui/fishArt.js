@@ -1,7 +1,7 @@
 // Procedural fish portraits (inline SVG) built from each species' `art` parameters, plus rarity icons.
 // Layering: tail + fins (behind) -> gradient body -> clipped markings/scales -> gill, pectoral fin, eye, mouth.
 
-const SIL = { fill: "#8f8b84", stroke: "#77736c" };
+export const SIL = { fill: "#8f8b84", stroke: "#77736c" };
 let uidCounter = 0;
 
 // Body proportions per shape family (viewBox 224 x 120, fish faces right).

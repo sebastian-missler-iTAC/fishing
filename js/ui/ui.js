@@ -321,9 +321,7 @@ export function createUI(handlers) {
 
   function gameSlot(g, { sellable = false, action = "", rate = 1 }) {
     const sp = GAME_BY_ID[g.speciesId];
-    const portrait = handlers.gamePortrait?.(sp.model);
-    const art = portrait ? `<img src="${portrait}" alt="" draggable="false">` : ICONS[sp.kind === "bird" ? "feather" : "paw"];
-    return `<li class="ui-slot item-slot"><span class="item-art">${art}</span>
+    return `<li class="ui-slot item-slot"><span class="item-art">${gameSvg(sp, { size: 88 })}</span>
       <div><div class="name">${rarityHtml(g.rarity, 20)} ${sp.name}</div><div class="meta">${g.weightKg} kg · ${GAME_QUALITY[g.quality]?.label ?? ""} shot</div></div>
       ${coinHtml(priceAt(state, g, rate))}
       ${sellable ? `<button type="button" class="secondary" data-sell="${g.uid}">Sell</button>` : action}</li>`;
@@ -477,7 +475,7 @@ export function createUI(handlers) {
     if (!item) return '<li class="ui-slot bag-cell empty" aria-hidden="true"></li>';
     const species = bagItemSpecies(item);
     const game = item.kind === "game";
-    const art = game ? gameSvg(species) : fishSvg(species, { size: 72 });
+    const art = game ? gameSvg(species, { size: 72 }) : fishSvg(species, { size: 72 });
     const badge = item.rarity === "common" ? "" : `<span class="bag-rarity">${rarityHtml(item.rarity, 16)}</span>`;
     return `<li><button type="button" class="ui-slot bag-cell" data-bag-item="${item.uid}"
       aria-label="${species.name}" aria-pressed="false"><span class="bag-art" aria-hidden="true">${art}${badge}</span></button></li>`;
@@ -569,24 +567,22 @@ export function createUI(handlers) {
   const specimenMeasure = record => record.kind === "game" ? `${record.weightKg} kg` : `${record.sizeCm.toFixed(1)} cm`;
 
   function specimenStats(record, measureLabel, speciesId) {
-    const price = record.soldFor ?? (record.sold ? record.value : priceOf(state, { ...record, speciesId }));
+    const price = record.soldFor ?? (record.sold ? record.value
+      : record.value != null ? priceOf(state, { ...record, speciesId }) : null);
     const sold = record.sold || record.soldFor != null;
+    const rarity = RARITY_LABELS[record.rarity];
+    const quality = record.kind === "game" ? GAME_QUALITY[record.quality]?.label : null;
     const location = sold ? "Sold" : record.released ? "Released"
+      : record.uid == null ? ""
       : state.trophies.some(item => item?.uid === record.uid) ? "On the trophy wall"
       : state.inventory.some(item => item.uid === record.uid) ? "In your bag"
       : state.cooler.some(item => item.uid === record.uid) ? "In the truck cooler" : "";
     return `<dl class="exhibit-stats">${exhibitStat(measureLabel, specimenMeasure(record))}
-      ${exhibitStat("Rarity", `${rarityHtml(record.rarity, 20)} ${RARITY_LABELS[record.rarity]}`)}
-      ${exhibitStat(sold ? "Sold for" : "Value", coinHtml(price))}
+      ${rarity ? exhibitStat("Rarity", `${rarityHtml(record.rarity, 20)} ${rarity}`) : ""}
+      ${price != null ? exhibitStat(sold ? "Sold for" : "Value", coinHtml(price)) : ""}
       ${location && !sold ? exhibitStat("Location", location) : ""}
-      ${record.kind === "game" ? exhibitStat("Shot quality", GAME_QUALITY[record.quality].label) : ""}
+      ${quality ? exhibitStat("Shot quality", quality) : ""}
       </dl>`;
-  }
-
-  function huntingPortrait(species, found) {
-    const src = handlers.gamePortrait?.(species.model);
-    return src ? `<img class="${found ? "" : "silhouette-img"}" src="${src}" alt="" draggable="false">`
-      : ICONS[species.kind === "bird" ? "feather" : "paw"];
   }
 
   function exhibitHtml() {
@@ -595,7 +591,7 @@ export function createUI(handlers) {
     const species = fish ?? game;
     const known = fish ? state.discovered.includes(fish.id) : !!state.huntLog[game.id];
     const name = known ? species.name : game && !game.legend ? "Unrecorded wildlife" : "Undiscovered";
-    const art = fish ? fishSvg(fish, { size: 360, silhouette: !known }) : huntingPortrait(game, known);
+    const art = (fish ? fishSvg : gameSvg)(species, { size: 360, silhouette: !known });
     const log = game && state.huntLog[game.id];
     const record = fish ? state.records[fish.id] : log?.record;
     const hasHeavierLegacyWeight = record?.weightKg < log?.bestKg;
@@ -607,8 +603,7 @@ export function createUI(handlers) {
         ? `<dl class="exhibit-stats">${exhibitStat("Best weight", `${log.bestKg} kg`)}</dl>` : "";
       detail = legacyBest + specimenStats(record, measureLabel, species.id);
     } else if (known && fish) detail = "<p>Catch another one to record its length.</p>";
-    else if (known) detail = `<dl class="exhibit-stats">${exhibitStat("Best weight", `${log.bestKg} kg`)}</dl>
-      <p>Collect another specimen to record its rarity and value.</p>`;
+    else if (known) detail = `<dl class="exhibit-stats">${exhibitStat("Best weight", `${log.bestKg} kg`)}</dl>`;
     const clues = (fish && (!known || isHard(fish))) || game?.legend ? clueRowsHtml(state, species) : "";
     const place = known && fish ? LOCATION_LABELS[fish.location] : game && (known || !game.legend) ? speciesPlaces(game).join(" · ") : "";
     return `<button type="button" class="secondary small gallery-back" data-gallery-back>‹ Back to ${fish ? "fishing" : "hunting"}</button>
@@ -692,7 +687,7 @@ export function createUI(handlers) {
     return `<button type="button" class="ui-slot board-slot ${found ? "found" : ""} ${legend ? "legend" : ""}" data-${key}="${species.id}"${found ? "" : ` aria-label="${unknownLabel}"`}>
       <span class="slot-portrait" aria-hidden="true">${art}</span>
       <span class="name">${found ? species.name : "???"}</span>
-      ${record ? `<span class="slot-measure">${rarityHtml(record.rarity, 14)} ${specimenMeasure(record)}</span>`
+      ${record ? `<span class="slot-measure">${record.rarity ? rarityHtml(record.rarity, 14) : ""} ${specimenMeasure(record)}</span>`
         : legacyMeasure ? `<span class="slot-measure">${legacyMeasure}</span>` : ""}</button>`;
   }
 
@@ -700,7 +695,7 @@ export function createUI(handlers) {
     const log = state.huntLog[species.id];
     return boardSlotHtml(species, {
       found: !!log, record: log?.record, legend: species.legend, key: "game",
-      art: huntingPortrait(species, !!log),
+      art: gameSvg(species, { silhouette: !log }),
       unknownLabel: species.legend ? "Show clues for an unknown legend" : "Not hunted yet",
       legacyMeasure: log ? `${log.bestKg} kg` : "",
     });
@@ -904,9 +899,7 @@ export function createUI(handlers) {
     return LOCATION_LABELS[f.location] + (f.harpoon ? " · Bow" : "");
   }
   function rumourArt(f, found) {
-    if (!isGameSpecies(f)) return fishSvg(f, { silhouette: !found, size: 96 });
-    const src = handlers.gamePortrait?.(f.model);
-    return src ? `<img class="${found ? "" : "silhouette-img"}" src="${src}" alt="" draggable="false">` : ICONS.paw;
+    return (isGameSpecies(f) ? gameSvg : fishSvg)(f, { silhouette: !found });
   }
 
   function renderRumours() {
@@ -1147,7 +1140,7 @@ export function createUI(handlers) {
     /** Opens the letter paper (E or Esc closes it, see handleLetterKey in letterCard.js). */
     openLetter(letter, onClose) { handlers.onDialogOpened?.(); return showLetter(letter, { onClose: () => { handlers.onDialogClosed?.(); onClose?.(); } }); },
     /** A toast with the creature's silhouette: a clue was learned. */
-    toastClue(fish, text, facts) { toastNode(clueToastNode(fish, text, facts, { portrait: fish.grounds ? handlers.gamePortrait?.(fish.model) : null }), 4700); },
+    toastClue(species, text, facts) { toastNode(clueToastNode(species, text, facts), 4700); },
     openSpeech, openReward, openShop, openBag, openGarage, openCooler, openBoard, openSkills, openTrophies, openOrders, openPurchase, openSettings, openSleep, openPermits, toast, refreshOpenPanels,
     /** The permit just bought gets its "Approved" stamp animation. */
     permitStamped(id) { permitFresh = id; if (el.permit.open) renderPermits(); },
@@ -1466,8 +1459,8 @@ export function createUI(handlers) {
       last.catchGuard = setTimeout(() => { el.catchOk.disabled = false; }, 700);
     },
     /** A legend picked up: the catch card with its portrait (gold the first time). Closed like the fishing card. */
-    showGameCatch(sp, item, xp, { first = false, portrait = null } = {}) {
-      el.catchArt.innerHTML = portrait ? `<img class="catch-portrait" src="${portrait}" alt="" draggable="false">` : ICONS.paw;
+    showGameCatch(sp, item, xp, { first = false } = {}) {
+      el.catchArt.innerHTML = gameSvg(sp, { size: 200 });
       el.catchTitle.innerHTML = `${rarityHtml(item.rarity, 28)} ${sp.name}`;
       el.catchDetails.innerHTML = `${RARITY_LABELS[item.rarity]} · ${item.weightKg} kg · ${GAME_QUALITY[item.quality].label} shot · value ${coinHtml(priceOf(state, item))}`;
       el.catchNote.textContent = `Added to your bag (${state.inventory.length}/${bagCapacity(state)}).`;
