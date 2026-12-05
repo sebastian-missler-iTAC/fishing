@@ -70,6 +70,29 @@ export function tree(k, M, kind, s) {
     }
     k.part(G.ico(1, 0), M.leaf[2], [0, 4.1, -0.22], [0.2, 0.3, 0], [1.38, 0.9, 1.2]);
     k.part(G.ico(1, 0), M.moss, [0.35, 0.31, 0.22], [0.2, 0, 0.55], [0.33, 0.4, 0.28]);
+  } else if (kind === "spruce") {
+    // Tall, narrow and dark: six thin tiers under a slim spire.
+    k.part(G.cyl(0.14, 0.27, 1.2, 7), M.trunk, [0, 0.6, 0]);
+    [[1.2, 1.4, 1.35], [1.02, 1.35, 2.0], [0.86, 1.3, 2.65], [0.68, 1.2, 3.3], [0.5, 1.1, 3.9], [0.3, 1.0, 4.45]].forEach(([r, h, y], i) =>
+      k.part(G.cone(r, h, 7), M.pineDark[i % 2], [0, y, 0], [0, i * 0.8, 0]));
+  } else if (kind === "poplar") {
+    // Slim and upright, so a row of them lines a road like a hedge of green flames.
+    k.part(G.cyl(0.1, 0.18, 1.5, 6), M.birch, [0, 0.75, 0]);
+    [[0, 2.0, 0.62, 1.15], [0.05, 2.9, 0.58, 1.15], [-0.04, 3.8, 0.5, 1.05], [0.02, 4.55, 0.34, 0.8]].forEach(([x, y, r, h], i) =>
+      k.part(G.ico(1, 0), M.leaf[2 + (i % 2)], [x, y, 0], [i * 0.9, i, 0], [r, h, r * 0.9]));
+  } else if (kind === "blossom") {
+    // A cherry-like tree in full flower: pink and white puffs on a dark crooked trunk.
+    k.part(G.cyl(0.14, 0.27, 1.5, 7), M.woodDark, [0, 0.72, 0], [0, 0, -0.1]);
+    k.part(G.cyl(0.07, 0.12, 0.95, 5), M.woodDark, [0.36, 1.45, 0], [0, 0, -0.85]);
+    k.part(G.cyl(0.07, 0.12, 0.85, 5), M.woodDark, [-0.34, 1.4, 0.05], [0, 0, 0.8]);
+    [[0, 2.55, 0, 1.0, 0], [0.8, 2.15, 0.2, 0.74, 1], [-0.78, 2.15, -0.1, 0.78, 2], [0.1, 2.0, 0.78, 0.66, 1], [-0.1, 3.05, -0.3, 0.62, 2], [0.1, 1.95, -0.75, 0.6, 0]].forEach(([x, y, z, r, c], i) =>
+      k.part(G.ico(1, 0), [M.pink, M.petalWhite, M.pink][c], [x, y, z], [i * 0.6, i, 0.2], [r, r * 0.82, r]));
+  } else if (kind === "windPine") {
+    // A coastal pine bent by the sea wind: leaning trunk, flat tiers swept to one side.
+    k.part(G.cyl(0.13, 0.25, 2.8, 7), M.woodDark, [0.3, 1.38, 0], [0, 0, -0.22]);
+    [[0.95, 0.55, 2.7, 0.45], [0.8, 0.5, 3.25, 0.7], [0.55, 0.42, 3.7, 0.95]].forEach(([r, h, y, x], i) =>
+      k.part(G.cone(r, h, 6), M.pine[i % 2], [x, y, 0.05 * i], [0, i, -0.5 - i * 0.05], [1.5, 1, 0.85]));
+    k.part(G.cone(0.6, 0.5, 6), M.pine[1], [-0.25, 2.2, 0.2], [0.1, 1, 0.5], [1.25, 0.8, 0.9]);
   } else {
     // Oak: flared roots, a side branch and a clustered canopy.
     k.part(G.cyl(0.2, 0.34, 1.7, 7), M.trunk, [0, 0.85, 0]);
@@ -296,6 +319,29 @@ export function prop(k, M, type, i) {
       k.push(0.6, 0.26, 0.15, 0.3, 0.65);
       mushrooms(k, M, i);
       k.pop();
+      break;
+    case "haystack":
+      k.part(G.cyl(0.95, 1.0, 0.25, 10), M.woodDark, [0, 0.12, 0]);
+      k.part(G.cyl(0.88, 0.97, 0.8, 10), M.woodLight, [0, 0.62, 0]);
+      k.part(G.cone(0.95, 1.1, 10), M.woodLight, [0, 1.5, 0]);
+      k.part(G.torus(0.9, 0.04, 4, 10), M.rope, [0, 1.0, 0], [PI / 2, 0, 0]);
+      k.part(G.cyl(0.04, 0.04, 0.9, 4), M.woodDark, [0, 2.35, 0]);
+      break;
+    case "milestone":
+      k.part(G.box(0.62, 0.9, 0.34), M.stoneLight, [0, 0.45, 0]);
+      k.part(G.cyl(0.31, 0.31, 0.34, 8), M.stoneLight, [0, 0.9, 0], [PI / 2, 0, 0]);
+      k.part(G.box(0.4, 0.08, 0.04), M.stoneDark, [0, 0.72, 0.18]);
+      k.part(G.box(0.26, 0.06, 0.04), M.stoneDark, [0, 0.55, 0.18]);
+      k.part(G.ico(1, 0), M.moss, [0.12, 0.05, 0.1], [0, 0.5, 0], [0.34, 0.12, 0.26]);
+      break;
+    case "lookout":
+      for (const x of [-1.1, -0.37, 0.37, 1.1]) k.part(G.box(0.12, 1.1, 0.12), M.woodDark, [x, 0.5, 0.55]);
+      for (const y of [0.55, 0.98]) k.part(G.box(2.4, 0.1, 0.09), M.woodLight, [0, y, 0.55]);
+      for (const x of [-1.1, 1.1]) for (const y of [0.55, 0.98]) k.part(G.box(0.09, 0.1, 1.1), M.woodLight, [x, y, 0]);
+      for (let j = 0; j < 3; j++) k.part(G.box(2.3, 0.07, 0.32), M.plank, [0, 0.04, -0.4 + j * 0.34]);
+      for (const x of [-0.18, 0.18]) k.part(G.cyl(0.03, 0.03, 1.1, 4), M.metal, [x, 0.6, -0.1], [0.25, 0, x * 2]);
+      k.part(G.cyl(0.09, 0.07, 0.5, 6), M.metal, [0, 1.2, -0.2], [PI / 2 - 0.3, 0, 0]);
+      k.part(G.cyl(0.105, 0.105, 0.06, 6), M.steelLight, [0, 1.07, 0.02], [PI / 2 - 0.3, 0, 0]);
       break;
     case "ruins":
       for (let row = 0; row < 3; row++) for (let col = 0; col < 4 - row; col++) {

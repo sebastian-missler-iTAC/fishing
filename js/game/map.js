@@ -467,6 +467,15 @@ export const MAP = {
       stands: [[-108, -119, 14, 8], [-127, -119, 6, 9]], glade: [-110, -114, 3.8] },
     { id: "oldGrowth", kinds: ["oldOak", "oak", "oak", "snag", "maple"], extra: 14,
       stands: [[48, -114, 15, 8], [53, -140, 11, 9]], glade: [43, -115, 4.5] },
+    // Dark spruce forest in the far west: tall narrow trees, dead snags and a mossy needle floor.
+    { id: "spruce", kinds: ["spruce", "spruce", "spruce", "spruce", "snag", "sapling"], extra: 40,
+      stands: [[-150, -130, 8, 14], [-118, -198, 20, 5], [-78, -196, 12, 5]], glade: [-98, -196, 3.5] },
+    // The village orchard in flower: cherry blossoms between the apple trees, petals on the grass.
+    { id: "blossom", kinds: ["blossom", "blossom", "blossom", "fruit", "sapling"], extra: 16,
+      stands: [[44, -47, 14, 6.5]], glade: [50, -43, 3.2] },
+    // Windswept shore pines behind the western dunes: bent trees, driftwood-grey snags, sea grass.
+    { id: "windswept", kinds: ["windPine", "windPine", "windPine", "pine", "snag"], extra: 18,
+      stands: [[-124, 64, 14, 5.5], [-100, 58, 8, 6]], glade: [-134, 66, 3] },
   ],
 
   // Specimen trees on dry banks or verges, away from trail and dock approaches.
@@ -474,6 +483,11 @@ export const MAP = {
     [-47.7, 27, 1.05, "willow"], [-87, -67, 0.9, "willow"], [9, -148, 0.95, "willow"],
     [125, 73, 1.15, "willow"], [-50, -55, 1.05, "maple"], [-42, -51, 0.9, "maple"],
     [37, -40, 0.86, "fruit"], [42, -43, 1, "fruit"], [50, -39, 0.88, "fruit"],
+    // A poplar avenue along the east road out of the village.
+    [27.91, 0.45, 1, "poplar"], [24.61, -10.67, 1, "poplar"], [33.66, -1.26, 1, "poplar"], [30.36, -12.38, 1, "poplar"],
+    [38.7, -2.55, 1, "poplar"], [44.63, -3.46, 1, "poplar"], [42.87, -14.92, 1, "poplar"], [50.56, -4.37, 1, "poplar"],
+    [56.49, -5.28, 1, "poplar"], [54.73, -16.75, 1, "poplar"], [62.42, -6.2, 1, "poplar"], [60.66, -17.66, 1, "poplar"],
+    [68.7, -7.59, 1, "poplar"], [66.09, -18.9, 1, "poplar"], [74.54, -8.94, 1, "poplar"],
   ],
 
   // Boulders frame the turn below Mountain Hut.
@@ -502,6 +516,35 @@ export const MAP = {
     ["ruins", -52, -201, 1, 0.46, 2.65, 1.15],
     ["bench", -9, -197, 1, -0.52, 1.7, 0.55],
     ["bench", 87, -211, 1, Math.PI / 2, 1.7, 0.55],
+    // Village outskirts: a fenced lane and a well on the south road, a farm yard east of the village, markers and picnic spots.
+    ["splitFence", 8.63, 34.35, 1, -2.16, 3.2, 0.14],
+    ["splitFence", 6.8, 37.09, 1, -2.16, 3.2, 0.14],
+    ["splitFence", 4.97, 39.84, 1, -2.16, 3.2, 0.14],
+    ["splitFence", 3.14, 42.59, 1, -2.16, 3.2, 0.14],
+    ["well", 3.55, 45.39, 1, -2.16, 2.2, 2.2],
+    ["picnic", 30.73, 2.95, 1, 0.29, 2.1, 1.55],
+    ["milestone", 52.19, -6.95, 1, -2.99, 0.62, 0.34],
+    ["splitFence", 80.07, -11.66, 1, 0.23, 3.2, 0.14],
+    ["splitFence", 83.29, -12.4, 1, 0.23, 3.2, 0.14],
+    ["splitFence", 86.51, -13.14, 1, 0.23, 3.2, 0.14],
+    ["splitFence", 89.18, -13.7, 1, 0.1, 3.2, 0.14],
+    ["splitFence", 92.47, -14.02, 1, 0.1, 3.2, 0.14],
+    ["haystack", 82.83, -8.6, 1, 0.23, 1.9, 1.9],
+    ["haystack", 87.04, -8.13, 0.9, 0.23, 1.9, 1.9],
+    ["haystack", 91.71, -9.53, 1.1, 0.1, 1.9, 1.9],
+    ["scarecrow", 78.82, -8.19, 1, 0.23, 0.28, 0.28],
+    ["cart", 73.93, -20.5, 1, 1.73, 1.35, 2.45],
+    ["milestone", 107.11, -16.39, 1, -3.04, 0.62, 0.34],
+    ["ruins", 101.14, -25.85, 1, 0.1, 2.65, 1.15],
+    // Beach road: a marker, a cart, a picnic by the dunes, an old wall and a lookout on the dune top.
+    ["milestone", -7.68, 51.12, 1, 2.5, 0.62, 0.34],
+    ["well", 3.32, 63.12, 1, -0.64, 2.2, 2.2],
+    ["picnic", 7.21, 68.41, 1, -2.63, 2.1, 1.55],
+    ["ruins", 22.89, 71.14, 1, 0.09, 2.65, 1.15],
+    ["lookout", 58, 67, 1.5, 0, 2.4, 1.2],
+    ["milestone", -71.54, 73.76, 1, 0.11, 0.62, 0.34],
+    ["cart", -46.79, 82.35, 1, 0.1, 1.35, 2.45],
+    ["picnic", -37.68, 71.7, 1, -0.1, 2.1, 1.55],
   ],
 };
 
