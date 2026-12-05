@@ -36,7 +36,10 @@ export function createHuntView(scene) {
   }
   // Animals that are not among the closest show a baked, static copy of their pose (a few draw calls instead of ~30 each), shared
   // per species and pose; the close ones stay articulated.
-  const NEAR_DIST = 13, NEAR_MAX = 3, templates = new Map(); // only the 3 closest animals within 13 u stay articulated
+  // Only the closest animals within 13 u stay articulated (~40 draw calls each, a far copy takes 3): the 3 closest, 2 with more
+  // than 4 animals within 20 u and 1 with more than 6 (a ring of 12 cost 262 calls at dusk, budget 250).
+  const NEAR_DIST = 13, CROWD_DIST = 20, templates = new Map();
+  const nearMax = crowd => (crowd > 6 ? 1 : crowd > 4 ? 2 : 3);
   function farCopy(sp, pose) {
     const key = `${sp.id}:${pose}`;
     let t = templates.get(key);
@@ -60,7 +63,8 @@ export function createHuntView(scene) {
     return v;
   }
   function syncAnimals(hunt, dt, t) {
-    const near = new Set(hunt.animals.filter(a => a.state !== "down" && a.dist <= NEAR_DIST).sort((p, q) => p.dist - q.dist).slice(0, NEAR_MAX).map(a => a.id));
+    const crowd = hunt.animals.reduce((n, a) => n + (a.state !== "down" && a.dist <= CROWD_DIST), 0);
+    const near = new Set(hunt.animals.filter(a => a.state !== "down" && a.dist <= NEAR_DIST).sort((p, q) => p.dist - q.dist).slice(0, nearMax(crowd)).map(a => a.id));
     for (const a of hunt.animals) {
       const v = views.get(a.id) ?? createView(a);
       // Swimmers ride the water surface; a downed animal floats there while it drifts to the shore.
