@@ -36,7 +36,9 @@ function renderAll() {
     const upper = top.max.y, lower = head.y - faceH * 1.9; // down to the shoulders
     const height = upper - lower;
     const centerY = (upper + lower) / 2;
-    const distance = (height * 1.08) / 2 / Math.tan(THREE.MathUtils.degToRad(10));
+    // Agnes has a taller swept hairstyle than the head bounds alone suggest.
+    const framing = id === "agnes" ? 1.2 : 1.08;
+    const distance = (height * framing) / 2 / Math.tan(THREE.MathUtils.degToRad(10));
     camera.position.set(head.x, centerY + 0.02, head.z + distance);
     camera.lookAt(head.x, centerY, head.z);
     renderer.render(scene, camera);

@@ -32,7 +32,7 @@ function mapMarkup() {
         <span class="map-mark">${ICONS.map}</span>
         <h2 id="map-title">Driftwood Cove</h2>
       </div>
-      <p class="map-hint" id="map-instructions">Scroll or pinch to zoom, arrow keys to move. Tap to pin a waypoint, then tap it again to clear.</p>
+      <p class="map-hint" id="map-instructions">Scroll or pinch to zoom. Tap to pin a waypoint, then tap it again to clear; press Enter to pin the centre.</p>
       <ul class="map-legend" aria-label="Map symbols">
         <li><span class="map-legend-glyph">${playerIcon}</span>You</li>
         <li><span class="map-legend-glyph">${waypointIcon}</span>Waypoint</li>
@@ -380,12 +380,7 @@ export function createMapView(container, { onSetWaypoint, onClearWaypoint } = {}
   }, { passive: false });
 
   canvas.addEventListener("keydown", event => {
-    const directions = { ArrowLeft: [-30, 0], ArrowRight: [30, 0], ArrowUp: [0, -30], ArrowDown: [0, 30] };
-    const delta = directions[event.key];
-    if (delta) {
-      event.preventDefault();
-      reframe({ x: delta[0], y: delta[1] }, { x: 0, y: 0 });
-    } else if (event.key === "Enter") {
+    if (event.key === "Enter") {
       event.preventDefault();
       hitMap({ x: surface.width / 2, y: surface.height / 2 });
     }
