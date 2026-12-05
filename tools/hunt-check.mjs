@@ -420,5 +420,77 @@ for (const sought of ["stag", "boar"]) {
   }
 }
 
+// Animal movement: the same walkability as the player, steering around obstacles, never leaving the map, stuck handling.
+{
+  const still = { wind: { dx: 0, dz: 0, speed: 0 } };
+  const sim = (hunt, player, secs, dt = 0.05, each = null) => {
+    for (let t = 0; t < secs; t += dt) { hunt.update(dt, { player, ...still }); each?.(t); }
+  };
+  // A notice-and-flee produces a flee event with the cause, species and place the scare tip needs.
+  {
+    const hunt = createHunt(createRng(21), { bounds: BOUNDS, tuning: { spawning: false } });
+    const a = hunt.spawn("roe", 0, 0, 1).members[0]; a.state = "graze"; a.timer = 99;
+    let flee = null;
+    sim(hunt, { x: 3, z: 0, moving: true }, 8, 0.1, () => { for (const e of hunt.events) if (e.type === "flee" && !flee) flee = e; });
+    check(flee && flee.cause === "noise" && flee.speciesId === "roe" && Number.isFinite(flee.x), `a roe that hears a walking player flees with a tip event (cause ${flee?.cause})`);
+    const hunt2 = createHunt(createRng(22), { bounds: BOUNDS, tuning: { spawning: false } });
+    const b = hunt2.spawn("roe", 0, 0, 1).members[0]; b.state = "graze"; b.timer = 99;
+    let light = null;
+    sim(hunt2, { x: 14, z: 0, moving: true, flashlight: true, facing: -Math.PI / 2 }, 8, 0.1, () => { for (const e of hunt2.events) if (e.type === "flee" && !light) light = e; });
+    check(light && light.cause === "light", `a roe 14 u away that sees the flashlight flees with cause 'light' (${light?.cause})`);
+  }
+  // Fleeing straight into a wall: it slides along it and stays on walkable ground.
+  {
+    const walk = (x, z) => x < 5 && Math.abs(z) < 80;
+    const hunt = createHunt(createRng(23), { bounds: BOUNDS, isWalkable: walk, tuning: { spawning: false } });
+    const a = hunt.spawn("roe", 3, 0, 1).members[0]; a.state = "graze"; a.timer = 99;
+    let bad = 0;
+    sim(hunt, { x: 0, z: 0, moving: true }, 6, 0.05, () => { if (!walk(a.x, a.z)) bad++; });
+    check(bad === 0 && Math.abs(a.z) > 3, `a roe fleeing into a wall slides along it (never inside it, moved ${a.z.toFixed(1)} along it)`);
+  }
+  // A tree line with a gap: a fleeing animal never ends inside a blocked cell.
+  {
+    const trees = [];
+    for (let i = -40; i <= 40; i += 3) trees.push([6, i]);
+    const walk = (x, z) => !trees.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 1.2);
+    const hunt = createHunt(createRng(24), { bounds: BOUNDS, isWalkable: walk, tuning: { spawning: false } });
+    let bad = 0;
+    for (let k = 0; k < 6; k++) { const a = hunt.spawn("roe", 3, k * 6 - 15, 1).members[0]; a.state = "graze"; a.timer = 99; }
+    sim(hunt, { x: 0, z: 0, moving: true }, 10, 0.05, () => { for (const a of hunt.animals) if (!walk(a.x, a.z)) bad++; });
+    check(bad === 0, "animals fleeing toward a tree line never stand inside a trunk");
+  }
+  // Over a long sim animals never leave the map bounds, flying birds included.
+  {
+    const b = { minX: -30, maxX: 30, minZ: -30, maxZ: 30 };
+    const hunt = createHunt(createRng(25), { bounds: b, tuning: { spawnInterval: [0.5, 1], groupBudget: 12, spawnDist: 10 }, species: GAME_BY_ID, isWalkable: (x, z) => !(x > 10 && x < 14 && z > -20 && z < 10) });
+    let out = 0, spooked = 0;
+    for (let t = 0; t < 600; t += 0.1) {
+      const px = 22 * Math.sin(t / 7), pz = 20 * Math.cos(t / 9);
+      hunt.update(0.1, { player: { x: px, z: pz, moving: true, sneak: false }, wind: { dx: 1, dz: 0.4, speed: 1 } });
+      spooked += hunt.events.filter(e => e.type === "flee").length;
+      for (const a of hunt.animals) if (a.x < b.minX || a.x > b.maxX || a.z < b.minZ || a.z > b.maxZ) out++;
+    }
+    check(out === 0 && spooked > 5, `animals never left the map bounds over 10 min (${spooked} flights, ${out} out of bounds)`);
+  }
+  // A stuck animal re-routes, then gives up: grazes when the player is near, despawns when far.
+  {
+    const pocket = (x, z) => Math.abs(x) < 1 && Math.abs(z) < 1;
+    const near = createHunt(createRng(26), { bounds: BOUNDS, isWalkable: pocket, tuning: { spawning: false } });
+    const a = near.spawn("roe", 0, 0, 1).members[0]; a.state = "graze"; a.timer = 99;
+    let detoured = false, calmed = false;
+    sim(near, { x: 4, z: 0, moving: true }, 10, 0.05, () => { detoured ||= !!a.detour; calmed ||= a.state === "graze" && a.fleeT > 0; });
+    check(detoured && calmed && pocket(a.x, a.z), "a roe boxed in re-routes and then stops fleeing");
+    const far = createHunt(createRng(27), { bounds: BOUNDS, isWalkable: pocket, tuning: { spawning: false } });
+    const f = far.spawn("roe", 0, 0, 1).members[0]; f.state = "wounded"; f.hits = 1; f.threat.x = 40; f.threat.z = 0; f.chase = true;
+    let reason = null;
+    sim(far, { x: 40, z: 0 }, 10, 0.05, () => { for (const e of far.events) if (e.type === "despawn") reason = e.reason; });
+    check(reason === "stuck", `a boxed-in wounded animal far from the player despawns (${reason})`);
+    const hurt = createHunt(createRng(28), { bounds: BOUNDS, isWalkable: pocket, tuning: { spawning: false } });
+    const w = hurt.spawn("roe", 0, 0, 1).members[0]; w.state = "wounded"; w.hits = 1; w.limp = true; w.threat.x = 6; w.chase = true;
+    sim(hurt, { x: 6, z: 0 }, 10, 0.05);
+    check(hurt.animals.includes(w) && w.atBay, "a wounded animal boxed in near the player stands at bay instead of despawning");
+  }
+}
+
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");
 process.exit(failed ? 1 : 0);

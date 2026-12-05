@@ -731,7 +731,7 @@ function setGameState(data) {
     session: null, sessionResult: null, moveTarget: null, walking: false, travelling: false, charge: null,
     ride: { speed: 0, steer: 0 }, autosaveMs: 0, ordersSeen: false, milestoneKey: undefined, weather: null, tourLost: false,
     pendingLetter: null, closeCatchWhenReady: false, reveal: null, secretBusy: false,
-    hunt: null, huntRng: null, bundles: [], pendingNote: null, knock: 0, bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false }, speedMult: 1, flashlight: false, woundTip: false, scareTips: { n: 0, last: -Infinity },
+    hunt: null, huntRng: null, bundles: [], pendingNote: null, knock: 0, bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false }, speedMult: 1, flashlight: false, woundTip: false, scareTips: { n: 0, last: -Infinity, cause: null, since: -Infinity },
   });
   document.getElementById("btn-flashlight")?.setAttribute("aria-pressed", "false");
   queuedToasts.length = 0;
@@ -1533,7 +1533,7 @@ function handleHuntEvents(events) {
       ui.toast(`The ${animalName(e.speciesId)} charges!`);
     } else if (e.type === "maul") knockDown(e);
     else if (e.type === "despawn" && e.reason === "escaped") ui.toast(`The wounded ${animalName(e.speciesId)} got away.`);
-    else if (e.type === "flee" && e.cause) scareTip(e.cause);
+    else if (e.type === "flee" && e.cause) scareTip(e);
   }
 }
 
@@ -1555,13 +1555,23 @@ const droppedName = item => (item.kind === "game" ? content.GAME_BY_ID[item.spec
 const allBundles = () => (state.dropped.length ? [...game.bundles, ...state.dropped] : game.bundles);
 const bundleLabel = b => `Pick up ${b.item ? "your" : "the"} ${b.item ? droppedName(b.item) : animalName(b.speciesId)}`;
 
-const SCARE_TIPS = { noise: "Heard you. Sneak closer.", scent: "Caught your scent. Come from downwind.", light: "Your light scared it, switch it off (F)." };
-/** A short hint when an animal ran because of you (not because it was hit): the first few times, then once a minute. */
-function scareTip(cause) {
-  const t = game.scareTips;
-  if ((!state.weapons.length && cause !== "light") || game.elapsed - t.last < (t.n < 3 ? 6 : 60)) return;
+const SCARE_RANGE = 30, SCARE_GAP_S = 20, SCARE_RUN_S = 60;
+const withArticle = name => `${/^[aeiou]/.test(name) ? "An" : "A"} ${name}`;
+/**
+ * A short hint when an animal in view bolted because of you (not because it was hit), with any tool in hand: at most one
+ * every 20 s, and the same cause at most twice in a row within a minute. Sneaking only works with a weapon in hand.
+ */
+function scareTip(e) {
+  const t = game.scareTips, p = state.player;
+  if (Math.hypot(e.x - p.x, e.z - p.z) > SCARE_RANGE || game.elapsed - t.last < SCARE_GAP_S) return;
+  if (t.cause !== e.cause || game.elapsed - t.since >= SCARE_RUN_S) { t.cause = e.cause; t.since = game.elapsed; t.n = 0; }
+  if (t.n >= 2) return;
   t.n++; t.last = game.elapsed;
-  ui.toast(SCARE_TIPS[cause] ?? SCARE_TIPS.noise);
+  const who = withArticle(animalName(e.speciesId));
+  const sneak = !armedWeapon() ? "Keep your distance." : document.body.classList.contains("touch") ? "Move slowly to get closer." : "Hold Shift to sneak closer.";
+  ui.toast(e.cause === "scent" ? `${who} caught your scent. Approach with the wind in your face.`
+    : e.cause === "light" ? `${who} saw your flashlight. Switch it off (F).`
+    : `${who} heard you. ${sneak}`);
 }
 
 /** Run the hunt for this frame. Animals only live while the player owns a weapon and is out on land. */

@@ -197,7 +197,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     for (let i = 0; i < n; i++) {
       const ang = rng.range(0, TAU), r = i ? rng.range(1.2, 3) : 0;
       const px = x + Math.cos(ang) * r, pz = z + Math.sin(ang) * r;
-      const ok = i === 0 || (inBounds(px, pz) && (!wet || swimOk(px, pz)));
+      const ok = i === 0 || canStand({ wet }, px, pz);
       const a = {
         id: hunt.nextId++, speciesId, sp, group, x: ok ? px : x, z: ok ? pz : z, y: 0, facing: rng.range(0, TAU),
         state: "graze", timer: rng.range(1, 6), home: { x, z }, target: null, threat: { x: 0, z: 0 },
@@ -282,18 +282,56 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     a.facing += d * Math.min(1, dt * rate);
   }
 
-  /** Move along (ux, uz); sidesteps around blocked ground. */
-  function moveDir(a, ux, uz, step, dt, free = false) {
-    for (const off of [0, 0.5, -0.5, 1, -1, 1.6, -1.6]) {
-      const c = Math.cos(off), s = Math.sin(off), vx = ux * c - uz * s, vz = ux * s + uz * c;
-      const nx = a.x + vx * step, nz = a.z + vz * step;
-      if (free || canStand(a, nx, nz)) {
-        a.x = nx; a.z = nz;
-        turnTo(a, Math.atan2(vx, vz), dt);
-        return true;
+  // Steering offsets off the desired heading (radians): 30, 60, 90 and 120 degrees. Fleeing never turns back toward the threat.
+  const STEER = [0, 0.52, 1.05, 1.57, 2.09];
+  const STUCK_WINDOW = 1.5, STUCK_GIVE_UP = 4;
+  const fits = (a, x, z) => canStand(a, x, z) && canStand(a, (a.x + x) / 2, (a.z + z) / 2);
+
+  /**
+   * Move along (ux, uz) by `step` on ground the animal may stand on (the same walkability as the player, plus the map
+   * bounds). A blocked heading is steered around: the nearest free angle off it, on the side it last turned to (no
+   * jitter), never more than 90 degrees off while `fleeing`. Cornered animals stop and turn. `free` (flying birds) only
+   * respects the bounds. Returns whether it moved; also feeds the stuck detector (see watchStuck).
+   */
+  function moveDir(a, ux, uz, step, dt, free = false, fleeing = false) {
+    if (a.detour && hunt.time < a.detour.until) { ux = Math.cos(a.detour.ang); uz = Math.sin(a.detour.ang); }
+    const side = a.side ?? 1, max = fleeing ? 4 : STEER.length;
+    for (let i = 0; i < max; i++) {
+      for (const sgn of i ? [side, -side] : [1]) {
+        const off = STEER[i] * sgn, c = Math.cos(off), s = Math.sin(off), vx = ux * c - uz * s, vz = ux * s + uz * c;
+        const nx = a.x + vx * step, nz = a.z + vz * step;
+        if (free ? inBounds(nx, nz) : fits(a, nx, nz)) {
+          if (i) a.side = sgn;
+          a.x = nx; a.z = nz;
+          turnTo(a, Math.atan2(vx, vz), dt);
+          return true;
+        }
       }
     }
+    turnTo(a, Math.atan2(ux, uz), dt); // cornered: stand and face where it wants to go
     return false;
+  }
+
+  /**
+   * Stuck detector for the walking states: every STUCK_WINDOW seconds of trying to move, an animal that got less than a
+   * third of the way it should have picks a new heading for a moment; after STUCK_GIVE_UP seconds it gives up: a far
+   * animal despawns, a near wounded one stands at bay, anything else forgets what scared it and grazes.
+   */
+  function watchStuck(a, dt, speed) {
+    const w = a.walkWatch ??= { t: 0, x: a.x, z: a.z, stuck: 0 };
+    w.t += dt;
+    if (w.t < STUCK_WINDOW) return;
+    const moved = Math.hypot(a.x - w.x, a.z - w.z);
+    w.stuck = moved < speed * w.t * 0.33 ? w.stuck + w.t : 0;
+    w.t = 0; w.x = a.x; w.z = a.z;
+    if (!w.stuck) return;
+    a.detour = { ang: rng.range(0, TAU), until: hunt.time + 1.2 };
+    a.side = -(a.side ?? 1);
+    if (w.stuck < STUCK_GIVE_UP) return;
+    w.stuck = 0;
+    if (a.hits > 0 && a.dist < 30) { a.atBay = true; return; } // a wounded animal the player tracks: it stands at bay
+    if (a.dist > 28) { removeAnimal(a, "stuck"); return; }
+    if (a.state === "walk" || a.state === "flee" || a.state === "trot") { a.state = "graze"; a.timer = rng.range(2, 4); a.home = { x: a.x, z: a.z }; a.calmUntil = hunt.time + 3; a.target = null; }
   }
 
   function noticeRadius(a, illuminated = true) {
@@ -365,7 +403,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     if (a.state === "retreat") {
       a.timer -= dt;
       const len = d || 1;
-      if (!moveDir(a, -dx / len, -dz / len, dg.charge * 0.7 * dt, dt)) a.timer -= dt; // boxed in: leave sooner
+      if (!moveDir(a, -dx / len, -dz / len, dg.charge * 0.7 * dt, dt, false, true)) a.timer -= dt; // boxed in: leave sooner
       if (a.timer <= 0 || d > 30) removeAnimal(a, "left");
       return;
     }
@@ -436,6 +474,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     if (sp.danger && (mauling(a) || a.state === "retreat")) { updateMauler(a, dt, d, dx, dz); return; }
 
     if (a.state === "graze" || a.state === "walk") {
+      if (a.state === "graze") a.walkWatch = null; // standing still is not being stuck
       if (sp.danger && d < surpriseRadius(a) && startCharge(a)) return; // walked right up to a bear
       // Skittish animals (open mountain slopes) skip the stare and bolt the moment they notice you.
       if (hunt.time >= a.calmUntil) {
@@ -453,7 +492,8 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       } else {
         const tx = a.target.x - a.x, tz = a.target.z - a.z, left = Math.hypot(tx, tz);
         if (left < 0.25 || a.timer <= 0) { a.state = "graze"; a.timer = rng.range(3, 9); }
-        else if (!moveDir(a, tx / left, tz / left, sp.walk * dt, dt)) { a.state = "graze"; a.timer = 2; }
+        else if (!moveDir(a, tx / left, tz / left, sp.walk * dt, dt)) { a.state = "graze"; a.timer = 2; a.target = null; }
+        else watchStuck(a, dt, sp.walk);
       }
       return;
     }
@@ -476,7 +516,8 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     if (a.state === "trot") {
       a.timer -= dt;
       const ux = a.x - player.x, uz = a.z - player.z, len = Math.hypot(ux, uz) || 1;
-      moveDir(a, ux / len, uz / len, sp.walk * 2.2 * dt, dt);
+      moveDir(a, ux / len, uz / len, sp.walk * 2.2 * dt, dt, false, true);
+      watchStuck(a, dt, sp.walk * 2.2);
       if (a.timer <= 0) { a.state = "alert"; a.timer = 0.8; a.panic = true; a.threat.x = player.x; a.threat.z = player.z; }
       return;
     }
@@ -496,12 +537,13 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     const speed = sp.flee * (a.state === "wounded" ? 0.75 : 1);
     if (a.flying) {
       a.flyT += dt;
-      moveDir(a, ux, uz, speed * dt, dt, true);
+      moveDir(a, ux, uz, speed * dt, dt, true); // birds fly over trees but stay inside the map
       a.y = Math.min(3.2, a.flyT * 5);
       if (a.flyT > 2.8) removeAnimal(a, "flew");
       return;
     }
-    moveDir(a, ux, uz, speed * dt, dt);
+    if (a.atBay) turnTo(a, Math.atan2(player.x - a.x, player.z - a.z), dt, 6); // cornered and hurt: it stands and faces you
+    else { moveDir(a, ux, uz, speed * dt, dt, false, true); watchStuck(a, dt, speed); }
     if (a.state === "flee" && a.fleeT > 3.5 && d > sp.alertRadius * 2) {
       a.state = "graze"; a.timer = rng.range(2, 5); a.home = { x: a.x, z: a.z }; a.calmUntil = hunt.time + 4;
     }
