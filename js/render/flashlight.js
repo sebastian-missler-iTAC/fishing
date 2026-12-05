@@ -1,0 +1,64 @@
+import * as THREE from "three";
+import { timeBucket } from "../game/time.js";
+
+function makeBeam() {
+  const geometry = new THREE.ConeGeometry(0.92, 8, 16, 1, true)
+    .translate(0, -4, 0)
+    .rotateX(-Math.PI / 2);
+  const material = new THREE.ShaderMaterial({
+    uniforms: { strength: { value: 0 }, glow: { value: new THREE.Color("#ffdfa0") } },
+    vertexShader: `
+      varying vec3 viewNormal;
+      varying float alongBeam;
+      void main() {
+        viewNormal = normalMatrix * normal;
+        alongBeam = 1.0 - uv.y;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float strength;
+      uniform vec3 glow;
+      varying vec3 viewNormal;
+      varying float alongBeam;
+      void main() {
+        if (strength == 0.0) discard;
+        float side = abs(normalize(viewNormal).z);
+        float fade = 1.0 - smoothstep(0.04, 1.0, alongBeam);
+        gl_FragColor = vec4(glow, strength * side * side * fade);
+        #include <colorspace_fragment>
+      }
+    `,
+    side: THREE.DoubleSide,
+    forceSinglePass: true,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  material.customProgramCacheKey = () => "player-flashlight-beam";
+  return { geometry, material };
+}
+
+/** A stable player light; runtime toggles only adjust intensity/uniforms, never scene membership. */
+export function createFlashlightView(player) {
+  const spot = new THREE.SpotLight("#ffe3ad", 0, 14, 0.42, 0.72, 2);
+  spot.position.set(0.32, 0.88, 0.2);
+  spot.target.position.set(0.32, 0.35, 10);
+  spot.castShadow = false;
+  player.root.add(spot, spot.target);
+
+  const { geometry, material } = makeBeam();
+  const beam = new THREE.Mesh(geometry, material);
+  beam.position.set(0.32, 0.82, 0.28);
+  beam.frustumCulled = false;
+  player.root.add(beam);
+
+  return {
+    update(state, flashlightOn) {
+      const dark = ["dusk", "night"].includes(timeBucket(state.timeMs));
+      const on = dark && state.player.area !== "home" && !state.riding && flashlightOn;
+      spot.intensity = on ? 40 : 0;
+      material.uniforms.strength.value = on ? 0.105 : 0;
+    },
+  };
+}

@@ -20,6 +20,14 @@ function addGroundLight(truck) {
   return light;
 }
 
+function addBikeGroundLight(bike) {
+  const light = new THREE.SpotLight("#ffe0a2", 0, 7.5, 0.27, 0.72, 2);
+  light.position.set(0, 0.72, 0.4);
+  light.target.position.set(0, 0, 6.8);
+  bike.add(light, light.target);
+  return light;
+}
+
 function addHeadlightBeams(model, { length, radius, drop }) {
   const geometry = new THREE.ConeGeometry(radius, length, 16, 1, true)
     .translate(0, -length / 2, 0)
@@ -185,7 +193,7 @@ export function createVehicleView(scene, materials, player) {
         model.userData.beamStrength = addHeadlightBeams(model, truck
           ? { length: 8, radius: 0.74, drop: 0.76 }
           : { length: 4.8, radius: 0.52, drop: 0.76 });
-        if (truck) model.userData.groundLight = addGroundLight(model);
+        model.userData.groundLight = truck ? addGroundLight(model) : addBikeGroundLight(model);
         model.visible = false;
         models[kind] = model;
         scene.add(model);
@@ -199,7 +207,7 @@ export function createVehicleView(scene, materials, player) {
       lens.emissiveIntensity = dark ? 2.25 : 0;
       beamStrength.value = dark ? 0.26 : 0;
 
-      if (groundLight) groundLight.intensity = dark ? 72 : 0;
+      if (groundLight) groundLight.intensity = dark && (kind !== "bike" || mounted) ? (kind === "bike" ? 30 : 72) : 0;
       const cargoChanged = kind === "truck" && syncCargo(model, state.cooler ?? []);
       const near = (location.x - state.player.x) ** 2 + (location.z - state.player.z) ** 2 < SHADOW_RANGE ** 2;
       updateShadows(model, near, cargoChanged);

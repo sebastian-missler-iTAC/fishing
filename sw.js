@@ -78,6 +78,7 @@ const PRECACHE = [
   "js/audio/worldAudio.js",
   "tools/audio.html",
   "js/render/scene.js",
+  "js/render/flashlight.js",
   "js/render/vehicles.js",
   "js/render/trench.js",
   "js/render/kit.js",

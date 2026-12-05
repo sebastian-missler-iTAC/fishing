@@ -175,7 +175,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     animals: [], projectiles: [], events: [], groups: [], tuning: T, bounds,
     bucket, sought, pity: 0, quiet: 0, time: 0, spawnTimer: 2, nextId: 1,
     stats: { shots: 0, hits: 0, vital: 0, body: 0, misses: 0, kills: 0 },
-    player: { x: 0, z: 0, moving: false, sneak: false }, wind: { dx: 0, dz: 0, speed: 0 },
+    player: { x: 0, z: 0, moving: false, sneak: false, facing: 0, flashlight: false }, wind: { dx: 0, dz: 0, speed: 0 },
     species, ground: null, effects: { notice: 1, vital: 1 },
   };
   const { animals, projectiles, events, groups, player } = hunt;
@@ -294,9 +294,20 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     return false;
   }
 
-  function noticeRadius(a) {
-    return a.sp.alertRadius * (player.sneak ? 0.7 : player.moving ? 1.25 : 1) * hunt.effects.notice;
+  function noticeRadius(a, illuminated = true) {
+    let light = 1;
+    if (illuminated && player.flashlight) {
+      const dx = a.x - player.x, dz = a.z - player.z, d = Math.hypot(dx, dz) || 1;
+      const facing = (dx * Math.sin(player.facing) + dz * Math.cos(player.facing)) / d;
+      light = facing > 0.75 ? 1.6 : 1.2;
+    }
+    return a.sp.alertRadius * (player.sneak ? 0.7 : player.moving ? 1.25 : 1) * hunt.effects.notice * light;
   }
+
+  const noticeCause = (a, d) => {
+    if (!player.flashlight || d < noticeRadius(a, false)) return "noise";
+    return scentReaches(a, d) ? "scent" : "light";
+  };
 
   /**
    * Start fleeing from a point; wounded animals keep their limp. Group mates follow after a short beat.
@@ -371,7 +382,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     if (a.state === "graze" || a.state === "walk") {
       // Skittish animals (open mountain slopes) skip the stare and bolt the moment they notice you.
       if (hunt.time >= a.calmUntil) {
-        if (d < noticeRadius(a)) { if (sp.skittish) startFlee(a, player, true, "noise"); else startAlert(a, player, "noise"); return; }
+        if (d < noticeRadius(a)) { const cause = noticeCause(a, d); if (sp.skittish) startFlee(a, player, true, cause); else startAlert(a, player, cause); return; }
         if (scentReaches(a, d)) { startAlert(a, player, "scent"); return; }
       }
       a.timer -= dt;
@@ -395,9 +406,9 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       a.timer -= dt;
       const radius = noticeRadius(a);
       if (a.panic) { if (a.timer <= 0) { a.panic = false; startFlee(a, a.threat, false, a.cause ?? "noise"); } return; }
-      if (d < radius * 0.6) spook(a, "noise");
+      if (d < radius * 0.6) spook(a, a.cause ?? "noise");
       else if (a.timer <= 0) {
-        if (d < radius * 0.85) spook(a, "noise");
+        if (d < radius * 0.85) spook(a, a.cause ?? "noise");
         else if (a.cause === "scent" && scentReaches(a, d)) spook(a, "scent"); // still upwind of it: it has your scent
         else { a.state = "graze"; a.timer = rng.range(2, 5); a.calmUntil = hunt.time + 3; }
       }
@@ -576,7 +587,11 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
   // ---- public ----------------------------------------------------------------------------------------------
   function update(dt, { player: pl, wind } = {}) {
     events.splice(0, delivered);
-    if (pl) { player.x = pl.x; player.z = pl.z; player.moving = !!pl.moving; player.sneak = !!pl.sneak; }
+    if (pl) {
+      player.x = pl.x; player.z = pl.z; player.moving = !!pl.moving; player.sneak = !!pl.sneak;
+      player.facing = pl.facing ?? player.facing;
+      player.flashlight = !!pl.flashlight;
+    }
     if (groundAt) hunt.ground = groundAt(player.x, player.z);
     if (wind) { hunt.wind.dx = wind.dx; hunt.wind.dz = wind.dz; hunt.wind.speed = wind.speed; }
     hunt.time += dt;

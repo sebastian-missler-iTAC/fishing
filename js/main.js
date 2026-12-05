@@ -52,6 +52,7 @@ const game = {
   autosaveMs: 0,
   charge: null, // { value 0..1, mouse, byMouse } while a cast is charging
   speedMult: 1, // walking speed factor (sneaking with a weapon)
+  flashlight: false, // runtime only; deliberately omitted from saves
   hunt: null, // the hunting director and its animals (js/game/hunting.js), made on first use
   bundles: [], // downed animals waiting to be picked up: { id, x, z, speciesId, quality, until }
   pendingNote: null, // a sighting note waiting for the legend card to close
@@ -669,6 +670,9 @@ const minimapEl = document.getElementById("minimap");
 const minimap = createMinimap(minimapEl);
 document.getElementById("btn-map").insertAdjacentHTML("afterbegin", ICONS.map);
 document.getElementById("btn-map").addEventListener("click", () => { if (canOpenMap()) openMap(); });
+const flashlightButton = document.getElementById("btn-flashlight");
+flashlightButton.insertAdjacentHTML("afterbegin", ICONS.flashlight);
+flashlightButton.addEventListener("click", toggleFlashlight);
 document.getElementById("btn-orders").insertAdjacentHTML("afterbegin", ICONS.board);
 document.getElementById("btn-orders").addEventListener("click", openOrders);
 
@@ -678,6 +682,19 @@ function openOrders() {
   orders.ensureOrders(state);
   state.ordersSeenDay = state.day;
   ui.openOrders();
+}
+
+function toggleFlashlight() {
+  if (game.menu || game.travelling || gameMenu.anyDialogOpen() || ui.anyDialogOpen() || mapView.isOpen()) return;
+  if (!["dusk", "night"].includes(timeBucket(state.timeMs))) {
+    ui.toast("It's bright enough.");
+    return;
+  }
+  if (state.riding || state.player.area === "home") {
+    if (game.flashlight) game.flashlight = false;
+    else ui.toast(state.riding ? "Dismount to use the flashlight." : "Not indoors.");
+  } else game.flashlight = !game.flashlight;
+  flashlightButton.setAttribute("aria-pressed", String(game.flashlight));
 }
 const canOpenMap = () => !game.menu && !game.travelling && !game.session && !gameMenu.anyDialogOpen() && !ui.anyDialogOpen();
 function mapViewData() {
@@ -711,8 +728,9 @@ function setGameState(data) {
     session: null, sessionResult: null, moveTarget: null, walking: false, travelling: false, charge: null,
     ride: { speed: 0, steer: 0 }, autosaveMs: 0, ordersSeen: false, milestoneKey: undefined, weather: null, tourLost: false,
     pendingLetter: null, reveal: null, secretBusy: false,
-    hunt: null, huntRng: null, bundles: [], pendingNote: null, bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false }, speedMult: 1, woundTip: false, scareTips: { n: 0, last: -Infinity },
+    hunt: null, huntRng: null, bundles: [], pendingNote: null, bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false }, speedMult: 1, flashlight: false, woundTip: false, scareTips: { n: 0, last: -Infinity },
   });
+  document.getElementById("btn-flashlight")?.setAttribute("aria-pressed", "false");
   queuedToasts.length = 0;
   ui.bind(state);
   ui.hideCatchResult();
@@ -945,6 +963,13 @@ addEventListener("keydown", e => {
   }
 });
 
+addEventListener("keydown", e => {
+  if (e.code !== "KeyF" || e.repeat || e.ctrlKey || e.altKey || e.metaKey || isTextField(e.target)) return;
+  if (game.menu || gameMenu.anyDialogOpen() || ui.anyDialogOpen() || mapView.isOpen()) return;
+  e.preventDefault();
+  toggleFlashlight();
+});
+
 // Cheat: press X three times within a second for coins.
 const cheatTaps = [];
 addEventListener("keydown", e => {
@@ -1020,6 +1045,8 @@ function mountVehicle(id) {
   Object.assign(state.player, state.parked[id]);
   state.parked[id] = null;
   state.riding = id;
+  game.flashlight = false;
+  flashlightButton.setAttribute("aria-pressed", "false");
   game.walking = false;
   game.moveTarget = null;
   game.charge = null;
@@ -1478,13 +1505,13 @@ function handleHuntEvents(events) {
   }
 }
 
-const SCARE_TIPS = { noise: "Heard you. Sneak closer.", scent: "Caught your scent. Come from downwind." };
+const SCARE_TIPS = { noise: "Heard you. Sneak closer.", scent: "Caught your scent. Come from downwind.", light: "Your light scared it, switch it off (F)." };
 /** A short hint when an animal ran because of you (not because it was hit): the first few times, then once a minute. */
 function scareTip(cause) {
   const t = game.scareTips;
-  if (!state.weapons.length || game.elapsed - t.last < (t.n < 3 ? 6 : 60)) return;
+  if ((!state.weapons.length && cause !== "light") || game.elapsed - t.last < (t.n < 3 ? 6 : 60)) return;
   t.n++; t.last = game.elapsed;
-  ui.toast(SCARE_TIPS[cause]);
+  ui.toast(SCARE_TIPS[cause] ?? SCARE_TIPS.noise);
 }
 
 /** Run the hunt for this frame. Animals only live while the player owns a weapon and is out on land. */
@@ -1503,7 +1530,8 @@ function stepHunt(dt, actions, wx, lifeFrame) {
   hunt.effects.notice = fx.noticeMult; // Light Step
   hunt.effects.vital = fx.vitalMult; // Clean Shot
   syncSought(hunt);
-  hunt.update(dt, { player: { x: state.player.x, z: state.player.z, moving: game.walking, sneak: !!armedWeapon() && actions.sneak }, wind: huntWind(wx, lifeFrame) });
+  const flashlightActive = game.flashlight && !state.riding && state.player.area === "land" && ["dusk", "night"].includes(timeBucket(state.timeMs));
+  hunt.update(dt, { player: { x: state.player.x, z: state.player.z, facing: state.player.facing, moving: game.walking, sneak: !!armedWeapon() && actions.sneak, flashlight: flashlightActive }, wind: huntWind(wx, lifeFrame) });
   if (dt > 0) handleHuntEvents(hunt.events);
   game.bundles = game.bundles.filter(b => b.until > game.elapsed);
   return dt > 0 ? hunt.events : [];
@@ -1625,6 +1653,10 @@ function frame(now) {
     if (game.reveal.t >= game.reveal.dur) endReveal();
   }
   const bucket = timeBucket(state.timeMs);
+  if ((!["dusk", "night"].includes(bucket) || state.player.area === "home" || state.riding) && game.flashlight) {
+    game.flashlight = false;
+    flashlightButton.setAttribute("aria-pressed", "false");
+  }
   const wx = weatherNow();
   if (game.weather !== wx) {
     if (game.weather && state.player.area !== "home") announceWeather(wx);
@@ -1751,7 +1783,7 @@ function frame(now) {
     hunt: game.hunt, events: huntEvents, bundles: game.bundles, aim: bowAim, tool: state.tool,
     pose: weapon && game.bow.aiming ? (weapon.arc ? "aim" : "aim-rifle") : null, moving: game.walking, sneak: !!weapon && actions.sneak,
   };
-  const view = renderer.render({ life: lifeFrame, state, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result: game.reveal ? "caught" : result, reveal: game.reveal, questReady, ordersNew, weather: wx, tour, aim: game.charge ? { ...aim, charge: game.charge.value } : null, hunting });
+  const view = renderer.render({ life: lifeFrame, state, flashlightOn: game.flashlight, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result: game.reveal ? "caught" : result, reveal: game.reveal, questReady, ordersNew, weather: wx, tour, aim: game.charge ? { ...aim, charge: game.charge.value } : null, hunting });
   if (view.lightning) audio.play("thunder");
   if (view.footstep) audio.play("step", surfaceAt(state.player.x, state.player.z, state.player.area));
   if (view.lifeEvents.length) cueLife(view.lifeEvents);

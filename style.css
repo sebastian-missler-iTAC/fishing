@@ -91,6 +91,7 @@ body.has-hotbar { --hotbar-clearance: calc((var(--hotbar-slot) + 22px + var(--hu
 .hud-buttons { top: 10px; right: max(8px, env(safe-area-inset-right)); }
 .hud-buttons .ui-icon-btn { display: flex; align-items: center; justify-content: center; gap: 5px; width: 68px; height: 40px; }
 .hud-buttons .ui-count { top: -5px; right: -5px; bottom: auto; }
+.hud-buttons #btn-flashlight[aria-pressed="true"] { color: var(--leaf-dark); border-color: var(--wood); box-shadow: inset 0 2px 4px rgb(46 37 29 / 0.28); }
 body.touch .hud-buttons .ui-icon-btn { width: 40px; }
 body.touch .hud-buttons .ui-count { top: auto; right: 2px; bottom: 2px; }
 @media (hover: hover) {

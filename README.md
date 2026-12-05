@@ -18,6 +18,7 @@ Open http://localhost:8080/. Append `?debug` to expose a `window.cozy` test hook
 | Interact: talk, mount/dismount, Continue, confirm/close dialogs | `E` (or `Enter`), or the action button | Action button |
 | Truck cooler (near or aboard the truck) | `C` | Cooler button (top right) |
 | Bike bell / truck horn | `H` while riding | — |
+| Flashlight (dusk/night; animals notice it) | `F` | Flashlight button (top right) |
 | Cast with the rod: point the mouse where to throw, hold the mouse button (or `Space`) to charge the distance, release to throw | Hold the mouse button or `Space` | Hold the cast button |
 | Hook on a bite | `Space` or mouse click | Tap |
 | Reel (minigame) | Hold `Space` or hold the mouse button | Press & hold |
@@ -43,6 +44,8 @@ Fishing permits (bought from Agnes at the Permit Office) open the waters in orde
 **Garage.** Rosa sells the **bike for 700 coins** after the Forest Lake permit and the **truck for 12,000 coins** after the Sea Shore permit. Pick up either vehicle in the garage yard. The bike travels at 1.6× walking speed and the truck at 2.25×, on and off the road. Park and dismount to fish or go inside. The truck cooler holds 20 fish. Transfer catches from your bag with `C`, then park within 15 units of Mira to sell the cooler at full price. Both vehicles show on the map and minimap.
 
 **Day and night:** a day lasts 24 real minutes (6 per time of day). The **bed** at home lets you sleep until the start of any time of day: later today, or tomorrow.
+
+At dusk and night, press `F` to toggle your warm flashlight. It points where you face and improves visibility, but animals notice its beam sooner; turn it off when hunting.
 
 **Coins buy equipment, XP buys technique.** Every landed fish earns XP (more at later places, for rare, legendary and big fish, and a lot for odd catches, giants, legends and myths; +40 for a species' first catch, +3 for a perfect hook); lost fish earn nothing. Levels go up to 25 (about level 10 after 1–2 hours, level ~20 when everything is bought) and each level gained gives one skill point. Press `K` for the skill tree: three branches with five skills each — **Angler** (Steady Hands, Iron Grip, Quick Reflexes, Strong Arm, Second Wind), **Naturalist** (Fish Finder, Patience, Keen Eye, Twilight Angler, Legend Seeker) and **Merchant** (Haggler, Extra Pockets, Fish Courier, Good Neighbour, Trophy Hunter); tier II opens after 3 points in that branch, the capstone after 6.
 
