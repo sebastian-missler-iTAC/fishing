@@ -167,9 +167,10 @@ export function firstObstacle(obstacles, ax, az, bx, bz, heightAt = null) {
  * wetAt(x, z): any water (a downed animal there drifts to shore: shoreOf(x, z) is the nearest dry point or null).
  * eligible(sp): may this species spawn right now (legends check their time, weather and once-a-day rule here).
  * spawnOk(sp, x, z): may this species appear at this spot (the Golden Pheasant only at the reed edge of a pool).
+ * canHitAt(x, z): may a projectile hit an animal at this point, even when it drifts or flies past the aim point?
  * The pity counter for a sought species only counts groups spawned while the sought one was eligible too.
  */
-export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, isWalkable = () => true, bucket = "day", sought = null, tuning = {}, obstacles = [], species = ANIMALS_DEMO, groundAt = null, eligible = () => true, spawnOk = () => true, placeAt = null, swimOk = () => false, wetAt = () => false, shoreOf = null, groundTuning = {} } = {}) {
+export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, isWalkable = () => true, bucket = "day", sought = null, tuning = {}, obstacles = [], species = ANIMALS_DEMO, groundAt = null, eligible = () => true, spawnOk = () => true, placeAt = null, swimOk = () => false, wetAt = () => false, shoreOf = null, groundTuning = {}, canHitAt = () => true } = {}) {
   const T = { spawning: true, groupBudget: 4, spawnDist: 24, spawnInterval: [9, 22], pityN: 4, vitalScale: 1, despawnDist: 50, quietAfterLoud: 60, bigKillChance: 0.8, scentMult: 1.5, ...tuning };
   const hunt = {
     animals: [], projectiles: [], events: [], groups: [], tuning: T, bounds,
@@ -464,7 +465,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     emit({ type: "down", id: a.id, speciesId: a.speciesId, quality, value: a.sp.value, x: a.x, z: a.z });
   }
 
-  /** Resolve a shot where it stopped: hit = { animal, zone } when it struck an animal, blocked = it struck a tree or rock. */
+  /** Resolve a shot where it stopped: hit = { animal, zone } for an eligible animal, blocked = the shot was stopped. */
   function landShot(p, hit = null, blocked = false) {
     const w = WEAPONS[p.wid];
     const living = animals.filter(alive);
@@ -573,12 +574,12 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       p.x = px + (nx - px) * k; p.z = pz + (nz - pz) * k;
       p.y = shotHeight(p, w, u0 + (u - u0) * k);
       p.u = u;
-      if (hit && hit.t === stopT) {
+      if (hit && hit.t === stopT && canHitAt(hit.animal.x, hit.animal.z)) {
         // Struck the body; the vital zone counts if the line through the animal crosses the chest.
         const ex = p.x + p.dirX * 3, ez = p.z + p.dirZ * 3;
         hit.zone = segmentZone(hit.animal, "vital", p.x, p.z, ex, ez, T.vitalScale * hunt.effects.vital) !== null ? "vital" : "body";
         projectiles.splice(i, 1); landShot(p, hit);
-      } else if (block && block.t === stopT) {
+      } else if (stopT <= 1) {
         projectiles.splice(i, 1); landShot(p, null, true);
       } else if (u >= 1) { projectiles.splice(i, 1); landShot(p); }
     }

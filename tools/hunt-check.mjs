@@ -69,6 +69,16 @@ check(table[`bow|moving / unaimed|10`].hit < table[`bow|${aimed}|10`].hit * 0.4,
 check(table[`rifle|${aimed}|20`].hit > 0.85 && table[`rifle|${aimed}|28`].hit > 0.4, "rifle is good to ~25 u");
 check(table[`bow|deer fleeing sideways, no lead (aimed)|10`].hit < 0.1, "a fleeing deer is not hit by an unled arrow");
 
+// A rifle round can keep going past a permitted aim point into a closed area.
+for (const allowed of [false, true]) {
+  const hunt = createHunt(createRng(42), { canHitAt: x => allowed || x < 8, tuning: { spawning: false } });
+  const deer = hunt.spawn("roe", 10, 0, 1).members[0];
+  deer.frozen = true;
+  hunt.fire("rifle", { from: { x: 0, z: 0 }, target: { x: 6, z: 0 }, aimTime: 5 });
+  while (hunt.projectiles.length) hunt.update(0.01);
+  check(hunt.stats.hits === Number(allowed), `a rifle shot past the aim point ${allowed ? "can hit in an open area" : "cannot hit in a closed area"}`);
+}
+
 // Director: never more than the budget, over 30 simulated minutes of random wandering.
 for (const budget of [1, 2, 3, 5]) {
   const r = createRng(100 + budget);

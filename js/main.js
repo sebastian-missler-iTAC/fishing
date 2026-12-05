@@ -436,7 +436,7 @@ function nearestAnimal() {
   const p = state.player;
   let best = null, bd = Infinity;
   for (const a of game.hunt?.animals ?? []) {
-    if (a.state === "down") continue;
+    if (a.state === "down" || huntLogic.huntBlock(state, a.x, a.z)) continue;
     const d = Math.hypot(a.x - p.x, a.z - p.z);
     if (d < bd) { best = a; bd = d; }
   }
@@ -1386,6 +1386,7 @@ function ensureHunt() {
     species: content.GAME_BY_ID, tuning: content.HUNT_TUNING, obstacles: obstacles(), bucket: timeBucket(state.timeMs),
     // Legends need their time and weather and come at most once per game day; they only show up for hunters with a weapon.
     spawnOk: huntLogic.spawnOk,
+    canHitAt: (x, z) => !huntLogic.huntBlock(state, x, z),
     eligible: sp => !sp.legend || (state.weapons.length > 0 && huntLogic.legendReady(sp, { bucket: game.hunt.bucket, weather: weatherNow(), day: state.day, seenDay: state.legendSeen[sp.id] })),
   });
   return game.hunt;
@@ -1429,7 +1430,7 @@ function snapReticle(w) {
     const dx = a.x - p.x, dz = a.z - p.z, d = Math.hypot(dx, dz);
     if (d < 1 || d > w.falloff + 4) continue;
     const ang = Math.acos(Math.max(-1, Math.min(1, (dx * fx + dz * fz) / d)));
-    if (ang < 0.436 && ang * d < best) { best = ang * d; ax = a.x; az = a.z; }
+    if (ang < 0.436 && ang * d < best && !huntLogic.huntBlock(state, a.x, a.z)) { best = ang * d; ax = a.x; az = a.z; }
   }
   b.x = ax; b.z = az;
 }
@@ -1450,8 +1451,14 @@ function updateBow(actions, dt, w) {
   if (b.aiming) b.aimTime = game.walking ? 0 : b.aimTime + dt * skills.skillEffects(state).aimSpeed; // Steady Aim
   if (b.aiming && !actions.cast.held && !actions.mouseHeld) {
     b.aiming = false;
-    ensureHunt().fire(w, { from: { x: p.x, z: p.z }, target: { x: b.x, z: b.z }, aimTime: b.aimTime, moving: game.walking });
-    b.reload = w.reload;
+    const blocked = huntLogic.huntBlock(state, p.x, p.z) ?? huntLogic.huntBlock(state, b.x, b.z);
+    if (blocked) {
+      ui.toast(blocked === "closed" ? "No hunting in Driftwood Village." : `You need the ${content.PERMIT_BY_ID[blocked].name} permit to hunt here. Visit Agnes at the Permit Office.`);
+      audio.play("denied");
+    } else {
+      ensureHunt().fire(w, { from: { x: p.x, z: p.z }, target: { x: b.x, z: b.z }, aimTime: b.aimTime, moving: game.walking });
+      b.reload = w.reload;
+    }
     b.aimTime = 0;
   }
 }

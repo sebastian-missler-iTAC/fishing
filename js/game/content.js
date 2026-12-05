@@ -106,11 +106,19 @@ export const WEAPONS = {
   rifle: { id: "rifle", name: "Hunting Rifle", kind: "rifle", price: 6000, level: 12, range: 25, falloff: 32, speed: 140, drift: 0.1, baseSpread: 1.6, minSpread: 0.2, aimTime: 0.8, noise: 40, loud: true, arc: 0, reload: 1.1 },
 };
 export const HUNTER_UNLOCK = "forestLake"; // permit that opens the Hunter's Lodge
+// Agnes' permits also cover these land regions. The village is a no-shooting area.
+export const HUNT_PERMIT_BY_REGION = {
+  forestLake: "forestLake", woods: "forestLake", meadows: "forestLake",
+  mountainRiver: "river", farBank: "river",
+  westmoor: "forestRiver",
+  mountainLake: "mountainLake", highlands: "mountainLake", peaks: "mountainLake",
+  beach: "sea", ocean: "sea",
+};
 // The encounter director: few animals at a time, spawned out of view, and a quiet spell after a loud shot.
 // bigKillChance: a body hit on a "big" animal drops it with this chance (vital hits always do; "small" animals always drop).
 // scentMult: a player upwind of an animal within alertRadius x this alerts it by scent (and spooks it if it stays).
 export const HUNT_TUNING = { groupBudget: 4, spawnDist: 24, spawnInterval: [9, 22], pityN: 4, despawnDist: 50, quietAfterLoud: 60, bigKillChance: 0.8, scentMult: 1.5 };
-// Hunting grounds: map regions where game animals live. Everywhere else stays animal-free.
+// Hunting grounds: map regions where big game lives. Small game also lives in the habitats below.
 export const HUNT_GROUNDS = [
   { id: "woods", region: "woods", name: "Whispering Woods" },
   { id: "heath", region: "farBank", name: "Far Bank Heath" },

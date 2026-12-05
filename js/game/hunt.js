@@ -1,6 +1,6 @@
 // Hunting in the world (pure: no DOM, no Three.js): weapons the player owns, the tool in hand, hunting grounds on the
 // map, game items in the bag and the hunting log. The shot and animal rules live in hunting.js.
-import { WEAPONS, GAME_BY_ID, GAME_QUALITY, GAME_RARITY_WEIGHTS, HUNT_GROUNDS, HUNTER_UNLOCK, RARITIES, RARITY_MULTIPLIER, RARITY_RANK } from "./content.js";
+import { WEAPONS, GAME_BY_ID, GAME_QUALITY, GAME_RARITY_WEIGHTS, HUNT_GROUNDS, HUNTER_UNLOCK, HUNT_PERMIT_BY_REGION, RARITIES, RARITY_MULTIPLIER, RARITY_RANK } from "./content.js";
 import { regionAt, decor, trees, rocks, waterAt } from "./terrain.js";
 import { decorSolids } from "./decor.js";
 import { levelOf } from "./skills.js";
@@ -9,6 +9,15 @@ const GROUND_BY_REGION = Object.fromEntries(HUNT_GROUNDS.map(g => [g.region, g.i
 
 /** Hunting ground id at a point on land, or null (village, beach, roads and the rest stay animal-free). */
 export const groundAt = (x, z) => GROUND_BY_REGION[regionAt(x, z).id] ?? null;
+
+/** Why a point is closed to hunting: "closed", the missing permit id, or null if open. */
+export function huntBlock(state, x, z) {
+  const region = regionAt(x, z).id;
+  const landPermit = HUNT_PERMIT_BY_REGION[region];
+  if (!landPermit) return "closed";
+  const permit = waterAt(x, z)?.location ?? landPermit;
+  return state.permits.includes(permit) ? null : permit;
+}
 
 // --- Where animals live ---------------------------------------------------------------------------------------------
 // Beyond the four grounds, small game lives at habitats (HABITAT_NAMES in content.js): forest edges, lakes, rivers, the
