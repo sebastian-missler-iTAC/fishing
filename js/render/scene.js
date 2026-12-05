@@ -457,8 +457,10 @@ export function createRenderer(canvas) {
     if (!id) return;
     if (!hookBaits[id]) {
       hookBaits[id] = makeBait(id);
-      hookBaits[id].position.set(0, -0.12, 0);
-      hookBaits[id].scale.setScalar(3.0);
+      // Floating beside the float, lying on the water: hung under it the bait sat below the surface and could not be seen.
+      hookBaits[id].position.set(0.2, 0.07, 0);
+      hookBaits[id].rotation.z = Math.PI / 2;
+      hookBaits[id].scale.setScalar(3.6);
       bobber.add(hookBaits[id]);
     }
     hookBaits[id].visible = true;

@@ -469,7 +469,7 @@ export function secretAvailable(secret, state) {
 const SECRET_BY_ID = new Map(SECRETS.map(secret => [secret.id, secret]));
 export const secretById = id => SECRET_BY_ID.get(id) ?? null;
 export const SECRET_RADIUS = 2.3; // E reaches a spot from this far away
-export const SPARKLE_RADIUS = 4; // the glint shows from this far away
+export const SPARKLE_RADIUS = 9; // the glint shows from this far away
 
 /** What E says at each kind of hiding place. */
 export const SECRET_LABELS = {

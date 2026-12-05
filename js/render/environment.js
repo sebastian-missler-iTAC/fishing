@@ -112,6 +112,9 @@ const WOODLAND_DETAIL = {
   pine: { shrub: 0.075, fern: 0.09, scree: 0.09, mushroom: 0.025, tuft: 0.09 },
   birch: { fern: 0.38, tuft: 0.08, mushroom: 0.035, flower: 0.025 },
   oldGrowth: { fern: 0.24, mushroom: 0.08, moss: 0.22, tuft: 0.08 },
+  spruce: { fern: 0.12, mushroom: 0.07, moss: 0.3, tuft: 0.03 },
+  blossom: { flower: 0.28, tuft: 0.12, shrub: 0.02 },
+  windswept: { shrub: 0.07, tuft: 0.12, scree: 0.05, beachGrass: 0.05 },
 };
 const DCELL = 1.5;
 

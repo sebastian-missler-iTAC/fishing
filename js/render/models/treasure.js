@@ -168,9 +168,9 @@ function sparkleTexture(marker) {
       const u = Math.abs((x + 0.5) * 2 / size - 1);
       const v = Math.abs((y + 0.5) * 2 / size - 1);
       const cross = Math.max(1 - u - taper * v, 1 - v - taper * u, 0);
-      const halo = Math.max(0, 1 - Math.hypot(u, v) * 2);
+      const halo = Math.max(0, 1 - Math.hypot(u, v) * (marker ? 1.5 : 2));
       const offset = (y * size + x) * 4;
-      pixels.set([255, 255, 255, Math.round(255 * Math.max(cross, 0.24 * halo))], offset);
+      pixels.set([255, 255, 255, Math.round(255 * Math.max(cross, (marker ? 0.42 : 0.24) * halo))], offset);
     }
   }
   const glintTexture = new THREE.DataTexture(pixels, size, size);

@@ -44,6 +44,9 @@ export const MAP = {
       { x: -140, z: -285, r: 38, h: 40 }, { x: -95, z: -292, r: 34, h: 36 }, { x: -50, z: -288, r: 30, h: 32 },
       { x: -5, z: -296, r: 30, h: 34 }, { x: 50, z: -302, r: 26, h: 30 }, { x: 98, z: -295, r: 32, h: 36 },
       { x: 142, z: -280, r: 34, h: 38 },
+      // Crags right behind the northern trails, so the ridge shows at the top of the screen from the lake shore
+      { x: -40, z: -282, r: 18, h: 36 }, { x: 10, z: -286, r: 17, h: 40 }, { x: 56, z: -291, r: 18, h: 46 },
+      { x: 94, z: -283, r: 15, h: 38 }, { x: -92, z: -276, r: 18, h: 30 },
       // Western and eastern shoulders
       { x: -70, z: -248, r: 24, h: 22 }, { x: -130, z: -232, r: 30, h: 26 }, { x: -150, z: -180, r: 24, h: 18 },
       { x: 148, z: -222, r: 26, h: 24 }, { x: 152, z: -160, r: 20, h: 14 },
@@ -93,13 +96,13 @@ export const MAP = {
     { id: "road_plaza", kind: "road", width: 5, points: [[-9, -9], [9, -9], [9, 9], [-9, 9], [-9, -9]] },
     // Plaza -> north through the forest, a bridge over the creek, switchbacks up to the mountain hut.
     { id: "road_mountain", kind: "road", width: 5, points: [[0, -9], [2, -35], [6, -55], [-8, -80], [10, -102], [6, -122],
-      [14, -139], [20, -156], [0, -168], [24, -180], [-2, -192], [28, -203], [6, -212], [24, -222]] },
+      [12.1, -134.4], [15.9, -143.6], [20, -156], [0, -168], [24, -180], [-2, -192], [28, -203], [6, -212], [24, -222]] },
     // Plaza -> west past the windmill knoll to the Forest Lake lodge.
     { id: "road_forest", kind: "road", width: 5, points: [[-9, 0], [-30, -6], [-50, -14], [-64, -30], [-70, -50],
       [-66, -66], [-60, -82]] },
     // Plaza -> east past the garage, over the river bridge to the river camp.
-    { id: "road_east", kind: "road", width: 5, points: [[9, 0], [36, -8], [62, -12], [88, -18], [108, -20], [116, -20],
-      [126, -22], [136, -22]] },
+    { id: "road_east", kind: "road", width: 5, points: [[9, 0], [36, -8], [62, -12], [88, -18], [100, -20], [116, -20],
+      [126, -20], [136, -22]] },
     // Plaza -> south, winding down through the dunes to the beach.
     { id: "road_south", kind: "road", width: 5, points: [[0, 9], [6, 30], [-6, 48], [10, 60], [-8, 70], [-2, 80]] },
     // Coast road along the beach, old pier in the west to the river mouth in the east.
@@ -114,7 +117,7 @@ export const MAP = {
       [-58, -184], [-36, -194]] },
     { id: "trail_spring", kind: "trail", width: 2.5, points: [[0, -168], [-20, -180], [-36, -194], [-50, -206], [-55, -216]] },
     // Along the south bank of the creek from the mountain road to the Mountain River.
-    { id: "trail_creek", kind: "trail", width: 2.5, points: [[7, -130], [30, -124], [50, -120], [68, -112], [86, -109], [98, -106]] },
+    { id: "trail_creek", kind: "trail", width: 2.5, points: [[9.9, -130], [30, -124], [50, -120], [68, -112], [86, -109], [98, -106]] },
     // West bank of the river: bridge -> creek mouth -> gorge -> foot of the falls.
     { id: "trail_river_north", kind: "trail", width: 2.5, points: [[104, -20], [106, -40], [100, -62], [94, -88], [98, -106],
       [97, -122], [100, -138], [94, -160], [88, -182], [92, -205], [92, -218]] },
@@ -134,9 +137,9 @@ export const MAP = {
     { id: "path_townhall", kind: "path", width: 1.8, points: [[1, -18], [-10, -19]] },
     { id: "path_store", kind: "path", width: 1.8, points: [[14, -2], [20, -12]] },
     { id: "path_tackle", kind: "path", width: 1.8, points: [[9, 6], [16, 8], [22, 10]] },
-    { id: "path_bakery", kind: "path", width: 1.8, points: [[-9, 4], [-16, 4]] },
+    { id: "path_bakery", kind: "path", width: 1.8, points: [[-9, 9], [-12, 12.6], [-16, 12.6]] },
     { id: "path_pond", kind: "path", width: 1.8, points: [[-20, -3], [-26, 4], [-30, 10]] },
-    { id: "path_inn", kind: "path", width: 1.8, points: [[3, 22], [-10, 25]] },
+    { id: "path_inn", kind: "path", width: 1.8, points: [[-10, 40], [-10, 35.46]] },
     { id: "path_west", kind: "path", width: 1.8, points: [[-30, -6], [-44, 4], [-58, 8]] },
     { id: "path_north_west", kind: "path", width: 1.8, points: [[2, -36], [-14, -36], [-32, -38]] },
     { id: "path_windmill", kind: "path", width: 1.8, points: [[-58, -23], [-50, -34]] },
@@ -165,8 +168,8 @@ export const MAP = {
     { id: "generalStore", kind: "generalStore", x: 20, z: -17, w: 9, d: 7, ry: 0, label: "Mira's General Store" },
     { id: "tackleShop", kind: "tackleShop", x: 22, z: 14, w: 8, d: 6, ry: Math.PI, label: "Hook & Reel" },
     { id: "garage", kind: "garage", x: 44, z: -22, w: 12, d: 9, ry: 0, label: "Garage" },
-    { id: "inn", kind: "inn", x: -10, z: 30, w: 12, d: 8, ry: Math.PI, label: "The Driftwood Inn" },
-    { id: "bakery", kind: "bakery", x: -16, z: 8, w: 7, d: 6, ry: Math.PI, label: "Bakery" },
+    { id: "inn", kind: "inn", x: -10, z: 30, w: 12, d: 8, ry: 0, label: "The Driftwood Inn" },
+    { id: "bakery", kind: "bakery", x: -16, z: 8, w: 7, d: 6, ry: 0, label: "Bakery" },
     { id: "windmill", kind: "windmill", x: -48, z: -40, w: 7, d: 7, ry: 0.4, label: "Windmill" },
     { id: "cottage1", kind: "cottage", x: -32, z: -44, w: 6, d: 5, ry: 0, label: "Cottage" },
     { id: "cottage2", kind: "cottage", x: -42, z: -24, w: 6, d: 5, ry: 0.3, label: "Cottage" },
@@ -263,8 +266,8 @@ export const MAP = {
     { id: "beachKeeper", name: "Kai", role: "Beach Kiosk", home: [15, 52], work: [-24.4, 85.5] },
     { id: "hunter", name: "Hugo", role: "Hunter's Lodge: bows, animals", home: [10, -84], work: [5.4, -78.6] },
     // Villagers
-    { id: "baker", name: "Pip", role: "Baker", home: [-16, 8], work: [-11.6, 4.2] },
-    { id: "innkeeper", name: "Martha", role: "Innkeeper", home: [-10, 30], work: [-3.2, 25.2] },
+    { id: "baker", name: "Pip", role: "Baker", home: [-16, 8], work: [-16, 12.2] },
+    { id: "innkeeper", name: "Martha", role: "Innkeeper", home: [-10, 30], work: [-10, 35.46] },
     { id: "miller", name: "Otto", role: "Miller at the windmill", home: [-42, -24], work: [-50, -35] },
     { id: "oldAbe", name: "Grandpa Abe", role: "Retired fisherman, tall tales at the pond", home: [-30, 45], work: [-31, 12] },
     { id: "juniper", name: "Juniper", role: "Gardener, tends the plaza flowerbeds", home: [-32, -44], work: [6, 6] },
@@ -467,6 +470,15 @@ export const MAP = {
       stands: [[-108, -119, 14, 8], [-127, -119, 6, 9]], glade: [-110, -114, 3.8] },
     { id: "oldGrowth", kinds: ["oldOak", "oak", "oak", "snag", "maple"], extra: 14,
       stands: [[48, -114, 15, 8], [53, -140, 11, 9]], glade: [43, -115, 4.5] },
+    // Dark spruce forest in the far west: tall narrow trees, dead snags and a mossy needle floor.
+    { id: "spruce", kinds: ["spruce", "spruce", "spruce", "spruce", "snag", "sapling"], extra: 40,
+      stands: [[-150, -130, 8, 14], [-118, -198, 20, 5], [-78, -196, 12, 5]], glade: [-98, -196, 3.5] },
+    // The village orchard in flower: cherry blossoms between the apple trees, petals on the grass.
+    { id: "blossom", kinds: ["blossom", "blossom", "blossom", "fruit", "sapling"], extra: 16,
+      stands: [[44, -47, 14, 6.5]], glade: [50, -43, 3.2] },
+    // Windswept shore pines behind the western dunes: bent trees, driftwood-grey snags, sea grass.
+    { id: "windswept", kinds: ["windPine", "windPine", "windPine", "pine", "snag"], extra: 18,
+      stands: [[-124, 64, 14, 5.5], [-100, 58, 8, 6]], glade: [-134, 66, 3] },
   ],
 
   // Specimen trees on dry banks or verges, away from trail and dock approaches.
@@ -474,6 +486,11 @@ export const MAP = {
     [-47.7, 27, 1.05, "willow"], [-87, -67, 0.9, "willow"], [9, -148, 0.95, "willow"],
     [125, 73, 1.15, "willow"], [-50, -55, 1.05, "maple"], [-42, -51, 0.9, "maple"],
     [37, -40, 0.86, "fruit"], [42, -43, 1, "fruit"], [50, -39, 0.88, "fruit"],
+    // A poplar avenue along the east road out of the village.
+    [27.91, 0.45, 1, "poplar"], [24.61, -10.67, 1, "poplar"], [33.66, -1.26, 1, "poplar"], [30.36, -12.38, 1, "poplar"],
+    [38.7, -2.55, 1, "poplar"], [44.63, -3.46, 1, "poplar"], [42.87, -14.92, 1, "poplar"], [50.56, -4.37, 1, "poplar"],
+    [56.49, -5.28, 1, "poplar"], [54.73, -16.75, 1, "poplar"], [62.42, -6.2, 1, "poplar"], [60.66, -17.66, 1, "poplar"],
+    [68.7, -7.59, 1, "poplar"], [66.09, -18.9, 1, "poplar"], [74.54, -8.94, 1, "poplar"],
   ],
 
   // Boulders frame the turn below Mountain Hut.
@@ -502,6 +519,35 @@ export const MAP = {
     ["ruins", -52, -201, 1, 0.46, 2.65, 1.15],
     ["bench", -9, -197, 1, -0.52, 1.7, 0.55],
     ["bench", 87, -211, 1, Math.PI / 2, 1.7, 0.55],
+    // Village outskirts: a fenced lane and a well on the south road, a farm yard east of the village, markers and picnic spots.
+    ["splitFence", 8.63, 34.35, 1, -2.16, 3.2, 0.14],
+    ["splitFence", 6.8, 37.09, 1, -2.16, 3.2, 0.14],
+    ["splitFence", 4.97, 39.84, 1, -2.16, 3.2, 0.14],
+    ["splitFence", 3.14, 42.59, 1, -2.16, 3.2, 0.14],
+    ["well", 3.55, 45.39, 1, -2.16, 2.2, 2.2],
+    ["picnic", 30.73, 2.95, 1, 0.29, 2.1, 1.55],
+    ["milestone", 52.19, -6.95, 1, -2.99, 0.62, 0.34],
+    ["splitFence", 80.07, -11.66, 1, 0.23, 3.2, 0.14],
+    ["splitFence", 83.29, -12.4, 1, 0.23, 3.2, 0.14],
+    ["splitFence", 86.51, -13.14, 1, 0.23, 3.2, 0.14],
+    ["splitFence", 89.18, -13.7, 1, 0.1, 3.2, 0.14],
+    ["splitFence", 92.47, -14.02, 1, 0.1, 3.2, 0.14],
+    ["haystack", 82.83, -8.6, 1, 0.23, 1.9, 1.9],
+    ["haystack", 87.04, -8.13, 0.9, 0.23, 1.9, 1.9],
+    ["haystack", 91.71, -9.53, 1.1, 0.1, 1.9, 1.9],
+    ["scarecrow", 78.82, -8.19, 1, 0.23, 0.28, 0.28],
+    ["cart", 73.93, -20.5, 1, 1.73, 1.35, 2.45],
+    ["milestone", 107.11, -16.39, 1, -3.04, 0.62, 0.34],
+    ["ruins", 101.14, -25.85, 1, 0.1, 2.65, 1.15],
+    // Beach road: a marker, a cart, a picnic by the dunes, an old wall and a lookout on the dune top.
+    ["milestone", -7.68, 51.12, 1, 2.5, 0.62, 0.34],
+    ["well", 3.32, 63.12, 1, -0.64, 2.2, 2.2],
+    ["picnic", 7.21, 68.41, 1, -2.63, 2.1, 1.55],
+    ["ruins", 22.89, 71.14, 1, 0.09, 2.65, 1.15],
+    ["lookout", 58, 67, 1.5, 0, 2.4, 1.2],
+    ["milestone", -71.54, 73.76, 1, 0.11, 0.62, 0.34],
+    ["cart", -46.79, 82.35, 1, 0.1, 1.35, 2.45],
+    ["picnic", -37.68, 71.7, 1, -0.1, 2.1, 1.55],
   ],
 };
 

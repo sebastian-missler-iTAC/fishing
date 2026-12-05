@@ -24,7 +24,7 @@ export function createSecretsView(scene) {
     const prop = makeSecretProp(secret.type);
     const sparkle = makeSparkle({ marker: true });
     sparkle.position.set(0, SPARKLE_Y[secret.type] ?? 0.9, 0.15);
-    sparkle.scale.setScalar(3.2);
+    sparkle.scale.setScalar(5.4);
     sparkle.visible = false;
     group.add(prop, sparkle);
     group.visible = false;
