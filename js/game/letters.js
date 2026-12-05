@@ -488,6 +488,36 @@ export function secretStatus(secret, state) {
 const secretSpots = MAP.pois.filter(poi => poi.kind === "secret" && SECRET_BY_ID.has(poi.id));
 export const secretSpot = id => secretSpots.find(spot => spot.id === id) ?? null;
 
+/**
+ * Every prop is turned to face the camera (the camera sits at +9/+22 from the player, js/render/scene.js CAMERA_OFFSET), so
+ * its front (the owl hollow, the mine door, the chest that pops out) is the side the player sees.
+ */
+export const SECRET_YAW = Math.atan2(9, 22);
+
+/**
+ * Collision circles of each prop in its own frame ([x, z, radius], +z is the front), fitted to the models in
+ * js/render/models/treasure.js with a small margin. Radii stay at 0.36 or more so each circle blocks at least the walk-grid
+ * cell under its centre. They never change once found, and all stay well inside SECRET_RADIUS (E range).
+ */
+const SECRET_COLLIDERS = {
+  waterfall: [[-0.9, -0.2, 0.8], [0.95, -0.1, 0.75], [0, -0.9, 0.95], [0.2, -0.6, 0.45]],
+  stump: [[0, 0, 0.75]],
+  bridge: [[0, 0, 0.36], [0.5, -0.3, 0.4], [-0.5, -0.2, 0.36]],
+  dig: [[0, 0, 0.55]],
+  wreck: [[-0.6, 0, 0.55], [0, 0, 0.55], [0.6, 0, 0.55], [-1.1, 0.5, 0.45], [1.2, -0.6, 0.4]],
+  rock: [[0, 0, 0.6], ...Array.from({ length: 5 }, (_, i) => [Math.cos(i * 1.257) * 1.15, Math.sin(i * 1.257) * 1.15, 0.4])],
+  mine: [[-0.8, 0, 0.4], [-0.27, 0, 0.4], [0.27, 0, 0.4], [0.8, 0, 0.4], [-1.3, 0.2, 0.65], [1.25, 0.3, 0.55], [0.2, 0.7, 0.36]],
+  tidepool: [[-0.4, 0, 0.7], [0.55, 0.3, 0.55], [-0.9, -0.5, 0.55], [0.3, -0.5, 0.45], [1.1, 0.2, 0.4], [-0.2, 0.7, 0.38]],
+  mushroom: Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * 0.95, Math.sin(i * Math.PI / 4) * 0.95, 0.38]),
+  tree: [[0, 0, 0.85]],
+};
+
+/** The prop colliders of every secret spot in world coordinates: [{ x, z, r }]. Fed to the walk grid by world.js. */
+export const SECRET_SOLIDS = secretSpots.flatMap(spot => {
+  const type = SECRET_BY_ID.get(spot.id).type, cos = Math.cos(SECRET_YAW), sin = Math.sin(SECRET_YAW);
+  return (SECRET_COLLIDERS[type] ?? []).map(([lx, lz, r]) => ({ x: spot.x + lx * cos + lz * sin, z: spot.z - lx * sin + lz * cos, r }));
+});
+
 /** Secret spots within `radius` of a point, closest first, each with its status (found ones left out). */
 export function secretsNear(state, x, z, radius = SECRET_RADIUS) {
   return secretSpots

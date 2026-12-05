@@ -2,6 +2,7 @@
 // Terrain, water and the walk grid live in terrain.js. The three "rooms" (home interior, offshore deck, Deep Trench)
 // are small separate areas far outside the map.
 import { MAP } from "./map.js";
+import { SECRET_SOLIDS } from "./letters.js";
 import { isLandWalkable, regionAt, surfaceAt as terrainSurface, setSolids } from "./terrain.js";
 
 export const PLAYER_RADIUS = 0.45;
@@ -55,8 +56,8 @@ export const WORLD = {
   harpoonRack: { x: poi("harpoonRack").x, z: poi("harpoonRack").z },
 };
 
-// Solid scenery that is not part of MAP (the walk grid in terrain.js bakes these in).
-setSolids([NOTICEBOARD], LAMPS.map(([x, z]) => ({ x, z, r: 0.45 })));
+// Solid scenery that is not part of MAP (the walk grid in terrain.js bakes these in; the secret props come from letters.js).
+setSolids([NOTICEBOARD], [...LAMPS.map(([x, z]) => ({ x, z, r: 0.45 })), ...SECRET_SOLIDS]);
 
 // Fishing is free casting now (js/game/casting.js); the only spot left is the harpoon at the trawler's bow.
 const homeDoor = poi("homeDoor");

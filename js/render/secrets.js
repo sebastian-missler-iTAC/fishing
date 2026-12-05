@@ -2,13 +2,16 @@
 // the bottle that rises on the line when a letter is fished up. Reads state only; nothing here changes the game.
 import * as THREE from "three";
 import { makeSecretProp, makeSparkle, makeChest, makeBottle, makeAncientTablet } from "./models/treasure.js";
-import { SECRETS, SPARKLE_RADIUS, secretSpot, secretStatus } from "../game/letters.js";
+import { SECRETS, SECRET_YAW, SPARKLE_RADIUS, secretSpot, secretStatus } from "../game/letters.js";
 import { heightAt } from "../game/terrain.js";
 import { bakeMeshes } from "./kit.js";
 
 const SPARKLE_Y = { tree: 1.5, stump: 1.0, dig: 0.7, tidepool: 0.6, mushroom: 0.65, rock: 1.2, wreck: 0.8, bridge: 0.65 };
 // The glint floats in front of tall props (the owl oak's trunk would hide it from the camera at the prop's centre).
 const SPARKLE_Z = { tree: 0.85 };
+// The chest pops out beside the player, sideways in screen space, so the camera sees it whatever the player stands between.
+const CHEST_SIDE = 1.6, CHEST_SCALE = 1.4;
+const CAM_RIGHT = (() => { const l = Math.hypot(9, 22); return { x: 22 / l, z: -9 / l }; })(); // screen-right on the ground (camera offset 9/22)
 const ANIM = { chest: 1.7, dig: 1.5, bottle: 1.5 };
 const smooth = u => u * u * (3 - 2 * u);
 const clamp01 = v => Math.min(1, Math.max(0, v));
@@ -23,7 +26,7 @@ export function createSecretsView(scene) {
     if (!spot) return [];
     const group = new THREE.Group();
     group.position.set(spot.x, heightAt(spot.x, spot.z), spot.z);
-    group.rotation.y = (spot.x * 7.3 + spot.z * 3.1) % (Math.PI * 2);
+    group.rotation.y = SECRET_YAW; // every prop faces the camera, so its front and the chest that opens are seen
     const prop = makeSecretProp(secret.type);
     bakeMeshes(prop); // the props are static: a few draw calls instead of one per part
     const sparkle = makeSparkle({ marker: true });
@@ -40,6 +43,7 @@ export function createSecretsView(scene) {
     root.add(group);
     return [{ secret, spot, group, prop, sparkle, flat: false }];
   });
+  const lastPlayer = { x: 0, z: 0 };
   const byId = new Map(spots.map(s => [s.secret.id, s]));
 
   // The thing that pops out while a secret opens (a chest, or the bottle at the tide pools); one at a time.
@@ -60,8 +64,11 @@ export function createSecretsView(scene) {
     let object = null;
     if (kind === "chest") {
       object = makeChest();
-      object.position.set(0, 0, 1.0);
-      object.rotation.y = -entry.group.rotation.y; // faces the camera whatever the prop's turn
+      // Beside the player on the side away from the prop, at ground height, front (+z) toward the camera.
+      const away = Math.sign((lastPlayer.x - entry.spot.x) * CAM_RIGHT.x + (lastPlayer.z - entry.spot.z) * CAM_RIGHT.z) || 1;
+      const wx = lastPlayer.x + CAM_RIGHT.x * CHEST_SIDE * away, wz = lastPlayer.z + CAM_RIGHT.z * CHEST_SIDE * away;
+      const dx = wx - entry.spot.x, dz = wz - entry.spot.z, c = Math.cos(SECRET_YAW), sn = Math.sin(SECRET_YAW);
+      object.position.set(dx * c - dz * sn, heightAt(wx, wz) - entry.group.position.y, dx * sn + dz * c); // world offset into the group's turned frame
       object.scale.setScalar(0.01);
       entry.group.add(object);
     } else if (kind === "bottle") {
@@ -75,7 +82,7 @@ export function createSecretsView(scene) {
     entry.group.add(glint);
     let done = false;
     anim = {
-      id, kind, entry, object, glint, t: 0, dur: ANIM[kind],
+      id, kind, entry, object, glint, base: object ? { x: object.position.x, y: object.position.y, z: object.position.z } : null, t: 0, dur: ANIM[kind],
       finish() {
         if (done) return;
         done = true;
@@ -94,12 +101,12 @@ export function createSecretsView(scene) {
     const u = clamp01(a.t / a.dur);
     if (a.kind === "chest") {
       const grow = smooth(clamp01(u / 0.22)), lid = smooth(clamp01((u - 0.25) / 0.45));
-      a.object.scale.setScalar(Math.max(0.01, grow));
+      a.object.scale.setScalar(Math.max(0.01, grow * CHEST_SCALE));
       a.object.open(lid * 1.75);
-      a.glint.position.set(0, 0.45 + lid * 0.7, 1.0);
+      a.glint.position.set(a.base.x, a.object.position.y + 0.45 * CHEST_SCALE + lid * 0.7, a.base.z);
       a.glint.scale.setScalar(0.5 + lid * 1.4);
       a.glint.visible = u > 0.25;
-      a.object.position.y = u > 0.85 ? -(u - 0.85) * 2.2 : 0; // sinks away at the end
+      a.object.position.y = a.base.y - (u > 0.85 ? (u - 0.85) * 2.2 : 0); // sinks away at the end
     } else if (a.kind === "bottle") {
       const rise = smooth(clamp01(u / 0.7));
       a.object.scale.setScalar(Math.max(0.01, 1.4 * smooth(clamp01(u / 0.2))));
@@ -125,6 +132,7 @@ export function createSecretsView(scene) {
    */
   function update({ state, dt, elapsed, reveal = null }) {
     const p = state.player;
+    lastPlayer.x = p.x; lastPlayer.z = p.z;
     const overworld = p.area === "land";
     for (const entry of spots) {
       const dist = Math.hypot(entry.spot.x - p.x, entry.spot.z - p.z);
