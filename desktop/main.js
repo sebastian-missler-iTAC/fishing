@@ -93,6 +93,8 @@ function writeFullscreenPref(fullscreen) {
 }
 
 let mainWindow = null;
+let closeReady = () => {}; // set by createWindow: the page confirmed its save
+const CLOSE_TIMEOUT_MS = 3000;
 // Only the game window, showing the game's own origin, may use the bridge.
 function fromGame(event) {
   const win = mainWindow;
@@ -118,6 +120,26 @@ function createWindow() {
     writeFullscreenPref(on);
     if (!win.isDestroyed()) win.webContents.send("desktop:fullscreen-changed", on);
   };
+  // Save-before-close handshake (X button, Alt+F4, app.quit): hold the first close, ask the page to save,
+  // and close for real once it replies. A timeout and a dead renderer never block closing.
+  let closeConfirmed = false, rendererGone = false, closeRequest = null;
+  win.webContents.on("render-process-gone", () => { rendererGone = true; });
+  win.webContents.on("destroyed", () => { rendererGone = true; });
+  const finishClose = () => {
+    if (!closeRequest) return;
+    clearTimeout(closeRequest.timer);
+    closeRequest = null;
+    closeConfirmed = true;
+    if (!win.isDestroyed()) win.close();
+  };
+  closeReady = (id) => { if (closeRequest && closeRequest.id === id) finishClose(); };
+  win.on("close", (e) => {
+    if (closeConfirmed || rendererGone || win.webContents.isCrashed()) return;
+    e.preventDefault();
+    if (closeRequest) return; // already waiting for the page
+    closeRequest = { id: Date.now(), timer: setTimeout(finishClose, CLOSE_TIMEOUT_MS) };
+    try { win.webContents.send("desktop:before-close", closeRequest.id); } catch { finishClose(); }
+  });
   win.on("enter-full-screen", () => fullscreenChanged(true));
   win.on("leave-full-screen", () => fullscreenChanged(false));
 
@@ -144,6 +166,7 @@ if (primary) app.whenReady().then(() => {
   steam.init();
   protocol.handle(SCHEME, handleRequest);
   ipcMain.on("desktop:quit", (e) => { if (fromGame(e)) app.quit(); });
+  ipcMain.on("desktop:close-ready", (e, id) => { if (fromGame(e)) closeReady(id); });
   ipcMain.on("desktop:set-fullscreen", (e, on) => { if (fromGame(e) && typeof on === "boolean") mainWindow.setFullScreen(on); });
   ipcMain.handle("desktop:is-fullscreen", (e) => (fromGame(e) ? mainWindow.isFullScreen() : false));
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));

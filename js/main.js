@@ -87,9 +87,11 @@ function saveNow() {
 /** Safety net when the tab or app goes away (phones kill background apps without warning). It saves only after
  * real progress, so peeking into a game doesn't change its save. */
 function saveOnLeave() {
-  if (game.menu || (revision === savedRevision && unsavedMs < LEAVE_SAVE_MS)) return;
-  saveNow().catch(err => console.warn("Save on leave failed:", err));
+  if (game.menu || (revision === savedRevision && unsavedMs < LEAVE_SAVE_MS)) return Promise.resolve();
+  return saveNow().catch(err => console.warn("Save on leave failed:", err));
 }
+// Desktop shell: the window's X button / Alt+F4 waits for this save before the app exits.
+window.desktop?.onBeforeClose?.(() => saveOnLeave());
 
 // --- Audio: starts on the first user gesture (browser autoplay rules) ----------
 const audio = createAudio();
