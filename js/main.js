@@ -53,7 +53,6 @@ const game = {
   speedMult: 1, // walking speed factor (sneaking with a weapon)
   flashlight: false, // runtime only; deliberately omitted from saves
   hunt: null, // the hunting director and its animals (js/game/hunting.js), made on first use
-  bundles: [], // downed animals waiting to be picked up: { id, x, z, speciesId, quality, until } (items a bear knocked loose live in state.dropped)
   knock: 0, // seconds left of a bear's knock-down: input is ignored, the camera shakes
   pendingNote: null, // a sighting note waiting for the legend card to close
   bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false },
@@ -731,7 +730,7 @@ function setGameState(data) {
     session: null, sessionResult: null, moveTarget: null, walking: false, travelling: false, charge: null,
     ride: { speed: 0, steer: 0 }, autosaveMs: 0, ordersSeen: false, milestoneKey: undefined, weather: null, tourLost: false,
     pendingLetter: null, closeCatchWhenReady: false, reveal: null, secretBusy: false,
-    hunt: null, huntRng: null, bundles: [], pendingNote: null, knock: 0, bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false }, speedMult: 1, flashlight: false, woundTip: false, scareTips: { n: 0, last: -Infinity, cause: null, since: -Infinity },
+    hunt: null, huntRng: null, pendingNote: null, knock: 0, bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false }, speedMult: 1, flashlight: false, woundTip: false, scareTips: { n: 0, last: -Infinity, cause: null, since: -Infinity },
   });
   document.getElementById("btn-flashlight")?.setAttribute("aria-pressed", "false");
   queuedToasts.length = 0;
@@ -1370,7 +1369,6 @@ function updateMovement(actions, dt) {
 
 // --- Hunting: weapons in hand, the reticle, shots, downed animals and picking them up --------------------------
 const TOUCH = () => document.body.classList.contains("touch");
-const BUNDLE_S = 180; // a downed animal waits this many seconds to be picked up
 const AIM_LINE = Array.from({ length: 24 }, () => ({ x: 0, y: 0, z: 0 }));
 let huntObstacles = null;
 let fixedObstacleCount = null;
@@ -1526,7 +1524,7 @@ function handleHuntEvents(events) {
       if (e.quality === "wounded" && !game.woundTip && !content.GAME_BY_ID[e.speciesId]?.danger) { game.woundTip = true; ui.toast("Wounded! It limps off slower. A second hit drops it."); }
     } else if (e.type === "down") { huntTourEvent("down"); ui.toast(`${e.quality === "clean" ? "Clean shot! " : ""}The ${animalName(e.speciesId)} is down. Pick it up.`); }
     else if (e.type === "despawn" && e.reason === "down") {
-      game.bundles.push({ id: e.id, x: e.x, z: e.z, speciesId: e.speciesId, quality: e.quality, until: game.elapsed + BUNDLE_S });
+      state.bundles.push({ id: e.id, x: e.x, z: e.z, speciesId: e.speciesId, quality: e.quality, left: huntLogic.BUNDLE_S });
     } else if (e.type === "charge") { // a bear rears up: the warning, then it runs at you
       audio.play("growl");
       ui.dangerPulse();
@@ -1551,8 +1549,8 @@ function knockDown(e) {
   if (drop) afterChange();
 }
 const droppedName = item => (item.kind === "game" ? content.GAME_BY_ID[item.speciesId] : content.FISH_BY_ID[item.speciesId]).name.toLowerCase();
-/** Bundles on the ground: animals just downed (runtime) and items a bear knocked out of the bag (saved with the game). */
-const allBundles = () => (state.dropped.length ? [...game.bundles, ...state.dropped] : game.bundles);
+/** Bundles on the ground: animals just downed (they wait BUNDLE_S seconds of play) and items a bear knocked out of the bag. Both are saved. */
+const allBundles = () => (state.dropped.length ? [...state.bundles, ...state.dropped] : state.bundles);
 const bundleLabel = b => `Pick up ${b.item ? "your" : "the"} ${b.item ? droppedName(b.item) : animalName(b.speciesId)}`;
 
 const SCARE_RANGE = 30, SCARE_GAP_S = 20, SCARE_RUN_S = 60;
@@ -1576,6 +1574,10 @@ function scareTip(e) {
 
 /** Run the hunt for this frame. Animals only live while the player owns a weapon and is out on land. */
 function stepHunt(dt, actions, wx, lifeFrame) {
+  if (dt > 0 && state.bundles.length) { // aged with the hunt's own time: paused or in a dialog nothing expires
+    for (const b of state.bundles) b.left -= dt;
+    state.bundles = state.bundles.filter(b => b.left > 0);
+  }
   if (state.player.area !== "land") { // wild animals live on land, with or without a weapon
     if (game.hunt?.animals.length || game.hunt?.projectiles.length) game.hunt.reset();
     return [];
@@ -1593,7 +1595,6 @@ function stepHunt(dt, actions, wx, lifeFrame) {
   const flashlightActive = game.flashlight && !state.riding && state.player.area === "land" && ["dusk", "night"].includes(timeBucket(state.timeMs));
   hunt.update(dt, { player: { x: state.player.x, z: state.player.z, facing: state.player.facing, moving: game.walking, safe: !!state.riding || huntLogic.attackSafe(state.player.x, state.player.z), sneak: !!armedWeapon() && actions.sneak, flashlight: flashlightActive }, wind: huntWind(wx, lifeFrame) });
   if (dt > 0) handleHuntEvents(hunt.events);
-  game.bundles = game.bundles.filter(b => b.until > game.elapsed);
   return dt > 0 ? hunt.events : [];
 }
 
@@ -1639,7 +1640,7 @@ function pickUpBundle(b) {
     b.fullWarned = true;
     return;
   }
-  game.bundles.splice(game.bundles.indexOf(b), 1);
+  state.bundles.splice(state.bundles.indexOf(b), 1);
   const sp = content.GAME_BY_ID[b.speciesId];
   const xp = Math.round(sp.xp * (b.quality === "clean" ? 1.25 : 1) * (res.first ? 2 : 1));
   const levels = skills.addXp(state, xp);

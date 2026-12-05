@@ -132,6 +132,21 @@ export function pickUpDropped(state, drop, capacity) {
   return drop.item;
 }
 
+export const BUNDLE_S = 180; // a downed animal waits this many game-active seconds to be picked up
+export const BUNDLE_LIMIT = 12;
+/** Saves: downed animals waiting on the ground, [{ id, x, z, speciesId, quality, left }]. Bad entries are dropped; never throws. */
+export function sanitizeBundles(list) {
+  const out = [];
+  if (!Array.isArray(list)) return out;
+  for (const b of list.slice(0, BUNDLE_LIMIT)) {
+    if (!b || typeof b !== "object" || !GAME_BY_ID[b.speciesId] || !GAME_QUALITY[b.quality] || !Number.isFinite(b.x) || !Number.isFinite(b.z)) continue;
+    const left = Number(b.left);
+    if (!Number.isFinite(left) || left <= 0) continue;
+    out.push({ id: `bundle${out.length}_${Math.round(b.x * 10)}_${Math.round(b.z * 10)}`, x: b.x, z: b.z, speciesId: b.speciesId, quality: b.quality, left: Math.min(BUNDLE_S, left) });
+  }
+  return out;
+}
+
 /** The Hunter's Lodge opens with the Forest Lake permit. */
 export const hunterOpen = state => state.permits.includes(HUNTER_UNLOCK);
 

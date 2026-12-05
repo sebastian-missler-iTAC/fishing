@@ -34,6 +34,7 @@ function richSave() {
   s.cooler = [...C.FISH.slice(10, 16).map(fish), animal(C.GAME_SPECIES[5])];
   s.trophies = [fish(C.FISH[20], 2), null, fish(C.FISH[21], 1)];
   s.dropped = [animal(C.GAME_BY_ID.black_bear), fish(C.FISH[22], 0)].map((item, i) => ({ id: `drop${item.uid}`, x: 10 + i, z: -20, item })); // items a bear knocked out of the bag
+  s.bundles = [{ id: "b1", x: 12.5, z: -30, speciesId: C.GAME_SPECIES[0].id, quality: "clean", left: 120.5 }, { id: "b2", x: -4, z: 8, speciesId: C.GAME_BY_ID.otter.id, quality: "good", left: 3 }]; // downed animals waiting on the ground
   for (const f of C.FISH.slice(0, 30)) s.records[f.id] = { rarity: "rare", sizeCm: f.sizeCm[1], value: 300, uid: null, sold: true, soldFor: 280, released: false };
   s.weapons = Object.keys(C.WEAPONS); s.tool = "rifle";
   for (const sp of C.GAME_SPECIES) {
@@ -64,6 +65,7 @@ function rules(s) {
   const out = [];
   if (!Number.isInteger(s.coins) || s.coins < 0) out.push(`coins ${s.coins}`);
   if (!Number.isInteger(s.xp) || s.xp < 0) out.push(`xp ${s.xp}`);
+  if (s.bundles.length > 12 || s.bundles.some(b => !C.GAME_BY_ID[b.speciesId] || !C.GAME_QUALITY[b.quality] || !Number.isFinite(b.x) || !Number.isFinite(b.z) || !(b.left > 0) || b.left > 180)) out.push("bad bundles");
   const uids = [...s.inventory, ...s.cooler, ...s.trophies.filter(Boolean), ...s.dropped.map(d => d.item)].map(f => f.uid);
   if (new Set(uids).size !== uids.length) out.push("duplicate item uids");
   if (uids.some(u => u >= s.nextFishUid)) out.push("nextFishUid not above every item uid");
@@ -125,9 +127,18 @@ check("rich save", rich);
   for (const k of keep) if (JSON.stringify(s[k]) !== JSON.stringify(rich[k])) fail(`rich save lost ${k}`, `${JSON.stringify(rich[k])?.slice(0, 60)} -> ${JSON.stringify(s[k])?.slice(0, 60)}`);
   if (s.inventory.length !== rich.inventory.length) fail("rich save lost bag items", `${rich.inventory.length} -> ${s.inventory.length}`);
   if (s.cooler.length !== rich.cooler.length) fail("rich save lost cooler items", `${rich.cooler.length} -> ${s.cooler.length}`);
+  if (JSON.stringify(s.bundles.map(b => [b.x, b.z, b.speciesId, b.quality, b.left])) !== JSON.stringify(rich.bundles.map(b => [b.x, b.z, b.speciesId, b.quality, b.left]))) fail("rich save lost the downed animals on the ground");
   if (JSON.stringify(s.dropped.map(d => [d.x, d.z, d.item])) !== JSON.stringify(rich.dropped.map(d => [d.x, d.z, d.item]))) fail("rich save lost the items a bear knocked out of the bag");
 }
 
+// Downed animals: old saves have none, bad entries (unknown species, bad numbers, no time left) are dropped, time is capped.
+{
+  if (deserialize({ version: 12 }).bundles.length !== 0) fail("a save without bundles must load with none");
+  const good = { x: 1, z: 2, speciesId: C.GAME_SPECIES[0].id, quality: "clean" };
+  const loaded = deserialize({ version: 12, bundles: [{ ...good, left: 50 }, { ...good, left: 9999 }, { ...good, left: 0 }, { ...good, left: -5 }, { ...good, left: "x" }, { ...good, speciesId: "nope", left: 5 }, { ...good, quality: "bad", left: 5 }, { ...good, x: null, left: 5 }, null, 4, ...Array(30).fill({ ...good, left: 10 })] }).bundles;
+  if (loaded.length !== 4 || loaded[0].left !== 50 || loaded[1].left !== 180) fail("bundle sanitizing", JSON.stringify(loaded.slice(0, 3)));
+  for (const bad of ["x", 5, {}, null]) if (deserialize({ version: 12, bundles: bad }).bundles.length !== 0) fail("broken bundles list must mean none");
+}
 // An older tour (before the open-world steps): unknown or old step ids are dropped and the tour continues.
 {
   const old = deserialize({ version: 12, tutorial: { done: ["meet", "home", "collection", "orders", "nope", 7] } });
