@@ -511,6 +511,25 @@ export function createRenderer(canvas) {
   aimLock.renderOrder = 7;
   aimDots.visible = aimRing.visible = aimLock.visible = false;
   scene.add(aimDots, aimRing, aimLock);
+  // Hover ring: a calm, thin warm ring on the ground under the mouse while the rod is in hand (before any charge).
+  const hoverMat = new THREE.MeshBasicMaterial({ color: "#fff1cf", transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const hoverRing = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2), hoverMat);
+  hoverRing.renderOrder = 5;
+  hoverRing.visible = false;
+  scene.add(hoverRing);
+  let hoverFade = 0;
+  function updateHover(hover, dt, elapsed) {
+    hoverFade = hover ? Math.min(1, hoverFade + dt * 6) : Math.max(0, hoverFade - dt * 8);
+    hoverRing.visible = hoverFade > 0.02;
+    if (!hoverRing.visible) return;
+    if (hover) {
+      const w = waterAt(hover.x, hover.z);
+      const y = w ? castWaterY(w.location, hover.x, hover.z, w.surfaceY, elapsed) : standHeight(hover.x, hover.z) + 0.08;
+      hoverRing.position.set(hover.x, y, hover.z);
+    }
+    hoverRing.scale.setScalar(0.55 + Math.sin(elapsed * 3) * 0.02);
+    hoverMat.opacity = 0.5 * hoverFade;
+  }
   // The plop: the bobber's flight out and back, plus a small ring and a few specks of dust where it landed.
   const DUST = 9, PLOP_S = 0.9;
   const dustPos = new Float32Array(DUST * 3);
@@ -1107,7 +1126,7 @@ export function createRenderer(canvas) {
     for (const t of [trawler, mooredTrawler]) t.userData.harpoonGun.visible = !!state.harpoonOwned;
   }
 
-  function render({ state, session, walking, dt, elapsed, result, questReady = false, ordersNew = false, weather = "clear", tour = null, aim = null, ride = null, life = null, reveal = null, hunting = null, flashlightOn = false }) {
+  function render({ state, session, walking, dt, elapsed, result, questReady = false, ordersNew = false, weather = "clear", tour = null, aim = null, hover = null, ride = null, life = null, reveal = null, hunting = null, flashlightOn = false }) {
     TIME.value = elapsed;
     footstep = false;
     const p = state.player;
@@ -1202,6 +1221,7 @@ export function createRenderer(canvas) {
     }
     keepsakeGroup.visible = p.area === "home";
     updateAim(active ? null : aim, elapsed);
+    updateHover(active || aim ? null : hover, dt, elapsed);
     // A cast onto land: the bobber's flight out and back, and the dust where it landed.
     const dustOn = !!plopFx && plopFx.age > 0.4;
     dustPts.visible = dustRing.visible = dustOn;

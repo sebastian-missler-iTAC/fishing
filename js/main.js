@@ -1791,7 +1791,11 @@ function frame(now) {
     hunt: game.hunt, events: huntEvents, bundles: game.bundles, aim: bowAim, tool: state.tool,
     pose: weapon && game.bow.aiming ? (weapon.arc ? "aim" : "aim-rifle") : null, moving: game.walking, sneak: !!weapon && actions.sneak,
   };
-  const view = renderer.render({ life: lifeFrame, state, flashlightOn: game.flashlight, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result: game.reveal ? "caught" : result, reveal: game.reveal, questReady, ordersNew, weather: wx, tour, aim: game.charge ? { ...aim, charge: game.charge.value } : null, hunting });
+  // Rod in hand on land: a calm ring under the mouse before the button is pressed (mouse only, hidden when it rests or leaves).
+  const hoverOn = free && !weapon && !state.riding && state.player.area === "land" && !game.charge && !game.reveal && !TOUCH()
+    && actions.pointer.over && performance.now() - actions.pointer.at < 2500 && document.body.classList.contains("cursor-rod");
+  const hover = hoverOn ? renderer.pickGround(actions.pointer.x, actions.pointer.y) : null;
+  const view = renderer.render({ life: lifeFrame, state, flashlightOn: game.flashlight, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result: game.reveal ? "caught" : result, reveal: game.reveal, questReady, ordersNew, weather: wx, tour, aim: game.charge ? { ...aim, charge: game.charge.value } : null, hover, hunting });
   if (view.lightning) audio.play("thunder");
   if (view.footstep) audio.play("step", surfaceAt(state.player.x, state.player.z, state.player.area));
   if (view.lifeEvents.length) cueLife(view.lifeEvents);

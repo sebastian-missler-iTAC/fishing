@@ -5,27 +5,19 @@ land. The Codex plan for the same work is `docs/codex-next.md`.
 
 ## Open
 
-### UI
-- [ ] Optional: an aim ring on the ground while hovering with the rod, before the mouse button is pressed (today only the
-  custom cursor ring shows; the ground ring appears while charging).
-
-### World
-- [ ] The Village Pond is a small starter pool: only 3 regular species at dawn and night. Watch whether it feels too thin
-  early on (balance decision, report before changing).
-
-### Checks nobody has done in the real game yet
-- [ ] The keeper clue chip in the shop header has not been seen working in the real game.
-- [ ] The secret glint was enlarged again (visible from 9 units); confirm by eye that it is findable but not loud.
+### Performance
 - [ ] Performance: the busiest views (the plaza with several villagers and a cyclist) are at about 195 draw calls at dusk
   in headless software GL (shadow pass included), up to about 230 seen in the real game. There is little room left there
   for more villagers or props; see the shadow notes in `AGENTS.md`.
 
-### Housekeeping
-- [ ] Seven empty folders of removed worktrees could not be deleted while Codex held them open:
-  `C:\code-projekte\fishing-{fauna-world,npc-concepts,people-world,polish-bugs,ui-hud,vehicle-lights}` and
-  `%LOCALAPPDATA%\Temp\driftwood-combined-check`. Delete them once Codex is closed.
-
 ## Done
+
+### Final round (2026-12-05)
+- Aim ring: with the rod on land and the mouse over the canvas, a thin warm ring follows the mouse point (fades after 2.5 s of rest, hidden on touch, riding, at home and in dialogs); charging swaps it for the existing arc and ring.
+- Pond, Forest Lake and Mountain River: time windows widened so each has 5 regular species at every time of day (pond was 3, 4, 3, 3; lake 4, 4, 5, 4; river 4, 4, 5, 5), so the pools never shrink along the permit chain; no species, prices or XP changed.
+- Keeper clue chip checked in the real game (River Camp: chip, fact line and the learned clue work).
+- Secret glint checked at 5 and 9 units, day and dusk: findable, not loud; the owl hollow glint was hidden inside the oak trunk and now floats in front of it.
+- Housekeeping: the old worktree folders and the Temp check folder are gone, only `main` is left.
 
 ### Codex waves A to E (2026-12-05)
 - Night lights: the `F` flashlight with a HUD chip and a bike ground light; the flashlight makes animals notice you sooner.

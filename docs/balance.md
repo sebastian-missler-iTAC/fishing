@@ -8,15 +8,15 @@ Simulated timeline (`node tools/progression-sim.mjs`, minutes of play when the i
 |---|---|---|---|---|
 | Forest Lake permit | 300 | 6 min | 6 min | 6 min |
 | Mountain River permit | 500 | 21 min | 13 min | 7 min |
-| Forest River permit | 1,150 | 34 min | 22 min | 9 min |
-| Mountain Lake permit | 2,000 | 56 min | 36 min | 14 min |
-| Bike | 700 | — | 40 min | — |
-| Sea Shore permit | 4,800 | 1 h 18 | 56 min | 20 min |
-| Boat | 14,000 | 1 h 46 | 1 h 30 | 34 min |
-| Truck | 12,000 | — | 1 h 40 | — |
-| Trawler | 45,000 | 2 h 31 | 2 h 20 | 40 min after the truck |
-| Harpoon | 75,000 | 2 h 59 | 2 h 45 | 25 min |
-| Last tier-4 part | 50,000 | 3 h 53 | 3 h 32 | 47 min |
+| Forest River permit | 1,150 | 34 min | 21 min | 8 min |
+| Mountain Lake permit | 2,000 | 56 min | 37 min | 16 min |
+| Bike | 700 | — | 41 min | — |
+| Sea Shore permit | 4,800 | 1 h 18 | 57 min | 20 min |
+| Boat | 14,000 | 1 h 46 | 1 h 31 | 34 min |
+| Truck | 12,000 | — | 1 h 42 | — |
+| Trawler | 45,000 | 2 h 31 | 2 h 21 | 40 min after the truck |
+| Harpoon | 75,000 | 2 h 59 | 2 h 46 | 25 min |
+| Last tier-4 part | 50,000 | 3 h 53 | 3 h 33 | 47 min |
 
 Purchase order in the sim: Forest Lake, Mountain River and Forest River permits, then the tier-1 set (rod, reel, line), the Mountain Lake permit, the bike, the Sea permit, the tier-2 set and the Big Creel, the boat, the truck, the tier-3 set, the trawler, the harpoon and the tier-4 set. The rivers and the lakes are done at tier 0–1 (win rates 97–100%); tier 2 arrives at the sea because the boat and offshore need it.
 
@@ -29,7 +29,7 @@ Every number lives in `js/game/content.js`.
 - `node tools/balance-sim.mjs [fights]` plays the real catch minigame with a human-like bot (220 ms reaction delay, slight aim noise, lets go near the tension limit). It prints win rates per place and gear tier, for odd catches, and with a few Angler skills. Before the balance pass, the bot won 99–100% everywhere except the trench, which matched the player's experience.
 - `node tools/progression-sim.mjs` estimates purchase timing from average catch income. It includes Nell's lake order and assumes the sea trial and survey are complete when you can afford repairs.
 
-  The budget model reaches the Forest Lake permit at roughly 6 minutes, the sea at 56, the boat at 1 h 30, the trawler at 2 h 20 and the harpoon at 2 h 45. It buys the last tier-4 upgrade at about 3 h 30 min. Hunt scheduling, exploration and collection completion vary by player and save.
+  The budget model reaches the Forest Lake permit at roughly 6 minutes, the sea at 57, the boat at 1 h 31, the trawler at 2 h 21 and the harpoon at 2 h 46. It buys the last tier-4 upgrade at about 3 h 30 min. Hunt scheduling, exploration and collection completion vary by player and save.
 
   **Open-world assumptions** (all in the sim, so they can be changed in one place):
 
@@ -80,8 +80,8 @@ Average coins per landed fish at the village price (rarity, odd catches and the 
 | Place | Reference gear | Coins per fish | Coins/min on foot | With bike | With bike and truck |
 |---|---|---|---|---|---|
 | Village Pond | T0 | ~12 | 47 | 47 | 58 |
-| Forest Lake | T0 | ~26 | 91k | 86 | 116 |
-| Mountain River | T0 | ~48 | 162k | 155 | 204 |
+| Forest Lake | T0 | ~27 | 94k | 89 | 119 |
+| Mountain River | T0 | ~49 | 164k | 157 | 207 |
 | Forest River | T1 | ~71 | 205k | 216 | 292 |
 | Mountain Lake | T1 | ~93 | 279k | 279k | 327k |
 | Sea Shore | T1 | ~117 | 299 | 313 | 387 |
@@ -149,9 +149,9 @@ The catalog has 125 species across eight waters (see *Species per water* below f
 
 | Location | Reference gear tier | Win rate at reference tier | Tier 0 | Tier 1 | Tier 2 | Tier 3 | Tier 4 | Coins / landed fish |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Village Pond | 0 | 100% | 100% | 100% | 100% | 100% | 100% | 12.35 |
-| Forest Lake | 0 | 99% | 99% | 100% | 100% | 100% | 100% | 26.41 |
-| Mountain River | 0 | 97% | 97% | 100% | 100% | 100% | 100% | 48.48 |
+| Village Pond | 0 | 100% | 100% | 100% | 100% | 100% | 100% | 12.21 |
+| Forest Lake | 0 | 99% | 99% | 100% | 100% | 100% | 100% | 27.19 |
+| Mountain River | 0 | 97% | 97% | 100% | 100% | 100% | 100% | 49.25 |
 | Forest River | 1 | 100% | 99% | 100% | 100% | 100% | 100% | 70.69 |
 | Mountain Lake | 1 | 100% | 96% | 100% | 100% | 100% | 100% | 92.56 |
 | Sea Shore | 1 | 99% | 88% | 99% | 100% | 100% | 100% | 117.45 |
@@ -175,16 +175,16 @@ Species per water (fish = ordinary fish; weather = weather-only; bait = needs a 
 
 | Water | Before: total (fish / wx / bait / odd / legend / myth) | Now: total | fish | wx | bait | odd | giant | legend | myth | avg coins per catch before → now | avg XP per catch before → now |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Village Pond | 17 (10 / 2 / 0 / 3 / 1 / 1) | **9** | 5 | 1 | 0 | 1 | 0 | 1 | 1 | 13.2 → 12.4 | 7.9 → 7.8 |
-| Forest Lake | 8 (5 / 1 / 0 / 1 / 1 / 0) | **11** | 6 | 2 | 0 | 2 | 0 | 1 | 0 | 25.6 → 26.4 | 10.0 → 10.0 |
-| Mountain River | 17 (10 / 1 / 1 / 3 / 1 / 1) | **12** | 5 | 1 | 1 | 3 | 0 | 1 | 1 | 45.5 → 48.5 | 13.5 → 13.7 |
+| Village Pond | 17 (10 / 2 / 0 / 3 / 1 / 1) | **9** | 5 | 1 | 0 | 1 | 0 | 1 | 1 | 13.2 → 12.2 | 7.9 → 7.8 |
+| Forest Lake | 8 (5 / 1 / 0 / 1 / 1 / 0) | **11** | 6 | 2 | 0 | 2 | 0 | 1 | 0 | 25.6 → 27.2 | 10.0 → 10.0 |
+| Mountain River | 17 (10 / 1 / 1 / 3 / 1 / 1) | **12** | 5 | 1 | 1 | 3 | 0 | 1 | 1 | 45.5 → 49.3 | 13.5 → 13.8 |
 | Forest River | 8 (5 / 1 / 0 / 1 / 1 / 0) | **13** | 9 | 1 | 0 | 2 | 0 | 1 | 0 | 66.3 → 70.7 | 15.1 → 17.4 |
 | Mountain Lake | 8 (5 / 1 / 0 / 1 / 1 / 0) | **13** | 10 | 1 | 0 | 1 | 0 | 1 | 0 | 86.5 → 92.6 | 17.9 → 20.8 |
 | Sea Shore | 23 | **22** | 11 | 1 | 0 | 7 | 0 | 1 | 2 | 107.2 → 117.4 | 22.5 → 26.7 |
 | Offshore | 22 | **22** | 11 | 2 | 0 | 6 | 0 | 1 | 2 | 314.9 → 307.2 | 36.4 → 37.4 |
 | Deep Trench | 22 | **23** | 7 | 0 | 2 | 7 | 4 | 0 | 3 | 567.7 → 589.0 | 52.9 → 55.2 |
 
-Total per water now only ever grows (9 ≤ 11 ≤ 12 ≤ 13 ≤ 13 ≤ 22 ≤ 22 ≤ 23). The freshwater total is fixed at 58 species, so a strictly rising 9 / 11 / 12 / 13 / 14 was not possible without inventing species; the Forest River and the Mountain Lake tie at 13, but the lake has 10 ordinary fish against 9 and the highest prices. The ordinary-fish pools that can bite at a time of day (odd catches included) also rise from water to water (3-4 at the pond, 4-5 at the Forest Lake and the river, 6-7 at the Forest River and the Mountain Lake, 7-9 at the sea, 7-8 offshore, 8-12 in the trench).
+Total per water now only ever grows (9 ≤ 11 ≤ 12 ≤ 13 ≤ 13 ≤ 22 ≤ 22 ≤ 23). The freshwater total is fixed at 58 species, so a strictly rising 9 / 11 / 12 / 13 / 14 was not possible without inventing species; the Forest River and the Mountain Lake tie at 13, but the lake has 10 ordinary fish against 9 and the highest prices. The ordinary-fish pools that can bite at a time of day (odd catches included) also rise from water to water (5 in every pool of the pond, the Forest Lake and the Mountain River at every time of day after the time-window widening below, 4-5 at the Forest Lake and the river, 6-7 at the Forest River and the Mountain Lake, 7-9 at the sea, 7-8 offshore, 8-12 in the trench).
 
 What moved (the pond stays a small starter pool of bluegill, largemouth bass, catfish, rudd and stickleback, plus the Ramshorn Snail, the rain-only Rain Dace, Old Whiskers and the Crystal Koi):
 
@@ -195,6 +195,12 @@ What moved (the pond stays a small starter pool of bluegill, largemouth bass, ca
 - Sea Shore to Offshore: Cod. Offshore to Deep Trench: Oilfish (still bait-only, squid strip).
 - Some `times` were widened so that later waters never have fewer fish in a given part of the day than the one before (Pumpkinseed, river Perch, Carp, Trout and Dace, Arctic Char, Herring, Mullet, offshore Mahi-mahi, Barracuda, Pomfret and Marlin, Cod, and four trench fish).
 - Crayfish, Snapping Turtle odd weights were lowered (0.16 to 0.09, 0.12 to 0.07) because their new waters have bigger tables.
+
+Time windows (no species added or moved, prices and XP unchanged): the ordinary-fish pool that can bite at a time of day never shrinks along the permit chain. Before, the pond had 3 / 4 / 3 / 3 (dawn / day / dusk / night) against 4 / 4 / 5 / 4 at the Forest Lake and 4 / 4 / 5 / 5 at the Mountain River. Now the pond, the Forest Lake and the Mountain River all offer 5 at every time of day, and the later waters keep 6-9 (offshore and the trench as before).
+- Pond: Bluegill dawn, day, dusk; Catfish dawn, dusk, night; Rudd all four; Stickleback day, dusk, night; Ramshorn Snail dawn, day, night (Largemouth Bass already ran all four).
+- Forest Lake: Brook Trout all four times; White Sucker dawn, dusk, night.
+- Mountain River: Carp all four times; Stonefly Nymph dawn, day, night.
+- Effect: coins per catch moved 12.4 → 12.2 (pond), 26.4 → 27.2 (Forest Lake) and 48.5 → 49.3 (Mountain River); the progression timeline moved by at most 2 minutes.
 
 Prices: every species got a base value from the water it now lives in. Ordinary fish: pond 6-12, Forest Lake 17-26, river 26-60, Forest River 36-64, Mountain Lake 52-84, sea 30-120 (sea values were raised about 15% so the sea clearly beats the Mountain Lake), offshore 116-290 (Cod 150), trench 158-580. Weather fish and bait-only fish pay about 1.6x their water's average. Odd catches and legends keep their values (Snapping Turtle 70 to 120 for its new water). Legend and myth prices are unchanged. The coins per catch now rise at every unlock (about x1.9, x1.8, x1.5, x1.3, x1.3, x2.6, x1.9) and the progression timeline moved by 0-5% (table at the top).
 

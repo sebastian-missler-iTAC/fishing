@@ -16,7 +16,7 @@ export function createInput({ canvas, joystick, knob, reelPad, castButton }) {
   let pointerReel = false;
   let castDown = false, castCancel = false, castPointer = null; // castPointer: the pointer holding the cast button
   let taps = [];
-  const pointer = { x: 0, y: 0, at: -Infinity };
+  const pointer = { x: 0, y: 0, at: -Infinity, over: false }; // over: the mouse is on the canvas
   const stick = { id: null, x: 0, y: 0 };
 
   const isTyping = e => e.target instanceof HTMLElement && e.target.closest("input, textarea, select");
@@ -70,8 +70,9 @@ export function createInput({ canvas, joystick, knob, reelPad, castButton }) {
     taps.push({ x: e.clientX, y: e.clientY, mouse });
   });
   canvas.addEventListener("pointermove", e => {
-    if (e.pointerType === "mouse") Object.assign(pointer, { x: e.clientX, y: e.clientY, at: performance.now() });
+    if (e.pointerType === "mouse") Object.assign(pointer, { x: e.clientX, y: e.clientY, at: performance.now(), over: true });
   });
+  canvas.addEventListener("pointerleave", () => { pointer.over = false; });
   reelPad.addEventListener("pointerdown", e => {
     e.preventDefault();
     pointerReel = true;

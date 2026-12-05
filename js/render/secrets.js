@@ -7,6 +7,8 @@ import { heightAt } from "../game/terrain.js";
 import { bakeMeshes } from "./kit.js";
 
 const SPARKLE_Y = { tree: 1.5, mine: 1.3, waterfall: 1.1, stump: 1.0, dig: 0.7, tidepool: 0.6, mushroom: 0.65, rock: 1.2, wreck: 0.8, bridge: 0.65 };
+// The glint floats in front of tall props (the owl oak's trunk would hide it from the camera at the prop's centre).
+const SPARKLE_Z = { tree: 0.85 };
 const ANIM = { chest: 1.7, dig: 1.5, bottle: 1.5 };
 const smooth = u => u * u * (3 - 2 * u);
 const clamp01 = v => Math.min(1, Math.max(0, v));
@@ -25,7 +27,7 @@ export function createSecretsView(scene) {
     const prop = makeSecretProp(secret.type);
     bakeMeshes(prop); // the props are static: a few draw calls instead of one per part
     const sparkle = makeSparkle({ marker: true });
-    sparkle.position.set(0, SPARKLE_Y[secret.type] ?? 0.9, 0.15);
+    sparkle.position.set(0, SPARKLE_Y[secret.type] ?? 0.9, SPARKLE_Z[secret.type] ?? 0.15);
     sparkle.scale.setScalar(5.4);
     sparkle.visible = false;
     group.add(prop, sparkle);
