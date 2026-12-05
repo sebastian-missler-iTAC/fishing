@@ -1116,7 +1116,7 @@ export function animatePerson(rig, t, state = "idle", options = NO_POSE_OPTIONS)
     const holdRod = (fishing || (state === "fish" && (options.weight ?? 1) > 0.3)) && !options.stowRod;
     const socket = holdRod ? rig.handSocket : rig.backSocket;
     if (rod.parent !== socket) socket.add(rod);
-    rod.visible = !bowAim && !rifleAim && options.vehicle?.kind !== "truck" && (!rig.jobRod || holdRod);
+    rod.visible = !bowAim && !rifleAim && !options.vehicle && (!rig.jobRod || holdRod);
   }
   if (bow) {
     const socket = bowAim ? arms[0].hand : rig.backSocket;

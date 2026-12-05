@@ -547,7 +547,9 @@ function keeperLine(shopId) {
 }
 
 function closeCatchCard() {
-  if (!ui.catchVisible() || !ui.catchReady()) return;
+  if (!ui.catchVisible()) return;
+  if (!ui.catchReady()) { game.closeCatchWhenReady = true; return; } // E during the short guard still counts, once the card is ready
+  game.closeCatchWhenReady = false;
   ui.hideCatchResult();
   game.session = null;
   audio.play("ui");
@@ -729,7 +731,7 @@ function setGameState(data) {
   Object.assign(game, {
     session: null, sessionResult: null, moveTarget: null, walking: false, travelling: false, charge: null,
     ride: { speed: 0, steer: 0 }, autosaveMs: 0, ordersSeen: false, milestoneKey: undefined, weather: null, tourLost: false,
-    pendingLetter: null, reveal: null, secretBusy: false,
+    pendingLetter: null, closeCatchWhenReady: false, reveal: null, secretBusy: false,
     hunt: null, huntRng: null, bundles: [], pendingNote: null, bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false }, speedMult: 1, flashlight: false, woundTip: false, scareTips: { n: 0, last: -Infinity },
   });
   document.getElementById("btn-flashlight")?.setAttribute("aria-pressed", "false");
@@ -968,7 +970,7 @@ addEventListener("keydown", e => {
 
 addEventListener("keydown", e => {
   if (e.code !== "KeyF" || e.repeat || e.ctrlKey || e.altKey || e.metaKey || isTextField(e.target)) return;
-  if (game.menu || gameMenu.anyDialogOpen() || ui.anyDialogOpen() || mapView.isOpen()) return;
+  if (game.menu || gameMenu.anyDialogOpen() || ui.anyDialogOpen() || ui.catchVisible() || mapView.isOpen()) return; // world keys wait for the catch card
   e.preventDefault();
   toggleFlashlight();
 });
@@ -1633,6 +1635,9 @@ function frame(now) {
   game.elapsed += dt;
 
   const actions = input.poll();
+  if (game.closeCatchWhenReady && (!ui.catchVisible() || ui.catchReady())) {
+    if (ui.catchVisible()) closeCatchCard(); else game.closeCatchWhenReady = false;
+  }
   const active = !game.menu && !gameMenu.pauseOpen() && !document.hidden;
   const dialogOpen = ui.anyDialogOpen() || gameMenu.anyDialogOpen() || mapView.isOpen() || !active;
   if (active) {
