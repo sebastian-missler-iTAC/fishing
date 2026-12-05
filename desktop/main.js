@@ -1,5 +1,5 @@
 "use strict";
-const { app, BrowserWindow, protocol, shell, session } = require("electron");
+const { app, BrowserWindow, protocol, shell, session, ipcMain } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const { Readable } = require("node:stream");
@@ -21,8 +21,8 @@ const MIME = {
 };
 
 // allowServiceWorkers stays off on purpose: the game is always loaded from disk, so the
-// cache-first service worker would only add stale-file risk. Its register() call is rejected
-// (one console message) and the game ignores the result.
+// cache-first service worker would only add stale-file risk. index.html skips registering
+// it on non-http(s) origins.
 protocol.registerSchemesAsPrivileged([{
   scheme: SCHEME,
   privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true },
@@ -79,17 +79,47 @@ function openExternal(u) {
   } catch { /* ignore malformed URLs */ }
 }
 
+// Player preference outside the game save: { fullscreen: boolean }, default true.
+const settingsFile = () => path.join(app.getPath("userData"), "desktop-settings.json");
+function readFullscreenPref() {
+  try {
+    const data = JSON.parse(fs.readFileSync(settingsFile(), "utf8"));
+    if (typeof data?.fullscreen === "boolean") return data.fullscreen;
+  } catch { /* missing or corrupt: use the default */ }
+  return true;
+}
+function writeFullscreenPref(fullscreen) {
+  try { fs.writeFileSync(settingsFile(), JSON.stringify({ fullscreen })); } catch { /* best effort */ }
+}
+
+let mainWindow = null;
+// Only the game window, showing the game's own origin, may use the bridge.
+function fromGame(event) {
+  const win = mainWindow;
+  return !!win && !win.isDestroyed() && event.sender === win.webContents && isAppUrl(event.senderFrame?.url ?? "");
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280, height: 720, minWidth: 800, minHeight: 500, resizable: true,
+    fullscreen: readFullscreenPref(),
     title: "Driftwood Cove", backgroundColor: "#1b2733", autoHideMenuBar: true,
     icon: path.join(APP_DIR, "icons", "icon-512.png"),
     webPreferences: {
       contextIsolation: true, nodeIntegration: false, sandbox: true,
       webSecurity: true, autoplayPolicy: "no-user-gesture-required",
+      preload: path.join(__dirname, "preload.js"),
     },
   });
   win.removeMenu();
+  mainWindow = win;
+
+  const fullscreenChanged = (on) => {
+    writeFullscreenPref(on);
+    if (!win.isDestroyed()) win.webContents.send("desktop:fullscreen-changed", on);
+  };
+  win.on("enter-full-screen", () => fullscreenChanged(true));
+  win.on("leave-full-screen", () => fullscreenChanged(false));
 
   const wc = win.webContents;
   wc.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: "deny" }; });
@@ -113,6 +143,9 @@ if (!primary) app.quit();
 if (primary) app.whenReady().then(() => {
   steam.init();
   protocol.handle(SCHEME, handleRequest);
+  ipcMain.on("desktop:quit", (e) => { if (fromGame(e)) app.quit(); });
+  ipcMain.on("desktop:set-fullscreen", (e, on) => { if (fromGame(e) && typeof on === "boolean") mainWindow.setFullScreen(on); });
+  ipcMain.handle("desktop:is-fullscreen", (e) => (fromGame(e) ? mainWindow.isFullScreen() : false));
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
   const win = createWindow();
   app.on("second-instance", () => { if (win.isMinimized()) win.restore(); win.focus(); });

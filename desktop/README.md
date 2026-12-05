@@ -16,8 +16,11 @@ Dev smoke test (loads `?debug`, saves, checks MP3 range support, quits): `DRIFTW
 
 ## How it works
 
-- `main.js` serves the game from a privileged `app://driftwood/` protocol (secure, fetch-capable) instead of `file://`, so ES modules, the import map, IndexedDB and localStorage have a stable origin and saves persist (stored in the Electron userData folder, e.g. `%APPDATA%/driftwood-cove-desktop`). It answers byte-range requests with 206 for the MP3 music and sets MIME types.
-- The service worker is not supported on the custom scheme on purpose (the game is local, so offline caching is pointless). `index.html` calls `navigator.serviceWorker.register("sw.js")` unhandled, which logs one harmless "Failed to register a ServiceWorker" console error. No game code was changed.
+- `main.js` serves the game from a privileged `app://driftwood/` protocol (secure, fetch-capable) instead of `file://`, so ES modules, the import map, IndexedDB and localStorage have a stable origin and saves persist (stored in the Electron userData folder, e.g. `%APPDATA%/Driftwood Cove`). It answers byte-range requests with 206 for the MP3 music and sets MIME types.
+- The service worker is not supported on the custom scheme on purpose (the game is local, so offline caching is pointless). `index.html` only registers it on http(s) origins, so the desktop console stays clean.
+- `preload.js` (sandboxed, contextIsolation on) exposes `window.desktop` to the page: `quit()`, `setFullscreen(bool)`, `isFullscreen()` and `onFullscreenChange(cb)`. `main.js` handles these over IPC and only accepts them from the game window on `app://driftwood`. Game code only feature-detects `window.desktop` and never imports Electron; the web/PWA build has no `window.desktop`, so it shows no Quit buttons and no Fullscreen toggle.
+- Quit: the title screen and the Esc pause menu show a Quit button in the desktop build. The pause menu saves first and quits only if the save worked.
+- Fullscreen: the desktop build starts fullscreen by default. The choice (Settings toggle or F11) is written to `desktop-settings.json` in the userData folder (`%APPDATA%/Driftwood Cove`) and read at the next start. It is not part of the game save.
 - Window: 1280x720, resizable, no menu bar, F11 toggles fullscreen, contextIsolation on, nodeIntegration off, sandbox on. External http(s) links open in the system browser; all other navigation and new windows are blocked.
 - `steam.js` is a no-op stub. See its header for where `steamworks.js` (achievements, overlay) would plug in. Not required for the first release.
 

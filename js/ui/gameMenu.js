@@ -15,6 +15,7 @@ export function createGameMenu(handlers) {
   const save = byId("pause-save");
   const pauseSettings = byId("pause-settings");
   const mainMenu = byId("pause-main-menu");
+  const quitButtons = [byId("title-quit"), byId("pause-quit")];
   const load = byId("load-game-dialog");
   const loadClose = byId("load-game-close");
   const loadEntries = byId("load-game-entries");
@@ -46,6 +47,11 @@ export function createGameMenu(handlers) {
   save.addEventListener("click", () => handlers.onSave());
   pauseSettings.addEventListener("click", () => handlers.onSettings());
   mainMenu.addEventListener("click", () => handlers.onMainMenu());
+  // Quit exists only in the desktop shell (window.desktop comes from desktop/preload.js).
+  for (const button of quitButtons) {
+    button.hidden = !window.desktop;
+    button.addEventListener("click", () => handlers.onQuit());
+  }
   loadClose.addEventListener("click", () => load.close());
   loadEntries.addEventListener("click", e => {
     const button = e.target.closest("button");
@@ -63,7 +69,7 @@ export function createGameMenu(handlers) {
   const anyDialogOpen = () => pause.open || load.open || confirmation.open || rename.open;
 
   function updateControls() {
-    for (const button of [newGame, titleSettings, menuButton, resume, save, pauseSettings, mainMenu, loadClose, ...loadEntries.querySelectorAll("button")]) {
+    for (const button of [newGame, titleSettings, menuButton, resume, save, pauseSettings, mainMenu, ...quitButtons, loadClose, ...loadEntries.querySelectorAll("button")]) {
       button.disabled = busy;
     }
     titleLoad.disabled = busy || !hasSaves;

@@ -27,6 +27,7 @@
         <button type="button" id="title-new-game" class="primary title-game-button"><span data-menu-icon="rod" aria-hidden="true"></span>New Game</button>
         <button type="button" id="title-load-game" class="secondary title-game-button" aria-haspopup="dialog" disabled><span data-menu-icon="book" aria-hidden="true"></span>Load Game</button>
         <button type="button" id="title-settings" class="secondary title-game-button" aria-haspopup="dialog"><span data-menu-icon="gear" aria-hidden="true"></span>Settings</button>
+        <button type="button" id="title-quit" class="secondary title-game-button" data-desktop-only hidden><span data-menu-icon="door" aria-hidden="true"></span>Quit</button>
       </div>
       <p class="game-menu-status" id="title-menu-status" role="status"></p>
     </div>
@@ -359,6 +360,7 @@
       <button type="button" class="secondary" id="pause-save"><span data-menu-icon="book" aria-hidden="true"></span>Save Game</button>
       <button type="button" class="secondary" id="pause-settings" aria-haspopup="dialog"><span data-menu-icon="gear" aria-hidden="true"></span>Settings</button>
       <button type="button" class="secondary" id="pause-main-menu"><span data-menu-icon="boat" aria-hidden="true"></span>Main Menu</button>
+      <button type="button" class="secondary" id="pause-quit" data-desktop-only hidden><span data-menu-icon="door" aria-hidden="true"></span>Quit</button>
       <p class="game-menu-status" id="pause-save-status" role="status"></p>
     </div>
   </dialog>
@@ -423,12 +425,13 @@
       <label class="setting"><span class="setting-ico" data-icon="speaker"></span><span>Sounds</span><input type="range" id="vol-sfx" min="0" max="100" step="1"><output for="vol-sfx"></output></label>
       <label class="setting"><span class="setting-ico" data-icon="leaf"></span><span>Nature</span><input type="range" id="vol-ambience" min="0" max="100" step="1"><output for="vol-ambience"></output></label>
       <label class="setting"><span class="setting-ico" data-icon="scale"></span><span>UI size</span><input type="range" id="ui-size" min="80" max="140" step="5"><output for="ui-size"></output></label>
+      <label class="setting toggle" id="setting-fullscreen" data-desktop-only hidden><span class="setting-ico" data-icon="fullscreen"></span><span>Fullscreen</span><input type="checkbox" id="fullscreen-toggle"></label>
       <label class="setting toggle"><span class="setting-ico" data-icon="mute"></span><span>Mute everything</span><input type="checkbox" id="vol-mute"></label>
     </form>
   </dialog>
 
   <script>
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
   </script>
 </body>
 </html>

@@ -35,6 +35,8 @@ export const ICONS = {
   music: svg(`<path d="M9 18V6l11-2v12" ${ink}/><circle cx="6.5" cy="18" r="2.5" ${ink}/><circle cx="17.5" cy="16" r="2.5" ${ink}/>`),
   speaker: svg(`<path d="M4 9h4l5-4v14l-5-4H4Z" ${ink}/><path d="M16 9c1.5 1.5 1.5 4.5 0 6M18.5 6.5c3 3 3 8 0 11" ${ink}/>`),
   leaf: svg(`<path d="M5 19C5 10 10 5 20 4c0 10-6 15-15 15Z" ${ink}/><path d="M5 19 13 11" ${ink}/>`),
+  door: svg(`<path d="M6 21V4.500h9V21" ${ink}/><path d="M3.500 21h17" ${ink}/><circle cx="12.500" cy="13" r=".8" fill="currentColor"/><path d="M17 9.500l3 2.500-3 2.500M20 12h-5" ${ink}/>`),
+  fullscreen: svg(`<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" ${ink}/>`),
   mute: svg(`<path d="M4 9h4l5-4v14l-5-4H4Z" ${ink}/><path d="M16 9l5 6M21 9l-5 6" ${ink}/>`),
 
   // Weather (full colour)

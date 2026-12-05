@@ -656,6 +656,7 @@ const gameMenu = createGameMenu({
   onResume: () => input.releaseAll(),
   onSave: saveManually,
   onMainMenu: returnToTitle,
+  onQuit: quitGame,
 });
 
 // --- Map and minimap -------------------------------------------------------
@@ -872,13 +873,22 @@ async function saveManually() {
     await saveNow();
     gameMenu.setSaveStatus("Game saved.");
     audio.play("record");
+    return true;
   } catch (err) {
     console.warn("Manual save failed:", err);
     gameMenu.setSaveStatus("Could not save the game. Try again.", true);
+    return false;
   } finally {
     game.menuBusy = false;
     gameMenu.setBusy(false);
   }
+}
+
+/** Desktop shell only: from the pause menu save first, from the title screen just quit. */
+async function quitGame() {
+  if (!window.desktop || game.menuBusy) return;
+  if (gameMenu.pauseOpen() && !(await saveManually())) return;
+  window.desktop.quit();
 }
 
 async function returnToTitle() {

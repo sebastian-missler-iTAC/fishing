@@ -21,6 +21,10 @@ module.exports = function selftest(win) {
         const r = await fetch("assets/music/cedar-hearth-loop.m4a", { headers: { Range: "bytes=0-99" } });
         out.rangeStatus = r.status; out.contentRange = r.headers.get("content-range"); out.type = r.headers.get("content-type");
         out.saves = await new Promise((res) => { const q = indexedDB.open("cozy-fishing"); q.onsuccess = () => { const db = q.result; const o = {}; const names = [...db.objectStoreNames]; let n = names.length; if (!n) return res(o); names.forEach((nm) => { const c = db.transaction(nm).objectStore(nm).count(); c.onsuccess = () => { o[nm] = c.result; if (--n === 0) res(o); }; }); }; q.onerror = () => res("err"); });
+        out.desktop = typeof window.desktop;
+        out.fullscreen = window.desktop ? await desktop.isFullscreen() : null;
+        out.quitButton = !!document.getElementById("title-quit");
+        out.quitVisible = !!document.getElementById("title-quit") && !document.getElementById("title-quit").hidden;
         out.track = window.cozy && cozy.audio && cozy.audio.track;
         return out;
       })()`);

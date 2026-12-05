@@ -819,6 +819,7 @@ body.at-title :is(.hud, .hotbar, .hud-buttons, .action-btn, .joystick, .toasts, 
 @keyframes titlewaves { to { background-position: 20px 0; } }
 .title-menu { display: grid; gap: 10px; width: min(260px, 100%); margin-top: 8px; }
 .title-game-button, .game-menu-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; }
+[data-desktop-only][hidden] { display: none; }
 .title-game-button.primary { min-height: 54px; font-size: 20px; }
 [data-menu-icon] { display: inline-flex; }
 [data-menu-icon] .ico { width: 20px; height: 20px; }

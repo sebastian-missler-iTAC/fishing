@@ -21,7 +21,7 @@
     "appId": "com.driftwoodcove.game",
     "productName": "Driftwood Cove",
     "directories": { "output": "out" },
-    "files": ["main.js", "steam.js", "selftest.js", "package.json", "app/**/*"],
+    "files": ["main.js", "steam.js", "preload.js", "selftest.js", "package.json", "app/**/*"],
     "asar": true,
     "win": { "target": "dir", "icon": "icon.ico" },
     "linux": { "target": "dir", "icon": "app/icons/icon-512.png" },

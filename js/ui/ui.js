@@ -243,6 +243,14 @@ export function createUI(handlers) {
     updateUiSize(size);
     handlers.setPref("uiSize", size);
   });
+  // Fullscreen toggle: desktop shell only (window.desktop comes from desktop/preload.js).
+  const fullscreenToggle = $("fullscreen-toggle");
+  if (window.desktop) {
+    $("setting-fullscreen").hidden = false;
+    fullscreenToggle.addEventListener("change", () => window.desktop.setFullscreen(fullscreenToggle.checked));
+    window.desktop.onFullscreenChange(on => { fullscreenToggle.checked = on; });
+    window.desktop.isFullscreen().then(on => { fullscreenToggle.checked = on; });
+  }
   $("vol-mute").addEventListener("change", e => handlers.setPref("muted", e.target.checked));
   function openSettings() {
     const p = handlers.getPrefs();
