@@ -117,7 +117,15 @@ export const HUNT_PERMIT_BY_REGION = {
 // The encounter director: few animals at a time, spawned out of view, and a quiet spell after a loud shot.
 // bigKillChance: a body hit on a "big" animal drops it with this chance (vital hits always do; "small" animals always drop).
 // scentMult: a player upwind of an animal within alertRadius x this alerts it by scent (and spooks it if it stays).
-export const HUNT_TUNING = { groupBudget: 4, spawnDist: 24, spawnInterval: [9, 22], pityN: 4, despawnDist: 50, quietAfterLoud: 60, bigKillChance: 0.8, scentMult: 1.5, attackCooldown: 150 };
+// spawnView: the ground footprint of the screen in the camera's frame (axis = horizontal camera heading, half-extents along
+// it and across it, with a margin; the camera is orthographic with offset (9, 26, 22), 1280x720 and 1440x900 both fit), so
+// animals spawn just outside what is on screen instead of at a fixed far radius: spawnDist is only the floor, spawnReach the
+// random extra beyond the screen edge (a ground's `tuning` may raise the floor). spawnAhead: the share of spawns placed
+// within aheadArc radians of the way the player walks (the ones that come into view). recycleDist: calm unhurt animals farther
+// behind the player than this make room for new ones near it. skittishWalkNotice: how far a skittish animal notices a player who is walking without sneaking (the slopes'
+// 26 u x 1.25 would be off screen; a stalker, sneaking or standing still, is still noticed from the full alertRadius, so the
+// rifle stays the weapon for the slopes).
+export const HUNT_TUNING = { groupBudget: 5, spawnDist: 17, spawnReach: [1, 9], spawnView: { axis: [0.379, 0.926], depth: 16.5, across: 20.5 }, recycleDist: 32, spawnAhead: 0.6, aheadArc: 1.1, skittishWalkNotice: 14, spawnInterval: [6, 15], pityN: 4, despawnDist: 50, quietAfterLoud: 60, bigKillChance: 0.8, scentMult: 1.5, attackCooldown: 150 };
 // Hunting grounds: map regions where big game lives. Small game also lives in the habitats below.
 export const HUNT_GROUNDS = [
   { id: "woods", region: "woods", name: "Whispering Woods" },
@@ -125,7 +133,7 @@ export const HUNT_GROUNDS = [
   { id: "marsh", region: "westmoor", name: "Westmoor Marsh" },
   // Open slopes and wary animals with big alert radii: within bow range they are long gone (rifle country). `tuning` overrides
   // the director here: the slopes stay sparse, so the rifle's pricey animals do not become easy money.
-  { id: "highlands", region: "highlands", name: "Highland Slopes", tuning: { groupBudget: 2, spawnInterval: [20, 45] } },
+  { id: "highlands", region: "highlands", name: "Highland Slopes", tuning: { groupBudget: 3, spawnInterval: [14, 34], spawnDist: 20 } },
 ];
 export const GROUND_NAMES = Object.fromEntries(HUNT_GROUNDS.map(g => [g.id, g.name]));
 // Habitats: places outside the four grounds where small game lives (see habitatsAt in hunt.js). A species lists the ground
@@ -157,47 +165,47 @@ export const GAME_SPECIES = [
   { id: "boar", name: "Wild Boar", kind: "mammal", size: "big", model: "wild-boar", grounds: ["woods", "heath"], value: 220, xp: 50, weightKg: [50, 110],
     weights: { dawn: 1, day: 1, dusk: 2, night: 3 }, walk: 1.3, flee: 6.5, alertRadius: 8, alertTime: 3, groupSize: [1, 3], bodyHits: 3, wander: 5,
     body: { rx: 0.52, rz: 0.96, cz: -0.02 }, vital: { rx: 0.2, rz: 0.22, cz: 0.45 }, height: 1.35 },
-  { id: "fox", name: "Red Fox", kind: "mammal", size: "big", model: "fox", grounds: ["heath"], value: 170, xp: 48, weightKg: [5, 9],
+  { id: "fox", name: "Red Fox", kind: "mammal", size: "big", model: "fox", grounds: ["heath"], value: 135, xp: 48, weightKg: [5, 9],
     weights: { dawn: 1.2, day: 0.4, dusk: 3, night: 3 }, walk: 1.6, flee: 9, alertRadius: 9, alertTime: 1.3, groupSize: [1, 1], bodyHits: 1, wander: 7, lookBack: true,
     body: { rx: 0.27, rz: 0.55, cz: 0 }, vital: { rx: 0.12, rz: 0.13, cz: 0.28 }, height: 0.88 },
   // Far Bank Heath
-  { id: "stag", name: "Red Stag", kind: "mammal", size: "big", model: "red-stag", grounds: ["heath"], value: 420, xp: 95, weightKg: [90, 190],
+  { id: "stag", name: "Red Stag", kind: "mammal", size: "big", model: "red-stag", grounds: ["heath"], value: 340, xp: 95, weightKg: [90, 190],
     weights: { dawn: 3, day: 0.8, dusk: 3, night: 0.6 }, walk: 1.5, flee: 8.5, alertRadius: 12, alertTime: 2.2, groupSize: [1, 2], bodyHits: 3, wander: 7,
     body: { rx: 0.44, rz: 0.95, cz: 0 }, vital: { rx: 0.19, rz: 0.2, cz: 0.5 }, height: 2.3 },
-  { id: "turkey", name: "Wild Turkey", kind: "bird", size: "small", model: "wild-turkey", grounds: ["heath"], value: 230, xp: 54, weightKg: [4, 10],
+  { id: "turkey", name: "Wild Turkey", kind: "bird", size: "small", model: "wild-turkey", grounds: ["heath"], value: 185, xp: 54, weightKg: [4, 10],
     weights: { dawn: 3, day: 2.5, dusk: 1.5, night: 0 }, walk: 1.1, flee: 7.5, alertRadius: 8, alertTime: 1.4, groupSize: [1, 3], bodyHits: 2, wander: 4,
     body: { rx: 0.3, rz: 0.42, cz: 0 }, vital: { rx: 0.13, rz: 0.13, cz: 0.18 }, height: 0.95 },
   // Westmoor Marsh
-  { id: "mallard", name: "Mallard", kind: "bird", size: "small", model: "mallard", grounds: ["marsh"], habitats: ["lake"], habitatMult: 0.3, swims: true, value: 400, xp: 72, weightKg: [0.8, 1.5],
+  { id: "mallard", name: "Mallard", kind: "bird", size: "small", model: "mallard", grounds: ["marsh"], habitats: ["lake"], habitatMult: 0.3, swims: true, value: 330, xp: 72, weightKg: [0.8, 1.5],
     weights: { dawn: 3, day: 2, dusk: 3, night: 0.3 }, walk: 0.9, flee: 9.5, alertRadius: 7, alertTime: 0.9, groupSize: [1, 3], bodyHits: 1, wander: 3,
     body: { rx: 0.2, rz: 0.3, cz: 0 }, vital: { rx: 0.09, rz: 0.1, cz: 0.12 }, height: 0.5 },
-  { id: "goose", name: "Greylag Goose", kind: "bird", size: "small", model: "greylag-goose", grounds: ["marsh"], habitats: ["mountainLake"], habitatMult: 0.5, swims: true, value: 650, xp: 99, weightKg: [2.5, 4.5],
+  { id: "goose", name: "Greylag Goose", kind: "bird", size: "small", model: "greylag-goose", grounds: ["marsh"], habitats: ["mountainLake"], habitatMult: 0.5, swims: true, value: 540, xp: 99, weightKg: [2.5, 4.5],
     weights: { dawn: 3, day: 1.5, dusk: 2.5, night: 0.3 }, walk: 1.0, flee: 9, alertRadius: 9, alertTime: 1.1, groupSize: [2, 3], bodyHits: 1, wander: 4,
     body: { rx: 0.26, rz: 0.42, cz: 0 }, vital: { rx: 0.11, rz: 0.12, cz: 0.17 }, height: 0.75 },
-  { id: "grouse", name: "Grouse", kind: "bird", size: "small", model: "grouse", grounds: ["marsh"], value: 500, xp: 81, weightKg: [0.5, 0.9],
+  { id: "grouse", name: "Grouse", kind: "bird", size: "small", model: "grouse", grounds: ["marsh"], value: 410, xp: 81, weightKg: [0.5, 0.9],
     weights: { dawn: 3, day: 2, dusk: 2, night: 0 }, walk: 0.9, flee: 9.5, alertRadius: 5.5, alertTime: 0.7, groupSize: [1, 2], bodyHits: 1, wander: 3,
     body: { rx: 0.29, rz: 0.29, cz: 0 }, vital: { rx: 0.1, rz: 0.1, cz: 0.12 }, height: 0.5 },
   // Highland Slopes: skittish (they bolt the moment they notice you, no alert stare) and they notice a sneaking hunter
-  // beyond a longbow's reach (alert radius x 0.7 > 18): rifle country.
+  // beyond a longbow's reach (alert radius x 0.7 > 18): rifle country. A walker is only noticed from skittishWalkNotice.
   { id: "chamois", name: "Chamois", kind: "mammal", size: "big", model: "chamois", grounds: ["highlands"], value: 3980, xp: 275, weightKg: [25, 45],
-    weights: { dawn: 3, day: 2, dusk: 2.5, night: 0.4 }, walk: 1.4, flee: 9, alertRadius: 26, skittish: true, alertTime: 0.9, groupSize: [1, 3], bodyHits: 2, wander: 6,
+    weights: { dawn: 3, day: 2, dusk: 2.5, night: 0.4 }, walk: 1.4, flee: 9, alertRadius: 31, skittish: true, alertTime: 0.9, groupSize: [1, 3], bodyHits: 2, wander: 6,
     body: { rx: 0.32, rz: 0.66, cz: 0 }, vital: { rx: 0.15, rz: 0.16, cz: 0.35 }, height: 1.5 },
   { id: "goat", name: "Mountain Goat", kind: "mammal", size: "big", model: "mountain-goat", grounds: ["highlands"], value: 4260, xp: 285, weightKg: [45, 110],
-    weights: { dawn: 2, day: 3, dusk: 2, night: 0.4 }, walk: 1.2, flee: 7, alertRadius: 26, skittish: true, alertTime: 1.0, groupSize: [1, 2], bodyHits: 3, wander: 5,
+    weights: { dawn: 2, day: 3, dusk: 2, night: 0.4 }, walk: 1.2, flee: 7, alertRadius: 31, skittish: true, alertTime: 1.0, groupSize: [1, 2], bodyHits: 3, wander: 5,
     body: { rx: 0.4, rz: 0.75, cz: 0 }, vital: { rx: 0.18, rz: 0.19, cz: 0.4 }, height: 1.6 },
   { id: "ptarmigan", name: "Ptarmigan", kind: "bird", size: "small", model: "ptarmigan", grounds: ["highlands"], value: 1370, xp: 125, weightKg: [0.4, 0.7],
-    weights: { dawn: 2.5, day: 2.5, dusk: 2, night: 0 }, walk: 0.9, flee: 9.5, alertRadius: 24, skittish: true, alertTime: 0.7, groupSize: [1, 3], bodyHits: 1, wander: 3,
+    weights: { dawn: 2.5, day: 2.5, dusk: 2, night: 0 }, walk: 0.9, flee: 9.5, alertRadius: 29, skittish: true, alertTime: 0.7, groupSize: [1, 3], bodyHits: 1, wander: 3,
     body: { rx: 0.29, rz: 0.29, cz: 0 }, vital: { rx: 0.09, rz: 0.1, cz: 0.1 }, height: 0.45 },
   // More slope variety on the models the mountain rocks already use. They are skittish like the rest (radius x 0.7 > a
   // longbow's reach), so only the rifle really gets them; their values sit below the big game so the mix keeps the rifle's pay.
   { id: "mountain_hare", name: "Mountain Hare", kind: "mammal", size: "small", model: "hare", grounds: ["highlands"], value: 1150, xp: 110, weightKg: [2.5, 4.5],
-    weights: { dawn: 2.5, day: 2, dusk: 2.5, night: 0.5 }, walk: 1.4, flee: 9, alertRadius: 26, skittish: true, alertTime: 0.8, groupSize: [1, 2], bodyHits: 1, wander: 5,
+    weights: { dawn: 2.5, day: 2, dusk: 2.5, night: 0.5 }, walk: 1.4, flee: 9, alertRadius: 31, skittish: true, alertTime: 0.8, groupSize: [1, 2], bodyHits: 1, wander: 5,
     body: { rx: 0.25, rz: 0.44, cz: 0.04 }, vital: { rx: 0.11, rz: 0.12, cz: 0.2 }, height: 0.59 },
   { id: "hoary_marmot", name: "Hoary Marmot", kind: "mammal", size: "small", model: "marmot", grounds: ["highlands"], value: 1500, xp: 130, weightKg: [4, 7],
-    weights: { dawn: 1.5, day: 3, dusk: 1.5, night: 0 }, walk: 1.1, flee: 7, alertRadius: 26, skittish: true, alertTime: 0.9, groupSize: [1, 2], bodyHits: 1, wander: 4,
+    weights: { dawn: 1.5, day: 3, dusk: 1.5, night: 0 }, walk: 1.1, flee: 7, alertRadius: 31, skittish: true, alertTime: 0.9, groupSize: [1, 2], bodyHits: 1, wander: 4,
     body: { rx: 0.19, rz: 0.38, cz: -0.02 }, vital: { rx: 0.1, rz: 0.11, cz: 0.19 }, height: 0.49 },
   { id: "crag_eagle", name: "Crag Eagle", kind: "bird", size: "small", model: "eagle", grounds: ["highlands"], value: 2600, xp: 190, weightKg: [4, 7],
-    weights: { dawn: 0.8, day: 1.5, dusk: 0.8, night: 0 }, walk: 0.7, flee: 9.5, alertRadius: 28, skittish: true, alertTime: 0.8, groupSize: [1, 1], bodyHits: 1, wander: 3,
+    weights: { dawn: 0.8, day: 1.5, dusk: 0.8, night: 0 }, walk: 0.7, flee: 9.5, alertRadius: 34, skittish: true, alertTime: 0.8, groupSize: [1, 1], bodyHits: 1, wander: 3,
     body: { rx: 0.36, rz: 0.41, cz: -0.06 }, vital: { rx: 0.18, rz: 0.12, cz: 0.17 }, height: 0.68 },
   // Small game and wildlife (once ambient and unshootable): they live at forest edges, on lakes and rivers, on the banks, on
   // the beach and on the mountain rocks as well as in the grounds. Cheap on purpose: running around should show animals.
@@ -248,7 +256,7 @@ export const GAME_SPECIES = [
     body: { rx: 0.61, rz: 1.13, cz: 0.1 }, vital: { rx: 0.28, rz: 0.3, cz: 0.5 }, height: 1.75,
     flavor: "Shy and shaggy, but a hurt black bear does not run. It comes for you." },
   { id: "brown_bear", name: "Brown Bear", kind: "mammal", size: "big", model: "brown-bear", grounds: ["highlands"], habitats: ["mountainBank"], habitatMult: 0.6, value: 5500, xp: 320, weightKg: [150, 350],
-    weights: { dawn: 0.5, day: 0, dusk: 0.5, night: 0 }, walk: 1.2, flee: 8, alertRadius: 26, skittish: true, alertTime: 2.5, groupSize: [1, 1], bodyHits: 5, bigKillChance: 0.22, wander: 6, weapon: "rifle",
+    weights: { dawn: 0.5, day: 0, dusk: 0.5, night: 0 }, walk: 1.2, flee: 8, alertRadius: 31, skittish: true, alertTime: 2.5, groupSize: [1, 1], bodyHits: 5, bigKillChance: 0.22, wander: 6, weapon: "rifle",
     danger: { charge: 9.4, warn: 1, surprise: 5, reach: 1.9, giveUp: 7 },
     body: { rx: 0.78, rz: 1.32, cz: 0.2 }, vital: { rx: 0.32, rz: 0.34, cz: 0.62 }, height: 2.2,
     flavor: "The king of the slopes. Nothing else up here is this big, or this angry when hit." },
@@ -272,7 +280,7 @@ export const GAME_SPECIES = [
     body: { rx: 0.24, rz: 0.34, cz: 0 }, vital: { rx: 0.09, rz: 0.1, cz: 0.15 }, height: 0.58,
     flavor: "Honey and copper feathers. It struts along the reeds when the rain keeps everyone else indoors." },
   { id: "game_silverhorn", name: "Silverhorn Ram", kind: "mammal", size: "big", model: "silverhorn-ram", legend: true, grounds: ["highlands"], times: ["day"], weapon: "rifle", value: 16000, xp: 1000, weightKg: [100, 150],
-    weights: { day: 0.5 }, walk: 1.2, flee: 7.5, alertRadius: 30, skittish: true, alertTime: 2.4, groupSize: [1, 1], bodyHits: 3, wander: 5,
+    weights: { day: 0.5 }, walk: 1.2, flee: 7.5, alertRadius: 36, skittish: true, alertTime: 2.4, groupSize: [1, 1], bodyHits: 3, wander: 5,
     body: { rx: 0.44, rz: 0.82, cz: 0 }, vital: { rx: 0.18, rz: 0.19, cz: 0.44 }, height: 1.75,
     flavor: "Curled horns like polished silver. It watches the whole slope at once." },
 ];

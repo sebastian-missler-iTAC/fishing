@@ -7,7 +7,7 @@ import { regionAt, waterAt } from "../js/game/terrain.js";
 import { HUNT_PERMIT_BY_REGION, FREE_WATER, GAME_LEGENDS } from "../js/game/content.js";
 import { dailyRumours, availableRumours, pinRumour } from "../js/game/rumours.js";
 import { createState, serialize, deserialize } from "../js/game/state.js";
-import { GAME_BY_ID, FISH } from "../js/game/content.js";
+import { GAME_BY_ID, FISH, HUNT_TUNING } from "../js/game/content.js";
 import { animalZone } from "../js/game/hunting.js";
 import { MAP } from "../js/game/map.js";
 
@@ -83,22 +83,25 @@ for (const allowed of [false, true]) {
   check(hunt.stats.hits === Number(allowed), `a rifle shot past the aim point ${allowed ? "can hit in an open area" : "cannot hit in a closed area"}`);
 }
 
+// The screen's ground footprint (orthographic camera, offset (9, 26, 22), view height 19): 12.85 u deep along the camera's
+// heading and 16.9 u (1280x720) or 15.2 u (1440x900) wide; the group leader must spawn at least 4 u outside the larger one (members scatter up to 3 u around it).
+const insideScreen = (dx, dz) => { const ax = 9 / Math.hypot(9, 22), az = 22 / Math.hypot(9, 22); return Math.abs(dx * ax + dz * az) < 12.85 + 1 && Math.abs(-dx * az + dz * ax) < 16.9 + 1; };
 // Director: never more than the budget, over 30 simulated minutes of random wandering.
 for (const budget of [1, 2, 3, 5]) {
   const r = createRng(100 + budget);
-  const hunt = createHunt(r, { bounds: { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, bucket: "dusk", tuning: { groupBudget: budget } });
+  const hunt = createHunt(r, { bounds: { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, bucket: "dusk", tuning: { ...HUNT_TUNING, groupBudget: budget } });
   const pl = { x: 0, z: 0, moving: true, sneak: false };
-  let heading = 0, maxGroups = 0, spawned = 0, minSpawnDist = Infinity;
+  let heading = 0, maxGroups = 0, spawned = 0, minSpawnDist = Infinity, onScreen = 0;
   for (let t = 0; t < 30 * 60; t += 0.1) {
     heading += r.range(-0.4, 0.4);
     pl.x = Math.max(-58, Math.min(58, pl.x + Math.cos(heading) * 6.5 * 0.1));
     pl.z = Math.max(-58, Math.min(58, pl.z + Math.sin(heading) * 6.5 * 0.1));
     hunt.update(0.1, { player: pl, wind: { dx: 1, dz: 0, speed: 1 } });
-    for (const e of hunt.events) if (e.type === "spawn") { spawned++; minSpawnDist = Math.min(minSpawnDist, Math.hypot(e.x - pl.x, e.z - pl.z)); }
+    for (const e of hunt.events) if (e.type === "spawn") { spawned++; minSpawnDist = Math.min(minSpawnDist, Math.hypot(e.x - pl.x, e.z - pl.z)); if (insideScreen(e.x - pl.x, e.z - pl.z)) onScreen++; }
     maxGroups = Math.max(maxGroups, hunt.activeGroups());
   }
   check(maxGroups <= budget, `director budget ${budget}: max ${maxGroups} groups, ${spawned} animals in 30 min, closest spawn ${minSpawnDist.toFixed(1)} u`);
-  check(minSpawnDist >= hunt.tuning.spawnDist - 0.5 && hunt.tuning.spawnDist >= 22, `spawns stay out of view (>= ${hunt.tuning.spawnDist - 0.5} u)`);
+  check(onScreen === 0 && minSpawnDist >= hunt.tuning.spawnDist - 0.5, `spawns stay off screen (1280x720 and 1440x900 footprints plus a margin; ${onScreen} inside)`);
 }
 
 // Kills: small animals drop from any hit (cleanly), big ones from a body hit with HUNT_TUNING.bigKillChance, a vital hit always drops cleanly.

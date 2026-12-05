@@ -9,6 +9,7 @@
 // rocks and water in the way and animals spawn behind cover, so the result is scaled by terrainFactor(): a base for
 // detours and cover, minus the measured share of blocked lines of fire on that ground with that weapon (LOS_BLOCKED;
 // re-measure after map changes with `node tools/hunt-sim.mjs --los`).
+// `node tools/hunt-sim.mjs --sightings` measures how much a plain walker sees (see walkerSightings).
 import { pathToFileURL } from "node:url";
 import * as C from "../js/game/content.js";
 import { createHunt, animalZone, TIME_BUCKETS } from "../js/game/hunting.js";
@@ -138,6 +139,33 @@ export function huntRun(ground, weaponId, { minutes = MINUTES, seed = 11, capaci
   };
 }
 
+/**
+ * How much game a walker sees: crosses a ground at walking pace (no sneaking, no shooting, turning a little every 20 s)
+ * for `minutes` and counts the time an animal is within the view radius (18 u, about the screen), animals met per minute,
+ * species seen and the time to the first sighting. Targets: woods, heath and marsh an animal on screen 30-40% of the time
+ * and a first sighting in under 40 s; the highlands 10-20% and under 2 minutes.
+ */
+export function walkerSightings(ground, bucket, seed, { minutes = 60, view = 18 } = {}) {
+  const species = Object.fromEntries(C.GAME_SPECIES.filter(sp => sp.grounds.includes(ground) && !sp.legend).map(sp => [sp.id, sp]));
+  const groundTuning = Object.fromEntries(C.HUNT_GROUNDS.filter(g => g.tuning).map(g => [g.id, g.tuning]));
+  const rng = createRng(seed), dirRng = createRng(seed + 5);
+  const hunt = createHunt(rng, { bounds: BOUNDS, species, tuning: C.HUNT_TUNING, bucket, groundTuning });
+  hunt.ground = ground;
+  const me = { x: 0, z: 0 };
+  let ang = 0, t = 0, visT = 0, firstSeen = null;
+  const seen = new Set(), kinds = new Set();
+  while (t < minutes * 60) {
+    if (Math.floor(t / 20) !== Math.floor((t - DT) / 20)) ang += (dirRng.next() - 0.5) * 2;
+    me.x = Math.max(-380, Math.min(380, me.x + Math.cos(ang) * WALK * DT)); me.z = Math.max(-380, Math.min(380, me.z + Math.sin(ang) * WALK * DT));
+    hunt.update(DT, { player: { x: me.x, z: me.z, moving: true, sneak: false }, wind: { ...WIND, speed: 0.6 } });
+    const vis = hunt.animals.filter(a => a.state !== "down" && Math.hypot(a.x - me.x, a.z - me.z) < view);
+    if (vis.length) { visT += DT; firstSeen ??= t; }
+    for (const a of vis) { seen.add(a); kinds.add(a.speciesId); }
+    t += DT;
+  }
+  return { pct: visT / t * 100, perMin: seen.size / minutes, kinds: kinds.size, total: Object.keys(species).length, first: firstSeen ?? minutes * 60 };
+}
+
 /** Mean of several runs (seeds), field by field. */
 const average = runs => Object.fromEntries(Object.keys(runs[0]).map(k => [k, runs.reduce((sum, r) => sum + r[k], 0) / runs.length]));
 
@@ -201,6 +229,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
   const m = await measureLos();
   console.log("Blocked lines of fire per ground and weapon (measured | LOS_BLOCKED in this file):");
   for (const [g, row] of Object.entries(m)) console.log(g.padEnd(10), Object.entries(row).map(([w, v]) => `${w} ${(v * 100).toFixed(0)}% | ${((LOS_BLOCKED[g]?.[w] ?? 0) * 100).toFixed(0)}%`).join("   "));
+  process.exit(0);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === "--sightings") {
+  console.log("A walker (no sneaking, no shooting, 6.5 u/s, view radius 18 u) per ground and time of day, 3 x 60 sim min per row:");
+  console.log("ground     time   on-screen%  animals/min  species seen/of  first sighting");
+  for (const g of C.HUNT_GROUNDS.map(h => h.id)) for (const b of TIME_BUCKETS) {
+    const rs = [1, 2, 3].map(seed => walkerSightings(g, b, seed));
+    const avg = k => rs.reduce((sum, r) => sum + r[k], 0) / rs.length;
+    console.log(`${g.padEnd(10)} ${b.padEnd(6)} ${avg("pct").toFixed(0).padStart(6)}%     ${avg("perMin").toFixed(2).padStart(6)}       ${avg("kinds").toFixed(1)}/${rs[0].total}         ${avg("first").toFixed(0)} s`);
+  }
   process.exit(0);
 }
 

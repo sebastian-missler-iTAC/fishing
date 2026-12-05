@@ -171,14 +171,14 @@ export function firstObstacle(obstacles, ax, az, bx, bz, heightAt = null) {
  * The pity counter for a sought species only counts groups spawned while the sought one was eligible too.
  */
 export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, isWalkable = () => true, bucket = "day", sought = null, tuning = {}, obstacles = [], species = ANIMALS_DEMO, groundAt = null, eligible = () => true, spawnOk = () => true, placeAt = null, swimOk = () => false, wetAt = () => false, shoreOf = null, groundTuning = {}, canHitAt = () => true } = {}) {
-  const T = { spawning: true, groupBudget: 4, spawnDist: 24, spawnInterval: [9, 22], pityN: 4, vitalScale: 1, despawnDist: 50, quietAfterLoud: 60, bigKillChance: 0.8, scentMult: 1.5, attackCooldown: 150, ...tuning };
+  const T = { spawning: true, groupBudget: 4, spawnDist: 24, spawnReach: [3, 15], spawnView: null, recycleDist: Infinity, spawnAhead: 0, aheadArc: 1.1, skittishWalkNotice: Infinity, spawnInterval: [9, 22], pityN: 4, vitalScale: 1, despawnDist: 50, quietAfterLoud: 60, bigKillChance: 0.8, scentMult: 1.5, attackCooldown: 150, ...tuning };
   const hunt = {
     animals: [], projectiles: [], events: [], groups: [], tuning: T, bounds,
     bucket, sought, pity: 0, quiet: 0, time: 0, spawnTimer: 2, nextId: 1,
     attackCooldown: 0, attacks: 0, // bears: seconds until the next one may charge, mauls so far
     stats: { shots: 0, hits: 0, vital: 0, body: 0, misses: 0, kills: 0 },
     player: { x: 0, z: 0, moving: false, sneak: false, facing: 0, flashlight: false, safe: false }, wind: { dx: 0, dz: 0, speed: 0 },
-    species, ground: null, effects: { notice: 1, vital: 1 },
+    species, ground: null, effects: { notice: 1, vital: 1 }, heading: null,
   };
   const { animals, projectiles, events, groups, player } = hunt;
   let delivered = 0; // events already handed out by the previous update (shots fired between updates are kept)
@@ -232,10 +232,23 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     return table[table.length - 1].id;
   }
 
-  /** A spot out of view: at least spawnDist from the player. With placeAt anywhere animals may live, else in the player's ground. */
+  /**
+   * Distance along a direction at which a spot is just off screen: the edge of the spawnView rectangle (the screen's ground
+   * footprint), never less than spawnDist. Without a view it is spawnDist.
+   */
+  function offscreenDist(ang) {
+    const v = T.spawnView, floor = (groundTuning[hunt.ground] ?? {}).spawnDist ?? T.spawnDist;
+    if (!v) return floor;
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const along = Math.abs(c * v.axis[0] + s * v.axis[1]) || 1e-6, across = Math.abs(-c * v.axis[1] + s * v.axis[0]) || 1e-6;
+    return Math.max(floor, Math.min(v.depth / along, v.across / across));
+  }
+
+  /** A spot out of view: just beyond the screen edge. With placeAt anywhere animals may live, else in the player's ground. */
   function spawnSpot() {
     for (let i = 0; i < 24; i++) {
-      const ang = rng.range(0, TAU), d = T.spawnDist + 3 + rng.range(0, 12);
+      // A moving player meets new animals ahead of them more often than behind: they are the ones that come into view.
+      const ang = T.spawnAhead > 0 && hunt.heading && rng.next() < T.spawnAhead ? hunt.heading.ang + rng.range(-T.aheadArc, T.aheadArc) : rng.range(0, TAU), d = offscreenDist(ang) + rng.range(T.spawnReach[0], T.spawnReach[1]);
       const x = player.x + Math.cos(ang) * d, z = player.z + Math.sin(ang) * d;
       if (!inBounds(x, z)) continue;
       if (placeAt) { const place = placeAt(x, z); if (place) return { x, z, place }; continue; }
@@ -341,7 +354,9 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       const facing = (dx * Math.sin(player.facing) + dz * Math.cos(player.facing)) / d;
       light = facing > 0.75 ? 1.6 : 1.2;
     }
-    return a.sp.alertRadius * (player.sneak ? 0.7 : player.moving ? 1.25 : 1) * hunt.effects.notice * light;
+    const r = a.sp.alertRadius * (player.sneak ? 0.7 : player.moving ? 1.25 : 1) * hunt.effects.notice * light;
+    // Skittish animals (open slopes) watch for stalkers and for anyone who halts, but let a plain walker pass into view first.
+    return a.sp.skittish && player.moving && !player.sneak ? Math.min(r, T.skittishWalkNotice) : r;
   }
 
   const noticeCause = (a, d) => {
@@ -471,6 +486,8 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       return;
     }
     if (d > T.despawnDist) { removeAnimal(a, a.hits > 0 ? "escaped" : "far"); return; }
+    // Calm, unhurt animals left far behind give their place to new ones near the player (out of view, nobody sees it).
+    if (d > T.recycleDist && a.hits === 0 && !sp.danger && (a.state === "graze" || a.state === "walk")) { removeAnimal(a, "far"); return; }
     if (sp.danger && (mauling(a) || a.state === "retreat")) { updateMauler(a, dt, d, dx, dz); return; }
 
     if (a.state === "graze" || a.state === "walk") {
@@ -691,6 +708,8 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
   function update(dt, { player: pl, wind } = {}) {
     events.splice(0, delivered);
     if (pl) {
+      const mx = pl.x - player.x, mz = pl.z - player.z;
+      if (mx * mx + mz * mz > 1e-4 && mx * mx + mz * mz < 25) hunt.heading = { ang: Math.atan2(mz, mx) }; // which way the player last walked
       player.x = pl.x; player.z = pl.z; player.moving = !!pl.moving; player.sneak = !!pl.sneak;
       player.facing = pl.facing ?? player.facing;
       player.flashlight = !!pl.flashlight;
@@ -722,7 +741,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       return best;
     },
     reset() {
-      animals.length = 0; projectiles.length = 0; events.length = 0; groups.length = 0; delivered = 0;
+      hunt.heading = null; animals.length = 0; projectiles.length = 0; events.length = 0; groups.length = 0; delivered = 0;
       Object.assign(hunt, { pity: 0, quiet: 0, time: 0, spawnTimer: 2, attackCooldown: 0, attacks: 0 });
       Object.assign(hunt.stats, { shots: 0, hits: 0, vital: 0, body: 0, misses: 0, kills: 0 });
     },
