@@ -16,9 +16,3 @@ The mesh counts include faces, clothing and props. The animal rigs share the pre
 
 For the player, I'd keep the rounded head at about one third of the height and give the shoulders a slightly wider profile than Lark's. I'd use a soft canvas fishing vest over a sea-blue shirt and make a short, rounded cap brim the main silhouette cue. During the cast, I'd steady the head and keep the forward mitten clear of the torso so the rod movement reads at game distance.
 
-## Captures
-
-- Game camera in [daylight](screens/npc-concepts/game-day.png) and at [dusk](screens/npc-concepts/game-dusk.png)
-- Turnarounds for [Maribel](screens/npc-concepts/beekeeper-turnaround.png), [Lark](screens/npc-concepts/mail-carrier-turnaround.png) and [Silas](screens/npc-concepts/ranger-turnaround.png)
-- [Lark mid-stride](screens/npc-concepts/mail-carrier-walk.png)
-- [Five-character lineup](screens/npc-concepts/woodland-lineup.png) and turnarounds for the [bear](screens/npc-concepts/bear-turnaround.png) and [fox](screens/npc-concepts/fox-turnaround.png)

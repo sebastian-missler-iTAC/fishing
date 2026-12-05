@@ -23,3 +23,8 @@ android/local.properties
 *.aab
 *.apk
 *.idsig
+
+# Screenshots and browser-test leftovers (never commit)
+docs/screens/
+.playwright-cli/
+output/

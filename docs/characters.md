@@ -6,8 +6,6 @@ Triangles include accessories and equipment. Materials are counted by the number
 
 ## People
 
-Game camera in [daylight](screens/characters/people-day.png) and at [dusk](screens/characters/people-dusk.png). Turnarounds for the [player](screens/characters/player-turnaround.png) and [Hugo](screens/characters/hugo-turnaround.png).
-
 | Model | Triangles | Materials | Idle height | States |
 | --- | ---: | ---: | ---: | --- |
 | Player | 1,492 | 5 | 2.25 | idle, walk, run, talk, sit, wave, carry, cast, reel, aim, aim-rifle, ride |
@@ -52,7 +50,7 @@ Game camera in [daylight](screens/characters/people-day.png) and at [dusk](scree
 
 ## Game animals and props
 
-Game camera in [daylight](screens/characters/game-day.png) and at [dusk](screens/characters/game-dusk.png). Turnarounds for the [red stag](screens/characters/red-stag-turnaround.png) and [fox](screens/characters/fox-turnaround.png). Hit ellipses are local to the model. Each tuple gives (rx, rz, cz) in game units. Hit height bounds the vertical range. Idle height includes visible antlers and ears. The six demo species share exact hit ellipses with the hunting rules. The fox torso follows the 1.10-unit hit-ellipse diameter, with the head and tail extending beyond it.
+Hit ellipses are local to the model. Each tuple gives (rx, rz, cz) in game units. Hit height bounds the vertical range. Idle height includes visible antlers and ears. The six demo species share exact hit ellipses with the hunting rules. The fox torso follows the 1.10-unit hit-ellipse diameter, with the head and tail extending beyond it.
 
 | Model | Triangles | Materials | Idle height | States | Body ellipse | Vital ellipse | Height |
 | --- | ---: | ---: | ---: | --- | --- | --- | ---: |
@@ -80,8 +78,6 @@ Game camera in [daylight](screens/characters/game-day.png) and at [dusk](screens
 | Arrow | 104 | 3 | 0.085 | Static | — | — | — |
 
 ## Protected ambient fauna
-
-Game camera in [daylight](screens/characters/ambient-day.png) and at [dusk](screens/characters/ambient-dusk.png). Turnarounds for the [bear](screens/characters/bear-turnaround.png) and [cat](screens/characters/cat-turnaround.png).
 
 | Model | Triangles | Materials | Idle height | States |
 | --- | ---: | ---: | ---: | --- |
