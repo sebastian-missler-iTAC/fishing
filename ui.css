@@ -45,6 +45,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   display: inline-grid; place-items: center; min-width: 1.5em; height: 1.5em; padding: 0 0.3em;
   border-radius: 6px; background: var(--ink); color: var(--paper); font-size: 0.72em; font-weight: 700;
 }
+.ui-slot[data-key="O"]::after { font-family: Georgia, "Times New Roman", serif; font-weight: 700; }
 @media (pointer: coarse) { .key { display: none; } }
 
 .pill {
