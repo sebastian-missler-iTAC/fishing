@@ -74,17 +74,6 @@ export function animalZone(a, zone, vitalScale = 1) {
   return { x: a.x + s * e.cz, z: a.z + c * e.cz, rx: e.rx * k, rz: e.rz * k, facing: a.facing };
 }
 
-/** "vital" | "body" | null for a point on the ground. */
-export function hitTest(a, x, z, vitalScale = 1) {
-  for (const zone of ["vital", "body"]) {
-    const e = animalZone(a, zone, vitalScale);
-    const dx = x - e.x, dz = z - e.z, s = Math.sin(a.facing), c = Math.cos(a.facing);
-    const lz = dx * s + dz * c, lx = dx * c - dz * s;
-    if ((lx * lx) / (e.rx * e.rx) + (lz * lz) / (e.rz * e.rz) <= 1) return zone;
-  }
-  return null;
-}
-
 /**
  * Height of a shot at fraction u of its flight. It leaves the bow or rifle at 1.1 and comes down to the ground exactly
  * at the aimed point (p.dist away), so the aim line, the shot and the reticle centre all line up in the iso view.
@@ -171,7 +160,7 @@ export function firstObstacle(obstacles, ax, az, bx, bz, heightAt = null) {
  * The pity counter for a sought species only counts groups spawned while the sought one was eligible too.
  */
 export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, isWalkable = () => true, bucket = "day", sought = null, tuning = {}, obstacles = [], species = ANIMALS_DEMO, groundAt = null, eligible = () => true, spawnOk = () => true, placeAt = null, swimOk = () => false, wetAt = () => false, shoreOf = null, groundTuning = {}, canHitAt = () => true } = {}) {
-  const T = { spawning: true, groupBudget: 4, spawnDist: 24, spawnReach: [3, 15], spawnView: null, recycleDist: Infinity, spawnAhead: 0, aheadArc: 1.1, skittishWalkNotice: Infinity, spawnInterval: [9, 22], pityN: 4, vitalScale: 1, despawnDist: 50, quietAfterLoud: 60, bigKillChance: 0.8, scentMult: 1.5, attackCooldown: 150, ...tuning };
+  const T = { spawning: true, groupBudget: 4, spawnDist: 24, spawnReach: [3, 15], spawnView: null, recycleDist: Infinity, spawnAhead: 0, aheadArc: 1.1, spawnInterval: [9, 22], pityN: 4, vitalScale: 1, despawnDist: 50, quietAfterLoud: 60, bigKillChance: 0.8, skittishRun: { time: 7, turn: 1.45, speed: 0.6 }, scentMult: 1.5, attackCooldown: 150, ...tuning };
   const hunt = {
     animals: [], projectiles: [], events: [], groups: [], tuning: T, bounds,
     bucket, sought, pity: 0, quiet: 0, time: 0, spawnTimer: 2, nextId: 1,
@@ -354,9 +343,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       const facing = (dx * Math.sin(player.facing) + dz * Math.cos(player.facing)) / d;
       light = facing > 0.75 ? 1.6 : 1.2;
     }
-    const r = a.sp.alertRadius * (player.sneak ? 0.7 : player.moving ? 1.25 : 1) * hunt.effects.notice * light;
-    // Skittish animals (open slopes) watch for stalkers and for anyone who halts, but let a plain walker pass into view first.
-    return a.sp.skittish && player.moving && !player.sneak ? Math.min(r, T.skittishWalkNotice) : r;
+    return a.sp.alertRadius * (player.sneak ? 0.7 : player.moving ? 1.25 : 1) * hunt.effects.notice * light;
   }
 
   const noticeCause = (a, d) => {
@@ -368,6 +355,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
    * Start fleeing from a point; wounded animals keep their limp. Group mates follow after a short beat.
    * cause ("noise" | "scent" | null) says what scared an unhurt animal; the flee event carries it for the scare tip.
    */
+  let fleeFlip = 1;
   function startFlee(a, from, spread = true, cause = null) {
     if (!alive(a) || a.state === "flee" || a.state === "wounded") return;
     if (a.sp.danger && (mauling(a) || a.state === "retreat")) return; // a charging bear is not scared off by noise
@@ -375,7 +363,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     a.chase = from === player;
     a.state = a.hits > 0 ? "wounded" : "flee";
     a.limp = a.hits > 0;
-    a.fleeT = 0; a.flyT = 0;
+    a.fleeT = 0; a.flyT = 0; a.fleeSide = fleeFlip = -fleeFlip; // alternates, so neighbours part ways
     a.flying = a.sp.kind === "bird";
     emit({ type: "flee", id: a.id, speciesId: a.speciesId, x: a.x, z: a.z, cause: a.hits > 0 ? null : cause });
     if (!spread) return;
@@ -544,6 +532,13 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     if (a.chase) { a.threat.x = player.x; a.threat.z = player.z; }
     let ux = a.x - a.threat.x, uz = a.z - a.threat.z, len = Math.hypot(ux, uz) || 1;
     ux /= len; uz /= len;
+    let runMult = 1;
+    // Skittish animals (open slopes) bolt across the slope rather than straight away, so a walker sees them run past.
+    if (a.state === "flee" && sp.skittish && !a.flying && a.fleeT < T.skittishRun.time) {
+      const turn = a.fleeSide * T.skittishRun.turn, c = Math.cos(turn), s = Math.sin(turn);
+      [ux, uz] = [ux * c - uz * s, ux * s + uz * c];
+      runMult = T.skittishRun.speed;
+    }
     // Near the edge of the ground: bend back toward the middle so animals are not pinned against it.
     const mx = (bounds.minX + bounds.maxX) / 2 - a.x, mz = (bounds.minZ + bounds.maxZ) / 2 - a.z;
     const edge = Math.min(a.x - bounds.minX, bounds.maxX - a.x, a.z - bounds.minZ, bounds.maxZ - a.z);
@@ -551,7 +546,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       const k = (1 - edge / 8) * 0.8, ml = Math.hypot(mx, mz) || 1;
       ux = ux * (1 - k) + (mx / ml) * k; uz = uz * (1 - k) + (mz / ml) * k;
     }
-    const speed = sp.flee * (a.state === "wounded" ? 0.75 : 1);
+    const speed = sp.flee * (a.state === "wounded" ? 0.75 : 1) * runMult;
     if (a.flying) {
       a.flyT += dt;
       moveDir(a, ux, uz, speed * dt, dt, true); // birds fly over trees but stay inside the map
@@ -660,6 +655,8 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       t: 0, T: Math.max(0.02, flight / w.speed), flight, spread, aimX: target.x, aimZ: target.z, dist, targetId, dirX, dirZ,
     };
     projectiles.push(p);
+    // Skittish game bolts at the twang of a quiet bow within its alert radius, before the arrow lands (a loud shot scares everything anyway).
+    if (!w.loud) for (const a of animals) if (a.sp.skittish && alive(a) && Math.hypot(a.x - from.x, a.z - from.z) < a.sp.alertRadius) startFlee(a, from, true, "noise");
     hunt.stats.shots++;
     if (w.loud) hunt.quiet = T.quietAfterLoud;
     emit({ type: "shot", weapon: w.id, x: from.x, z: from.z, spread, dist });
