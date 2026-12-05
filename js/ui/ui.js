@@ -321,7 +321,9 @@ export function createUI(handlers) {
 
   function gameSlot(g, { sellable = false, action = "", rate = 1 }) {
     const sp = GAME_BY_ID[g.speciesId];
-    return `<li class="ui-slot item-slot"><span class="item-art">${ICONS[sp.kind === "bird" ? "feather" : "paw"]}</span>
+    const portrait = handlers.gamePortrait?.(sp.model);
+    const art = portrait ? `<img src="${portrait}" alt="" draggable="false">` : ICONS[sp.kind === "bird" ? "feather" : "paw"];
+    return `<li class="ui-slot item-slot"><span class="item-art">${art}</span>
       <div><div class="name">${rarityHtml(g.rarity, 20)} ${sp.name}</div><div class="meta">${g.weightKg} kg · ${GAME_QUALITY[g.quality]?.label ?? ""} shot</div></div>
       ${coinHtml(priceAt(state, g, rate))}
       ${sellable ? `<button type="button" class="secondary" data-sell="${g.uid}">Sell</button>` : action}</li>`;
@@ -1089,8 +1091,9 @@ export function createUI(handlers) {
     state = s;
     purchase = { onConfirm, extraAction };
     el.unlockTitle.textContent = title;
-    $("unlock-art").innerHTML = portraitHtml(outfit) || (ICONS[art] ?? "");
-    $("unlock-art").classList.toggle("npc-portrait", !!outfit && !!$("unlock-art").querySelector("img"));
+    const showArt = art === "boat";
+    $("unlock-art").innerHTML = showArt ? (ICONS[art] ?? "") : portraitHtml(outfit) || (ICONS[art] ?? "");
+    $("unlock-art").classList.toggle("npc-portrait", !showArt && !!outfit && !!$("unlock-art").querySelector("img"));
     el.unlockText.textContent = text;
     el.unlockJobs.hidden = !jobs;
     el.unlockJobs.replaceChildren(...(jobs ?? []).map(({ icon, label, done }) => {

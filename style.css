@@ -1599,6 +1599,7 @@ body.touch .cast-meter { right: max(12px, env(safe-area-inset-right)); bottom: c
   background: var(--paper-2); border-radius: 7px;
 }
 .item-art > svg { width: min(98px, 94%); max-height: 56px; }
+.item-art > img { max-width: 100%; max-height: 56px; object-fit: contain; }
 .item-art > .ico, .reward-grid .item-slot > .ico { width: 40px; height: 40px; }
 .item-slot .name { font-weight: 800; }
 .item-slot .meta { font-size: var(--ui-xs); color: var(--ink-soft); }
