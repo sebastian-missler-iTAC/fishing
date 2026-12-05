@@ -1,6 +1,6 @@
 // HTML/CSS UI: HUD, fishing panel, catch card, shop, bag, wallboard, skills. Reads state; calls handlers for actions.
 import {
-  FISH, FISH_BY_ID, TIME_LABELS, DAY_LENGTH_MS, WEATHER, LOCATION_LABELS, RARITIES, RARITY_LABELS, GEAR, GEAR_SLOTS, GEAR_LABELS,
+  FISH, FISH_BY_ID, TIME_LABELS, DAY_LENGTH_MS, WEATHER, LOCATION_LABELS, RARITY_LABELS, GEAR, GEAR_SLOTS, GEAR_LABELS,
   BAGS, SKILLS, SKILLS_BY_ID, SKILL_BRANCHES, TIER_POINTS, STREAK, RUMOURS,
   LOCATIONS, COLLECTION, KINDS, KIND_LABELS, kindOf, MOON, MILESTONES, LAKE_ORDER, PERMITS, PERMIT_BY_ID, FREE_WATER, VEHICLES,
   SHOP_BY_ID, KIOSK_RATE, shopRate, itemRate, WEAPONS, GAME_BY_ID, GAME_QUALITY, GAME_SPECIES, HUNT_GROUNDS, speciesPlaces,
@@ -582,15 +582,9 @@ export function createUI(handlers) {
 
   function huntingExhibit(log, speciesId) {
     const specimen = log.record;
-    const olderBest = !specimen || specimen.weightKg < log.bestKg;
-    const record = specimen ? specimenStats(specimen, exhibitStat(olderBest ? "Recorded weight" : "Best weight", `${specimen.weightKg} kg`), speciesId)
-      : "<p>Collect another specimen to record its rarity and value.</p>";
-    const counts = RARITIES.filter(rarity => log.rarities[rarity]).map(rarity =>
-      exhibitStat(RARITY_LABELS[rarity], `${rarityHtml(rarity, 18)} ${log.rarities[rarity]}`)).join("");
-    return `${record}<dl class="exhibit-stats exhibit-tally">
-      ${olderBest && log.bestKg ? exhibitStat("All-time best", `${log.bestKg} kg`) : ""}
-      ${exhibitStat("Collected", log.count)}${exhibitStat("Clean shots", log.clean)}
-      </dl>${counts ? `<dl class="exhibit-stats" aria-label="Collected by rarity">${counts}</dl>` : ""}`;
+    if (!specimen) return "<p>Collect another specimen to record its rarity and value.</p>";
+    const heaviest = specimen.weightKg >= log.bestKg;
+    return specimenStats(specimen, exhibitStat(heaviest ? "Best weight" : "Recorded weight", `${specimen.weightKg} kg`), speciesId);
   }
 
   function exhibitHtml() {

@@ -251,7 +251,6 @@ body.fishing .joystick { display: none; }
 .exhibit-caption h3 { margin: 0 0 4px; color: #294d42; font-size: clamp(20px, 3.2vw, 29px); }
 .exhibit-caption p { margin: 0 0 10px; }
 .exhibit-stats { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 10px 0; }
-.exhibit-tally { padding-top: 10px; border-top: 1px solid var(--ui-border); }
 .exhibit-stats dt { font-size: var(--ui-small); color: var(--ink-soft); }
 .exhibit-stats dd { display: flex; align-items: center; gap: 4px; margin: 0; font-weight: 800; }
 .mantel-record {
