@@ -2,7 +2,7 @@
 // Run: node tools/clues-check.mjs
 import { FISH_BY_ID, GAME_LEGENDS, HUNT_GROUNDS, LOCATIONS } from "../js/game/content.js";
 import { LETTERS, SECRETS, pickLetter } from "../js/game/letters.js";
-import { conditionsFor, KEEPER_CLUES, speciesById } from "../js/game/clues.js";
+import { conditionsFor, factText, KEEPER_CLUES, speciesById } from "../js/game/clues.js";
 import { VILLAGER_CLUES } from "../js/game/life.js";
 import { MAP } from "../js/game/map.js";
 import { createRng } from "../js/game/rng.js";
@@ -28,7 +28,21 @@ for (const l of LETTERS) {
   for (const c of l.clues ?? []) { check(`letter ${l.id}`, c); if (FISH_BY_ID[c.speciesId]?.location !== l.location) fail(`letter ${l.id}: species is in another water`); }
   if (l.treasure && !MAP.pois.some(p => p.id === l.treasure.secretId)) fail(`letter ${l.id}: bad treasure`);
 }
-for (const [shop, lines] of Object.entries(KEEPER_CLUES)) lines.forEach(c => check(`keeper ${shop}`, c));
+const words = text => ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+for (const [shop, lines] of Object.entries(KEEPER_CLUES)) {
+  for (const clue of lines) {
+    const source = `keeper ${shop}`;
+    check(source, clue);
+    const dialogue = words(clue.text);
+    for (const fact of conditionsFor(clue.speciesId).filter(f => clue.facts.includes(f.key))) {
+      // Check each element independently so a gear or time clue cannot omit part of its fact.
+      const phrases = factText(fact).replace(/ advised$/, "").split(/, | \/ | \u00b7 | or /);
+      for (const phrase of phrases) {
+        if (!dialogue.includes(words(phrase))) fail(`${source}: ${clue.speciesId} ${fact.key} clue is missing "${phrase}"`);
+      }
+    }
+  }
+}
 for (const c of VILLAGER_CLUES) check(`villager ${c.villager}`, c);
 for (const s of SECRETS) if (!MAP.pois.some(p => p.id === s.id && p.kind === "secret")) fail(`secret ${s.id}: no poi`);
 // Every water with a roll must be able to hand out at least one letter, and letters never repeat.

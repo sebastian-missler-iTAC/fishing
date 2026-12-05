@@ -141,22 +141,22 @@ export const kindWord = f => (f.mythic ? "a myth" : f.legendary || f.legend ? "a
 // speaker = the shop id (see SHOPS in content.js).
 export const KEEPER_CLUES = {
   lodgeKiosk: [
-    { speciesId: "legend_cedar_crown", facts: ["time", "gear"], text: "Cedar Crown rises early, right at first light, but not for a Starter Rod. Bring at least a Fiberglass." },
+    { speciesId: "legend_cedar_crown", facts: ["time", "gear"], text: "Cedar Crown rises early at dawn. Bring a Fiberglass Rod or better." },
   ],
   campKiosk: [
-    { speciesId: "legend_silver_ghost", facts: ["time", "gear"], text: "In the first mist of dawn a pale shape races upstream. Only a Quick Reel keeps up with it." },
+    { speciesId: "legend_silver_ghost", facts: ["time", "gear"], text: "Early at dawn, a pale shape races upstream. Bring at least a Quick Reel to keep up and a Strong Line to hold it." },
     { speciesId: "river_burbot", facts: ["bait"], text: "Burbot after dark? Nothing but a minnow on the hook will tempt one." },
     { speciesId: "river_electric_eel", facts: ["gear", "spot"], text: "The humming eel likes the white water at the Fast Bend, and it eats thin line for supper. Bring a Strong Line." },
-    { speciesId: "myth_two_headed_trout", facts: ["time", "need"], text: "At high noon, once you know every river fish by name, a trout shows up that cannot make up its minds." },
+    { speciesId: "myth_two_headed_trout", facts: ["time", "need"], text: "With every Mountain River fish found, look midway through the day for a trout that cannot make up its minds." },
   ],
   hutKiosk: [
     { speciesId: "legend_bell_of_the_tarn", facts: ["time", "gear"], text: "Listen early on a Mountain Lake night. If a bell rings over the water, you want a Braided Line." },
     { speciesId: "mountain_lake_cloud_char", facts: ["weather"], text: "Cloud Char only rises when fog sits on the lake. Clear days, they stay home." },
   ],
   beachKiosk: [
-    { speciesId: "legend_coral_queen", facts: ["time", "gear"], text: "When the sunset paints the old pier, the queen of the reef rises. Carbon Rod and Braided Line, I'd say." },
-    { speciesId: "myth_moonglow", facts: ["moon", "time"], text: "Full moon, deep night, and something glows back at the sky. Don't ask me how I know." },
-    { speciesId: "offshore_oilfish", facts: ["bait"], text: "The oilfish down in the trench only goes for a strip of squid. Nothing else is oily enough for it." },
+    { speciesId: "legend_coral_queen", facts: ["time", "gear"], text: "Midway through dusk, the queen of the reef rises off the old pier. Bring a Carbon Rod and a Braided Line, or better." },
+    { speciesId: "myth_moonglow", facts: ["moon", "time"], text: "Midway through the night under a full moon, something glows back at the sky. Don't ask me how I know." },
+    { speciesId: "offshore_oilfish", facts: ["bait"], text: "Down in the trench, the oilfish only goes for a Squid Strip. Nothing else is oily enough for it." },
     { speciesId: "sea_mimic_octopus", facts: ["gear"], text: "That octopus pretends to be a rock and plays tug of war. A Fiberglass Rod or better." },
   ],
   // Hugo at the Hunter's Lodge: gossip about the game legends.
@@ -164,7 +164,7 @@ export const KEEPER_CLUES = {
     { speciesId: "game_old_one_ear", facts: ["ground", "time"], text: "There's a boar in the Whispering Woods older than my lodge. He only roots about at night, and he's heard every boot I own." },
     { speciesId: "game_white_stag", facts: ["weather"], text: "The white stag? Only on a clear morning. In any other weather he's just mist on the heather." },
     { speciesId: "game_ghost_goose", facts: ["weather", "time"], text: "Fog over the marsh at dawn or dusk, and listen for one goose that doesn't honk. That's the one." },
-    { speciesId: "game_silverhorn", facts: ["weapon"], text: "The silverhorn ram sees you from the next valley. An arrow won't get near him. Save up for a rifle." },
+    { speciesId: "game_silverhorn", facts: ["weapon"], text: "The silverhorn ram sees you from the next valley. An arrow won't get near him. Save up for a Hunting Rifle." },
   ],
 };
 
