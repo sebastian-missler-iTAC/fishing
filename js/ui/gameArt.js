@@ -1,6 +1,6 @@
 // Inline side-profile illustrations sized to sit alongside fishSvg portraits.
 import { ICONS } from "./icons.js";
-import { SIL } from "./fishArt.js";
+import { SIL, shade } from "./fishArt.js";
 
 const path = (d, fill, stroke = "none", width = 1.5) => `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${width}"/>`;
 const dot = (cx, cy, r, fill) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"/>`;
@@ -39,6 +39,115 @@ function grouse(body, wing, belly, spots, comb) {
     + path("m99 32 10 4-11 3Z", "#c4a070", "#675139")
     + path("M84 30q4-6 11-2l1 2q-7-2-12 1Z", comb)
     + eye(92, 33);
+}
+
+// --- Fish-portrait style animals: layered shapes, gradient coat, clipped fur, lively eye -------------
+// Each builder returns the inner SVG for a 120 x 86 viewBox and takes `silhouette` (solid shapes only,
+// the gameSvg filter turns them into the grey silhouette). Gradient ids are unique per call.
+let gameUid = 0;
+const f1 = n => Math.round(n * 10) / 10;
+const seg = (pts, w, color) => pts.slice(1).map(([x, y], i) => `<path d="M${pts[i][0]} ${pts[i][1]}L${x} ${y}" stroke="${color}" stroke-width="${Array.isArray(w) ? w[i] : w}" fill="none"/>`).join("");
+function lerpY(pts, x) {
+  for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0); }
+  return pts[pts.length - 1][1];
+}
+function fishEye(x, y, r, back, iris) {
+  return `<circle cx="${x}" cy="${y}" r="${f1(r + 1)}" fill="${shade(back, -0.25)}" opacity="0.6"/>`
+    + `<circle cx="${x}" cy="${y}" r="${r}" fill="${iris}"/>`
+    + `<circle cx="${f1(x + r * 0.12)}" cy="${y}" r="${f1(r * 0.62)}" fill="#1d1a18"/>`
+    + `<circle cx="${f1(x + r * 0.4)}" cy="${f1(y - r * 0.38)}" r="${f1(r * 0.27)}" fill="#fff"/>`
+    + `<circle cx="${f1(x - r * 0.15)}" cy="${f1(y + r * 0.3)}" r="${f1(r * 0.13)}" fill="#fff" opacity="0.8"/>`;
+}
+// Short slanted fur strokes inside a bounding box, deterministic so the picture never changes.
+function furStrokes([x0, y0, x1, y1], count, color, len, opacity, slant = 1) {
+  let h = 2166136261, d = "";
+  const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
+  for (let i = 0; i < count; i++) {
+    const x = x0 + rnd() * (x1 - x0), y = y0 + rnd() * (y1 - y0), l = len * (0.6 + rnd() * 0.7);
+    d += `M${f1(x)} ${f1(y)}l${f1(l * slant)} ${f1(-l)}`;
+  }
+  return `<path d="${d}" stroke="${color}" stroke-width="0.9" fill="none" opacity="${opacity}"/>`;
+}
+
+function boarPortrait(sil) {
+  const id = `g${++gameUid}`;
+  const back = "#4a3b35", mid = "#6c584b", belly = "#a58f7a", dark = "#352a27";
+  const outline = shade(back, -0.4);
+  const body = "M12 47C11 40 20 36 31 35C41 33 49 28 57 25C64 22 71 24 77 28C83 31 90 36 98 41L107 45C111 46 113 50 111 55C110 58 106 59 103 59C98 61 93 63 88 64C84 69 76 69 71 67C60 68 44 67 31 64C20 62 13 55 12 47Z";
+  const backline = [[12, 44], [20, 38], [31, 35], [40, 32], [49, 28], [57, 25], [64, 22], [71, 24], [77, 28], [86, 33]];
+  let crest = `M15 ${f1(lerpY(backline, 15) + 5)}`;
+  for (let x = 15; x < 84; x += 3.6) crest += `L${f1(x + 1.8)} ${f1(lerpY(backline, x + 1.8) - 6.5 - 1.5 * Math.sin(x * 1.9))}L${f1(x + 3.6)} ${f1(lerpY(backline, x + 3.6) - 0.5)}`;
+  crest += `L86 38L40 42Z`;
+  const fill = sil ? "#888" : `url(#${id}b)`;
+  const leg = (pts, w, c) => seg(pts, w, c);
+  const hoof = (x, y) => `<path d="M${x - 2.6} ${y - 1}h5.2l0.4 3.2h-6Z" fill="${dark}"/>`;
+  const legs = (sil ? "" : "")
+    + leg([[34, 61], [36, 74]], 3.4, shade(back, -0.2)) + hoof(36, 74.5)
+    + leg([[77, 62], [79, 74]], 3.6, shade(back, -0.2)) + hoof(79, 74.5)
+    + leg([[24, 56], [21, 67], [22, 74]], [4.2, 3.2], mid) + hoof(22, 74.5)
+    + leg([[67, 63], [68, 74]], 4.2, mid) + hoof(68, 74.5);
+  const tail = `<path d="M12 44C6 43 4 49 5 54" stroke="${back}" stroke-width="1.8" fill="none"/>`
+    + `<path d="M2.6 53Q5 50.5 7.4 53Q7.6 58 5 61Q2.4 58 2.6 53Z" fill="${dark}" stroke="${outline}" stroke-width="0.6"/>`;
+  const defs = sil ? "" : `<defs>
+    <linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${back}"/><stop offset="0.45" stop-color="${mid}"/><stop offset="0.72" stop-color="${mid}"/><stop offset="1" stop-color="${belly}"/></linearGradient>
+    <clipPath id="${id}c"><path d="${body}"/></clipPath></defs>`;
+  const marks = sil ? "" : `<g clip-path="url(#${id}c)">
+    <ellipse cx="68" cy="44" rx="11" ry="15" fill="${back}" opacity="0.3"/>
+    ${furStrokes([14, 30, 98, 62], 50, shade(back, -0.25), 2.6, 0.32)}
+    ${furStrokes([14, 40, 98, 66], 30, "#c9b29b", 2.4, 0.2)}
+    <ellipse cx="97" cy="54" rx="8" ry="6" fill="#bfa78f" opacity="0.4"/>
+    <ellipse cx="52" cy="29" rx="34" ry="3.6" fill="#fff" opacity="0.13"/></g>`;
+  const face = sil ? "" : `<ellipse cx="110.2" cy="52" rx="3" ry="5.4" fill="#33282a" stroke="${outline}" stroke-width="0.5"/>
+    <ellipse cx="111" cy="49.6" rx="1" ry="1.5" fill="#6a5a58" opacity="0.8"/>
+    <path d="M108 58Q101 61 94 59" stroke="${outline}" stroke-width="0.9" fill="none"/>
+    ${fishEye(92, 44, 2.3, back, "#d9a85a")}`;
+  const tusk = `<path d="M99 58C104 60.5 108 57 107.2 50.5C105.4 54.5 102.5 55.8 99 55.6Z" fill="${sil ? "#888" : "#f2e5c4"}" stroke="${sil ? "none" : "#7c6a55"}" stroke-width="0.6"/>`;
+  const ear = `<path d="M79.5 34Q79.5 24 83.5 20.5Q88 25 90 36Z" fill="${sil ? "#888" : shade(mid, -0.1)}" stroke="${outline}" stroke-width="0.9"/>`
+    + (sil ? "" : `<path d="M82.5 32Q83 26.5 84 24.5Q86.5 27.5 87.5 34Z" fill="#a47c6a" opacity="0.75"/>`);
+  return `${defs}<g stroke-linejoin="round" stroke-linecap="round">${tail}${legs}
+    <path d="${crest}" fill="${sil ? "#888" : dark}" stroke="${outline}" stroke-width="0.8"/>
+    <path d="${body}" fill="${fill}" stroke="${outline}" stroke-width="1.1"/>${marks}${ear}${face}${tusk}</g>`;
+}
+
+function stagPortrait(sil) {
+  const id = `g${++gameUid}`;
+  const back = "#b4c2cd", mid = "#e7e9e5", belly = "#fffaf0", shadowC = "#9fb1bf";
+  const outline = shade(back, -0.4), antlerD = "#8b7552", antlerL = "#d9c8a0";
+  const body = "M17 49C17 42 27 40 39 41C51 43 61 41 68 38C72 33 75 27 81 22C84 19 89 18 93 20C98 22 103 26 108 29C110 31 109 34 106 34C101 34 97 32 93 32C90 36 87 42 84 49C82 54 79 59 71 60C60 63 40 62 30 61C21 60 17 55 17 49Z";
+  const fill = sil ? "#888" : `url(#${id}b)`;
+  const hoof = (x, y, c) => `<path d="M${x - 1.8} ${y - 1}h3.6l0.4 2.6h-4.4Z" fill="${c}"/>`;
+  const farC = shade(back, -0.12), nearC = shade(mid, -0.08);
+  const legs = seg([[34, 58], [37, 69], [34, 81]], [4.6, 2.6], farC) + hoof(34, 81.4, "#6e7782")
+    + seg([[79, 56], [82, 69], [81, 81]], [4.2, 2.4], farC) + hoof(81, 81.4, "#6e7782")
+    + seg([[26, 54], [30, 66], [25.5, 73], [26, 81]], [6.6, 3.8, 2.6], nearC) + hoof(26, 81.4, "#59626e")
+    + seg([[72, 56], [75, 69], [74, 81]], [5, 2.8], nearC) + hoof(74, 81.4, "#59626e");
+  const antler = (paths, w, c) => paths.map(d => `<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none"/>`).join("");
+  const near = ["M90 19C86 14 83 10 84.5 3", "M89 16.5Q93 14.5 97.5 9", "M86.8 12.2Q90.5 9.5 92 4.5", "M85 7.5Q81.5 5.5 79 3", "M84.5 3L81.5 1M84.5 3L88 1.2"];
+  const far = ["M94 20C92.5 14 91.5 9 94 3.5", "M93 15.5Q97 13.5 101 9.5", "M92.2 10.5Q96 7.5 98 3.5", "M94 3.5L91.5 1.6"];
+  const antlers = antler(far, 2.9, antlerD) + antler(far, 1.5, shade(antlerL, -0.1))
+    + antler(near, 3.6, antlerD) + antler(near, 2.1, antlerL);
+  const glow = sil ? "" : `<defs><radialGradient id="${id}g" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fff4cf" stop-opacity="0.7"/><stop offset="1" stop-color="#fff4cf" stop-opacity="0"/></radialGradient></defs>
+    <ellipse cx="62" cy="46" rx="58" ry="40" fill="url(#${id}g)"/>
+    ${[[17, 20, 2.6], [112, 50, 2.2], [8, 52, 1.7], [66, 8, 1.8]].map(([x, y, r]) => `<path d="M${x} ${y - r * 1.8}L${f1(x + r * 0.4)} ${f1(y - r * 0.4)}L${f1(x + r * 1.8)} ${y}L${f1(x + r * 0.4)} ${f1(y + r * 0.4)}L${x} ${f1(y + r * 1.8)}L${f1(x - r * 0.4)} ${f1(y + r * 0.4)}L${f1(x - r * 1.8)} ${y}L${f1(x - r * 0.4)} ${f1(y - r * 0.4)}Z" fill="#fff8dc" stroke="#e3c97d" stroke-width="0.5" opacity="0.9"/>`).join("")}`;
+  const defs = sil ? "" : `<defs>
+    <linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${back}"/><stop offset="0.42" stop-color="${mid}"/><stop offset="0.74" stop-color="${mid}"/><stop offset="1" stop-color="${belly}"/></linearGradient>
+    <clipPath id="${id}c"><path d="${body}"/></clipPath></defs>`;
+  const marks = sil ? "" : `<g clip-path="url(#${id}c)">
+    <ellipse cx="66" cy="48" rx="10" ry="13" fill="${shadowC}" opacity="0.3"/>
+    <ellipse cx="29" cy="50" rx="12" ry="11" fill="${shadowC}" opacity="0.26"/>
+    <path d="M70 37Q78 32 83 24Q85 30 79 38Z" fill="${shadowC}" opacity="0.4"/>
+    ${furStrokes([18, 38, 100, 60], 34, shade(back, -0.12), 2.4, 0.26)}
+    ${furStrokes([30, 36, 90, 58], 18, "#fff", 2.4, 0.6)}
+    <path d="M84 36Q82 44 78 50L72 52Q78 44 80 34Z" fill="#fff" opacity="0.7"/>
+    <ellipse cx="52" cy="41" rx="30" ry="2.6" fill="#fff" opacity="0.5"/></g>`;
+  const tail = `<path d="M18 45Q10 41 11 48Q12 53 18 53Z" fill="${sil ? "#888" : belly}" stroke="${outline}" stroke-width="0.9"/>`;
+  const ear = `<path d="M86 22Q79 14 73 15.5Q75.5 22 85 26Z" fill="${sil ? "#888" : mid}" stroke="${outline}" stroke-width="0.9"/>`
+    + (sil ? "" : `<path d="M83.5 22Q79 17.5 76 18Q78 21.5 84 24Z" fill="#e8bfb8" opacity="0.85"/>`);
+  const face = sil ? "" : `<ellipse cx="108.4" cy="30.2" rx="2.3" ry="1.9" fill="#5d6570" stroke="${outline}" stroke-width="0.4"/>
+    <path d="M107 33.2Q102 33.4 98 31.4" stroke="${outline}" stroke-width="0.8" fill="none"/>
+    ${fishEye(97.4, 25.6, 2.1, back, "#c79a52")}`;
+  return `${glow}${defs}<g transform="translate(4 5) scale(0.93)" stroke-linejoin="round" stroke-linecap="round">${tail}${legs}${antlers}
+    <path d="${body}" fill="${fill}" stroke="${outline}" stroke-width="1.1"/>${marks}${ear}${face}</g>`;
 }
 
 const birdArt = {
@@ -152,8 +261,8 @@ const mammalArt = {
     + path("M99 48l6-3-1 4Z", "#645045") + eye(96, 42),
   roe: deer("#b0875c", "#e1c59b", "#7c604b", "M87 31q2-9 0-15m1 8 6-4m-5 8-5-4"),
   stag: deer("#996044", "#754f40", "#6a4e3b", "M89 30Q83 19 84 7m0 9-8-4m8 10 7-8m3 15Q98 18 96 6m1 11 8-6m-7 11 8-2"),
-  game_white_stag: deer("#e7e4d7", "#b2b5ae", "#9c9180", "M89 30Q83 19 84 7m0 9-8-4m8 10 7-8m3 15Q98 18 96 6m1 11 8-6m-7 11 8-2"),
-  boar: boar("#816452", "#644b3f", false),
+  game_white_stag: stagPortrait,
+  boar: boarPortrait,
   game_old_one_ear: boar("#665650", "#8d7e71", true),
   fox: path("M52 56Q26 52 8 61Q7 67 22 69Q41 75 58 61Z", "#a96139", "#664837")
     + path("M9 61l16-5 2 5-8 7Q8 67 9 61Z", "#e9c9a1")
@@ -207,7 +316,8 @@ let silhouetteId = 0;
 
 export function gameSvg(species, { silhouette = false, size = 96 } = {}) {
   const id = ART_ALIAS[species.id] ?? species.id;
-  const art = birdArt[id] ?? mammalArt[id];
+  const entry = birdArt[id] ?? mammalArt[id];
+  const art = typeof entry === "function" ? entry(silhouette) : entry;
   const icon = ICONS[species.kind === "bird" ? "feather" : "paw"];
   if (!art && !silhouette) return icon.replace("<svg ", `<svg width="${size}" height="${size}" `);
   const viewBox = art ? "0 0 120 86" : "0 0 24 24";
