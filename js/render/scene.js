@@ -1152,7 +1152,7 @@ export function createRenderer(canvas) {
     for (const t of [trawler, mooredTrawler]) t.userData.harpoonGun.visible = !!state.harpoonOwned;
   }
 
-  function render({ state, session, walking, dt, elapsed, result, questReady = false, ordersNew = false, weather = "clear", tour = null, aim = null, hover = null, ride = null, life = null, reveal = null, hunting = null, flashlightOn = false }) {
+  function render({ state, session, walking, dt, elapsed, result, questReady = false, ordersNew = false, weather = "clear", tour = null, aim = null, hover = null, ride = null, life = null, reveal = null, hunting = null, flashlightOn = false, shake = 0 }) {
     TIME.value = elapsed;
     footstep = false;
     const p = state.player;
@@ -1367,6 +1367,7 @@ export function createRenderer(canvas) {
       camera.position.z += (camTarget.z - camera.position.z) * kx;
       camera.position.y += (camTarget.y - camera.position.y) * ky;
     }
+    if (shake > 0) { camera.position.x += (Math.random() - 0.5) * 0.9 * shake; camera.position.z += (Math.random() - 0.5) * 0.9 * shake; camera.position.y += (Math.random() - 0.5) * 0.4 * shake; } // the camera eases back (a bear's strike)
     camLook.copy(camera.position).sub(CAMERA_OFFSET);
     camera.lookAt(camLook);
     {

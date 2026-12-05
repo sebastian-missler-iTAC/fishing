@@ -58,6 +58,8 @@ Hit ellipses are local to the model. Each tuple gives (rx, rz, cz) in game units
 | Red fox | 984 | 3 | 1.222 | idle, walk, run, graze, alert, sleep, rest, wounded, down | (0.27, 0.55, 0) | (0.12, 0.13, 0.28) | 0.883 |
 | Roe deer | 1,032 | 3 | 2.737 | idle, walk, run, graze, alert, sleep, rest, wounded, down | (0.38, 0.8, 0) | (0.17, 0.18, 0.42) | 1.742 |
 | Red stag | 1,436 | 3 | 2.818 | idle, walk, run, graze, alert, sleep, rest, wounded, down | (0.44, 0.92, 0) | (0.19, 0.2, 0.48) | 1.956 |
+| Black bear | 1,776 | 3 | 2.03 | idle, walk, run, graze, alert, sleep, wounded, rear, swipe, down | (0.61, 1.13, 0.1) | (0.28, 0.3, 0.5) | 1.75 |
+| Brown bear | 1,576 | 4 | 2.4 | idle, walk, run, graze, alert, sleep, wounded, rear, swipe, down | (0.78, 1.32, 0.2) | (0.32, 0.34, 0.62) | 2.2 |
 | Wild boar | 1,184 | 3 | 1.475 | idle, walk, run, graze, alert, sleep, rest, wounded, down | (0.5, 0.88, 0) | (0.2, 0.22, 0.45) | 1.349 |
 | Chamois | 1,004 | 3 | 1.833 | idle, walk, run, graze, alert, sleep, rest, wounded, down | (0.279, 0.579, 0) | (0.168, 0.211, 0.224) | 1.318 |
 | Mountain goat | 1,012 | 3 | 1.944 | idle, walk, run, graze, alert, sleep, rest, wounded, down | (0.356, 0.628, 0) | (0.224, 0.232, 0.237) | 1.357 |
@@ -77,11 +79,12 @@ Hit ellipses are local to the model. Each tuple gives (rx, rz, cz) in game units
 | Feather bundle | 248 | 2 | 0.211 | Static | — | — | — |
 | Arrow | 104 | 3 | 0.085 | Static | — | — | — |
 
-## Protected ambient fauna
+The two bears are the soft bear model of the ambient fauna (`makeBlackBear` / `makeBrownBear` in `models/fauna.js`, scaled 1.5 and 1.8 in `models/wild.js`). The black bear has a plain back, big round ears and a tan muzzle; the brown bear has the high shoulder hump, small ears and lighter tips. Hunt states: warn is `rear` (up on the hind legs), charge and retreat are `run`, maul is `swipe`, hurt is `wounded`.
+
+## Ambient fauna
 
 | Model | Triangles | Materials | Idle height | States |
 | --- | ---: | ---: | ---: | --- |
-| Bear | 1,432 | 3 | 1.332 | idle, walk, run, graze, alert, sleep |
 | Squirrel | 536 | 3 | 0.728 | idle, walk, run, graze, alert, sleep, climb |
 | Hedgehog | 580 | 3 | 0.425 | idle, walk, run, graze, alert, sleep |
 | Badger | 760 | 3 | 0.434 | idle, walk, run, graze, alert, sleep |

@@ -69,6 +69,7 @@ export function huntPlaces(isWalkable) {
     const ground = groundAt(x, z), tags = [];
     if (nearTrees(x, z)) tags.push("trees");
     if (nearFreshWater(x, z, 4)) tags.push("shore");
+    if (region === "mountainRiver" && nearFreshWater(x, z, 7)) tags.push("mountainBank"); // brown bears fish the Mountain River
     if (region === "beach") tags.push("coast");
     if (MOUNTAIN_REGIONS.has(region)) tags.push("mountain");
     return ground || tags.length ? { ground, tags, wet: false } : null;
@@ -101,6 +102,33 @@ export function spawnOk(sp, x, z) {
 export function legendReady(sp, { bucket, weather, day, seenDay }) {
   if (!sp.legend) return true;
   return sp.times.includes(bucket) && (!sp.weather || sp.weather.includes(weather)) && seenDay !== day;
+}
+
+/** Where a bear may not charge the player: the village (the hunt never spawns there, but a bear can follow into it). */
+export const attackSafe = (x, z) => regionAt(x, z).id === "village";
+
+export const DROP_LIMIT = 6;
+/**
+ * The maul: one random bag item (fish or animal, never coins, never a trophy) falls to the ground behind the player, to be
+ * picked up again later. It is kept in state.dropped so it survives a reload. Returns the drop { id, x, z, item } or null
+ * (empty bag). `walkable(x, z)` keeps the item out of water and walls (it then lies at the player's feet).
+ */
+export function dropBagItem(state, rng, x, z, dirX = 0, dirZ = 1, walkable = () => true) {
+  if (!state.inventory.length || state.dropped.length >= DROP_LIMIT) return null;
+  const [item] = state.inventory.splice(Math.min(state.inventory.length - 1, Math.floor(rng.next() * state.inventory.length)), 1);
+  const bx = x - dirX * 1.6, bz = z - dirZ * 1.6, ok = walkable(bx, bz);
+  const drop = { id: `drop${item.uid}`, x: ok ? bx : x, z: ok ? bz : z, item };
+  state.dropped.push(drop);
+  return drop;
+}
+
+/** Take a dropped item back into the bag (the same item, same uid). Returns it, or null when the bag is full. */
+export function pickUpDropped(state, drop, capacity) {
+  if (state.inventory.length >= capacity) return null;
+  const i = state.dropped.indexOf(drop);
+  if (i >= 0) state.dropped.splice(i, 1);
+  state.inventory.push(drop.item);
+  return drop.item;
 }
 
 /** The Hunter's Lodge opens with the Forest Lake permit. */

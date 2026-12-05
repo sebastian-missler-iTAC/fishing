@@ -1121,6 +1121,15 @@ export function createUI(handlers) {
     setTimeout(() => t.remove(), ms);
     while (el.toasts.children.length > 3) el.toasts.firstChild.remove();
   }
+  /** A red pulse at the screen's edge (a bear rears up, a bear strikes). Never blocks input. */
+  function dangerPulse(strong = false) {
+    let node = document.getElementById("danger-pulse");
+    if (!node) { node = document.createElement("div"); node.id = "danger-pulse"; node.className = "danger-pulse"; node.setAttribute("aria-hidden", "true"); document.body.append(node); }
+    node.classList.remove("on", "strong");
+    void node.offsetWidth; // restart the animation
+    node.classList.add("on");
+    node.classList.toggle("strong", strong);
+  }
   function toast(msg) {
     const t = document.createElement("div");
     t.className = "toast";
@@ -1141,7 +1150,7 @@ export function createUI(handlers) {
     openLetter(letter, onClose) { handlers.onDialogOpened?.(); return showLetter(letter, { onClose: () => { handlers.onDialogClosed?.(); onClose?.(); } }); },
     /** A toast with the creature's silhouette: a clue was learned. */
     toastClue(species, text, facts) { toastNode(clueToastNode(species, text, facts), 4700); },
-    openSpeech, openReward, openShop, openBag, openGarage, openCooler, openBoard, openSkills, openTrophies, openOrders, openPurchase, openSettings, openSleep, openPermits, toast, refreshOpenPanels,
+    openSpeech, openReward, openShop, openBag, openGarage, openCooler, openBoard, openSkills, openTrophies, openOrders, openPurchase, openSettings, openSleep, openPermits, toast, dangerPulse, refreshOpenPanels,
     /** The permit just bought gets its "Approved" stamp animation. */
     permitStamped(id) { permitFresh = id; if (el.permit.open) renderPermits(); },
 

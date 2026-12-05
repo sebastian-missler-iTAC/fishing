@@ -117,7 +117,7 @@ export const HUNT_PERMIT_BY_REGION = {
 // The encounter director: few animals at a time, spawned out of view, and a quiet spell after a loud shot.
 // bigKillChance: a body hit on a "big" animal drops it with this chance (vital hits always do; "small" animals always drop).
 // scentMult: a player upwind of an animal within alertRadius x this alerts it by scent (and spooks it if it stays).
-export const HUNT_TUNING = { groupBudget: 4, spawnDist: 24, spawnInterval: [9, 22], pityN: 4, despawnDist: 50, quietAfterLoud: 60, bigKillChance: 0.8, scentMult: 1.5 };
+export const HUNT_TUNING = { groupBudget: 4, spawnDist: 24, spawnInterval: [9, 22], pityN: 4, despawnDist: 50, quietAfterLoud: 60, bigKillChance: 0.8, scentMult: 1.5, attackCooldown: 150 };
 // Hunting grounds: map regions where big game lives. Small game also lives in the habitats below.
 export const HUNT_GROUNDS = [
   { id: "woods", region: "woods", name: "Whispering Woods" },
@@ -132,7 +132,7 @@ export const GROUND_NAMES = Object.fromEntries(HUNT_GROUNDS.map(g => [g.id, g.na
 // ids it lives in (`grounds`, may be empty) and the habitat tags it lives at (`habitats`). Tags: trees = forest edges (any
 // spot near a few trees), lake / river = on the water itself (a water id such as mountainLake works too), shore = land beside
 // fresh water, coast = the beach by the sea, mountain = the Mountain Lake plateau and the peaks.
-export const HABITAT_NAMES = { trees: "Forest edges", lake: "Lakes", mountainLake: "Mountain Lake", river: "Rivers", shore: "Lake and river banks", coast: "Sea shore", mountain: "Mountain rocks" };
+export const HABITAT_NAMES = { trees: "Forest edges", lake: "Lakes", mountainLake: "Mountain Lake", river: "Rivers", shore: "Lake and river banks", coast: "Sea shore", mountain: "Mountain rocks", mountainBank: "Mountain River banks" };
 /** Where a game species lives, as readable names (grounds first, then habitats). */
 export const speciesPlaces = sp => [...sp.grounds.map(g => GROUND_NAMES[g]), ...(sp.habitats ?? []).map(h => HABITAT_NAMES[h])].filter(Boolean);
 // Game species. body/vital are hit ellipses in the animal's frame (rx across, rz along the facing, cz forward offset) and
@@ -237,6 +237,21 @@ export const GAME_SPECIES = [
   { id: "seal", name: "Grey Seal", kind: "mammal", size: "big", model: "seal", grounds: [], habitats: ["coast"], value: 150, xp: 40, weightKg: [60, 120],
     weights: { dawn: 2, day: 2, dusk: 1, night: 0.2 }, walk: 0.8, flee: 3.5, alertRadius: 7, alertTime: 1.6, groupSize: [1, 2], bodyHits: 2, wander: 2,
     body: { rx: 0.5, rz: 0.69, cz: -0.1 }, vital: { rx: 0.25, rz: 0.21, cz: 0.28 }, height: 0.55 },
+  // Bears: rare, heavy and dangerous (the brown bear is skittish like the rest of the slopes: it bolts when it notices you from
+  // beyond a longbow's reach, so it is rifle game too). `danger`: they do not flee from a hit or a surprise. After a short warning (`warn`
+  // seconds, rearing up) they charge at `charge` u/s and maul the player if they reach `reach`; `surprise` = the distance
+  // (x 0.7 for a sneaking hunter) at which an unaware bear charges instead of running. `bigKillChance` overrides the
+  // tuning (a body hit rarely drops a bear, so a bow alone is risky); a vital hit always drops it. See hunting.js.
+  { id: "black_bear", name: "Black Bear", kind: "mammal", size: "big", model: "black-bear", grounds: ["woods"], habitats: ["trees"], habitatMult: 0.3, value: 700, xp: 100, weightKg: [60, 200],
+    weights: { dawn: 0.25, day: 0, dusk: 0.3, night: 0.3 }, walk: 1.2, flee: 7.5, alertRadius: 9, alertTime: 2.5, groupSize: [1, 1], bodyHits: 4, bigKillChance: 0.3, wander: 6, weapon: "longbow",
+    danger: { charge: 8.8, warn: 0.9, surprise: 4.5, reach: 1.7, giveUp: 7 },
+    body: { rx: 0.61, rz: 1.13, cz: 0.1 }, vital: { rx: 0.28, rz: 0.3, cz: 0.5 }, height: 1.75,
+    flavor: "Shy and shaggy, but a hurt black bear does not run. It comes for you." },
+  { id: "brown_bear", name: "Brown Bear", kind: "mammal", size: "big", model: "brown-bear", grounds: ["highlands"], habitats: ["mountainBank"], habitatMult: 0.6, value: 5500, xp: 320, weightKg: [150, 350],
+    weights: { dawn: 0.5, day: 0, dusk: 0.5, night: 0 }, walk: 1.2, flee: 8, alertRadius: 26, skittish: true, alertTime: 2.5, groupSize: [1, 1], bodyHits: 5, bigKillChance: 0.22, wander: 6, weapon: "rifle",
+    danger: { charge: 9.4, warn: 1, surprise: 5, reach: 1.9, giveUp: 7 },
+    body: { rx: 0.78, rz: 1.32, cz: 0.2 }, vital: { rx: 0.32, rz: 0.34, cz: 0.62 }, height: 2.2,
+    flavor: "The king of the slopes. Nothing else up here is this big, or this angry when hit." },
   // Legends: they only show up when their conditions are met (ground, time of day, weather), at most once per game day,
   // and they are warier than their kin. `weapon` is advice only (a clue fact), never a hard lock. Nell's rumour board
   // can pin one: its spawn is then guaranteed after HUNT_TUNING.pityN other groups that met the conditions.

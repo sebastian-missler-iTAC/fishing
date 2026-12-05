@@ -4,6 +4,7 @@ import {
 import { makeMallard, makeGreylagGoose } from "./game.js";
 
 const MAMMAL = ["idle", "walk", "run", "graze", "alert", "sleep"];
+const BEAR = [...MAMMAL, "wounded", "rear", "swipe"];
 const BIRD = ["idle", "walk", "peck", "takeoff", "fly", "glide", "land"];
 const WATER_BIRD = [...BIRD, "swim"];
 const FLIGHT = ["idle", "takeoff", "fly", "glide", "land"];
@@ -35,7 +36,8 @@ function stand(group, states, update, scale = 1) {
   return group;
 }
 
-function bearBody() {
+// hump = how much the shoulder rises (the original soft bear is 0.19, a black bear hardly has one, a brown bear a big one).
+function bearBody(hump = 0.19) {
   const geometry = new THREE.SphereGeometry(1, 24, 8);
   const position = geometry.attributes.position;
   const normals = geometry.attributes.normal;
@@ -48,21 +50,22 @@ function bearBody() {
     const offset = (z - 0.39) / 0.55;
     const bulge = Math.exp(-offset * offset);
     const slope = -2 * offset * bulge / 0.55;
-    const width = 1 + 0.08 * bulge;
-    const height = 1 + 0.19 * bulge;
-    position.setXYZ(i, x * width, y * height + 0.13 * bulge, z);
+    const width = 1 + 0.08 * bulge * hump / 0.19;
+    const height = 1 + hump * bulge;
+    const lift = 0.13 * hump / 0.19;
+    position.setXYZ(i, x * width, y * height + lift * bulge, z);
     normal.set(x / width, y / height,
-      z - (x * x / width * 0.08 + y / height * (y * 0.19 + 0.13)) * slope).normalize();
+      z - (x * x / width * 0.08 * hump / 0.19 + y / height * (y * hump + lift)) * slope).normalize();
     normals.setXYZ(i, normal.x, normal.y, normal.z);
   }
   return geometry;
 }
 
-const bearGeometry = bearBody();
+const blackBearGeometry = bearBody(0.05), brownBearGeometry = bearBody(0.36);
 
 function animateMammal(rig, t, state) {
   const { motion, body, head, legs, tail, ears, spec } = rig;
-  const walking = ["walk", "run", "follow"].includes(state);
+  const walking = ["walk", "run", "follow", "wounded"].includes(state);
   const running = state === "run";
   const asleep = state === "sleep" || state === "rest";
   const grazing = state === "graze";
@@ -75,6 +78,8 @@ function animateMammal(rig, t, state) {
   const pulse = Math.sin(t * (running ? 1.65 : 1) * (spec.pace || 1.65) * TWO_PI);
   const breath = Math.sin(t * 2.2);
   const stride = walking || climbing ? pulse : 0;
+  const limping = state === "wounded";
+  const rearing = state === "rear" || state === "swipe";
   const hip = spec.hip;
   const restHeight = asleep ? -hip * 0.48 : sitting ? -hip * 0.28 : 0;
   const gaitLift = Math.abs(stride) * hip * (running ? 0.17 : 0.074);
@@ -83,7 +88,7 @@ function animateMammal(rig, t, state) {
   body.position.set(0, breath * hip * 0.022, stretching ? hip * 0.14 : 0);
   body.rotation.set(sitting ? -0.37 : stretching ? 0.17 : 0.04 * stride, 0, 0.048 * stride);
   body.scale.set(1, stretching ? 0.91 : 1, stretching ? 1.12 : 1);
-  head.rotation.set(grazing ? 0.65 + 0.1 * breath : alert ? -0.24 : asleep ? 0.15 : 0.045 * breath,
+  head.rotation.set(grazing ? 0.65 + 0.1 * breath : limping ? 0.5 + 0.06 * breath : alert ? -0.24 : asleep ? 0.15 : 0.045 * breath,
     alert ? 0.24 * breath : 0.078 * breath, -0.05 * breath);
   head.position.y = spec.headAt[0] + (grazing ? -hip * 0.24 : alert ? hip * 0.09 : 0);
   for (const [ear, side, tilt] of ears) {
@@ -98,6 +103,24 @@ function animateMammal(rig, t, state) {
     const lift = Math.max(0, -swing) * hip * 0.23;
     limb.position.y = hip - (hip - spec.paw[1]) * (1 - Math.cos(limb.rotation.x)) + lift - gaitLift;
     paw.rotation.x = asleep ? 0 : -limb.rotation.x;
+  }
+  if (limping) { // a hurt animal: slow, heavy steps, one front paw barely touching the ground
+    body.rotation.z += 0.07 * stride;
+    for (const { limb, near, diagonal } of legs) if (near > 0 && diagonal > 0) limb.rotation.x *= 0.3;
+  }
+  if (rearing) { // up on the hind legs (a bear's warning and swipe); the hips stay over the hind paws
+    const lean = -1.05, swipe = state === "swipe", beat = Math.sin(t * 11);
+    motion.rotation.x = lean;
+    motion.position.set(0, hip * 1.18, spec.barrel[3] * 0.9);
+    body.rotation.set(0.06 * breath, 0, swipe ? 0.12 * beat : 0);
+    head.rotation.x = 0.55 + 0.05 * breath;
+    head.rotation.y = swipe ? 0.18 * beat : 0.12 * breath;
+    for (const { limb, paw, near, diagonal } of legs) {
+      const world = near < 0 ? 0 : swipe ? -0.7 - 0.8 * Math.max(0, diagonal > 0 ? beat : -beat) : -0.55 - 0.1 * breath; // hind legs vertical, forelegs reaching
+      limb.rotation.x = world - lean;
+      limb.position.y = hip;
+      paw.rotation.x = -limb.rotation.x;
+    }
   }
   if (climbing) {
     motion.rotation.x = -1.32;
@@ -152,20 +175,37 @@ function mammal(spec, decorate) {
   return stand(group, spec.states || MAMMAL, (_dt, t, state) => animateMammal(rig, t, state), spec.scale);
 }
 
-export function makeBear() {
+/**
+ * Bears. The brown bear is bigger, with the high shoulder hump, a wide face, small ears and lighter tips along the
+ * back; the black bear is near-black with a plain back, a straight tan muzzle and big round ears. The hunt scales them
+ * (models/wild.js) and their hit ellipses are fitted to that.
+ */
+function bearModel(brown) {
   return mammal({
-    paints: ["chestnut", "biscuit", "bark"], hull: bearGeometry, skull: sphere,
-    barrel: [0.75, 0.39, 0.359, 0.67], headAt: [0.98, 0.5], face: [0.319, 0.298, 0.321],
-    ear: { x: 0.223, y: 0.224, z: -0.049, tilt: 0.21, size: [0.122, 0.131, 0.073], geometry: boot },
-    eyes: [0.123, 0.045, 0.296, 0.036], muzzle: [-0.095, 0.251, 0.194, 0.139, 0.155],
+    paints: brown ? ["espresso", "biscuit", "bark"] : ["soot", "wheat", "charcoal"],
+    hull: brown ? brownBearGeometry : blackBearGeometry, skull: sphere,
+    barrel: [0.75, 0.39, 0.359, 0.67], headAt: brown ? [0.98, 0.5] : [0.94, 0.5], face: brown ? [0.34, 0.3, 0.31] : [0.31, 0.29, 0.321],
+    ear: brown ? { x: 0.2, y: 0.235, z: -0.05, tilt: 0.21, size: [0.098, 0.105, 0.06], geometry: boot }
+      : { x: 0.222, y: 0.245, z: -0.04, tilt: 0.16, size: [0.152, 0.152, 0.088], geometry: sphere },
+    eyes: [0.123, 0.045, 0.296, 0.036], muzzle: brown ? [-0.1, 0.241, 0.185, 0.139, 0.15] : [-0.095, 0.251, 0.194, 0.139, 0.155],
     muzzleGeometry: accessory, nose: [-0.043, 0.398, 0.071, 0.048, 0.035], limbGeometry: small,
-    hip: 0.55, stance: 0.232, wheelbase: 0.35, paw: [0.166, 0.113, 0.202], pace: 1.28,
-  }, ({ head, ears, tail, paint: [coat, muzzle, dark] }) => {
+    hip: 0.55, stance: 0.232, wheelbase: 0.35, paw: [0.166, 0.113, 0.202], pace: 1.28, states: BEAR,
+  }, ({ head, ears, tail, torso, paint: [coat, muzzle, dark] }) => {
     for (const [ear] of ears) feature(ear, muzzle, detail, [0, 0.007, 0.057], [0.073, 0.081, 0.024]);
     cord(head, dark, [[-0.041, -0.127, 0.396], [0, -0.141, 0.397], [0.043, -0.127, 0.396]], 0.007, 4).castShadow = false;
     feature(tail, coat, small, [0, 0.04, -0.092], [0.13, 0.116, 0.16]);
+    if (!brown) return;
+    // Lighter tips: a frosting over the hump and the shoulders.
+    const tips = finish("wheat");
+    feature(torso, tips, small, [0, 0.495, 0.25], [0.2, 0.075, 0.3]);
+    feature(torso, tips, small, [0.19, 0.33, 0.2], [0.09, 0.15, 0.3]);
+    feature(torso, tips, small, [-0.19, 0.33, 0.2], [0.09, 0.15, 0.3]);
   });
 }
+
+export const makeBlackBear = () => bearModel(false);
+export const makeBrownBear = () => bearModel(true);
+export const makeBear = makeBrownBear;
 
 export function makeSquirrel() {
   return mammal({
@@ -830,7 +870,8 @@ export function makeFishJumpSplash() {
 }
 
 export const AMBIENT = [
-  { name: "Bear", make: makeBear, states: MAMMAL, budget: 1500 },
+  { name: "Black bear", make: makeBlackBear, states: BEAR, budget: 1500 },
+  { name: "Brown bear", make: makeBrownBear, states: BEAR, budget: 1500 },
   { name: "Squirrel", make: makeSquirrel, states: [...MAMMAL, "climb"], budget: 600 },
   { name: "Hedgehog", make: makeHedgehog, states: MAMMAL, budget: 600 },
   { name: "Badger", make: makeBadger, states: MAMMAL, budget: 1000 },

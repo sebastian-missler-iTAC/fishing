@@ -171,12 +171,13 @@ export function firstObstacle(obstacles, ax, az, bx, bz, heightAt = null) {
  * The pity counter for a sought species only counts groups spawned while the sought one was eligible too.
  */
 export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, isWalkable = () => true, bucket = "day", sought = null, tuning = {}, obstacles = [], species = ANIMALS_DEMO, groundAt = null, eligible = () => true, spawnOk = () => true, placeAt = null, swimOk = () => false, wetAt = () => false, shoreOf = null, groundTuning = {}, canHitAt = () => true } = {}) {
-  const T = { spawning: true, groupBudget: 4, spawnDist: 24, spawnInterval: [9, 22], pityN: 4, vitalScale: 1, despawnDist: 50, quietAfterLoud: 60, bigKillChance: 0.8, scentMult: 1.5, ...tuning };
+  const T = { spawning: true, groupBudget: 4, spawnDist: 24, spawnInterval: [9, 22], pityN: 4, vitalScale: 1, despawnDist: 50, quietAfterLoud: 60, bigKillChance: 0.8, scentMult: 1.5, attackCooldown: 150, ...tuning };
   const hunt = {
     animals: [], projectiles: [], events: [], groups: [], tuning: T, bounds,
     bucket, sought, pity: 0, quiet: 0, time: 0, spawnTimer: 2, nextId: 1,
+    attackCooldown: 0, attacks: 0, // bears: seconds until the next one may charge, mauls so far
     stats: { shots: 0, hits: 0, vital: 0, body: 0, misses: 0, kills: 0 },
-    player: { x: 0, z: 0, moving: false, sneak: false, facing: 0, flashlight: false }, wind: { dx: 0, dz: 0, speed: 0 },
+    player: { x: 0, z: 0, moving: false, sneak: false, facing: 0, flashlight: false, safe: false }, wind: { dx: 0, dz: 0, speed: 0 },
     species, ground: null, effects: { notice: 1, vital: 1 },
   };
   const { animals, projectiles, events, groups, player } = hunt;
@@ -316,6 +317,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
    */
   function startFlee(a, from, spread = true, cause = null) {
     if (!alive(a) || a.state === "flee" || a.state === "wounded") return;
+    if (a.sp.danger && (mauling(a) || a.state === "retreat")) return; // a charging bear is not scared off by noise
     a.threat.x = from.x; a.threat.z = from.z;
     a.chase = from === player;
     a.state = a.hits > 0 ? "wounded" : "flee";
@@ -330,10 +332,62 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     }
   }
 
-  // Alert is over: foxes trot off and glance back once before bolting, everything else runs.
+  // Alert is over: foxes trot off and glance back once before bolting, everything else runs; a bear that is surprised close
+  // by charges instead.
   function spook(a, cause = "noise") {
+    if (a.sp.danger && a.dist < surpriseRadius(a) && startCharge(a)) return;
     if (a.sp.lookBack && !a.looked) { a.looked = true; a.state = "trot"; a.timer = 1.1; a.limp = false; return; }
     startFlee(a, player, true, cause);
+  }
+
+  // ---- bears: charge, maul, retreat ------------------------------------------------------------------------
+  // A species with `danger` does not flee from a hit or a surprise: after a short warning (warn, rearing up) it charges at
+  // the player; if it reaches them it mauls once (event "maul", the main loop knocks the player down) and then retreats and
+  // leaves. Never when the player is `safe` (on a boat or vehicle, indoors, in the village), never twice within
+  // T.attackCooldown seconds, and never two bears at once. A charging bear can be shot: normal hit rules apply.
+  const mauling = a => a.state === "warn" || a.state === "charge" || a.state === "maul";
+  const surpriseRadius = a => a.sp.danger.surprise * (player.sneak ? 0.7 : 1);
+  function startCharge(a) {
+    const d = a.sp.danger;
+    if (!d || !alive(a)) return false;
+    if (mauling(a)) return true;
+    if (player.safe || hunt.attackCooldown > 0 || animals.some(m => m !== a && mauling(m))) return false;
+    a.state = "warn"; a.timer = d.warn; a.chargeT = 0; a.limp = false; a.chase = false; a.flying = false;
+    emit({ type: "charge", id: a.id, speciesId: a.speciesId, x: a.x, z: a.z });
+    return true;
+  }
+  function retreat(a) {
+    a.state = "retreat"; a.timer = 6; a.limp = a.hits > 0;
+    a.threat.x = player.x; a.threat.z = player.z;
+  }
+  function updateMauler(a, dt, d, dx, dz) {
+    const dg = a.sp.danger;
+    if (a.state === "retreat") {
+      a.timer -= dt;
+      const len = d || 1;
+      if (!moveDir(a, -dx / len, -dz / len, dg.charge * 0.7 * dt, dt)) a.timer -= dt; // boxed in: leave sooner
+      if (a.timer <= 0 || d > 30) removeAnimal(a, "left");
+      return;
+    }
+    turnTo(a, Math.atan2(dx, dz), dt, a.state === "warn" ? 8 : 12);
+    if (player.safe) { retreat(a); return; }
+    if (a.state === "warn") {
+      a.timer -= dt;
+      if (a.timer <= 0) { a.state = "charge"; a.chargeT = 0; }
+    } else if (a.state === "charge") {
+      a.chargeT += dt;
+      if (a.chargeT > dg.giveUp) { retreat(a); return; } // the player got away
+      if (d <= dg.reach) {
+        a.state = "maul"; a.timer = 0.9;
+        hunt.attackCooldown = T.attackCooldown; hunt.attacks++;
+        emit({ type: "maul", id: a.id, speciesId: a.speciesId, x: player.x, z: player.z, dirX: dx / (d || 1), dirZ: dz / (d || 1) });
+        return;
+      }
+      moveDir(a, dx / (d || 1), dz / (d || 1), dg.charge * dt, dt);
+    } else { // maul: the swipe, then off it goes
+      a.timer -= dt;
+      if (a.timer <= 0) retreat(a);
+    }
   }
 
   function startAlert(a, toward, cause = "noise") {
@@ -379,8 +433,10 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       return;
     }
     if (d > T.despawnDist) { removeAnimal(a, a.hits > 0 ? "escaped" : "far"); return; }
+    if (sp.danger && (mauling(a) || a.state === "retreat")) { updateMauler(a, dt, d, dx, dz); return; }
 
     if (a.state === "graze" || a.state === "walk") {
+      if (sp.danger && d < surpriseRadius(a) && startCharge(a)) return; // walked right up to a bear
       // Skittish animals (open mountain slopes) skip the stare and bolt the moment they notice you.
       if (hunt.time >= a.calmUntil) {
         if (d < noticeRadius(a)) { const cause = noticeCause(a, d); if (sp.skittish) startFlee(a, player, true, cause); else startAlert(a, player, cause); return; }
@@ -404,6 +460,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
 
     if (a.state === "alert") {
       turnTo(a, Math.atan2(player.x - a.x, player.z - a.z), dt, 6);
+      if (sp.danger && d < surpriseRadius(a) && startCharge(a)) return;
       a.timer -= dt;
       const radius = noticeRadius(a);
       if (a.panic) { if (a.timer <= 0) { a.panic = false; startFlee(a, a.threat, false, a.cause ?? "noise"); } return; }
@@ -486,7 +543,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       } else {
         hunt.stats.body++;
         // A body hit on a big animal drops it with bigKillChance; otherwise it is wounded (the second hit, or third, drops it).
-        const lucky = rng.next() < T.bigKillChance;
+        const lucky = rng.next() < (a.sp.bigKillChance ?? T.bigKillChance);
         a.hits++;
         if (lucky || a.hits >= a.sp.bodyHits) {
           emit({ type: "hit", zone: "body", quality: "good", id: a.id, speciesId: a.speciesId, weapon: p.wid, x: a.x, z: a.z });
@@ -494,9 +551,12 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
         } else {
           emit({ type: "hit", zone: "body", quality: "wounded", id: a.id, speciesId: a.speciesId, weapon: p.wid, x: a.x, z: a.z });
           emit({ type: "wound", id: a.id, speciesId: a.speciesId, x: a.x, z: a.z });
-          a.state = "idle"; // force startFlee to re-run even if it was already running
           a.limp = true;
-          startFlee(a, shooter);
+          // A hurt bear charges instead of fleeing (and keeps charging, or retreating, when hit again).
+          if (!(a.sp.danger && (mauling(a) || a.state === "retreat" || startCharge(a)))) {
+            a.state = "idle"; // force startFlee to re-run even if it was already running
+            startFlee(a, shooter);
+          }
         }
       }
     } else {
@@ -592,10 +652,12 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       player.x = pl.x; player.z = pl.z; player.moving = !!pl.moving; player.sneak = !!pl.sneak;
       player.facing = pl.facing ?? player.facing;
       player.flashlight = !!pl.flashlight;
+      player.safe = !!pl.safe;
     }
     if (groundAt) hunt.ground = groundAt(player.x, player.z);
     if (wind) { hunt.wind.dx = wind.dx; hunt.wind.dz = wind.dz; hunt.wind.speed = wind.speed; }
     hunt.time += dt;
+    hunt.attackCooldown = Math.max(0, hunt.attackCooldown - dt);
     director(dt);
     for (let i = animals.length - 1; i >= 0; i--) if (animals[i]) updateAnimal(animals[i], dt);
     updateProjectiles(dt);
@@ -619,7 +681,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     },
     reset() {
       animals.length = 0; projectiles.length = 0; events.length = 0; groups.length = 0; delivered = 0;
-      Object.assign(hunt, { pity: 0, quiet: 0, time: 0, spawnTimer: 2 });
+      Object.assign(hunt, { pity: 0, quiet: 0, time: 0, spawnTimer: 2, attackCooldown: 0, attacks: 0 });
       Object.assign(hunt.stats, { shots: 0, hits: 0, vital: 0, body: 0, misses: 0, kills: 0 });
     },
     activeGroups,

@@ -202,13 +202,14 @@ export function createHuntView(scene) {
     for (const b of bundles) {
       let m = bundleViews.get(b.id);
       if (!m) {
-        m = GAME_BY_ID[b.speciesId].kind === "bird" ? makeFeatherBundle() : makeFurBundle();
+        const species = GAME_BY_ID[b.speciesId ?? (b.item?.kind === "game" ? b.item.speciesId : null)];
+        m = species?.kind === "bird" ? makeFeatherBundle() : makeFurBundle(); // a dropped fish lies in a plain bundle too
         m.scale.setScalar(2.6); // big enough to spot from the game camera
         m.rotation.y = Math.random() * 6.28;
         root.add(m);
         bundleViews.set(b.id, m);
       }
-      m.position.set(b.x, standHeight(b.x, b.z) + 0.03 + Math.sin(t * 2 + b.id) * 0.03, b.z);
+      m.position.set(b.x, standHeight(b.x, b.z) + 0.03 + Math.sin(t * 2 + (b.item?.uid ?? b.id)) * 0.03, b.z);
     }
     if (bundleViews.size === bundles.length) return;
     const keep = new Set(bundles.map(b => b.id));

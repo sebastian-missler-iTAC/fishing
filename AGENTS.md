@@ -43,6 +43,8 @@ Project skills live in `.claude/skills/`:
 - Custom cursors (end of `ui.css`; `body.cursor-rod` / `body.cursor-weapon`) beat `style.css` overrides on purpose; see `docs/ui-style.md`.
 - Shadow budget (performance): scenery chunks cast shadows only near the player (`SHADOW_RANGE`), window panes and lamp glass never cast, small separate meshes of the player, Wren and cyclists skip casting (`skipTinyShadows` in `kit.js`), and static secret props are baked. Keep dusk draw calls (`cozy.renderInfo().calls`, which includes the shadow pass) under 250 in the busiest views.
 
+- Bears (`black_bear`, `brown_bear` in `GAME_SPECIES`, 36 species): the `danger` field makes a species charge instead of flee. Rules in `hunting.js` (`startCharge`, `updateMauler`, states `warn` / `charge` / `maul` / `retreat`, events `charge` and `maul`, `hunt.attackCooldown`, `player.safe`): a wounded bear and a bear surprised within `danger.surprise` charge after a short warning, never on a safe player (riding, village), never two at once. A reached player is knocked down once (`knockDown` in `main.js`, `game.knock` = 2 s without input, camera `shake`, red `ui.dangerPulse`), `dropBagItem` in `hunt.js` puts one random bag item on the ground (`state.dropped`, saved in v12 with a safe default, picked up by walking over it or E); the bear retreats and despawns. Bears are rare on purpose (weights, `habitatMult`), so `hunt-sim` income barely moves.
+
 Don't "fix" these back to the spec.
 
 ## Run & test

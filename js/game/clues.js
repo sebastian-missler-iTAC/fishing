@@ -165,6 +165,8 @@ export const KEEPER_CLUES = {
     { speciesId: "game_white_stag", facts: ["weather"], text: "The white stag? Only on a clear morning. In any other weather he's just mist on the heather." },
     { speciesId: "game_ghost_goose", facts: ["weather", "time"], text: "Fog over the marsh at dawn or dusk, and listen for one goose that doesn't honk. That's the one." },
     { speciesId: "game_silverhorn", facts: ["weapon"], text: "The silverhorn ram sees you from the next valley. An arrow won't get near him. Save up for a Hunting Rifle." },
+    { speciesId: "black_bear", facts: ["weapon"], text: "A black bear at dusk is no deer. Wound it with a plain bow and it comes for you, so carry a Longbow at least, and aim for the chest." },
+    { speciesId: "brown_bear", facts: ["weapon"], text: "Brown bears sleep on the Highland Slopes and fish the Mountain River in the half-light. Don't wound one. Bring a Hunting Rifle." },
   ],
 };
 

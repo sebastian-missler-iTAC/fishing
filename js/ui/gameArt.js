@@ -706,6 +706,39 @@ function badgerArt(sil) {
   });
 }
 
+// Bears: black = near-black coat, straight face, tan muzzle, big round ears and a plain back; brown = bigger, with the high
+// shoulder hump, a dished face, small ears and lighter tips in the coat.
+function bearArt(sil, brown = false) {
+  const back = brown ? "#3b2417" : "#1f1a18", mid = brown ? "#70492a" : "#372d2a", belly = brown ? "#9b7249" : "#54453d";
+  const muzzle = brown ? "#b88d5c" : "#bd9a6c", ink = brown ? "#1c120c" : "#100d0c";
+  const body = brown
+    ? "M9 56C8 44 17 36 29 32C40 29 50 24 58 17C63 12 71 12 76 17C80 21 84 25 90 26C95 26 99 28 102 31C104 33 105 35 108 36C111 37 113 40 112 44C112 47 109 49 106 49.5C103 50 100 51 97 52C95 58 90 63 85 64C81 67 75 68 69 68C54 69 36 69 23 67C14 65 9 62 9 56Z"
+    : "M13 55C12 45 20 38 31 35C42 32 54 31 66 31C72 29 78 27 84 27C90 26 96 28 100 32C103 35 106 39 110 43C113 45 113 48 110 50C107 51 104 51 100 52C97 58 91 62 86 63C82 66 77 67 71 67C57 68 40 68 28 66C19 64 13 61 13 55Z";
+  const legs = brown
+    ? [[[[35, 64], [36, 77]], 8.6, false, "paw"], [[[82, 63], [84, 77]], 8.2, false, "paw"], [[[23, 61], [21, 77]], 10.6, true, "paw"], [[[74, 65], [75, 77]], 9.6, true, "paw"]]
+    : [[[[36, 63], [37, 77]], 8, false, "paw"], [[[80, 62], [82, 77]], 7.6, false, "paw"], [[[25, 60], [23, 77]], 9.8, true, "paw"], [[[73, 64], [74, 77]], 8.8, true, "paw"]];
+  const earFar = brown ? [86, 25, 3.3] : [82, 26.5, 4.8], earNear = brown ? [95, 24.4, 3.7] : [91, 25.4, 5.4];
+  const ear = ([x, y, r], c) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${f1(r * 1.04)}" fill="${sil ? "#888" : c}" stroke="${sil ? "none" : shade(back, -0.4)}" stroke-width="0.9"/>`;
+  return mamDraw(sil, {
+    back, mid, belly, gy: brown ? [14, 69] : [28, 68], ground: [60, 78.4, brown ? 54 : 50], legFar: shade(back, -0.2), legNear: shade(mid, -0.04), hoof: ink,
+    body, legs,
+    between: () => ear(earFar, shade(mid, -0.12)),
+    shades: brown ? [[66, 52, 12, 14, 0.3], [28, 52, 12, 11, 0.26]] : [[62, 50, 12, 11, 0.3], [28, 52, 10, 10, 0.26]],
+    marks: (brown ? `<ellipse cx="62" cy="20" rx="14" ry="6" fill="#e0b274" opacity="0.12"/>` : "")
+      + `<path d="${brown ? "M97 41C102 39 107 40 110 41C113 42 113 46 111 48C108 50 104 50.5 100 51.5C97 52 95 48 97 41Z" : "M98 40C103 38 108 40 111 43C114 45.5 113 49 110 50.4C106 51.4 102 51.4 98 51Z"}" fill="${muzzle}" opacity="0.92"/>`,
+    fur: brown
+      ? [[[10, 34, 98, 66], 44, shade(back, -0.2), 2.8, 0.34], [[40, 14, 84, 40], 34, "#d6aa6c", 2.8, 0.55], [[10, 32, 70, 50], 20, "#c79458", 2.6, 0.4]]
+      : [[[14, 32, 100, 66], 40, "#050404", 2.8, 0.38], [[24, 31, 80, 50], 20, "#7b6a60", 2.4, 0.3]],
+    hl: brown ? [[62, 17.6, 14, 2, 0.12]] : [[52, 32.4, 28, 2.4, 0.2]],
+    front: ({ sil, P, E }) => ear(earNear, shade(mid, -0.04))
+      + (sil ? "" : `<ellipse cx="${earNear[0] + 0.3}" cy="${f1(earNear[1] + 0.6)}" rx="${f1(earNear[2] * 0.55)}" ry="${f1(earNear[2] * 0.6)}" fill="${brown ? "#a7805a" : "#6a5348"}" opacity="0.85"/>`
+        + `<ellipse cx="${brown ? 111.4 : 112.4}" cy="${brown ? 40.8 : 44.2}" rx="2.5" ry="2.1" fill="${ink}"/><ellipse cx="${brown ? 110.8 : 111.8}" cy="${brown ? 40 : 43.4}" rx="0.8" ry="0.6" fill="#6a5a52" opacity="0.8"/>`
+        + `<path d="${brown ? "M108.4 47.6Q103 49.8 97.6 49" : "M109.6 49.6Q104 51 98 50"}" stroke="${shade(back, -0.4)}" stroke-width="0.9" fill="none"/>`
+        + (brown ? `<path d="M83 77.6l1.2-3.4M85.6 77.8l.4-3.6M88 77l-.6-3.2" stroke="#e8d8bc" stroke-width="0.9" fill="none"/>` : "")
+        + fishEye(brown ? 98 : 96.5, brown ? 33.4 : 36.4, brown ? 1.9 : 2, back, brown ? "#9a6a2c" : "#8a5a2c")),
+  });
+}
+
 function marmotArt(sil, hoary = false) {
   const [back, mid, belly] = hoary ? ["#575458", "#8c8885", "#e5ded2"] : ["#7c5e3f", "#b8955d", "#e2cb9b"];
   const muzzle = hoary ? "#eae6df" : "#e8d8b4";
@@ -824,6 +857,8 @@ const mammalArt = {
   squirrel: squirrelArt,
   hedgehog: hedgehogArt,
   badger: badgerArt,
+  black_bear: s => bearArt(s),
+  brown_bear: s => bearArt(s, true),
   marmot: marmotArt,
   hoary_marmot: sil => marmotArt(sil, true),
   otter: otterArt,

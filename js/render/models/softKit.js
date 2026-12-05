@@ -9,7 +9,7 @@ export const palette = {
   chestnut: 0x9a6a47, biscuit: 0xd4ac7f, russet: 0xc47144, cream: 0xf0ddbe,
   veil: 0x514037, slate: 0x62747d, indigo: 0x5d657e, espresso: 0x754e3c,
   sage: 0x98a071, berry: 0x996c80, rust: 0xb35e44, mint: 0xa2ba9a,
-  fog: 0xb5c4c0, wheat: 0xb79165, spruce: 0x486454, charcoal: 0x393631, snow: 0xf2eee3,
+  fog: 0xb5c4c0, wheat: 0xb79165, spruce: 0x486454, charcoal: 0x393631, snow: 0xf2eee3, soot: 0x2b2724,
 };
 
 export const sphere = new THREE.SphereGeometry(1, 18, 8);

@@ -264,3 +264,9 @@ body:not(.touch).cursor-rod #world { cursor: var(--cursor-ring); }
 body:not(.touch) :is(button:disabled, [aria-disabled="true"], .tabs button[aria-selected="true"], .ui-tab[aria-selected="true"], .notice-tabs button[aria-pressed="true"], .skill-node.idle, .skill-node.locked) { cursor: var(--cursor-arrow); }
 body:not(.touch) .rumour-group summary { cursor: var(--cursor-hand); }
 body:not(.touch) .map-canvas { cursor: var(--cursor-cross); }
+
+/* A bear rears up or strikes: a red pulse at the screen's edge. It never takes clicks. */
+.danger-pulse { position: fixed; inset: 0; z-index: 25; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 42%, rgb(176 36 28 / 0.5) 100%); }
+.danger-pulse.on { animation: danger-pulse 1.2s ease-out; }
+.danger-pulse.strong { background: radial-gradient(ellipse at center, rgb(110 18 14 / 0.04) 25%, rgb(176 36 28 / 0.62) 100%); animation-duration: 1.9s; }
+@keyframes danger-pulse { 0% { opacity: 0; } 16% { opacity: 1; } 100% { opacity: 0; } }

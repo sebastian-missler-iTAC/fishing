@@ -2,8 +2,9 @@
 // Prints hit rates per weapon/distance, then asserts the director budget and the pity guarantee.
 import { createRng } from "../js/game/rng.js";
 import { createHunt, WEAPONS, ANIMALS_DEMO, aimSpread, firstObstacle } from "../js/game/hunting.js";
-import { fixedObstacles } from "../js/game/hunt.js";
-import { GAME_BY_ID } from "../js/game/content.js";
+import { fixedObstacles, dropBagItem, pickUpDropped } from "../js/game/hunt.js";
+import { createState, serialize, deserialize } from "../js/game/state.js";
+import { GAME_BY_ID, FISH } from "../js/game/content.js";
 import { animalZone } from "../js/game/hunting.js";
 import { MAP } from "../js/game/map.js";
 
@@ -227,6 +228,114 @@ for (const sought of ["stag", "boar"]) {
   const { GAME_SPECIES } = await import("../js/game/content.js");
   const missing = GAME_SPECIES.filter(sp => !models.has(sp.model)).map(sp => `${sp.id} (${sp.model})`);
   check(!missing.length, `every one of ${GAME_SPECIES.length} species has a render model${missing.length ? ": missing " + missing.join(", ") : ""}`);
+}
+
+// Bears: a wounded bear charges instead of fleeing, mauls a player it reaches exactly once, then retreats and leaves; a
+// vital rifle hit during the charge drops it; no charge on a safe player or inside the cooldown; a surprised bear charges too.
+{
+  const woundable = { ...GAME_BY_ID, black_bear: { ...GAME_BY_ID.black_bear, bigKillChance: 0 }, brown_bear: { ...GAME_BY_ID.brown_bear, bigKillChance: 0 } };
+  const WIND = { dx: 0, dz: 0, speed: 0 };
+  const make = (seed, speciesId = "black_bear", at = { x: 0, z: 10 }) => {
+    const hunt = createHunt(createRng(seed), { bounds: BOUNDS, tuning: { spawning: false }, species: woundable });
+    const bear = hunt.spawn(speciesId, at.x, at.z, 1).members[0];
+    bear.facing = Math.PI / 2; bear.state = "graze"; bear.timer = 99; bear.frozen = true; // broadside: a line along z misses the chest
+    return { hunt, bear };
+  };
+  const names = hunt => hunt.events.map(e => (e.type === "despawn" ? `despawn:${e.reason}` : e.type));
+  const shoot = (hunt, player, target, types = []) => { // fire and let the shot land; returns the event names seen
+    hunt.fire("rifle", { from: player, target, aimTime: 5, moving: false });
+    while (hunt.projectiles.length) { hunt.update(0.01, { player, wind: WIND }); types.push(...names(hunt)); }
+    return types;
+  };
+  const wound = (hunt, player) => shoot(hunt, player, { x: player.x, z: 10 }); // a body shot behind the chest
+  const run = (hunt, player, seconds, types = []) => {
+    for (let t = 0; t < seconds; t += 0.05) { hunt.update(0.05, { player, wind: WIND }); types.push(...names(hunt)); }
+    return types;
+  };
+  for (const id of ["black_bear", "brown_bear"]) {
+    const { hunt, bear } = make(5, id), me = { x: -0.4, z: 0, sneak: true };
+    const types = wound(hunt, me);
+    bear.frozen = false;
+    run(hunt, me, 25, types);
+    check(types.filter(t => t === "charge").length === 1 && !types.includes("flee"), `a wounded ${id} charges instead of fleeing`);
+    check(types.filter(t => t === "maul").length === 1 && hunt.attacks === 1, `${id}: the player it reaches is mauled exactly once`);
+    check(types.indexOf("charge") < types.indexOf("maul") && types.at(-1) === "despawn:left" && !hunt.animals.length, `${id}: after the maul it retreats and leaves`);
+  }
+  {
+    // No second charge inside the cooldown: the wounded bear just limps off like other game.
+    const { hunt, bear } = make(6), me = { x: -0.4, z: 0, sneak: true };
+    hunt.attackCooldown = 100;
+    const types = wound(hunt, me);
+    bear.frozen = false;
+    run(hunt, me, 1, types);
+    check(bear.state === "wounded" && !types.includes("charge"), "a wounded bear inside the attack cooldown flees as wounded game does");
+  }
+  {
+    const { hunt, bear } = make(7), me = { x: -0.4, z: 0, sneak: true, safe: true };
+    const types = wound(hunt, me);
+    bear.frozen = false;
+    run(hunt, me, 1, types);
+    check(bear.state === "wounded" && !types.includes("charge"), "no charge on a safe player (boat, vehicle, house, village): the bear flees");
+  }
+  {
+    // A vital rifle hit during the charge drops it cleanly and nobody is mauled. The bear is held in mid-charge for the shot.
+    const { hunt, bear } = make(8), me = { x: 0, z: 0, sneak: false };
+    bear.facing = Math.PI; bear.x = 0; bear.z = 8; bear.state = "charge"; bear.chargeT = 0.2; bear.hits = 1;
+    const v = animalZone(bear, "vital");
+    hunt.fire("rifle", { from: me, target: { x: v.x, z: v.z }, aimTime: 5, moving: false });
+    while (hunt.projectiles.length) hunt.update(0.01, { player: me, wind: WIND });
+    const types = run(hunt, me, 4);
+    check(bear.state === "down" && bear.quality === "clean" && !types.includes("maul"), "a vital rifle hit on a charging bear drops it cleanly, with no maul");
+  }
+  {
+    // A body hit on a charging bear is a normal hit: it keeps charging (no flee).
+    const { hunt, bear } = make(9), me = { x: -0.4, z: 0, sneak: false };
+    bear.x = 0; bear.z = 8; bear.state = "charge"; bear.chargeT = 0.2; bear.hits = 1; // broadside again: the shot lands behind the chest
+    shoot(hunt, me, { x: me.x, z: 8 });
+    check(bear.hits === 2 && ["charge", "maul"].includes(bear.state), "a body hit on a charging bear is a normal hit and does not stop the charge");
+  }
+  {
+    // A bear surprised at 3 u charges on its own; one noticed at 20 u does not.
+    const near = make(10, "brown_bear", { x: 0, z: 3 }), far = make(11, "brown_bear", { x: 0, z: 20 });
+    for (const m of [near, far]) m.bear.frozen = false;
+    const nearTypes = run(near.hunt, { x: 0, z: 0 }, 3), farTypes = run(far.hunt, { x: 0, z: 0 }, 3);
+    check(nearTypes.includes("charge") && !farTypes.includes("charge"), "a bear surprised very close charges; a distant one does not");
+  }
+  {
+    // The maul takes exactly one random bag item (never coins or trophies) and it can be picked up again, same uid.
+    const state = createState(3);
+    state.inventory = [{ uid: 1, speciesId: FISH[0].id, rarity: "common", sizeCm: FISH[0].sizeCm[0] + 1, value: 40 }, { uid: 2, kind: "game", speciesId: "roe", quality: "clean", weightKg: 20, rarity: "common", value: 150 }, { uid: 3, speciesId: FISH[0].id, rarity: "rare", sizeCm: FISH[0].sizeCm[0] + 2, value: 90 }];
+    state.trophies[0] = { uid: 9, speciesId: FISH[0].id, rarity: "rare", sizeCm: FISH[0].sizeCm[0] + 2, value: 90 };
+    const coins = state.coins, rng = createRng(12);
+    const drop = dropBagItem(state, rng, 5, 5, 0, 1);
+    check(drop && state.inventory.length === 2 && state.dropped.length === 1 && state.dropped[0] === drop && drop.z === 5 - 1.6, "the maul drops exactly one bag item behind the player");
+    check(state.coins === coins && state.trophies[0]?.uid === 9, "the maul never touches coins or the trophy shelf");
+    const back = pickUpDropped(state, drop, 8);
+    check(back === drop.item && state.inventory.length === 3 && !state.dropped.length && new Set(state.inventory.map(i => i.uid)).size === 3, "the dropped item can be picked up again (same item, bag back to 3)");
+    const empty = createState(4);
+    check(dropBagItem(empty, rng, 0, 0) === null && !empty.dropped.length, "an empty bag drops nothing");
+    const full = createState(5); full.inventory = [{ uid: 1, speciesId: FISH[0].id, rarity: "common", sizeCm: FISH[0].sizeCm[0] + 1, value: 40 }];
+    const d2 = dropBagItem(full, rng, 0, 0);
+    check(pickUpDropped(full, d2, 0) === null && full.dropped.length === 1, "a full bag leaves the dropped item on the ground");
+    check(deserialize(serialize(full, null)).dropped.length === 1, "a dropped item survives save and reload");
+  }
+  {
+    // Bears notice a flashlight beam from farther away, like other animals (alert radius 9: the beam reaches 14).
+    const seen = flash => {
+      const { hunt, bear } = make(13, "black_bear", { x: 0, z: 12 });
+      bear.frozen = false;
+      return run(hunt, { x: 0, z: 0, sneak: false, moving: false, flashlight: flash, facing: 0 }, 1).length >= 0 && bear.state !== "graze";
+    };
+    check(!seen(false) && seen(true), "a black bear 12 u away notices a flashlight beam but not a plain, still hunter");
+  }
+  // Rare: a bear's weight is a small share of everything that lives in its ground.
+  const share = (ground, bucket, id) => {
+    const table = Object.values(GAME_BY_ID).filter(sp => sp.grounds.includes(ground) && !sp.legend);
+    return GAME_BY_ID[id].weights[bucket] / table.reduce((n, sp) => n + (sp.weights[bucket] ?? 0), 0);
+  };
+  const pct = x => `${(x * 100).toFixed(1)}%`;
+  check(share("woods", "night", "black_bear") < 0.06 && share("highlands", "dawn", "brown_bear") < 0.08,
+    `bears are rare (black bear ${pct(share("woods", "night", "black_bear"))} of night spawns in the woods, brown bear ${pct(share("highlands", "dawn", "brown_bear"))} at dawn on the slopes)`);
 }
 
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");

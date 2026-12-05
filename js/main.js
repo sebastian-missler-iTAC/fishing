@@ -53,7 +53,8 @@ const game = {
   speedMult: 1, // walking speed factor (sneaking with a weapon)
   flashlight: false, // runtime only; deliberately omitted from saves
   hunt: null, // the hunting director and its animals (js/game/hunting.js), made on first use
-  bundles: [], // downed animals waiting to be picked up: { id, x, z, speciesId, quality, until }
+  bundles: [], // downed animals waiting to be picked up: { id, x, z, speciesId, quality, until } (items a bear knocked loose live in state.dropped)
+  knock: 0, // seconds left of a bear's knock-down: input is ignored, the camera shakes
   pendingNote: null, // a sighting note waiting for the legend card to close
   bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false },
 };
@@ -730,7 +731,7 @@ function setGameState(data) {
     session: null, sessionResult: null, moveTarget: null, walking: false, travelling: false, charge: null,
     ride: { speed: 0, steer: 0 }, autosaveMs: 0, ordersSeen: false, milestoneKey: undefined, weather: null, tourLost: false,
     pendingLetter: null, closeCatchWhenReady: false, reveal: null, secretBusy: false,
-    hunt: null, huntRng: null, bundles: [], pendingNote: null, bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false }, speedMult: 1, flashlight: false, woundTip: false, scareTips: { n: 0, last: -Infinity },
+    hunt: null, huntRng: null, bundles: [], pendingNote: null, knock: 0, bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false }, speedMult: 1, flashlight: false, woundTip: false, scareTips: { n: 0, last: -Infinity },
   });
   document.getElementById("btn-flashlight")?.setAttribute("aria-pressed", "false");
   queuedToasts.length = 0;
@@ -1507,14 +1508,37 @@ function handleHuntEvents(events) {
     else if (e.type === "blocked") audio.play("thud");
     else if (e.type === "hit") {
       audio.play("thud");
-      if (e.quality === "wounded" && !game.woundTip) { game.woundTip = true; ui.toast("Wounded! It limps off slower. A second hit drops it."); }
+      if (e.quality === "wounded" && !game.woundTip && !content.GAME_BY_ID[e.speciesId]?.danger) { game.woundTip = true; ui.toast("Wounded! It limps off slower. A second hit drops it."); }
     } else if (e.type === "down") { huntTourEvent("down"); ui.toast(`${e.quality === "clean" ? "Clean shot! " : ""}The ${animalName(e.speciesId)} is down. Pick it up.`); }
     else if (e.type === "despawn" && e.reason === "down") {
       game.bundles.push({ id: e.id, x: e.x, z: e.z, speciesId: e.speciesId, quality: e.quality, until: game.elapsed + BUNDLE_S });
-    } else if (e.type === "despawn" && e.reason === "escaped") ui.toast(`The wounded ${animalName(e.speciesId)} got away.`);
+    } else if (e.type === "charge") { // a bear rears up: the warning, then it runs at you
+      audio.play("growl");
+      ui.dangerPulse();
+      ui.toast(`The ${animalName(e.speciesId)} charges!`);
+    } else if (e.type === "maul") knockDown(e);
+    else if (e.type === "despawn" && e.reason === "escaped") ui.toast(`The wounded ${animalName(e.speciesId)} got away.`);
     else if (e.type === "flee" && e.cause) scareTip(e.cause);
   }
 }
+
+/** The bear reached the player: knocked down (input off for a moment, camera shake), one random bag item left on the ground. */
+const KNOCK_S = 2;
+function knockDown(e) {
+  const p = state.player;
+  game.knock = KNOCK_S;
+  game.moveTarget = null; game.charge = null; game.bow.aiming = false;
+  input.releaseAll();
+  audio.play("maul");
+  ui.dangerPulse(true);
+  const drop = huntLogic.dropBagItem(state, game.huntRng ?? rng, p.x, p.z, e.dirX, e.dirZ, (x, z) => isWalkable(x, z, "land") && !huntLogic.attackSafe(x, z));
+  ui.toast(drop ? `The ${animalName(e.speciesId)} knocked you down and ran off. Your ${droppedName(drop.item)} is on the ground.` : `The ${animalName(e.speciesId)} knocked you down and ran off.`);
+  if (drop) afterChange();
+}
+const droppedName = item => (item.kind === "game" ? content.GAME_BY_ID[item.speciesId] : content.FISH_BY_ID[item.speciesId]).name.toLowerCase();
+/** Bundles on the ground: animals just downed (runtime) and items a bear knocked out of the bag (saved with the game). */
+const allBundles = () => (state.dropped.length ? [...game.bundles, ...state.dropped] : game.bundles);
+const bundleLabel = b => `Pick up ${b.item ? "your" : "the"} ${b.item ? droppedName(b.item) : animalName(b.speciesId)}`;
 
 const SCARE_TIPS = { noise: "Heard you. Sneak closer.", scent: "Caught your scent. Come from downwind.", light: "Your light scared it, switch it off (F)." };
 /** A short hint when an animal ran because of you (not because it was hit): the first few times, then once a minute. */
@@ -1542,7 +1566,7 @@ function stepHunt(dt, actions, wx, lifeFrame) {
   hunt.effects.vital = fx.vitalMult; // Clean Shot
   syncSought(hunt);
   const flashlightActive = game.flashlight && !state.riding && state.player.area === "land" && ["dusk", "night"].includes(timeBucket(state.timeMs));
-  hunt.update(dt, { player: { x: state.player.x, z: state.player.z, facing: state.player.facing, moving: game.walking, sneak: !!armedWeapon() && actions.sneak, flashlight: flashlightActive }, wind: huntWind(wx, lifeFrame) });
+  hunt.update(dt, { player: { x: state.player.x, z: state.player.z, facing: state.player.facing, moving: game.walking, safe: !!state.riding || huntLogic.attackSafe(state.player.x, state.player.z), sneak: !!armedWeapon() && actions.sneak, flashlight: flashlightActive }, wind: huntWind(wx, lifeFrame) });
   if (dt > 0) handleHuntEvents(hunt.events);
   game.bundles = game.bundles.filter(b => b.until > game.elapsed);
   return dt > 0 ? hunt.events : [];
@@ -1563,7 +1587,7 @@ function syncSought(hunt) {
 function bundleNear(reach) {
   const p = state.player;
   let best = null, bd = reach;
-  for (const b of game.bundles) {
+  for (const b of allBundles()) {
     const d = Math.hypot(b.x - p.x, b.z - p.z);
     if (d < bd) { best = b; bd = d; }
   }
@@ -1571,6 +1595,18 @@ function bundleNear(reach) {
 }
 
 function pickUpBundle(b) {
+  if (b.item) { // an item a bear knocked out of the bag
+    const item = huntLogic.pickUpDropped(state, b, economy.bagCapacity(state));
+    if (!item) {
+      if (!b.fullWarned) { ui.toast("Your bag is full. Your things wait here."); audio.play("denied"); }
+      b.fullWarned = true;
+      return;
+    }
+    audio.play("pickup");
+    ui.toast(`You picked up your ${droppedName(item)} again.`);
+    afterChange();
+    return;
+  }
   const item = huntLogic.makeGameItem(game.huntRng ?? rng, b.speciesId, b.quality);
   const res = huntLogic.addGame(state, item, economy.bagCapacity(state));
   if (!res) {
@@ -1681,7 +1717,9 @@ function frame(now) {
   const rodMouse = !weapon && !state.riding && state.player.area !== "home";
   const rodClick = rodMouse && actions.taps.some(t => t.mouse && !t.pad);
   if (!weapon) game.bow.aiming = false;
-  if (game.travelling || dialogOpen || game.reveal || game.secretBusy) {
+  const knocked = game.knock > 0;
+  if (knocked && active && !dialogOpen) game.knock = Math.max(0, game.knock - dt);
+  if (game.travelling || dialogOpen || game.reveal || game.secretBusy || knocked) {
     game.walking = false;
     game.charge = null;
     game.bow.aiming = false;
@@ -1728,7 +1766,7 @@ function frame(now) {
       if (walkedOver && !walkedOver.fullWarned) pickUpBundle(walkedOver);
       const bundle = !state.riding && state.player.area === "land" ? bundleNear(2.4) : null;
       const worldInteraction = nearestInteraction(state.player) ?? life.interaction(state.player) ?? secretsLogic.secretInteraction(state)
-        ?? (bundle ? { type: "bundle", bundle, label: `Pick up the ${animalName(bundle.speciesId)}` } : null);
+        ?? (bundle ? { type: "bundle", bundle, label: bundleLabel(bundle) } : null);
       if (state.riding) {
         const needsDismount = worldInteraction && ["enter", "dock", "trawler", "harpoon"].includes(worldInteraction.type);
         ui.setAction(needsDismount ? "Get off first" : `Get off the ${state.riding}`);
@@ -1793,14 +1831,14 @@ function frame(now) {
   const lifeFrame = game.menu ? null : life.update(active && !dialogOpen && !game.travelling ? dt : 0, state, { weather: wx, vehicle: !!state.riding });
   game.lastLifeFrame = lifeFrame;
   const hunting = game.menu ? null : {
-    hunt: game.hunt, events: huntEvents, bundles: game.bundles, aim: bowAim, tool: state.tool,
+    hunt: game.hunt, events: huntEvents, bundles: allBundles(), aim: bowAim, tool: state.tool,
     pose: weapon && game.bow.aiming ? (weapon.arc ? "aim" : "aim-rifle") : null, moving: game.walking, sneak: !!weapon && actions.sneak,
   };
   // Rod in hand outdoors: a calm ring under the mouse before the button is pressed (mouse only, hidden when it rests or leaves).
   const hoverOn = free && !weapon && !state.riding && state.player.area !== "home" && !game.charge && !game.reveal && !TOUCH()
     && actions.pointer.over && performance.now() - actions.pointer.at < 2500 && document.body.classList.contains("cursor-rod");
   const hover = hoverOn ? actions.pointer : null;
-  const view = renderer.render({ life: lifeFrame, state, flashlightOn: game.flashlight, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result: game.reveal ? "caught" : result, reveal: game.reveal, questReady, ordersNew, weather: wx, tour, aim: game.charge ? { ...aim, charge: game.charge.value } : null, hover, hunting });
+  const view = renderer.render({ life: lifeFrame, state, flashlightOn: game.flashlight, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result: game.reveal ? "caught" : result, reveal: game.reveal, questReady, ordersNew, weather: wx, tour, aim: game.charge ? { ...aim, charge: game.charge.value } : null, hover, hunting, shake: knocked ? Math.min(1, game.knock / (KNOCK_S * 0.6)) : 0 });
   if (view.lightning) audio.play("thunder");
   if (view.footstep) audio.play("step", surfaceAt(state.player.x, state.player.z, state.player.area));
   if (view.lifeEvents.length) cueLife(view.lifeEvents);

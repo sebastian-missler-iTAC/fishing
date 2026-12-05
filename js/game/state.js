@@ -12,7 +12,7 @@ import { sanitizeBait } from "./bait.js";
 import { defaultParking, isVehicleWalkable } from "./vehicles.js";
 import { sanitizeLetters, sanitizeSecrets, SECRETS } from "./letters.js";
 import { sanitizeClues } from "./clues.js";
-import { cleanGame, sanitizeHuntLog, sanitizeLegendSeen, sanitizeTool, sanitizeWeapons, hunterOpen } from "./hunt.js";
+import { cleanGame, sanitizeHuntLog, sanitizeLegendSeen, sanitizeTool, sanitizeWeapons, hunterOpen, DROP_LIMIT } from "./hunt.js";
 
 // v2: construction-barrier unlocks + per-species best-catch records. v3: bag tier. v4: xp + skills; hook & tackle removed.
 // v5: home interior (area "home"), trophy shelf, catch streak, day counter + notice-board orders. v6: weather seed.
@@ -64,6 +64,7 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     clues: {}, // { speciesId: [fact keys] } learned about hard-to-find creatures (js/game/clues.js)
     weapons: [], // hunting weapons bought from Hugo (js/game/hunt.js)
     tool: "rod", // in hand: "rod" or a weapon id (Q switches)
+    dropped: [], // bag items a bear knocked out of the player's hands: [{ id, x, z, item }], picked up from the ground (hunt.js dropBagItem)
     huntLog: {}, // per-species hunt totals, rarity counts and heaviest documented specimen
     legendSeen: {}, // { legendId: game day } a game legend shows up at most once a day
     huntTour: null, // { weapon, done: [step ids] } while Hugo's hunting tour runs (js/game/huntTour.js)
@@ -117,6 +118,7 @@ export function serialize(state, rng) {
     clues: Object.fromEntries(Object.entries(state.clues).map(([id, keys]) => [id, [...keys]])),
     weapons: [...state.weapons],
     tool: state.tool,
+    dropped: state.dropped.map(d => ({ x: d.x, z: d.z, item: { ...d.item } })),
     huntLog: structuredClone(state.huntLog),
     legendSeen: { ...state.legendSeen },
     huntTour: state.huntTour ? { weapon: state.huntTour.weapon, done: [...state.huntTour.done] } : null,
@@ -196,6 +198,14 @@ export function deserialize(data) {
       s.cooler.push(fish);
       seen.add(fish.uid);
       if (s.cooler.length === VEHICLES.truck.coolerSlots) break;
+    }
+  }
+  if (Array.isArray(data.dropped)) { // older v12 saves lack it
+    for (const d of data.dropped.slice(0, DROP_LIMIT)) {
+      const item = cleanItem(d?.item, legacyHunting);
+      if (!item || seen.has(item.uid) || !Number.isFinite(d.x) || !Number.isFinite(d.z)) continue;
+      seen.add(item.uid);
+      s.dropped.push({ id: `drop${item.uid}`, x: d.x, z: d.z, item });
     }
   }
   s.bait = sanitizeBait(data.bait);
