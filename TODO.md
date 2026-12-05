@@ -5,15 +5,14 @@ they land. The Codex plan for the same work is `docs/codex-next.md` (its resume 
 
 ## 1. UI
 
-- [ ] Agnes's portrait crops her hair at the top edge (render framing in `js/render/npcPortraits.js`).
-- [ ] The boat purchase shows Olsen's portrait instead of the boat picture; maybe show both.
-- [ ] The `O` key badge reads a little like a zero in the badge font.
-- [ ] Game items in the bag and shop show a paw or feather icon, not the animal portrait (`js/render/gamePortraits.js`
-  exists for the board).
+- [x] Agnes's portrait crops her hair at the top edge (render framing in `js/render/npcPortraits.js`).
+- [x] The boat purchase shows Olsen's portrait instead of the boat picture; maybe show both.
+- [x] The `O` key badge reads a little like a zero in the badge font.
+- [x] Game items in the bag and shop use species art (shop rows use collection-board portraits with icon fallbacks).
 - [ ] Optional: an aim ring while hovering with the rod, before the mouse button is pressed.
-- [ ] The toggle keys `C` (cooler) and `B` (bait picker) are untested in the browser; `C` also closes another open
+- [x] The toggle keys `C` (cooler) and `B` (bait picker) are tested in the browser; unavailable `C` preserves an open
   panel when no truck is near.
-- [ ] Arrow keys still pan a zoomed map (mouse and touch drag are off).
+- [x] Arrow keys no longer pan a zoomed map (mouse and touch drag are off).
 
 ## 2. Phase 9 — polish (Codex wave 3)
 
@@ -51,7 +50,7 @@ they land. The Codex plan for the same work is `docs/codex-next.md` (its resume 
 - [ ] The secret glint is very subtle, even after two enlargements.
 - [ ] The keeper clue chip in the shop header has not been seen working in the real game yet.
 - [ ] The bait model on the bobber is tiny.
-- [ ] The bait picker brushes the minimap at 844×390 (phone landscape).
+- [x] The bait picker does not overlap the minimap at 844×390 (phone landscape; checked in Playwright).
 - [ ] A road-cap bulge where roads meet bridges.
 - [ ] The mountain peaks are not visible as a backdrop.
 - [ ] About 101 Mountain Lake shore samples are unreachable on foot (probably cliffs; check whether any good casting
