@@ -888,7 +888,7 @@ addEventListener("keydown", e => {
   if (e.target instanceof HTMLInputElement && e.target.type === "text") return; // typing a save name
   if (handleLetterKey(e)) { e.stopImmediatePropagation(); input.cancelInteract(); return; } // E or Esc puts a letter away
   if (!e.repeat && mapView.handleKey(e)) { consume(); return; }
-  if (mapView.isOpen()) return; // the map owns the keyboard while open (arrows pan it)
+  if (mapView.isOpen()) return; // the map owns the keyboard while open
   if (gameMenu.anyDialogOpen() && !ui.anyDialogOpen()) {
     if (e.code === "KeyE" && !e.repeat) { consume(); gameMenu.activateDialog(); }
     return;
@@ -925,6 +925,8 @@ addEventListener("keydown", e => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || mapView.isOpen() || game.menu || gameMenu.anyDialogOpen() || game.session || isTextField(e.target)) return;
   const open = ui.keyPanelOpen();
   if (open && PANEL_KEYS[e.code]) {
+    // An unavailable cooler shortcut must leave the panel already open untouched.
+    if (e.code === "KeyC" && open !== "cooler" && !truckWithin(2.8)) return;
     if (e.code === "Tab" && open !== "bag") return; // Tab keeps cycling focus inside the other panels
     e.preventDefault();
     ui.closeKeyPanel();
