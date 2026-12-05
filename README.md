@@ -96,7 +96,7 @@ Hunting is a second career next to fishing: slower per animal, but each animal i
 
 The game opens on the **main menu** (the world waits behind it, time frozen): **New Game**, **Load Game** and **Settings**; the menu music (`cozy-farming-village`) starts with the first click or key press, because browsers only allow sound after a user gesture. In game, `Esc` or the menu button (top right) pauses and offers **Resume**, **Save Game**, **Settings** and **Main Menu** (it warns if progress would be lost).
 
-**Saves:** every **New Game** is its own saved game (Game 1, Game 2, ...) with exactly one save; starting one never touches the others. **Save Game** writes it, and so does the **autosave** every 10 minutes of active play and when the tab or app is hidden or closed (after at least 30 seconds of play or any progress). Load Game lists all games, most recently saved first; each can be renamed (up to 24 characters, an empty name restores the default) or deleted after a confirmation.
+**Saves:** every **New Game** is its own saved game (Game 1, Game 2, ...) with exactly one save; starting one never touches the others. **Save Game** writes it, and so does the **autosave** every 10 minutes of active play and when the tab or app is hidden or closed (after at least 30 seconds of play or any progress). Load Game lists all games, most recently saved first; each can be renamed (up to 24 characters, an empty name restores the default) or deleted after a confirmation. **Backup and moving devices:** the download button on a game in Load Game exports its last saved state as a `.json` file, and **Import** (also available with no saves yet) adds such a file as a new game, never overwriting one. Files from a newer version of the game, old pre-open-world saves and anything that is not a save are refused with a message. Same on the web, Android and desktop (`js/persistence/saveFile.js`).
 
 Music is recorded AAC (`.m4a`, 96 kbps) in `assets/music/` (playlists in `js/audio/audio.js`): each time of day has its own playlist (Dawn, Day, Dusk, Night) played in shuffled order, every track once before a new shuffle and never the same track twice in a row; tracks crossfade into the next one and when the time of day changes, and pause while the tab is hidden. Everything else is generated with the Web Audio API: nature ambience (birds, crickets, owls, gulls, river, wind, surf) follows where the player is; footsteps change with the ground surface. Audio starts on the first tap/key press (browser autoplay rules). Volumes for music, sounds and nature, plus mute, are in the settings (main menu or game menu) and stored in `localStorage`.
 
@@ -107,7 +107,7 @@ js/game/        content data, state + save validation, time, world map/terrain/c
 js/render/      Three.js scene built from world data (models in js/render/models/); reads state each frame
 js/input/       keyboard, pointer and joystick -> game actions
 js/ui/          HUD, fishing panel, shop/bag/wallboard dialogs, procedural fish SVGs
-js/persistence/ IndexedDB saves (one per game)
+js/persistence/ IndexedDB saves (one per game) and save export/import files
 js/audio/       music player (assets/music/*.mp3 playlists), procedural ambience and sound effects
 sw.js           hand-written service worker (versioned precache, cache-first)
 tools/serve.mjs zero-dependency static dev server

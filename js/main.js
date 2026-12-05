@@ -30,6 +30,7 @@ import { ICONS } from "./ui/icons.js";
 import { createGameMenu } from "./ui/gameMenu.js";
 import { handleLetterKey } from "./ui/letterCard.js";
 import { createRenderer } from "./render/scene.js";
+import { exportSaveFile, downloadTextFile, parseSaveFile, IMPORT_MAX_BYTES } from "./persistence/saveFile.js";
 import { loadGames, writeSave, createGame, renameGame, deleteGame, NAME_MAX } from "./persistence/save.js";
 import { createAudio } from "./audio/audio.js";
 
@@ -651,6 +652,8 @@ const gameMenu = createGameMenu({
   onNewGame: newGame,
   onRequestLoad: showLoad,
   onLoad: loadGame,
+  onExport: exportGameFile,
+  onImport: importGameFile,
   onRename: editGameName,
   onDelete: removeGame,
   onSettings: () => ui.openSettings(),
@@ -799,7 +802,7 @@ function loadMenuGames() {
 }
 
 function showLoad() {
-  if (game.menu && !game.menuBusy && games.size) gameMenu.openLoad(loadMenuGames());
+  if (game.menu && !game.menuBusy) gameMenu.openLoad(loadMenuGames());
 }
 
 function loadGame(id) {
@@ -807,6 +810,46 @@ function loadGame(id) {
   if (!game.menu || game.menuBusy || !data || !isCurrentSave(data)) return;
   gameId = id;
   startGame(data);
+}
+
+/** Download the stored (last saved) data of a game; the title screen is the only place it is reachable. */
+function exportGameFile(id) {
+  const save = games.get(id)?.save;
+  if (!game.menu || game.menuBusy || !save) return;
+  try {
+    const { filename, text } = exportSaveFile({ id, save, name: games.get(id).name });
+    downloadTextFile(filename, text);
+    gameMenu.setLoadStatus(`Exported ${gameName(id)} as a file.`);
+  } catch (err) {
+    console.warn("Could not export the game:", err);
+    gameMenu.setLoadStatus("Could not export the game. Try again.", true);
+  }
+}
+
+/** Always adds a new game (never overwrites one) from a picked save file. */
+async function importGameFile(file) {
+  if (!game.menu || game.menuBusy) return;
+  game.menuBusy = true;
+  gameMenu.setBusy(true);
+  try {
+    const parsed = file.size > IMPORT_MAX_BYTES ? { ok: false, error: "That file is too big to be a save (5 MB at most)." } : parseSaveFile(await file.text());
+    if (!parsed.ok) { gameMenu.setLoadStatus(parsed.error, true); return; }
+    const save = Number.isFinite(parsed.save.savedAt) ? parsed.save : { ...parsed.save, savedAt: Date.now() };
+    await saveWrites;
+    const id = await createGame(save);
+    const name = parsed.name ? await renameGame(id, parsed.name) : "";
+    games.set(id, { save, name });
+    gameMenu.setHasSaves(true);
+    gameMenu.setBusy(false);
+    gameMenu.openLoad(loadMenuGames(), id, "load-game");
+    gameMenu.setLoadStatus(`Imported ${gameName(id)}.`);
+  } catch (err) {
+    console.warn("Could not import the game:", err);
+    gameMenu.setLoadStatus("Could not import that file. Try again.", true);
+  } finally {
+    game.menuBusy = false;
+    gameMenu.setBusy(false);
+  }
 }
 
 async function editGameName(id) {
@@ -847,8 +890,7 @@ async function removeGame(id) {
     games.delete(id);
     gameMenu.setBusy(false);
     gameMenu.setHasSaves(games.size > 0);
-    if (games.size) gameMenu.openLoad(loadMenuGames());
-    else gameMenu.closeLoad();
+    gameMenu.openLoad(loadMenuGames()); // stays open when empty: Import is still there
   } catch (err) {
     console.warn("Could not delete the game:", err);
     gameMenu.setLoadStatus("Could not delete the game. Try again.", true);

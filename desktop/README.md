@@ -12,7 +12,7 @@ npm run build      # assemble + package for the current OS -> desktop/out/<os>-u
 npm run build:win | build:linux | build:mac   # explicit target (mac/linux builds need that OS)
 ```
 
-Dev smoke test (loads `?debug`, saves, checks MP3 range support, quits): `DRIFTWOOD_SELFTEST=1 DRIFTWOOD_QUERY="?debug" npx electron .` (PowerShell: set the env vars first).
+Dev smoke test (loads `?debug`, saves into a throwaway temp folder, never your real saves, checks MP3 range support, quits): `DRIFTWOOD_SELFTEST=1 DRIFTWOOD_QUERY="?debug" npx electron .` (PowerShell: set the env vars first).
 
 ## How it works
 
@@ -22,6 +22,7 @@ Dev smoke test (loads `?debug`, saves, checks MP3 range support, quits): `DRIFTW
 - Quit: the title screen and the Esc pause menu show a Quit button in the desktop build. The pause menu saves first and quits only if the save worked.
 - Closing the window (X button, Alt+F4, Quit): `main.js` holds the first `close`, sends `desktop:before-close` to the page and closes for real when the page answers `desktop:close-ready` (via `window.desktop.onBeforeClose(cb)`, whose promise the game uses to finish its pending save). A 3 s timeout, a crashed renderer or a page without a handler never block closing.
 - Fullscreen: the desktop build starts fullscreen by default. The choice (Settings toggle or F11) is written to `desktop-settings.json` in the userData folder (`%APPDATA%/Driftwood Cove`) and read at the next start. It is not part of the game save.
+- Save export/import: Load Game exports a save through a plain `<a download>` blob link and imports through a normal `<input type="file">`, so neither needs the preload bridge. Electron shows its native Save dialog for the download (no `will-download` handler is needed; verified that the download fires with the right file name on `app://driftwood`), and the file chooser is not affected by `setPermissionRequestHandler`.
 - Window: 1280x720, resizable, no menu bar, F11 toggles fullscreen, contextIsolation on, nodeIntegration off, sandbox on. External http(s) links open in the system browser; all other navigation and new windows are blocked.
 - `steam.js` is a no-op stub. See its header for where `steamworks.js` (achievements, overlay) would plug in. Not required for the first release.
 

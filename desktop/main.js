@@ -157,7 +157,10 @@ function createWindow() {
 }
 
 // Pin the save folder (IndexedDB/localStorage live here) so renaming the npm package never orphans saves.
-app.setPath("userData", path.join(app.getPath("appData"), "Driftwood Cove"));
+// The dev self-test gets a throwaway folder so it never writes into a player's real saves.
+app.setPath("userData", process.env.DRIFTWOOD_SELFTEST
+  ? fs.mkdtempSync(path.join(app.getPath("temp"), "driftwood-selftest-"))
+  : path.join(app.getPath("appData"), "Driftwood Cove"));
 
 const primary = app.requestSingleInstanceLock();
 if (!primary) app.quit();

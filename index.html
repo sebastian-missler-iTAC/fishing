@@ -25,7 +25,7 @@
       <div class="title-waves" aria-hidden="true"></div>
       <div class="title-menu">
         <button type="button" id="title-new-game" class="primary title-game-button"><span data-menu-icon="rod" aria-hidden="true"></span>New Game</button>
-        <button type="button" id="title-load-game" class="secondary title-game-button" aria-haspopup="dialog" disabled><span data-menu-icon="book" aria-hidden="true"></span>Load Game</button>
+        <button type="button" id="title-load-game" class="secondary title-game-button" aria-haspopup="dialog"><span data-menu-icon="book" aria-hidden="true"></span>Load Game</button>
         <button type="button" id="title-settings" class="secondary title-game-button" aria-haspopup="dialog"><span data-menu-icon="gear" aria-hidden="true"></span>Settings</button>
         <button type="button" id="title-quit" class="secondary title-game-button" data-desktop-only hidden><span data-menu-icon="door" aria-hidden="true"></span>Quit</button>
       </div>
@@ -372,6 +372,11 @@
     </header>
     <div class="panel-body">
       <div class="save-entries" id="load-game-entries"></div>
+      <p class="save-empty" id="load-game-empty" hidden>No saved games yet. Import a save file to bring one over.</p>
+      <div class="game-menu-actions save-import">
+        <button type="button" class="secondary" id="load-game-import"><span data-menu-icon="upload" aria-hidden="true"></span>Import</button>
+        <input type="file" id="load-game-file" accept=".json,application/json" hidden>
+      </div>
       <p class="game-menu-status" id="load-menu-status" role="status"></p>
     </div>
   </dialog>

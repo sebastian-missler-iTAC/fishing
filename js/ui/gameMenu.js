@@ -19,6 +19,9 @@ export function createGameMenu(handlers) {
   const load = byId("load-game-dialog");
   const loadClose = byId("load-game-close");
   const loadEntries = byId("load-game-entries");
+  const loadEmpty = byId("load-game-empty");
+  const importButton = byId("load-game-import");
+  const importFile = byId("load-game-file");
   const saveEntry = byId("save-entry-template");
   const confirmation = byId("game-confirm-dialog");
   const confirmCancel = byId("game-confirm-cancel");
@@ -56,10 +59,17 @@ export function createGameMenu(handlers) {
   loadEntries.addEventListener("click", e => {
     const button = e.target.closest("button");
     if (!button || busy) return;
-    const { loadGame, renameGame, deleteGame } = button.dataset;
+    const { loadGame, exportGame, renameGame, deleteGame } = button.dataset;
     if (loadGame) handlers.onLoad(Number(loadGame));
+    else if (exportGame) handlers.onExport(Number(exportGame));
     else if (renameGame) handlers.onRename(Number(renameGame));
     else if (deleteGame) handlers.onDelete(Number(deleteGame));
+  });
+  importButton.addEventListener("click", () => { if (!busy) importFile.click(); });
+  importFile.addEventListener("change", () => {
+    const file = importFile.files[0];
+    importFile.value = ""; // the same file can be picked again
+    if (file && !busy) handlers.onImport(file);
   });
   renameCancel.addEventListener("click", () => rename.close());
   for (const dialog of [pause, load]) dialog.addEventListener("cancel", e => { if (busy) e.preventDefault(); });
@@ -69,10 +79,10 @@ export function createGameMenu(handlers) {
   const anyDialogOpen = () => pause.open || load.open || confirmation.open || rename.open;
 
   function updateControls() {
-    for (const button of [newGame, titleSettings, menuButton, resume, save, pauseSettings, mainMenu, ...quitButtons, loadClose, ...loadEntries.querySelectorAll("button")]) {
+    for (const button of [newGame, titleSettings, menuButton, resume, save, pauseSettings, mainMenu, ...quitButtons, loadClose, importButton, ...loadEntries.querySelectorAll("button")]) {
       button.disabled = busy;
     }
-    titleLoad.disabled = busy || !hasSaves;
+    titleLoad.disabled = busy; // reachable without saves, so a new device can import
     for (const region of [title, pause, load]) region.setAttribute("aria-busy", String(busy));
   }
 
@@ -138,17 +148,20 @@ export function createGameMenu(handlers) {
     const row = document.createElement("div");
     row.className = "save-game";
     row.append(saveButton(saved),
+      toolButton("exportGame", saved.id, `Export ${saved.name}`, ICONS.download),
       toolButton("renameGame", saved.id, `Rename ${saved.name}`, ICONS.pencil),
       toolButton("deleteGame", saved.id, `Delete ${saved.name}`, ICONS.trash));
     return row;
   }
 
-  function openLoad(games, renamed) {
+  /** `focus` names the entry to focus afterwards: its rename tool, or its load button when `tool` is "load-game". */
+  function openLoad(games, focus, tool = "rename-game") {
     setStatus(loadStatus, "", false);
     loadEntries.replaceChildren(...games.map(gameRow));
+    loadEmpty.hidden = games.length > 0;
     updateControls();
     if (!load.open) load.showModal();
-    (loadEntries.querySelector(`[data-rename-game="${renamed}"]`) ?? firstSave() ?? loadClose).focus();
+    (loadEntries.querySelector(`[data-${tool}="${focus}"]`) ?? firstSave() ?? importButton).focus();
   }
 
   /** Resolves with the typed name, or null when cancelled. */

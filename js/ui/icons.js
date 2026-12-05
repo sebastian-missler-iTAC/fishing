@@ -6,6 +6,8 @@ const ink = `fill="none" stroke="currentColor"`;
 export const ICONS = {
   flashlight: svg(`<path d="M8 3.5h8l1 4-2 2v7l-2 4h-2l-2-4v-7l-2-2Z" fill="#f2d89e" stroke="#755232"/><path d="M8 7.5h8M10 10h4" stroke="#755232"/><path d="m10 17 2 2 2-2" fill="none" stroke="#d49a44"/>`),
   pencil: svg(`<path d="M4 20l1-4.5L16 4.5a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.500 19ZM14 6.500l3.500 3.500" fill="none" stroke="currentColor"/>`),
+  download: svg(`<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" ${ink}/>`),
+  upload: svg(`<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14" ${ink}/>`),
   trash: svg(`<path d="M6 8h12l-1 12H7Z" fill="none" stroke="currentColor"/><path d="M4 7.5h16M9.5 7V4.5h5V7M10 11v6M14 11v6" fill="none" stroke="currentColor"/>`),
   close: svg(`<path d="m6 6 12 12M18 6 6 18" ${ink}/>`),
   menu: svg(`<rect x="4" y="4.5" width="16" height="15" rx="3" fill="#e9d2a8" stroke="#775235"/><path d="M8 9h8m-8 3h8m-8 3h8" stroke="#775235"/>`),
