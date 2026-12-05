@@ -411,13 +411,13 @@ I don't think anybody gets within bow range of him. Hugo keeps a rifle behind th
 ];
 
 export const SECRETS = [
-  { id: "secret_falls_cave", type: "waterfall", reward: { letterId: "journal_at_skyfall", text: "An angler's journal rests in a dry niche beside three old cuts in the rock." } },
+  { id: "secret_falls_cave", type: "waterfall", glint: { x: 0.3, y: 0.65, z: 1.6 }, reward: { letterId: "journal_at_skyfall", text: "An angler's journal rests in a dry niche beside three old cuts in the rock." } },
   { id: "secret_hollow_stump", type: "stump", reward: { cosmetic: { id: "golden_lure", name: "Golden Lure" }, text: "Under a layer of acorn hats, a golden lure catches the light." } },
   { id: "secret_troll_nook", type: "bridge", reward: { coins: 45, text: "The jar says TROLL TOLL. There are biscuit crumbs around the lid." } },
   { id: "secret_treasure_dig", type: "dig", needs: { letterId: "robin_dune_chart" }, reward: { cosmetic: { id: "ship_in_bottle", name: "Ship in a Bottle" }, text: "A little blue ship sits at anchor inside a bottle, snug in Robin's wooden box." } },
   { id: "secret_smugglers_cove", type: "wreck", reward: { coins: 180, cosmetic: { id: "cedar_crate", name: "Seafarer's Cedar Crate" }, text: "The crate still smells of cedar. A stack of coins is wrapped in one of Ada's spare socks." } },
   { id: "secret_stone_circle", type: "rock", reward: { cosmetic: { id: "moon_pebble", name: "Moon Pebble" }, text: "A white pebble sits in a shallow carving shaped like a full moon." } },
-  { id: "secret_old_mine", type: "mine", reward: { cosmetic: { id: "fossil_fish", name: "Fossil Fish" }, text: "A fish with tiny ribs is pressed into a loose slab beside the boarded door." } },
+  { id: "secret_old_mine", type: "mine", glint: { x: 0.65, y: 0.85, z: 1.4 }, reward: { cosmetic: { id: "fossil_fish", name: "Fossil Fish" }, text: "A fish with tiny ribs is pressed into a loose slab beside the boarded door." } },
   { id: "secret_sunken_boat", type: "wreck", reward: { cosmetic: { id: "old_compass", name: "Old Compass" }, text: "The old needle quivers in your palm. Two small perch stay behind to mind the boat." } },
   { id: "secret_tidepools", type: "tidepool", reward: { letterId: "hermit_cove_note", text: "A bottle lies between two tide pools. A crab picks its way off the cork." } },
   { id: "secret_fairy_ring", type: "mushroom", reward: { cosmetic: { id: "glowcap_lantern", name: "Glowcap Lantern" }, text: "Someone left a little lantern by the ring. A wooden mushroom is carved into its handle." } },
