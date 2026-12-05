@@ -6,7 +6,7 @@ import * as C from "../js/game/content.js";
 import { createState } from "../js/game/state.js";
 import { perCast } from "./progression-sim.mjs";
 import { gearAt, REFERENCE_TIER } from "./balance-sim.mjs";
-import { gameValue } from "../js/game/hunt.js";
+import { expectedGameValue } from "../js/game/hunt.js";
 import { catchXp } from "../js/game/skills.js";
 import { salePrice } from "../js/game/fishing.js";
 
@@ -46,7 +46,7 @@ for (const g of C.HUNT_GROUNDS) {
   let w = 0, v = 0, xp = 0;
   for (const sp of list) for (const b of C.TIME_BUCKETS) {
     const wt = sp.weights[b] ?? 0, mid = (sp.weightKg[0] + sp.weightKg[1]) / 2;
-    w += wt; v += wt * gameValue(sp.id, "clean", mid); xp += wt * sp.xp * 1.25;
+    w += wt; v += wt * expectedGameValue(sp.id, "clean", mid); xp += wt * sp.xp * 1.25;
   }
   const best = Math.max(...list.map(sp => sp.value));
   console.log(g.name.padEnd(18), String(list.length).padStart(7), String(legends).padStart(7), (v / w).toFixed(0).padStart(10), String(best).padStart(11), (xp / w).toFixed(0).padStart(8), "  ", list.map(sp => sp.id).join(" "));

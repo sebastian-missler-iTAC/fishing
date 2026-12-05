@@ -1,6 +1,6 @@
 // Hunting in the world (pure: no DOM, no Three.js): weapons the player owns, the tool in hand, hunting grounds on the
 // map, game items in the bag and the hunting log. The shot and animal rules live in hunting.js.
-import { WEAPONS, GAME_BY_ID, GAME_QUALITY, HUNT_GROUNDS, HUNTER_UNLOCK } from "./content.js";
+import { WEAPONS, GAME_BY_ID, GAME_QUALITY, GAME_RARITY_WEIGHTS, HUNT_GROUNDS, HUNTER_UNLOCK, RARITIES, RARITY_MULTIPLIER, RARITY_RANK } from "./content.js";
 import { regionAt, decor, trees, rocks, waterAt } from "./terrain.js";
 import { decorSolids } from "./decor.js";
 import { levelOf } from "./skills.js";
@@ -129,60 +129,108 @@ export function buyWeapon(state, id) {
   return true;
 }
 
-/** Coins for a game animal: the species value, scaled by the kill quality and (gently) by its weight. */
-export function gameValue(speciesId, quality, weightKg) {
-  const sp = GAME_BY_ID[speciesId];
+// Redistribute the old average payout among rarity tiers, using the same multipliers as fish.
+const GAME_RARITY_MEAN = RARITIES.reduce((sum, rarity) => sum + GAME_RARITY_WEIGHTS[rarity] * RARITY_MULTIPLIER[rarity], 0);
+
+function gameBaseValue(sp, quality, weightKg) {
   const [lo, hi] = sp.weightKg, u = Math.max(0, Math.min(1, (weightKg - lo) / (hi - lo)));
-  return Math.max(1, Math.round(sp.value * (GAME_QUALITY[quality]?.mult ?? 1) * (0.85 + 0.3 * u)));
+  return sp.value * GAME_QUALITY[quality].mult * (0.85 + 0.3 * u);
+}
+
+export function gameValue(speciesId, quality, weightKg, rarity = "common") {
+  const sp = GAME_BY_ID[speciesId];
+  const mult = sp.legend ? 1 : RARITY_MULTIPLIER[rarity] / GAME_RARITY_MEAN;
+  return Math.max(1, Math.round(gameBaseValue(sp, quality, weightKg) * mult));
+}
+
+/** Average payout at a given weight, including each tier's rounding, for the balance tools. */
+export function expectedGameValue(speciesId, quality, weightKg) {
+  if (GAME_BY_ID[speciesId].legend) return gameValue(speciesId, quality, weightKg, "legendary");
+  return RARITIES.reduce((sum, rarity) => sum + GAME_RARITY_WEIGHTS[rarity] * gameValue(speciesId, quality, weightKg, rarity), 0);
 }
 
 /** A picked-up animal as a bag item (same list as fish, told apart by kind "game"). */
 export function makeGameItem(rng, speciesId, quality) {
-  const [lo, hi] = GAME_BY_ID[speciesId].weightKg;
-  const weightKg = Math.round(rng.range(lo, hi) * 10) / 10;
-  return { kind: "game", speciesId, quality, weightKg, rarity: "common", value: gameValue(speciesId, quality, weightKg) };
+  const sp = GAME_BY_ID[speciesId], [lo, hi] = sp.weightKg;
+  const precision = hi < 1 ? 100 : 10;
+  const weightKg = Math.max(lo, Math.min(hi, Math.round(rng.range(lo, hi) * precision) / precision));
+  const roll = sp.legend ? 1 : rng.next();
+  const rarity = roll < GAME_RARITY_WEIGHTS.common ? "common"
+    : roll < GAME_RARITY_WEIGHTS.common + GAME_RARITY_WEIGHTS.rare ? "rare" : "legendary";
+  return { kind: "game", speciesId, quality, weightKg, rarity, value: gameValue(speciesId, quality, weightKg, rarity) };
 }
 
 /** Log the animal and put it in the bag. Returns { first, record, item } or null when the bag is full. */
 export function addGame(state, item, capacity) {
   if (state.inventory.length >= capacity) return null;
-  const log = state.huntLog[item.speciesId] ?? { count: 0, bestKg: 0, clean: 0 };
+  const log = state.huntLog[item.speciesId] ?? { count: 0, bestKg: 0, clean: 0, rarities: {} };
   const first = log.count === 0;
-  const record = !first && item.weightKg > log.bestKg;
-  state.huntLog[item.speciesId] = {
-    count: log.count + 1, bestKg: Math.max(log.bestKg, item.weightKg), clean: log.clean + (item.quality === "clean" ? 1 : 0),
-  };
-  const stored = { uid: state.nextFishUid++, ...item };
+  const better = !log.record || item.weightKg > log.record.weightKg ||
+    (item.weightKg === log.record.weightKg && RARITY_RANK[item.rarity] > RARITY_RANK[log.record.rarity]);
+  const stored = { ...item, uid: state.nextFishUid++ };
+  log.count++;
+  log.bestKg = Math.max(log.bestKg, item.weightKg);
+  log.clean += item.quality === "clean" ? 1 : 0;
+  log.rarities ??= {};
+  log.rarities[item.rarity] = (log.rarities[item.rarity] ?? 0) + 1;
+  if (better) log.record = { ...stored };
+  state.huntLog[item.speciesId] = log;
   state.inventory.push(stored);
-  return { first, record, item: stored };
+  return { first, record: better && !first && item.weightKg >= log.bestKg, item: stored };
 }
 
 const num = (v, fallback) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 
-/** A saved game item, or null if it is not one. */
-export function cleanGame(g) {
-  if (!g || typeof g !== "object" || g.kind !== "game" || !Object.hasOwn(GAME_BY_ID, g.speciesId) || !Number.isInteger(g.uid) || g.uid < 1) return null;
-  const [lo, hi] = GAME_BY_ID[g.speciesId].weightKg;
-  const quality = Object.hasOwn(GAME_QUALITY, g.quality) ? g.quality : "good";
+/** Restore an animal and preserve the original payout of Common animals held when v12 was migrated. */
+export function cleanGame(g, legacy = false) {
+  if (!g || typeof g !== "object" || g.kind !== "game" || typeof g.speciesId !== "string" ||
+      !Object.hasOwn(GAME_BY_ID, g.speciesId) || !Number.isSafeInteger(g.uid) || g.uid < 1) return null;
+  const sp = GAME_BY_ID[g.speciesId], [lo, hi] = sp.weightKg;
+  const quality = g.quality === "clean" ? "clean" : "good";
   const weightKg = Math.max(lo, Math.min(hi, num(g.weightKg, lo)));
-  return { uid: g.uid, kind: "game", speciesId: g.speciesId, quality, weightKg, rarity: "common", value: gameValue(g.speciesId, quality, weightKg) };
+  const rarity = sp.legend ? "legendary" : !legacy && RARITIES.includes(g.rarity) ? g.rarity : "common";
+  const oldValue = Math.max(1, Math.round(gameBaseValue(sp, quality, weightKg)));
+  const value = rarity === "common" && (legacy || g.value === oldValue) ? oldValue : gameValue(sp.id, quality, weightKg, rarity);
+  return { uid: g.uid, kind: "game", speciesId: sp.id, quality, weightKg, rarity, value };
 }
 
 export const sanitizeWeapons = list => Object.keys(WEAPONS).filter(id => Array.isArray(list) && list.includes(id));
 
 export const sanitizeTool = (tool, weapons) => (weapons.includes(tool) ? tool : "rod");
 
-export function sanitizeHuntLog(log) {
+export function sanitizeHuntLog(log, legacy = false) {
   const out = {};
   if (!log || typeof log !== "object") return out;
   for (const [id, e] of Object.entries(log)) {
     if (!Object.hasOwn(GAME_BY_ID, id) || !e || typeof e !== "object") continue;
-    const count = Math.max(0, Math.floor(num(e.count, 0)));
+    const count = boundedCount(e.count);
     if (!count) continue;
-    out[id] = { count, bestKg: Math.max(0, num(e.bestKg, 0)), clean: Math.min(count, Math.max(0, Math.floor(num(e.clean, 0)))) };
+    const raw = legacy ? null : e.record;
+    const specimen = raw && typeof raw === "object" ? cleanGame({ ...raw, kind: "game", speciesId: id }) : null;
+    const rarities = {};
+    let remaining = count - (specimen ? 1 : 0);
+    for (const rarity of RARITIES) {
+      if (GAME_BY_ID[id].legend && rarity !== "legendary") continue;
+      const reserved = Number(specimen?.rarity === rarity);
+      const n = Math.max(0, Math.min(remaining, boundedCount(legacy ? 0 : e.rarities?.[rarity]) - reserved));
+      remaining -= n;
+      if (reserved || n) rarities[rarity] = reserved + n;
+    }
+    out[id] = {
+      count,
+      bestKg: Math.max(specimen?.weightKg ?? 0, Math.min(GAME_BY_ID[id].weightKg[1], num(e.bestKg, 0))),
+      clean: Math.min(count, boundedCount(e.clean)),
+      rarities,
+    };
+    if (specimen) {
+      out[id].record = specimen;
+      if (Number.isSafeInteger(raw.soldFor) && raw.soldFor > 0) specimen.soldFor = raw.soldFor;
+    }
   }
   return out;
 }
+
+const boundedCount = value => Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.floor(num(value, 0))));
 
 /** Legend sightings, { legendId: game day it showed up }: at most once a day, kept across reloads. Unknown ids and bad days are dropped. */
 export function sanitizeLegendSeen(seen) {

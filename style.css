@@ -237,7 +237,7 @@ body.fishing .joystick { display: none; }
 #board-tabs button:focus-visible { outline-color: #ffe4a8; }
 .gallery-back { justify-self: start; margin-bottom: 6px; }
 .gallery-exhibit {
-  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start;
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
   border: 1px solid var(--gallery-brass); border-radius: 12px; background: var(--paper-2);
 }
 .exhibit-art {
@@ -250,6 +250,7 @@ body.fishing .joystick { display: none; }
 .exhibit-caption h3 { margin: 0 0 4px; color: #294d42; font-size: clamp(20px, 3.2vw, 29px); }
 .exhibit-caption p { margin: 0 0 10px; }
 .exhibit-stats { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 10px 0; }
+.exhibit-tally { padding-top: 10px; border-top: 1px solid var(--ui-border); }
 .exhibit-stats dt { font-size: var(--ui-small); color: var(--ink-soft); }
 .exhibit-stats dd { display: flex; align-items: center; gap: 4px; margin: 0; font-weight: 800; }
 .mantel-record {
@@ -270,6 +271,7 @@ body.fishing .joystick { display: none; }
   display: grid; place-items: center; height: 54px;
   background: #dce5d2; border: 1px solid var(--gallery-brass); border-radius: 8px;
 }
+.cabinet-emblem > svg { width: 100%; height: auto; }
 .cabinet-emblem .ico { width: 32px; height: 32px; }
 .cabinet-empty { padding-block: 36px; }
 .cabinet-empty .ico { display: block; width: 36px; height: 36px; margin: 0 auto 10px; }
@@ -714,15 +716,21 @@ body.touch .finder { left: auto; right: 16px; bottom: 120px; transform: none; }
 .order-art svg { width: 84px; height: auto; }
 .order-glyph { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--paper-2); color: var(--wood-dark); }
 .order-glyph .ico { width: 30px; height: 30px; }
+.time-icon { display: inline-block; flex: none; width: 18px; height: 18px; border-radius: 50%; background: #ffcf7a; box-shadow: 0 0 0 3px rgb(255 207 122 / 0.35); }
+.time-chip[data-bucket="night"] .time-icon { background: #dfe6ff; box-shadow: inset -5px -2px 0 #9aa8d8; }
+.time-chip[data-bucket="dusk"] .time-icon { background: #ff9a5c; }
+.time-chip[data-bucket="dawn"] .time-icon { background: #ffc0a0; }
 .order-glyph .time-icon { width: 26px; height: 26px; }
 
 /* Bed: pick the time of day to wake up at. */
-.sleep-options { display: grid; grid-template-columns: repeat(2, minmax(190px, 1fr)); gap: 10px; }
+#sleep-dialog { --panel-width: 520px; }
+.sleep-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 440px) { .sleep-options { grid-template-columns: 1fr; } }
 .sleep-option { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 2px solid var(--line, var(--ui-border)); background: var(--ui-cell); color: var(--ink); font: inherit; cursor: pointer; text-align: left; }
 .sleep-option:hover, .sleep-option:focus-visible { border-color: #c9962a; background: var(--ui-cell); }
 .sleep-option .time-icon { width: 30px; height: 30px; flex: none; }
 .sleep-option b { display: block; font-size: 17px; }
-.sleep-option small { color: var(--ink-soft); font-weight: 700; }
+.sleep-option small { display: block; color: var(--ink-soft); font-weight: 700; }
 .sleep-option .key { margin-left: auto; }
 .order-main { display: grid; gap: 4px; min-width: 0; }
 .order-main strong { font-size: 16px; }

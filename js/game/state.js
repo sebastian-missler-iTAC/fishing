@@ -22,7 +22,8 @@ import { cleanGame, sanitizeHuntLog, sanitizeLegendSeen, sanitizeTool, sanitizeW
 // v11: new-game tutorial progress (older saves never get the tour).
 // v12: the open world (320 x 440 map, new coordinates, fishing permits instead of construction barriers). Older saves cannot be loaded: a New
 // Game is required. They are kept untouched in storage and listed as "Old version" (see isCurrentSave).
-export const SAVE_VERSION = 12;
+// v13: rarity and sale records for hunted wildlife. Existing open-world saves still load.
+export const SAVE_VERSION = 13;
 export const TROPHY_SLOTS = 3;
 
 export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
@@ -63,7 +64,7 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     clues: {}, // { speciesId: [fact keys] } learned about hard-to-find creatures (js/game/clues.js)
     weapons: [], // hunting weapons bought from Hugo (js/game/hunt.js)
     tool: "rod", // in hand: "rod" or a weapon id (Q switches)
-    huntLog: {}, // { speciesId: { count, bestKg, clean } } game animals picked up
+    huntLog: {}, // per-species hunt totals, rarity counts and heaviest documented specimen
     legendSeen: {}, // { legendId: game day } a game legend shows up at most once a day
     huntTour: null, // { weapon, done: [step ids] } while Hugo's hunting tour runs (js/game/huntTour.js)
     waypoint: null, // { x, z } map pin that drives the ground arrow and beacon, or null
@@ -127,7 +128,7 @@ export function serialize(state, rng) {
 const num = (v, fallback) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 
 /** Can this save be played? Saves from before the open world (version < 12) cannot: they need a New Game. */
-export const isCurrentSave = data => !!data && typeof data === "object" && num(data.version, 1) >= SAVE_VERSION;
+export const isCurrentSave = data => !!data && typeof data === "object" && num(data.version, 1) >= 12;
 
 /** Build a valid state from possibly missing/corrupt/older save data. Never throws. */
 export function deserialize(data) {
@@ -177,8 +178,9 @@ export function deserialize(data) {
       };
     }
   }
+  const legacyHunting = data.version < 13;
   const seen = new Set(); // item uids: a uid kept twice would sell or show the same catch twice
-  if (Array.isArray(data.inventory)) s.inventory = data.inventory.map(cleanItem).filter(f => f && !seen.has(f.uid) && seen.add(f.uid));
+  if (Array.isArray(data.inventory)) s.inventory = data.inventory.map(item => cleanItem(item, legacyHunting)).filter(f => f && !seen.has(f.uid) && seen.add(f.uid));
   if (Array.isArray(data.trophies)) {
     s.trophies = s.trophies.map((_, i) => {
       const f = cleanFish(data.trophies[i]);
@@ -189,7 +191,7 @@ export function deserialize(data) {
   }
   if (s.vehicles.truck && Array.isArray(data.cooler)) {
     for (const item of data.cooler) {
-      const fish = cleanItem(item);
+      const fish = cleanItem(item, legacyHunting);
       if (!fish || seen.has(fish.uid)) continue;
       s.cooler.push(fish);
       seen.add(fish.uid);
@@ -230,7 +232,7 @@ export function deserialize(data) {
   // Hunting fields: older v12 saves simply lack them.
   s.weapons = hunterOpen(s) ? sanitizeWeapons(data.weapons) : []; // Hugo only sells to Forest Lake permit holders
   s.tool = sanitizeTool(data.tool, s.weapons);
-  s.huntLog = sanitizeHuntLog(data.huntLog);
+  s.huntLog = sanitizeHuntLog(data.huntLog, legacyHunting);
   s.legendSeen = sanitizeLegendSeen(data.legendSeen);
   s.huntTour = sanitizeHuntTour(data.huntTour, s.weapons);
   // After discovered and huntLog: a claim only stays if its milestone is still reached (game milestones read huntLog).
@@ -268,7 +270,7 @@ function sanitizeWaypoint(w) {
 }
 
 /** A saved bag or cooler item: a fish, or a game animal (kind "game"). */
-const cleanItem = item => (item?.kind === "game" ? cleanGame(item) : cleanFish(item));
+const cleanItem = (item, legacyHunting) => (item?.kind === "game" ? cleanGame(item, legacyHunting) : cleanFish(item));
 
 /** A saved size inside its species' range (catches are always rolled inside it); junk becomes the smallest size. */
 function cleanSize(speciesId, size) {

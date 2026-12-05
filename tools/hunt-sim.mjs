@@ -12,7 +12,7 @@
 import { pathToFileURL } from "node:url";
 import * as C from "../js/game/content.js";
 import { createHunt, animalZone, TIME_BUCKETS } from "../js/game/hunting.js";
-import { gameValue } from "../js/game/hunt.js";
+import { expectedGameValue } from "../js/game/hunt.js";
 import { createRng } from "../js/game/rng.js";
 import { createState } from "../js/game/state.js";
 import { perCast } from "./progression-sim.mjs";
@@ -123,7 +123,7 @@ export function huntRun(ground, weaponId, { minutes = MINUTES, seed = 11, capaci
       const walk = Math.hypot(e.x - me.x, e.z - me.z) / WALK + PICKUP_S;
       me.x = e.x; me.z = e.z; t += walk; walkS += walk;
       kills++; if (e.quality === "clean") clean++;
-      coins += gameValue(e.speciesId, e.quality, mid);
+      coins += expectedGameValue(e.speciesId, e.quality, mid);
       xp += sp.xp * (e.quality === "clean" ? XP_CLEAN : 1);
     }
   }
@@ -220,7 +220,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(`${st.ground.padEnd(10)} ${st.weapon.padEnd(8)} ${h.killsPerMin.toFixed(2).padStart(9)}  ${h.coinsPerKill.toFixed(0).padStart(10)}  ${(h.hitRate * 100).toFixed(0).padStart(4)}  ${(h.clean * 100).toFixed(0).padStart(6)}  ${h.coinsPerMin.toFixed(0).padStart(10)}  ${h.xpPerMin.toFixed(0).padStart(7)}  |  ${C.LOCATION_LABELS[st.vs].padEnd(16)} ${f.coinsPerMin.toFixed(0).padStart(9)}  ${f.xpPerMin.toFixed(0).padStart(7)}  ${ratio.toFixed(2).padStart(6)}${flag}`);
   }
   console.log("\nGame legends (once a day each, when their conditions hold): value at a clean kill");
-  for (const sp of C.GAME_LEGENDS) console.log(`${sp.name.padEnd(16)} ${String(gameValue(sp.id, "clean", (sp.weightKg[0] + sp.weightKg[1]) / 2)).padStart(6)} coins  ${sp.xp} XP`);
+  for (const sp of C.GAME_LEGENDS) console.log(`${sp.name.padEnd(16)} ${String(expectedGameValue(sp.id, "clean", (sp.weightKg[0] + sp.weightKg[1]) / 2)).padStart(6)} coins  ${sp.xp} XP`);
   console.log(bad ? `\n${bad} row(s) off target` : "\nEvery intended setup earns 0.7-1.3x of fishing at its stage; the highlands without a rifle stay poor.");
   process.exit(bad ? 1 : 0);
 }

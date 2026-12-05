@@ -245,6 +245,8 @@ export const GAME_SPECIES = [
 export const GAME_LEGENDS = GAME_SPECIES.filter(s => s.legend);
 export const GAME_BY_ID = Object.fromEntries(GAME_SPECIES.map(s => [s.id, s]));
 // A clean (vital) kill keeps the full value; a kill after body hits is worth less.
+// Regular wildlife can roll any tier. Named legends always have Legendary rarity and their own base price.
+export const GAME_RARITY_WEIGHTS = { common: 0.96, rare: 0.035, legendary: 0.005 };
 export const GAME_QUALITY = { clean: { label: "Clean", mult: 1 }, good: { label: "Good", mult: 0.75 } };
 
 // Free casting: hold to charge, release to cast. The distance goes from `min` to `max[rod tier]`. A cast that lands far

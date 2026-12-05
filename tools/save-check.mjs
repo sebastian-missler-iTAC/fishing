@@ -10,6 +10,8 @@ import * as C from "../js/game/content.js";
 import { createState, serialize, deserialize, SAVE_VERSION, TROPHY_SLOTS } from "../js/game/state.js";
 import { createRng } from "../js/game/rng.js";
 import { LETTERS, SECRETS } from "../js/game/letters.js";
+import { addGame, makeGameItem } from "../js/game/hunt.js";
+import { priceOf, sellOne } from "../js/game/economy.js";
 
 const RUNS = Number(process.argv[2]) || 4000;
 let failures = 0;
@@ -27,18 +29,23 @@ function richSave() {
   s.discovered = C.FISH.slice(0, 40).map(f => f.id);
   let uid = 1;
   const fish = (f, i) => ({ uid: uid++, speciesId: f.id, rarity: C.RARITIES[i % 3], sizeCm: f.sizeCm[0] + 1, value: 100 + i, ...(i % 4 ? {} : { streakBonus: 0.05 }) });
-  const animal = sp => ({ uid: uid++, kind: "game", speciesId: sp.id, quality: "clean", weightKg: sp.weightKg[0], rarity: "common", value: 1 });
+  const animal = sp => ({ uid: uid++, ...makeGameItem({ range: (_, hi) => hi, next: () => 0.99 }, sp.id, "clean") });
   s.inventory = [...C.FISH.slice(0, 6).map(fish), ...C.GAME_SPECIES.slice(0, 4).map(animal), animal(C.GAME_BY_ID.otter)];
   s.cooler = [...C.FISH.slice(10, 16).map(fish), animal(C.GAME_SPECIES[5])];
   s.trophies = [fish(C.FISH[20], 2), null, fish(C.FISH[21], 1)];
   for (const f of C.FISH.slice(0, 30)) s.records[f.id] = { rarity: "rare", sizeCm: f.sizeCm[1], value: 300, uid: null, sold: true, soldFor: 280, released: false };
   s.weapons = Object.keys(C.WEAPONS); s.tool = "rifle";
-  for (const sp of C.GAME_SPECIES) s.huntLog[sp.id] = { count: 3, bestKg: sp.weightKg[1], clean: 2 };
+  for (const sp of C.GAME_SPECIES) {
+    const record = s.inventory.find(item => item.kind === "game" && item.speciesId === sp.id);
+    s.huntLog[sp.id] = { count: 3, bestKg: sp.weightKg[1], clean: 2,
+      rarities: record ? { [record.rarity]: 1 } : {}, ...(record ? { record: { ...record } } : {}) };
+  }
   s.legendSeen = Object.fromEntries(C.GAME_LEGENDS.map(sp => [sp.id, 40]));
   s.milestonesClaimed = C.MILESTONES.filter(m => m.need.game).map(m => m.id); // reached: every species is in the hunt log
   s.letters = LETTERS.slice(0, 10).map(l => l.id);
   s.secretsFound = SECRETS.slice(0, 3).map(x => x.id);
   s.clues = { [C.GAME_LEGENDS[0].id]: ["ground", "time"] };
+  s.nextFishUid = uid;
   s.streak = 4; s.waypoint = { x: 10, z: -20 };
   return serialize(s, null);
 }
@@ -117,6 +124,28 @@ check("rich save", rich);
   for (const k of keep) if (JSON.stringify(s[k]) !== JSON.stringify(rich[k])) fail(`rich save lost ${k}`, `${JSON.stringify(rich[k])?.slice(0, 60)} -> ${JSON.stringify(s[k])?.slice(0, 60)}`);
   if (s.inventory.length !== rich.inventory.length) fail("rich save lost bag items", `${rich.inventory.length} -> ${s.inventory.length}`);
   if (s.cooler.length !== rich.cooler.length) fail("rich save lost cooler items", `${rich.cooler.length} -> ${s.cooler.length}`);
+}
+
+// v12 retained the heaviest weight and totals, but no specimen rarity or sale history.
+{
+  const legacy = deserialize({ version: 12, inventory: [{ uid: 3, kind: "game", speciesId: "roe", quality: "clean", weightKg: 15 }],
+    huntLog: { roe: { bestKg: 30, count: 2, clean: 1 } } });
+  if (legacy.huntLog.roe?.bestKg !== 30 || legacy.huntLog.roe.count !== 2 ||
+      legacy.huntLog.roe.record || Object.keys(legacy.huntLog.roe.rarities).length) fail("v12 hunting history did not migrate");
+  const oldItem = legacy.inventory[0];
+  if (oldItem?.rarity !== "common" || priceOf(legacy, oldItem) !== 136 ||
+      deserialize(serialize(legacy, null)).inventory[0].value !== 136) fail("v12 bag animal lost its original price");
+  const item = roll => makeGameItem({ range: () => 24, next: () => roll }, "roe", "clean");
+  const common = item(0), rare = item(0.98), legendary = item(0.998);
+  if (!(common.value < rare.value && rare.value < legendary.value &&
+      common.rarity === "common" && rare.rarity === "rare" && legendary.rarity === "legendary")) fail("wildlife rarity must increase price");
+  for (const specimen of [common, rare, legendary]) addGame(legacy, specimen, 8);
+  const rec = legacy.huntLog.roe.record;
+  if (rec.rarity !== "legendary" || legacy.huntLog.roe.bestKg !== 30 ||
+      Object.values(legacy.huntLog.roe.rarities).some(count => count !== 1)) fail("hunting record or rarity counts were lost");
+  const sale = sellOne(legacy, rec.uid, 0.9);
+  const saved = deserialize(serialize(legacy, null));
+  if (sale <= 0 || saved.huntLog.roe.record.soldFor !== sale || saved.inventory.some(item => item.uid === rec.uid)) fail("hunting sale record did not persist");
 }
 
 // --- 3. Random mutations of the rich save ---------------------------------------------------------------

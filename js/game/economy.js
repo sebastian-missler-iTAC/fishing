@@ -75,7 +75,11 @@ export const inventoryWorth = (state, rate = 1) => state.inventory.reduce((sum, 
 export const coolerWorth = (state, rate = 1) => state.cooler.reduce((sum, fish) => sum + (sellable(rate, fish) ? priceAt(state, fish, rate) : 0), 0);
 
 function markSold(state, fish, price) {
-  if (fish.kind === "game") return;
+  if (fish.kind === "game") {
+    const record = state.huntLog[fish.speciesId]?.record;
+    if (record?.uid === fish.uid) record.soldFor = price;
+    return;
+  }
   const rec = state.records[fish.speciesId];
   if (rec && rec.uid === fish.uid) { rec.sold = true; rec.soldFor = price; }
 }

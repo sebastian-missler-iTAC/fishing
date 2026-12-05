@@ -1,6 +1,6 @@
 // HTML/CSS UI: HUD, fishing panel, catch card, shop, bag, wallboard, skills. Reads state; calls handlers for actions.
 import {
-  FISH, FISH_BY_ID, TIME_LABELS, DAY_LENGTH_MS, WEATHER, LOCATION_LABELS, RARITY_LABELS, GEAR, GEAR_SLOTS, GEAR_LABELS,
+  FISH, FISH_BY_ID, TIME_LABELS, DAY_LENGTH_MS, WEATHER, LOCATION_LABELS, RARITIES, RARITY_LABELS, GEAR, GEAR_SLOTS, GEAR_LABELS,
   BAGS, SKILLS, SKILLS_BY_ID, SKILL_BRANCHES, TIER_POINTS, STREAK, RUMOURS,
   LOCATIONS, COLLECTION, KINDS, KIND_LABELS, kindOf, MOON, MILESTONES, LAKE_ORDER, PERMITS, PERMIT_BY_ID, FREE_WATER, VEHICLES,
   SHOP_BY_ID, KIOSK_RATE, shopRate, itemRate, WEAPONS, GAME_BY_ID, GAME_QUALITY, GAME_SPECIES, HUNT_GROUNDS, speciesPlaces,
@@ -17,6 +17,7 @@ import { sleepMs } from "../game/time.js";
 import { levelInfo, pointsFree, pointsSpent, rankOf, tierOpen, branchOpen, canLearn, respecCost, skillEffects, branchOf } from "../game/skills.js";
 import { fishSvg, rarityIcon } from "./fishArt.js";
 import { gameSvg } from "./gameArt.js";
+import { keepsakeSvg } from "./keepsakeArt.js";
 import { ICONS } from "./icons.js";
 import { createGuide } from "./guide.js";
 import { showLetter, renderLettersTab } from "./letterCard.js";
@@ -321,7 +322,7 @@ export function createUI(handlers) {
   function gameSlot(g, { sellable = false, action = "", rate = 1 }) {
     const sp = GAME_BY_ID[g.speciesId];
     return `<li class="ui-slot item-slot"><span class="item-art">${ICONS[sp.kind === "bird" ? "feather" : "paw"]}</span>
-      <div><div class="name">${sp.name}</div><div class="meta">${g.weightKg} kg · ${GAME_QUALITY[g.quality]?.label ?? ""} shot</div></div>
+      <div><div class="name">${rarityHtml(g.rarity, 20)} ${sp.name}</div><div class="meta">${g.weightKg} kg · ${GAME_QUALITY[g.quality]?.label ?? ""} shot</div></div>
       ${coinHtml(priceAt(state, g, rate))}
       ${sellable ? `<button type="button" class="secondary" data-sell="${g.uid}">Sell</button>` : action}</li>`;
   }
@@ -475,7 +476,7 @@ export function createUI(handlers) {
     const species = bagItemSpecies(item);
     const game = item.kind === "game";
     const art = game ? gameSvg(species) : fishSvg(species, { size: 72 });
-    const badge = game || item.rarity === "common" ? "" : `<span class="bag-rarity">${rarityHtml(item.rarity, 16)}</span>`;
+    const badge = item.rarity === "common" ? "" : `<span class="bag-rarity">${rarityHtml(item.rarity, 16)}</span>`;
     return `<li><button type="button" class="ui-slot bag-cell" data-bag-item="${item.uid}"
       aria-label="${species.name}" aria-pressed="false"><span class="bag-art" aria-hidden="true">${art}${badge}</span></button></li>`;
   }
@@ -497,7 +498,7 @@ export function createUI(handlers) {
       return;
     }
     const meta = item.kind === "game"
-      ? `${item.weightKg} kg · ${GAME_QUALITY[item.quality]?.label ?? GAME_QUALITY.good.label} shot`
+      ? `${item.weightKg} kg · ${RARITY_LABELS[item.rarity]} · ${GAME_QUALITY[item.quality].label} shot`
       : `${item.sizeCm.toFixed(1)} cm · ${RARITY_LABELS[item.rarity]}`;
     detail.innerHTML = `<strong>${bagItemSpecies(item).name}</strong><span>${meta}</span>${coinHtml(priceOf(state, item))}`;
   }
@@ -561,6 +562,35 @@ export function createUI(handlers) {
     }
   });
 
+  const exhibitStat = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+
+  function specimenStats(record, measure, speciesId) {
+    const price = record.soldFor ?? (record.sold ? record.value : priceOf(state, { ...record, speciesId }));
+    const sold = record.sold || record.soldFor != null;
+    const location = sold ? "Sold" : record.released ? "Released"
+      : state.trophies.some(item => item?.uid === record.uid) ? "On the trophy wall"
+      : state.inventory.some(item => item.uid === record.uid) ? "In your bag"
+      : state.cooler.some(item => item.uid === record.uid) ? "In the truck cooler" : "";
+    return `<dl class="exhibit-stats">${measure}
+      ${exhibitStat("Rarity", `${rarityHtml(record.rarity, 20)} ${RARITY_LABELS[record.rarity]}`)}
+      ${exhibitStat(sold ? "Sold for" : "Value", coinHtml(price))}
+      ${record.kind === "game" ? exhibitStat("Shot quality", GAME_QUALITY[record.quality].label) : ""}
+      </dl>${location && !sold ? `<p>${location}</p>` : ""}`;
+  }
+
+  function huntingExhibit(log, speciesId) {
+    const specimen = log.record;
+    const olderBest = !specimen || specimen.weightKg < log.bestKg;
+    const record = specimen ? specimenStats(specimen, exhibitStat(olderBest ? "Recorded weight" : "Best weight", `${specimen.weightKg} kg`), speciesId)
+      : "<p>Collect another specimen to record its rarity and value.</p>";
+    const counts = RARITIES.filter(rarity => log.rarities[rarity]).map(rarity =>
+      exhibitStat(RARITY_LABELS[rarity], `${rarityHtml(rarity, 18)} ${log.rarities[rarity]}`)).join("");
+    return `${record}<dl class="exhibit-stats exhibit-tally">
+      ${olderBest && log.bestKg ? exhibitStat("All-time best", `${log.bestKg} kg`) : ""}
+      ${exhibitStat("Collected", log.count)}${exhibitStat("Clean shots", log.clean)}
+      </dl>${counts ? `<dl class="exhibit-stats" aria-label="Collected by rarity">${counts}</dl>` : ""}`;
+  }
+
   function exhibitHtml() {
     const fish = FISH_BY_ID[exhibit.species];
     const game = GAME_BY_ID[exhibit.game];
@@ -573,21 +603,9 @@ export function createUI(handlers) {
     const rec = fish && state.records[fish.id];
     let detail = "";
     if (known && fish) {
-      if (rec) {
-        const worth = coinHtml(priceOf(state, { ...rec, speciesId: fish.id }));
-        const fate = rec.sold ? `Sold for ${coinHtml(rec.soldFor ?? rec.value)}`
-          : rec.released ? `Released · worth ${worth}`
-          : state.trophies.some(item => item?.uid === rec.uid) ? "On the trophy wall"
-          : state.inventory.some(item => item.uid === rec.uid) ? `In your bag · worth ${worth}`
-          : state.cooler.some(item => item.uid === rec.uid) ? "In the truck cooler" : "";
-        detail = `<dl class="exhibit-stats"><div><dt>Longest catch</dt><dd>${rec.sizeCm.toFixed(1)} cm</dd></div>
-          <div><dt>Rarity</dt><dd>${rarityHtml(rec.rarity, 20)} ${RARITY_LABELS[rec.rarity]}</dd></div></dl>${fate ? `<p>${fate}</p>` : ""}`;
-      } else detail = "<p>Catch another one to record its length.</p>";
-    } else if (known) {
-      const log = state.huntLog[game.id];
-      detail = `<dl class="exhibit-stats"><div><dt>Best weight</dt><dd>${log.bestKg} kg</dd></div>
-        <div><dt>Collected</dt><dd>${log.count}</dd></div><div><dt>Clean shots</dt><dd>${log.clean}</dd></div></dl>`;
-    }
+      detail = rec ? specimenStats(rec, exhibitStat("Longest catch", `${rec.sizeCm.toFixed(1)} cm`), fish.id)
+        : "<p>Catch another one to record its length.</p>";
+    } else if (known) detail = huntingExhibit(state.huntLog[game.id], game.id);
     const clues = (fish && (!known || isHard(fish))) || game?.legend ? clueRowsHtml(state, species) : "";
     const place = known && fish ? LOCATION_LABELS[fish.location] : game && (known || !game.legend) ? speciesPlaces(game).join(" · ") : "";
     return `<button type="button" class="secondary small gallery-back" data-gallery-back>‹ Back to ${fish ? "fishing" : "hunting"}</button>
@@ -609,7 +627,7 @@ export function createUI(handlers) {
       const place = MAP.pois.find(poi => poi.id === id).label;
       const letter = LETTER_BY_ID.get(reward.letterId);
       return `<li class="cabinet-entry">
-        <span class="cabinet-emblem" aria-hidden="true">${ICONS[reward.cosmetic ? "gem" : letter ? "letter" : "coin"]}</span>
+        <span class="cabinet-emblem" aria-hidden="true">${reward.cosmetic ? keepsakeSvg(reward.cosmetic.id) : ICONS[letter ? "letter" : "coin"]}</span>
         <div><h3>${reward.cosmetic?.name ?? place}</h3>
           ${reward.cosmetic ? `<p class="muted">${place}</p>` : ""}<p>${reward.text}</p>
           ${reward.coins ? `<p class="cabinet-coins">Found ${coinHtml(reward.coins)}</p>` : ""}
@@ -675,7 +693,8 @@ export function createUI(handlers) {
     return `<button type="button" class="ui-slot board-slot game-slot ${log ? "found" : ""} ${sp.legend ? "legend" : ""}" data-game="${sp.id}"${log ? "" : ` aria-label="${sp.legend ? "Show clues for an unknown legend" : "Not hunted yet"}"`}>
       <span class="slot-portrait ${log ? "" : "silhouette"}">${art}</span>
       <span class="name">${log ? sp.name : "???"}</span>
-      ${log ? `<span class="slot-measure">${log.count}× · ${log.bestKg} kg</span>` : ""}</button>`;
+      ${log?.record ? `<span class="slot-measure">${rarityHtml(log.record.rarity, 14)} ${log.record.weightKg} kg</span>`
+        : log ? `<span class="slot-measure">${log.bestKg} kg</span>` : ""}</button>`;
   }
 
   /** The five game legends in their own row: silhouettes with clue cards until hunted. */
@@ -835,7 +854,7 @@ export function createUI(handlers) {
   function orderArt(o) {
     const n = o.need;
     if (n.speciesId) return fishSvg(FISH_BY_ID[n.speciesId], { silhouette: !state.discovered.includes(n.speciesId), size: 84 });
-    if (n.bucket) return `<span class="order-glyph time-chip" data-bucket="${n.bucket}"><span class="time-icon"></span></span>`;
+    if (n.bucket) return `<span class="order-glyph time-chip" data-bucket="${n.bucket}"><span class="time-icon" aria-hidden="true"></span></span>`;
     return `<span class="order-glyph">${n.rarity ? ICONS.gem : ICONS.fish}</span>`;
   }
 
@@ -1054,7 +1073,7 @@ export function createUI(handlers) {
     el.sleepBody.innerHTML = Object.keys(TIME_LABELS).map((b, i) => {
       const ms = sleepMs(s.timeMs, b), tomorrow = s.timeMs + ms >= DAY_LENGTH_MS;
       const hours = Math.max(1, Math.round((ms / DAY_LENGTH_MS) * 24));
-      return `<button type="button" class="sleep-option time-chip" data-bucket="${b}" data-sleep="${b}"><span class="time-icon"></span>
+      return `<button type="button" class="sleep-option time-chip" data-bucket="${b}" data-sleep="${b}"><span class="time-icon" aria-hidden="true"></span>
         <span><b>${TIME_LABELS[b]}</b><small>${tomorrow ? "Tomorrow" : "Today"} · ~${hours} h</small></span><span class="key">${i + 1}</span></button>`;
     }).join("");
     const pinned = pinnedSpecies(s);
@@ -1442,8 +1461,8 @@ export function createUI(handlers) {
     /** A legend picked up: the catch card with its portrait (gold the first time). Closed like the fishing card. */
     showGameCatch(sp, item, xp, { first = false, portrait = null } = {}) {
       el.catchArt.innerHTML = portrait ? `<img class="catch-portrait" src="${portrait}" alt="" draggable="false">` : ICONS.paw;
-      el.catchTitle.innerHTML = `${ICONS.star} ${sp.name}`;
-      el.catchDetails.innerHTML = `Legend · ${item.weightKg} kg · ${GAME_QUALITY[item.quality].label} shot · value ${coinHtml(priceOf(state, item))}`;
+      el.catchTitle.innerHTML = `${rarityHtml(item.rarity, 28)} ${sp.name}`;
+      el.catchDetails.innerHTML = `${RARITY_LABELS[item.rarity]} · ${item.weightKg} kg · ${GAME_QUALITY[item.quality].label} shot · value ${coinHtml(priceOf(state, item))}`;
       el.catchNote.textContent = `Added to your bag (${state.inventory.length}/${bagCapacity(state)}).`;
       el.catchNote.classList.remove("warn");
       el.catchExtra.innerHTML = first ? `${ICONS.board} Collection updated · Legends ${GAME_SPECIES.filter(s => s.legend && state.huntLog[s.id]).length}/${GAME_SPECIES.filter(s => s.legend).length}` : "";

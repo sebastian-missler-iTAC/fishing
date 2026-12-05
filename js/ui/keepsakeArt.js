@@ -1,0 +1,18 @@
+// Small, self-contained illustrations for the home-gallery keepsakes.
+// Keep these deliberately object-focused: they preview the reward without revealing where it is found.
+const shell = (body) => `<svg viewBox="0 0 96 72" role="img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><ellipse cx="48" cy="62" rx="27" ry="4" fill="#8b7156" opacity=".16"/>${body}</svg>`;
+
+const art = {
+  golden_lure: shell(`<path d="M31 49c2-13 13-27 28-29 5 0 8 4 7 8-2 7-14 17-28 23l-7-2Z" fill="#e9b64d" stroke="#9b682d" stroke-width="2.5" stroke-linejoin="round"/><path d="m61 20 7-6m-2 13 8 2M34 46l-8 9m9-7 1 11" fill="none" stroke="#9b682d" stroke-width="2.5" stroke-linecap="round"/><circle cx="58" cy="24" r="1.7" fill="#69472e"/><path d="M37 43 29 38" stroke="#fff0b0" stroke-width="2" stroke-linecap="round"/>`),
+  ship_in_bottle: shell(`<path d="M17 33h14l8-10h35q6 0 6 6v22q0 6-6 6H39l-8-10H17Z" fill="#b9ddd2" stroke="#688c82" stroke-width="2.5"/><path d="M14 34h10v12H14z" fill="#94704f" stroke="#694c38" stroke-width="2"/><path d="M37 48h37M41 29h32" fill="none" stroke="#88bab0" stroke-width="2" stroke-linecap="round"/><path d="M48 44h20l-4 5H52z" fill="#7d5036"/><path d="M57 32v12m1-12 8 10h-8z" fill="#f3d9a8" stroke="#766949" stroke-width="1.5" stroke-linejoin="round"/>`),
+  cedar_crate: shell(`<path d="m25 29 23-10 23 10v27L48 66 25 56z" fill="#b97848" stroke="#704b35" stroke-width="2.5" stroke-linejoin="round"/><path d="m25 29 23 11 23-11M48 40v26M30 33v19l14 7V40m22-7v19l-14 7" fill="none" stroke="#e1ae70" stroke-width="3" stroke-linejoin="round"/><path d="M42 35h12v8H42z" fill="#d5b276" stroke="#806047" stroke-width="1.5"/>`),
+  moon_pebble: shell(`<path d="M32 54c-8-7-7-22 2-31 9-9 24-10 32-2 7 7 6 22-2 31-8 9-23 10-32 2Z" fill="#e8e4d7" stroke="#999588" stroke-width="2.5"/><path d="M55 22c-8 2-13 9-13 17 0 8 5 14 12 16-3 2-7 3-11 2-11-2-17-12-15-23 2-11 12-18 23-16 2 0 3 1 4 1Z" fill="#fffdf2"/><circle cx="66" cy="23" r="2" fill="#f1d78d"/><circle cx="25" cy="39" r="1.5" fill="#c6b991"/>`),
+  fossil_fish: shell(`<path d="M20 38c10-15 33-18 49-4l10-8-2 15 2 13-11-7c-16 12-38 8-48-9Z" fill="#d8c8a4" stroke="#88775d" stroke-width="2.5" stroke-linejoin="round"/><path d="M28 37c9-7 24-8 37 0M30 42c11 5 22 5 33 0m-25-8 2 17m7-19 2 20m7-19 2 17" fill="none" stroke="#a29170" stroke-width="2" stroke-linecap="round"/><circle cx="29" cy="37" r="1.7" fill="#5f5746"/>`),
+  old_compass: shell(`<circle cx="48" cy="39" r="24" fill="#bd8651" stroke="#704d38" stroke-width="3"/><circle cx="48" cy="39" r="18" fill="#f0dfb8" stroke="#8c6948" stroke-width="2"/><path d="m48 23 5 15-5 17-5-17z" fill="#b65b45" stroke="#714c3b" stroke-width="1.5"/><path d="m32 39 15-5 17 5-17 5z" fill="#7f8e79" stroke="#68705b" stroke-width="1.5"/><circle cx="48" cy="39" r="2.5" fill="#806148"/><path d="M42 17h12" stroke="#e4bd7d" stroke-width="3" stroke-linecap="round"/>`),
+  glowcap_lantern: shell(`<path d="M35 32h26l5 22H30z" fill="#d89a56" stroke="#805c3d" stroke-width="2.5" stroke-linejoin="round"/><path d="M37 32c0-9 5-14 11-14s11 5 11 14" fill="none" stroke="#805c3d" stroke-width="3"/><path d="M39 37h18v12H39z" fill="#f4d781" stroke="#a57843" stroke-width="2"/><path d="M48 38c-5 3-5 7 0 10 5-3 5-7 0-10Z" fill="#fff4b1"/><path d="M34 55h28" stroke="#805c3d" stroke-width="3" stroke-linecap="round"/><path d="M48 57v7m-6-2 6-5 6 5" fill="none" stroke="#805c3d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`),
+};
+
+/** Return a small decorative SVG preview for a known keepsake ID, or an empty string. */
+export function keepsakeSvg(id) {
+  return Object.hasOwn(art, id) ? art[id] : "";
+}

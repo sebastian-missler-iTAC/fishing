@@ -1552,7 +1552,7 @@ function pickUpBundle(b) {
     ui.showGameCatch(sp, res.item, xp, { first: res.first, portrait: gamePortrait(sp.model) });
     audio.play("record");
   } else {
-    ui.toast(`${res.first ? "First " : ""}${sp.name} · ${res.item.weightKg} kg · ${content.GAME_QUALITY[b.quality].label} shot · +${xp} XP`);
+    ui.toast(`${res.first ? "First " : ""}${sp.name} · ${content.RARITY_LABELS[res.item.rarity]} · ${res.item.weightKg} kg · ${content.GAME_QUALITY[b.quality].label} shot · +${xp} XP`);
   }
   rollNoteAt(b);
   afterChange();
