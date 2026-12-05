@@ -1380,7 +1380,7 @@ const obstacles = () => (huntObstacles ??= huntLogic.fixedObstacles());
 function ensureHunt() {
   if (game.hunt) return game.hunt;
   game.huntRng = createRng((state.rngSeed ^ 0x6a09e667) >>> 0); // its own stream: hunting never shifts the fishing rolls
-  const places = huntLogic.huntPlaces((x, z) => isWalkable(x, z, "land")); // grounds, habitats, water and shores
+  const places = huntLogic.huntPlaces((x, z) => isWalkable(x, z, "land"), (x, z) => !huntLogic.huntBlock(state, x, z)); // grounds, habitats, water and shores
   game.hunt = createHunt(game.huntRng, {
     bounds: WORLD.bounds, isWalkable: places.landOk, groundAt: huntLogic.groundAt, placeAt: places.placeAt, swimOk: places.swimOk, wetAt: places.wetAt, shoreOf: places.shoreOf,
     groundTuning: Object.fromEntries(content.HUNT_GROUNDS.filter(g => g.tuning).map(g => [g.id, g.tuning])),
@@ -1436,12 +1436,25 @@ function snapReticle(w) {
   b.x = ax; b.z = az;
 }
 
+/** Why the hunt is closed for the player's spot or the aim point ("closed" / missing permit id), or null. */
+const bowBlock = b => huntLogic.huntBlock(state, state.player.x, state.player.z) ?? huntLogic.huntBlock(state, b.x, b.z);
+
+/** The explaining toast and "denied" sound for a closed area, at most once per 2.5 s for the same reason. */
+function warnHuntBlock(why) {
+  const b = game.bow, now = performance.now();
+  if (b.warnWhy === why && now - (b.warnAt ?? -Infinity) < 2500) return;
+  b.warnWhy = why; b.warnAt = now;
+  ui.toast(why === "closed" ? "No hunting in Driftwood Village." : `You need the ${content.PERMIT_BY_ID[why]?.name ?? "area's"} permit to hunt here. Visit Agnes at the Permit Office.`);
+  audio.play("denied");
+}
+
 /** Aim and shoot: hold Space, the shoot button or the mouse to steady the circle, release to shoot. */
 function updateBow(actions, dt, w) {
   const b = game.bow, p = state.player;
   b.reload = Math.max(0, b.reload - dt);
   const mouseTap = actions.taps.some(t => t.mouse && !t.pad);
-  if ((actions.cast.down || mouseTap) && b.reload <= 0 && !b.aiming) { b.aiming = true; b.aimTime = 0; game.moveTarget = null; }
+  const wasBlocked = !!b.huntBlocked;
+  if ((actions.cast.down || mouseTap) && b.reload <= 0 && !b.aiming) { b.aiming = true; b.aimTime = 0; game.moveTarget = null; b.noted = false; }
   if (actions.cast.cancel) b.aiming = false;
   b.mouse = !TOUCH() && performance.now() - actions.pointer.at < 4000;
   if (b.mouse) {
@@ -1449,13 +1462,15 @@ function updateBow(actions, dt, w) {
     if (g) { b.x = g.x; b.z = g.z; }
   } else snapReticle(w);
   if (b.aiming) p.facing = Math.atan2(b.x - p.x, b.z - p.z); // the body only turns to the reticle while aiming
+  const blocked = bowBlock(b);
+  b.huntBlocked = !!blocked; // the reticle turns red (aimView)
+  if (b.aiming && blocked && (!b.noted || !wasBlocked)) { b.noted = true; warnHuntBlock(blocked); } // at aim start, and when the aim point crosses into a closed area
   if (b.aiming) b.aimTime = game.walking ? 0 : b.aimTime + dt * skills.skillEffects(state).aimSpeed; // Steady Aim
   if (b.aiming && !actions.cast.held && !actions.mouseHeld) {
     b.aiming = false;
-    const blocked = huntLogic.huntBlock(state, p.x, p.z) ?? huntLogic.huntBlock(state, b.x, b.z);
     if (blocked) {
-      ui.toast(blocked === "closed" ? "No hunting in Driftwood Village." : `You need the ${content.PERMIT_BY_ID[blocked].name} permit to hunt here. Visit Agnes at the Permit Office.`);
-      audio.play("denied");
+      warnHuntBlock(blocked);
+      b.reload = 0.5;
     } else {
       ensureHunt().fire(w, { from: { x: p.x, z: p.z }, target: { x: b.x, z: b.z }, aimTime: b.aimTime, moving: game.walking });
       b.reload = w.reload;
@@ -1488,7 +1503,7 @@ function aimView(w) {
   }
   return {
     x: b.x, z: b.z, spread, fade, from: { x: p.x, z: p.z }, range: w.range, line, blocked: b.blocked,
-    color: over ? "#ff6a4a" : b.reload > 0 ? "#b5a98d" : "#fff7e0",
+    color: b.huntBlocked ? "#e0392b" : over ? "#ff6a4a" : b.reload > 0 ? "#b5a98d" : "#fff7e0",
   };
 }
 

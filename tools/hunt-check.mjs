@@ -2,7 +2,10 @@
 // Prints hit rates per weapon/distance, then asserts the director budget and the pity guarantee.
 import { createRng } from "../js/game/rng.js";
 import { createHunt, WEAPONS, ANIMALS_DEMO, aimSpread, firstObstacle } from "../js/game/hunting.js";
-import { fixedObstacles, dropBagItem, pickUpDropped } from "../js/game/hunt.js";
+import { fixedObstacles, dropBagItem, pickUpDropped, huntBlock, huntPlaces } from "../js/game/hunt.js";
+import { regionAt, waterAt } from "../js/game/terrain.js";
+import { HUNT_PERMIT_BY_REGION, FREE_WATER, GAME_LEGENDS } from "../js/game/content.js";
+import { dailyRumours, availableRumours, pinRumour } from "../js/game/rumours.js";
 import { createState, serialize, deserialize } from "../js/game/state.js";
 import { GAME_BY_ID, FISH } from "../js/game/content.js";
 import { animalZone } from "../js/game/hunting.js";
@@ -336,6 +339,85 @@ for (const sought of ["stag", "boar"]) {
   const pct = x => `${(x * 100).toFixed(1)}%`;
   check(share("woods", "night", "black_bear") < 0.06 && share("highlands", "dawn", "brown_bear") < 0.08,
     `bears are rare (black bear ${pct(share("woods", "night", "black_bear"))} of night spawns in the woods, brown bear ${pct(share("highlands", "dawn", "brown_bear"))} at dawn on the slopes)`);
+}
+
+
+// Permits: every region is covered, and huntBlock tells why a point is closed.
+{
+  check(MAP.regions.every(r => r.id === "village" || HUNT_PERMIT_BY_REGION[r.id]), "every map region is in HUNT_PERMIT_BY_REGION (or is the village)");
+  const find = pred => { // first grid point that satisfies pred
+    for (let x = MAP.bounds.minX; x <= MAP.bounds.maxX; x += 2) for (let z = MAP.bounds.minZ; z <= MAP.bounds.maxZ; z += 2) if (pred(x, z)) return { x, z };
+    return null;
+  };
+  const dry = id => find((x, z) => regionAt(x, z).id === id && !waterAt(x, z));
+  const stateWith = (...permits) => { const s = createState(7); s.permits = permits; return s; };
+  const none = stateWith(), lake = stateWith("forestLake"), all = stateWith("forestLake", "river", "forestRiver", "mountainLake", "sea");
+  const woods = dry("woods"), meadows = dry("meadows"), far = dry("farBank"), village = dry("village");
+  const at = (s, p) => huntBlock(s, p.x, p.z);
+  check(woods && meadows && far && village, "sample points found in woods, meadows, farBank and the village");
+  check(at(none, woods) === "forestLake" && at(none, far) === "river", "without permits the woods and the heath are closed (missing permit named)");
+  check(at(lake, woods) === null && at(lake, meadows) === null && at(lake, far) === "river", "forestLake only: woods and meadows open, farBank closed");
+  check(at(all, village) === "closed" && at(none, village) === "closed", "the village is closed with or without permits");
+  const pond = find((x, z) => waterAt(x, z)?.location === FREE_WATER);
+  check(pond && at(all, pond) === "closed" && at(none, pond) === "closed", "the free pond lies in the village: the village rule wins, never a permit id");
+  const riverWater = find((x, z) => waterAt(x, z)?.location === "river" && regionAt(x, z).id === "mountainRiver");
+  check(riverWater && at(lake, riverWater) === "river" && at(stateWith("river"), riverWater) === null, "river water needs that river's permit");
+  const creek = find((x, z) => waterAt(x, z)?.location === "forestRiver" && regionAt(x, z).id !== "village");
+  check(creek && at(stateWith("forestLake", "river"), creek) === "forestRiver" && at(stateWith("forestRiver"), creek) === null, "a creek needs the Forest River permit, whatever region it crosses");
+
+  // The director only spawns where the player may hunt, and a permit takes effect immediately.
+  const rnd = i => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); };
+  const state = stateWith("forestLake");
+  const places = huntPlaces(() => true, (x, z) => !huntBlock(state, x, z));
+  const hunt = createHunt(createRng(77), { bounds: MAP.bounds, isWalkable: places.landOk, placeAt: places.placeAt, swimOk: places.swimOk, wetAt: places.wetAt, shoreOf: places.shoreOf, species: GAME_BY_ID, bucket: "dusk", canHitAt: (x, z) => !huntBlock(state, x, z) });
+  const pl = { x: woods.x, z: woods.z, moving: false, sneak: false };
+  let spawned = 0, bad = 0, badPlaced = 0;
+  for (let t = 0; t < 1800; t += 0.1) {
+    hunt.update(0.1, { player: pl, wind: { dx: 1, dz: 0, speed: 1 } });
+    for (const e of hunt.events) if (e.type === "spawn") { spawned++; if (huntBlock(state, e.x, e.z)) bad++; }
+  }
+  for (let i = 0; i < 4000; i++) { const x = rnd(i) * 320 - 160, z = rnd(i + 9999) * 440 - 300; if (places.placeAt(x, z) && huntBlock(state, x, z)) badPlaced++; }
+  check(spawned > 5 && bad === 0, `forestLake only: ${spawned} animals spawned in 30 min, none in a closed spot (${bad})`);
+  check(badPlaced === 0, "placeAt never offers a closed point");
+  const heathOpen = () => [...Array(4000)].some((_, i) => { const x = rnd(i) * 320 - 160, z = rnd(i + 9999) * 440 - 300; return regionAt(x, z).id === "farBank" && places.placeAt(x, z); });
+  check(!heathOpen(), "without the river permit the heath offers no spawn spot");
+  state.permits.push("river");
+  check(heathOpen(), "buying the river permit opens the heath for spawning at once");
+
+  // A closed animal does not stop an arrow: it flies on to a permitted animal behind it.
+  {
+    const h = createHunt(createRng(5), { canHitAt: x => x > 9, tuning: { spawning: false } });
+    const front = h.spawn("roe", 6, 0, 1).members[0], back = h.spawn("roe", 11, 0, 1).members[0];
+    front.frozen = back.frozen = true;
+    h.fire("rifle", { from: { x: 0, z: 0 }, target: { x: 11, z: 0 }, aimTime: 5 });
+    while (h.projectiles.length) h.update(0.01);
+    check(h.stats.hits === 1 && !h.stats.blocked && !front.hits && back.hits === 1, "a shot passes a closed animal, hits the open one behind it and is not counted as blocked");
+  }
+  // A bear in a closed area never charges.
+  for (const open of [false, true]) {
+    const h = createHunt(createRng(8), { canHitAt: () => open, species: GAME_BY_ID, tuning: { spawning: false } });
+    const bear = h.spawn("black_bear", 0, 3, 1).members[0];
+    let charged = false;
+    for (let i = 0; i < 30; i++) {
+      h.update(0.1, { player: { x: 0, z: 0, moving: true, sneak: false }, wind: { dx: 1, dz: 0, speed: 1 } });
+      charged ||= h.events.some(e => e.type === "charge") || ["warn", "charge", "maul"].includes(bear.state);
+    }
+    check(open ? charged : !charged, `a bear 3 u away ${open ? "charges in an open area" : "does not charge out of a closed area"}`);
+  }
+
+  // Legend rumours need a ground the player may hunt.
+  {
+    const s = stateWith(); s.weapons = ["bow"];
+    check(!availableRumours(s).some(f => f.legend), "no permits: no game legend rumours");
+    s.permits = ["forestLake"];
+    const ids = availableRumours(s).filter(f => f.legend).map(f => f.id);
+    check(ids.join() === "game_old_one_ear", `forestLake only: just the woods legend can be a rumour (${ids})`);
+    check(pinRumour(s, "game_white_stag") === false && pinRumour(s, "game_old_one_ear") === true, "a legend of a closed ground cannot be pinned");
+    s.permits = ["forestLake", "river", "forestRiver", "mountainLake"];
+    check(GAME_LEGENDS.every(f => availableRumours(s).includes(f)), "with the permits every game legend is a rumour");
+    const t = stateWith(); t.weapons = ["bow"];
+    check(dailyRumours(t).length > 0 && dailyRumours(t).every(f => !f.legend), "without permits the daily rumours fall back to fish");
+  }
 }
 
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");

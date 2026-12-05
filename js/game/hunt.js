@@ -1,6 +1,6 @@
 // Hunting in the world (pure: no DOM, no Three.js): weapons the player owns, the tool in hand, hunting grounds on the
 // map, game items in the bag and the hunting log. The shot and animal rules live in hunting.js.
-import { WEAPONS, GAME_BY_ID, GAME_QUALITY, GAME_RARITY_WEIGHTS, HUNT_GROUNDS, HUNTER_UNLOCK, HUNT_PERMIT_BY_REGION, RARITIES, RARITY_MULTIPLIER, RARITY_RANK } from "./content.js";
+import { WEAPONS, GAME_BY_ID, GAME_QUALITY, GAME_RARITY_WEIGHTS, HUNT_GROUNDS, HUNTER_UNLOCK, HUNT_PERMIT_BY_REGION, FREE_WATER, RARITIES, RARITY_MULTIPLIER, RARITY_RANK } from "./content.js";
 import { regionAt, decor, trees, rocks, waterAt } from "./terrain.js";
 import { decorSolids } from "./decor.js";
 import { levelOf } from "./skills.js";
@@ -14,9 +14,9 @@ export const groundAt = (x, z) => GROUND_BY_REGION[regionAt(x, z).id] ?? null;
 export function huntBlock(state, x, z) {
   const region = regionAt(x, z).id;
   const landPermit = HUNT_PERMIT_BY_REGION[region];
-  if (!landPermit) return "closed";
+  if (!landPermit) return "closed"; // the village (and any region without a permit) wins over water rules
   const permit = waterAt(x, z)?.location ?? landPermit;
-  return state.permits.includes(permit) ? null : permit;
+  return permit === FREE_WATER || state.permits.includes(permit) ? null : permit; // free water needs no permit
 }
 
 // --- Where animals live ---------------------------------------------------------------------------------------------
@@ -54,15 +54,16 @@ function nearFreshWater(x, z, r) {
  * Terrain queries for the hunt (main.js hands them to createHunt). isWalkable(x, z) is the world's land walkability.
  * placeAt: { ground, tags, wet } where animals may live, or null. landOk / swimOk: where an animal may walk or swim.
  * wetAt: any water. shoreOf: the nearest dry point to a point on the water (a downed animal drifts there).
+ * open(x, z): live check that the player may hunt there (huntBlock is null); animals only spawn at open points.
  */
-export function huntPlaces(isWalkable) {
+export function huntPlaces(isWalkable, open = () => true) {
   const village = (x, z) => regionAt(x, z).id === "village";
   const landOk = (x, z) => isWalkable(x, z) && !village(x, z);
   const swimOk = (x, z) => freshWater(waterAt(x, z)) && !village(x, z);
   const wetAt = (x, z) => !!waterAt(x, z);
   function placeAt(x, z) {
     const region = regionAt(x, z).id;
-    if (region === "village") return null;
+    if (region === "village" || !open(x, z)) return null;
     const w = waterAt(x, z);
     if (w) return freshWater(w) ? { ground: null, tags: [w.kind === "river" ? "river" : "lake", w.id], wet: true } : null;
     if (!isWalkable(x, z)) return null;

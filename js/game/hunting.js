@@ -167,7 +167,7 @@ export function firstObstacle(obstacles, ax, az, bx, bz, heightAt = null) {
  * wetAt(x, z): any water (a downed animal there drifts to shore: shoreOf(x, z) is the nearest dry point or null).
  * eligible(sp): may this species spawn right now (legends check their time, weather and once-a-day rule here).
  * spawnOk(sp, x, z): may this species appear at this spot (the Golden Pheasant only at the reed edge of a pool).
- * canHitAt(x, z): may a projectile hit an animal at this point, even when it drifts or flies past the aim point?
+ * canHitAt(x, z): is an animal at this point in play? False (a closed area): shots fly past it and a bear there never charges.
  * The pity counter for a sought species only counts groups spawned while the sought one was eligible too.
  */
 export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, isWalkable = () => true, bucket = "day", sought = null, tuning = {}, obstacles = [], species = ANIMALS_DEMO, groundAt = null, eligible = () => true, spawnOk = () => true, placeAt = null, swimOk = () => false, wetAt = () => false, shoreOf = null, groundTuning = {}, canHitAt = () => true } = {}) {
@@ -351,7 +351,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     const d = a.sp.danger;
     if (!d || !alive(a)) return false;
     if (mauling(a)) return true;
-    if (player.safe || hunt.attackCooldown > 0 || animals.some(m => m !== a && mauling(m))) return false;
+    if (player.safe || !canHitAt(a.x, a.z) || hunt.attackCooldown > 0 || animals.some(m => m !== a && mauling(m))) return false; // never out of a closed area
     a.state = "warn"; a.timer = d.warn; a.chargeT = 0; a.limp = false; a.chase = false; a.flying = false;
     emit({ type: "charge", id: a.id, speciesId: a.speciesId, x: a.x, z: a.z });
     return true;
@@ -370,7 +370,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       return;
     }
     turnTo(a, Math.atan2(dx, dz), dt, a.state === "warn" ? 8 : 12);
-    if (player.safe) { retreat(a); return; }
+    if (player.safe || (a.state !== "maul" && !canHitAt(a.x, a.z))) { retreat(a); return; } // a charge stops at a closed area's edge
     if (a.state === "warn") {
       a.timer -= dt;
       if (a.timer <= 0) { a.state = "charge"; a.chargeT = 0; }
@@ -624,7 +624,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       const block = firstObstacle(obstacles, px, pz, nx, nz, heightAt);
       let hit = null;
       for (const a of animals) {
-        if (!alive(a)) continue;
+        if (!alive(a) || !canHitAt(a.x, a.z)) continue; // an animal in a closed area is not there for the shot: it flies past
         const t = segmentZone(a, "body", px, pz, nx, nz);
         // An arrow high in its arc sails over an animal; it only strikes on the way down.
         if (t !== null && heightAt(t) <= (a.flying ? 3 : a.sp.height ?? 1.3) && (!hit || t < hit.t)) hit = { t, animal: a };
@@ -634,7 +634,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       p.x = px + (nx - px) * k; p.z = pz + (nz - pz) * k;
       p.y = shotHeight(p, w, u0 + (u - u0) * k);
       p.u = u;
-      if (hit && hit.t === stopT && canHitAt(hit.animal.x, hit.animal.z)) {
+      if (hit && hit.t === stopT) {
         // Struck the body; the vital zone counts if the line through the animal crosses the chest.
         const ex = p.x + p.dirX * 3, ez = p.z + p.dirZ * 3;
         hit.zone = segmentZone(hit.animal, "vital", p.x, p.z, ex, ez, T.vitalScale * hunt.effects.vital) !== null ? "vital" : "body";

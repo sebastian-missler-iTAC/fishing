@@ -1,4 +1,4 @@
-import { BUCKET_LENGTH_MS, DAY_LENGTH_MS, FISH, GAME_LEGENDS, GEAR, HUNT_TUNING, LOCATION_LABELS, MOON, RUMOURS, TIME_BUCKETS, WEAPONS, WEATHER } from "./content.js";
+import { BUCKET_LENGTH_MS, DAY_LENGTH_MS, FISH, GAME_LEGENDS, GEAR, HUNT_GROUNDS, HUNT_PERMIT_BY_REGION, HUNT_TUNING, LOCATION_LABELS, MOON, RUMOURS, TIME_BUCKETS, WEAPONS, WEATHER } from "./content.js";
 import { huntChecks, inHuntWindow, missingGear, moonPhase } from "./fishing.js";
 import { reachableLocations } from "./orders.js";
 import { currentWeather, weatherAt } from "./weather.js";
@@ -11,8 +11,12 @@ const RUMOUR_SPECIES = [...FISH.filter(f => !f.bait && (f.legendary || f.special
 const byId = new Map(RUMOUR_SPECIES.map(f => [f.id, f]));
 
 
+const GROUND_PERMIT = Object.fromEntries(HUNT_GROUNDS.map(g => [g.id, HUNT_PERMIT_BY_REGION[g.region]]));
+/** May the player hunt on at least one ground this game species lives on? (Hunting needs the area's fishing permit.) */
+export const huntableGrounds = (state, species) => !!species.grounds?.length && species.grounds.some(g => state.permits?.includes(GROUND_PERMIT[g]));
+
 const availableAt = (state, species, locations = reachableLocations(state)) => isGameSpecies(species)
-  ? state.weapons?.length > 0
+  ? state.weapons?.length > 0 && huntableGrounds(state, species)
   : locations.includes(species.location) && (!species.harpoon || state.harpoonOwned);
 
 export function availableRumours(state) {
