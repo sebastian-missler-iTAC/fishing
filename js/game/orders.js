@@ -3,7 +3,7 @@
 import { FISH_BY_ID, LOCATIONS, LOCATION_GATES, LOCATION_LABELS, RARITIES, RARITY_LABELS, RARITY_RANK, TIME_BUCKETS, TIME_LABELS, ORDERS, LAKE_ORDER, regularAt } from "./content.js";
 import { createRng } from "./rng.js";
 import { addXp, skillEffects } from "./skills.js";
-import { hasPermit } from "./economy.js";
+import { waterOpen } from "./economy.js";
 
 const avg = list => list.reduce((a, b) => a + b, 0) / list.length;
 
@@ -27,8 +27,7 @@ export function sanitizeLakeOrder(raw, caughtSpecies, hasForestLakePermit) {
 
 /** Locations the player can fish: the free pond, every permitted water, the boat's deck and the trench. */
 export function reachableLocations(state) {
-  return LOCATIONS.filter(l => hasPermit(state, l) && (l === "offshore" ? state.boatOwned
-    : l === "trench" ? state.trawlerOwned && Object.entries(LOCATION_GATES.trench.gear).every(([slot, tier]) => state.gear[slot] >= tier)
+  return LOCATIONS.filter(l => waterOpen(state, l) && (l === "trench" ? Object.entries(LOCATION_GATES.trench.gear).every(([slot, tier]) => state.gear[slot] >= tier)
     : true));
 }
 

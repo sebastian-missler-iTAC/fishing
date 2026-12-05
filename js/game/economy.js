@@ -164,6 +164,11 @@ export function buyBag(state) {
  * the caller through the area), every other water needs its permit. */
 export const hasPermit = (state, location) => location === FREE_WATER || !PERMIT_BY_ID[location] || state.permits.includes(location);
 
+/** Is this water open to the player? The pond is free, land waters need their permit, the offshore deck needs the boat and
+ * the Deep Trench the trawler. (Gear gates for the trench are a separate rule, see reachableLocations in orders.js.) */
+export const waterOpen = (state, location) => hasPermit(state, location)
+  && (location === "offshore" ? state.boatOwned : location === "trench" ? state.trawlerOwned : true);
+
 /** Permits are bought in order: the previous one must be owned first. */
 export const permitAvailable = (state, id) => !!PERMIT_BY_ID[id] && (!PERMIT_BY_ID[id].requires || state.permits.includes(PERMIT_BY_ID[id].requires));
 

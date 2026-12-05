@@ -6,7 +6,7 @@ import {
   SHOP_BY_ID, KIOSK_RATE, shopRate, itemRate, WEAPONS, GAME_BY_ID, GAME_QUALITY, GAME_SPECIES, HUNT_GROUNDS, speciesPlaces,
 } from "../game/content.js";
 import { hunterOpen, ownedTools, weaponBlock } from "../game/hunt.js";
-import { priceOf, priceAt, inventoryWorth, bagCapacity, bagFull, streakBonus, permitStatus, coolerWorth } from "../game/economy.js";
+import { priceOf, priceAt, inventoryWorth, bagCapacity, bagFull, streakBonus, permitStatus, coolerWorth, waterOpen } from "../game/economy.js";
 import { BAITS, BAITS_BY_ID, DEFAULT_BAIT, MAX_BAIT_STOCK, baitsSoldAt, ownedBaits, baitCount } from "../game/bait.js";
 import { baitIcon, baitStackBadge } from "./baitIcons.js";
 import { activeOrders, orderText, canHandIn, orderReward } from "../game/orders.js";
@@ -534,7 +534,6 @@ export function createUI(handlers) {
   let exhibit = null;
   let boardScroll = 0;
   let boardOrigin = null;
-  const waterOpen = loc => loc === "lake" || state.permits.includes(loc) || (loc === "offshore" && state.boatOwned) || (loc === "trench" && state.trawlerOwned);
   const boardTabHtml = (id, icon, label, count = "") => `<button type="button" class="ui-tab board-tab ${id === boardTab ? "active" : ""}" data-tab="${id}" aria-pressed="${id === boardTab}">
     ${ICONS[icon]} <span>${label}</span>${count ? `<span class="tab-count">${count}</span>` : ""}</button>`;
 
@@ -652,7 +651,7 @@ export function createUI(handlers) {
     // Fish: every water on one scrolling page, grouped by water, compact slots in collection order.
     el.boardBody.innerHTML = LOCATIONS.map(loc => {
       const list = COLLECTION.filter(f => f.location === loc), n = list.filter(f => state.discovered.includes(f.id)).length;
-      const open = waterOpen(loc) || n > 0;
+      const open = waterOpen(state, loc) || n > 0;
       return `<section class="board-water ${open ? "" : "locked"}"><h3 class="board-section">${open ? ICONS.fish : ICONS.lock} ${LOCATION_LABELS[loc]} <span class="muted">${n} / ${list.length}</span></h3>
         <div class="board-grid compact">${list.map(fish => {
           const found = state.discovered.includes(fish.id);
