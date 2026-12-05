@@ -44,6 +44,9 @@ export const MAP = {
       { x: -140, z: -285, r: 38, h: 40 }, { x: -95, z: -292, r: 34, h: 36 }, { x: -50, z: -288, r: 30, h: 32 },
       { x: -5, z: -296, r: 30, h: 34 }, { x: 50, z: -302, r: 26, h: 30 }, { x: 98, z: -295, r: 32, h: 36 },
       { x: 142, z: -280, r: 34, h: 38 },
+      // Crags right behind the northern trails, so the ridge shows at the top of the screen from the lake shore
+      { x: -40, z: -282, r: 18, h: 36 }, { x: 10, z: -286, r: 17, h: 40 }, { x: 56, z: -291, r: 18, h: 46 },
+      { x: 94, z: -283, r: 15, h: 38 }, { x: -92, z: -276, r: 18, h: 30 },
       // Western and eastern shoulders
       { x: -70, z: -248, r: 24, h: 22 }, { x: -130, z: -232, r: 30, h: 26 }, { x: -150, z: -180, r: 24, h: 18 },
       { x: 148, z: -222, r: 26, h: 24 }, { x: 152, z: -160, r: 20, h: 14 },
@@ -93,13 +96,13 @@ export const MAP = {
     { id: "road_plaza", kind: "road", width: 5, points: [[-9, -9], [9, -9], [9, 9], [-9, 9], [-9, -9]] },
     // Plaza -> north through the forest, a bridge over the creek, switchbacks up to the mountain hut.
     { id: "road_mountain", kind: "road", width: 5, points: [[0, -9], [2, -35], [6, -55], [-8, -80], [10, -102], [6, -122],
-      [14, -139], [20, -156], [0, -168], [24, -180], [-2, -192], [28, -203], [6, -212], [24, -222]] },
+      [12.1, -134.4], [15.9, -143.6], [20, -156], [0, -168], [24, -180], [-2, -192], [28, -203], [6, -212], [24, -222]] },
     // Plaza -> west past the windmill knoll to the Forest Lake lodge.
     { id: "road_forest", kind: "road", width: 5, points: [[-9, 0], [-30, -6], [-50, -14], [-64, -30], [-70, -50],
       [-66, -66], [-60, -82]] },
     // Plaza -> east past the garage, over the river bridge to the river camp.
-    { id: "road_east", kind: "road", width: 5, points: [[9, 0], [36, -8], [62, -12], [88, -18], [108, -20], [116, -20],
-      [126, -22], [136, -22]] },
+    { id: "road_east", kind: "road", width: 5, points: [[9, 0], [36, -8], [62, -12], [88, -18], [100, -20], [116, -20],
+      [126, -20], [136, -22]] },
     // Plaza -> south, winding down through the dunes to the beach.
     { id: "road_south", kind: "road", width: 5, points: [[0, 9], [6, 30], [-6, 48], [10, 60], [-8, 70], [-2, 80]] },
     // Coast road along the beach, old pier in the west to the river mouth in the east.
@@ -114,7 +117,7 @@ export const MAP = {
       [-58, -184], [-36, -194]] },
     { id: "trail_spring", kind: "trail", width: 2.5, points: [[0, -168], [-20, -180], [-36, -194], [-50, -206], [-55, -216]] },
     // Along the south bank of the creek from the mountain road to the Mountain River.
-    { id: "trail_creek", kind: "trail", width: 2.5, points: [[7, -130], [30, -124], [50, -120], [68, -112], [86, -109], [98, -106]] },
+    { id: "trail_creek", kind: "trail", width: 2.5, points: [[9.9, -130], [30, -124], [50, -120], [68, -112], [86, -109], [98, -106]] },
     // West bank of the river: bridge -> creek mouth -> gorge -> foot of the falls.
     { id: "trail_river_north", kind: "trail", width: 2.5, points: [[104, -20], [106, -40], [100, -62], [94, -88], [98, -106],
       [97, -122], [100, -138], [94, -160], [88, -182], [92, -205], [92, -218]] },
