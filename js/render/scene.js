@@ -517,15 +517,25 @@ export function createRenderer(canvas) {
   hoverRing.renderOrder = 5;
   hoverRing.visible = false;
   scene.add(hoverRing);
-  let hoverFade = 0;
-  function updateHover(hover, dt, elapsed) {
+  let hoverFade = 0, hoverSea = null;
+  function updateHover(pointer, dt, elapsed) {
+    const hover = pointer && pickGround(pointer.x, pointer.y, elapsed);
     hoverFade = hover ? Math.min(1, hoverFade + dt * 6) : Math.max(0, hoverFade - dt * 8);
     hoverRing.visible = hoverFade > 0.02;
     if (!hoverRing.visible) return;
     if (hover) {
-      const w = waterAt(hover.x, hover.z);
-      const y = w ? castWaterY(w.location, hover.x, hover.z, w.surfaceY, elapsed) : standHeight(hover.x, hover.z) + 0.08;
-      hoverRing.position.set(hover.x, y, hover.z);
+      hoverRing.position.set(hover.x, hover.y + 0.08, hover.z);
+      hoverRing.rotation.set(0, 0, 0);
+      hoverSea = hover.sea;
+    }
+    if (hoverSea) {
+      // Follow the swell, including during the fade, and match the slope across the ring.
+      const { x, z } = hoverRing.position;
+      const waves = hoverSea === "trench" ? TRENCH_WAVES : undefined;
+      const at = (dx, dz) => waveHeight(x + dx, z + dz, elapsed, waves);
+      hoverRing.position.y = SEA_Y + at(0, 0) + 0.17;
+      hoverRing.rotation.x = -Math.atan(at(0, 0.5) - at(0, -0.5));
+      hoverRing.rotation.z = Math.atan(at(0.5, 0) - at(-0.5, 0));
     }
     hoverRing.scale.setScalar(0.55 + Math.sin(elapsed * 3) * 0.02);
     hoverMat.opacity = 0.5 * hoverFade;
@@ -844,22 +854,38 @@ export function createRenderer(canvas) {
   }
 
   /** Where a screen point meets the ground: the ray is marched down to the terrain (and bridge decks), then refined. */
-  function pickGround(clientX, clientY) {
+  function pickGround(clientX, clientY, waterTime = null) {
     const r = canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
-    if (areaNow !== "land") { // the rooms are flat: a plane at the player's height
+    if (areaNow !== "land" && waterTime === null) { // deck or room plane for movement and aim
       groundPlane.constant = -P.root.position.y;
       const hit = new THREE.Vector3();
       return raycaster.ray.intersectPlane(groundPlane, hit) ? { x: hit.x, z: hit.z } : null;
     }
     const o = raycaster.ray.origin, d = raycaster.ray.direction;
-    const above = t => o.y + d.y * t - standHeight(o.x + d.x * t, o.z + d.z * t);
+    const above = t => {
+      const x = o.x + d.x * t, z = o.z + d.z * t;
+      let y = standHeight(x, z);
+      if (waterTime !== null) {
+        // A hover ray hits the visible surface before the floor underneath it.
+        if (areaNow !== "land") y = castWaterY(areaNow, x, z, 0, waterTime);
+        else {
+          const water = waterAt(x, z);
+          if (water) y = Math.max(y, castWaterY(water.location, x, z, water.surfaceY, waterTime));
+        }
+      }
+      return o.y + d.y * t - y;
+    };
     let lo = 0, hi = -1;
     for (let t = 0; t < 400; t += 0.5) if (above(t) <= 0) { hi = t; break; } else lo = t;
     if (hi < 0) return null;
     for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (above(m) > 0) lo = m; else hi = m; }
-    return { x: o.x + d.x * hi, z: o.z + d.z * hi };
+    const x = o.x + d.x * hi, z = o.z + d.z * hi;
+    if (waterTime === null) return { x, z };
+    const y = o.y + d.y * hi;
+    const sea = areaNow !== "land" ? areaNow : waterAt(x, z)?.kind === "sea" && y > standHeight(x, z) + 0.01 ? "sea" : null;
+    return { x, y, z, sea };
   }
 
   function screenAxes() {
@@ -1221,7 +1247,6 @@ export function createRenderer(canvas) {
     }
     keepsakeGroup.visible = p.area === "home";
     updateAim(active ? null : aim, elapsed);
-    updateHover(active || aim ? null : hover, dt, elapsed);
     // A cast onto land: the bobber's flight out and back, and the dust where it landed.
     const dustOn = !!plopFx && plopFx.age > 0.4;
     dustPts.visible = dustRing.visible = dustOn;
@@ -1368,6 +1393,7 @@ export function createRenderer(canvas) {
     if (!inTrench) trench.beacon.intensity = trench.floodlight.intensity = 0; // lights stay in the scene: no shader recompiles
     env.update({ p, area: p.area, dt, elapsed, daylight: 1 - lamps, wind: (1 + wx.storm * 2.5 + wx.rain * 0.6) * (0.7 + 0.9 * (life?.wind ?? 0.3)) });
     camera.updateMatrixWorld();
+    updateHover(active || aim ? null : hover, dt, elapsed);
     env.farSea.visible = !inTrench && (p.area === "offshore" || (p.area === "land" && p.z > 88));
     env.farSea.position.set(p.x, SEA_Y - 0.9, p.z);
     // The batched body follows the posed rig; without this only the live parts (band, legs, rod) would move.
