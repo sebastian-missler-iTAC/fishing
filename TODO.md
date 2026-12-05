@@ -12,9 +12,6 @@ land. The Codex plan for the same work is `docs/codex-next.md`.
 ### World
 - [ ] The Village Pond is a small starter pool: only 3 regular species at dawn and night. Watch whether it feels too thin
   early on (balance decision, report before changing).
-- [ ] About 101 Mountain Lake shore samples are unreachable on foot (probably cliffs). Check that no good casting spots
-  are lost.
-- [ ] The aim arc starts high, at the rod tip.
 
 ### Checks nobody has done in the real game yet
 - [ ] The keeper clue chip in the shop header has not been seen working in the real game.
