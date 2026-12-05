@@ -166,7 +166,7 @@ export function addGame(state, item, capacity) {
   const log = state.huntLog[item.speciesId] ?? { count: 0, bestKg: 0, clean: 0, rarities: {} };
   const first = log.count === 0;
   const better = !log.record || item.weightKg > log.record.weightKg ||
-    (item.weightKg === log.record.weightKg && RARITY_RANK[item.rarity] > RARITY_RANK[log.record.rarity]);
+    (item.weightKg === log.record.weightKg && RARITY_RANK[item.rarity] > (RARITY_RANK[log.record.rarity] ?? -1));
   const stored = { ...item, uid: state.nextFishUid++ };
   log.count++;
   log.bestKg = Math.max(log.bestKg, item.weightKg);
@@ -205,10 +205,23 @@ export function sanitizeHuntLog(log, legacy = false) {
     if (!Object.hasOwn(GAME_BY_ID, id) || !e || typeof e !== "object") continue;
     const count = boundedCount(e.count);
     if (!count) continue;
-    const raw = legacy ? null : e.record;
-    const specimen = raw && typeof raw === "object" ? cleanGame({ ...raw, kind: "game", speciesId: id }) : null;
+    const raw = e.record;
+    let specimen = null;
+    if (raw && typeof raw === "object") {
+      if (!legacy && RARITIES.includes(raw.rarity) && Number.isFinite(raw.value) && raw.value > 0) {
+        specimen = cleanGame({ ...raw, kind: "game", speciesId: id });
+        if (specimen && Number.isSafeInteger(raw.soldFor) && raw.soldFor > 0) specimen.soldFor = raw.soldFor;
+      } else {
+        // Historical specimens can have a weight and shot quality even when rarity and value were never recorded.
+        const [lo, hi] = GAME_BY_ID[id].weightKg;
+        if (Number.isFinite(raw.weightKg) && raw.weightKg >= lo && raw.weightKg <= hi) {
+          specimen = { kind: "game", speciesId: id, weightKg: raw.weightKg };
+          if (typeof raw.quality === "string" && Object.hasOwn(GAME_QUALITY, raw.quality)) specimen.quality = raw.quality;
+        }
+      }
+    }
     const rarities = {};
-    let remaining = count - (specimen ? 1 : 0);
+    let remaining = count - (specimen?.rarity ? 1 : 0);
     for (const rarity of RARITIES) {
       if (GAME_BY_ID[id].legend && rarity !== "legendary") continue;
       const reserved = Number(specimen?.rarity === rarity);
@@ -222,10 +235,7 @@ export function sanitizeHuntLog(log, legacy = false) {
       clean: Math.min(count, boundedCount(e.clean)),
       rarities,
     };
-    if (specimen) {
-      out[id].record = specimen;
-      if (Number.isSafeInteger(raw.soldFor) && raw.soldFor > 0) specimen.soldFor = raw.soldFor;
-    }
+    if (specimen) out[id].record = specimen;
   }
   return out;
 }

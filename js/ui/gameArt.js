@@ -1,5 +1,6 @@
-// Inline side-profile illustrations for the bag, sized to sit alongside fishSvg portraits.
+// Inline side-profile illustrations sized to sit alongside fishSvg portraits.
 import { ICONS } from "./icons.js";
+import { SIL } from "./fishArt.js";
 
 const path = (d, fill, stroke = "none", width = 1.5) => `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${width}"/>`;
 const dot = (cx, cy, r, fill) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"/>`;
@@ -202,9 +203,26 @@ const mammalArt = {
 // Highland variants share the portrait of the animal whose model they use.
 const ART_ALIAS = { mountain_hare: "hare", hoary_marmot: "marmot", crag_eagle: "eagle" };
 
-export function gameSvg(species) {
+let silhouetteId = 0;
+
+export function gameSvg(species, { silhouette = false, size = 96 } = {}) {
   const id = ART_ALIAS[species.id] ?? species.id;
   const art = birdArt[id] ?? mammalArt[id];
-  if (!art) return ICONS[species.kind === "bird" ? "feather" : "paw"];
-  return `<svg viewBox="0 0 120 86" aria-hidden="true" focusable="false" stroke-linecap="round" stroke-linejoin="round">${art}</svg>`;
+  const icon = ICONS[species.kind === "bird" ? "feather" : "paw"];
+  if (!art && !silhouette) return icon.replace("<svg ", `<svg width="${size}" height="${size}" `);
+  const viewBox = art ? "0 0 120 86" : "0 0 24 24";
+  const height = art ? Math.round(size * 86 / 120) : size;
+  const open = `<svg${art ? "" : ' class="ico" stroke-width="1.5"'} viewBox="${viewBox}" width="${size}" height="${height}" aria-hidden="true" focusable="false" stroke-linecap="round" stroke-linejoin="round">`;
+  if (!silhouette) return `${open}${art}</svg>`;
+
+  // Color and outline the combined shapes so the linework disappears inside the silhouette.
+  const filter = `game-sil-${++silhouetteId}`;
+  return `${open}<defs><filter id="${filter}" color-interpolation-filters="sRGB">
+    <feMorphology in="SourceAlpha" operator="dilate" radius="${art ? 0.8 : 0.25}" result="outline"/>
+    <feFlood flood-color="${SIL.stroke}"/>
+    <feComposite in2="outline" operator="in" result="stroke"/>
+    <feFlood flood-color="${SIL.fill}"/>
+    <feComposite in2="SourceAlpha" operator="in"/>
+    <feComposite in2="stroke" operator="over"/>
+  </filter></defs><g filter="url(#${filter})">${art ?? icon.replace(/^<svg[^>]*>|<\/svg>$/g, "")}</g></svg>`;
 }

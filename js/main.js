@@ -22,7 +22,6 @@ import { doneMilestones, milestoneEffects, claimable, claimMilestone } from "./g
 import { createHunt, aimSpread, firstObstacle, shotHeight } from "./game/hunting.js";
 import * as huntLogic from "./game/hunt.js";
 import * as huntTour from "./game/huntTour.js";
-import { gamePortrait } from "./render/gamePortraits.js";
 import { npcPortrait } from "./render/npcPortraits.js";
 import { createInput } from "./input/input.js";
 import { createUI } from "./ui/ui.js";
@@ -326,7 +325,6 @@ const ui = createUI({
     afterChange();
   },
   selectTool,
-  gamePortrait,
   npcPortrait,
 });
 
@@ -1585,7 +1583,7 @@ function pickUpBundle(b) {
     // A legend gets the catch card; the first one is gold.
     input.releaseAll();
     game.moveTarget = null;
-    ui.showGameCatch(sp, res.item, xp, { first: res.first, portrait: gamePortrait(sp.model) });
+    ui.showGameCatch(sp, res.item, xp, { first: res.first });
     audio.play("record");
   } else {
     ui.toast(`${res.first ? "First " : ""}${sp.name} · ${content.RARITY_LABELS[res.item.rarity]} · ${res.item.weightKg} kg · ${content.GAME_QUALITY[b.quality].label} shot · +${xp} XP`);
