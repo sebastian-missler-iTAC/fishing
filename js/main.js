@@ -30,7 +30,7 @@ import { ICONS } from "./ui/icons.js";
 import { createGameMenu } from "./ui/gameMenu.js";
 import { handleLetterKey } from "./ui/letterCard.js";
 import { createRenderer } from "./render/scene.js";
-import { loadGames, writeSave, createGame, renameGame, deleteGame, deleteAllSaves, NAME_MAX } from "./persistence/save.js";
+import { loadGames, writeSave, createGame, renameGame, deleteGame, NAME_MAX } from "./persistence/save.js";
 import { createAudio } from "./audio/audio.js";
 
 const canvas = document.getElementById("world");
@@ -1894,7 +1894,6 @@ async function boot() {
   if (game.menu) gameMenu.showTitle({ loading: true });
   let error = null;
   try {
-    if (params.has("debug") && params.has("reset")) await deleteAllSaves(); // test hook: start a fresh game
     games = await loadGames();
   } catch (err) {
     console.warn("Could not read saves:", err);
@@ -1918,7 +1917,7 @@ async function boot() {
       ui, content, fishing, casting, economy, skills, orders, weather, tutorial, saveNow, get gameId() { return gameId; },
       setAutosaveElapsed(ms) { game.autosaveMs = Math.max(0, Number(ms) || 0); },
       /** Override the weather for tests (null = back to the forecast). */
-      setWeather(id) { game.forcedWeather = id; }, deleteAllSaves, audio, camera: renderer.camera, scene: renderer.scene, env: renderer.env, pickGround: renderer.pickGround,
+      setWeather(id) { game.forcedWeather = id; }, audio, camera: renderer.camera, scene: renderer.scene, env: renderer.env, pickGround: renderer.pickGround,
       life, lifeView: renderer.lifeView, letters: secretsLogic, clues, secrets: renderer.secrets,
       /** Fish up a letter now (by id, or the next unfound one of the water): plays the bottle reveal, then opens it. */
       forceLetter(id, location = "lake") {

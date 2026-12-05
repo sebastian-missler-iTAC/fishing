@@ -6,12 +6,12 @@
   "main": "main.js",
   "author": "Driftwood Cove",
   "scripts": {
-    "assemble": "node assemble.mjs",
-    "start": "node assemble.mjs && electron .",
-    "build": "node assemble.mjs && electron-builder --dir",
-    "build:win": "node assemble.mjs && electron-builder --dir --win",
-    "build:linux": "node assemble.mjs && electron-builder --dir --linux",
-    "build:mac": "node assemble.mjs && electron-builder --dir --mac"
+    "assemble": "node assemble.mjs && node ../tools/check-precache.mjs app",
+    "start": "npm run assemble && electron .",
+    "build": "npm run assemble && electron-builder --dir",
+    "build:win": "npm run assemble && electron-builder --dir --win",
+    "build:linux": "npm run assemble && electron-builder --dir --linux",
+    "build:mac": "npm run assemble && electron-builder --dir --mac"
   },
   "devDependencies": {
     "electron": "^33.2.0",

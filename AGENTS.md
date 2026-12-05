@@ -51,7 +51,7 @@ Don't "fix" these back to the spec.
 
 - Dev server: `node tools/serve.mjs 8080` (also in `.claude/launch.json`), then open http://localhost:8080/.
 - The game starts on a title screen (music needs a user gesture); `?debug` skips it, `?debug&title` shows it.
-- `?debug` exposes `window.cozy`: state, game, rng, content, fishing, economy, `saveNow()`, `setAutosaveElapsed(ms)`, `setTime`, `teleport`, `setWeather(id | null)`, audio (`audio.track` = playing music file, `audio.level()` = output level), `renderInfo`. `?debug&reset` deletes all saves.
+- `?debug` exposes `window.cozy`: state, game, rng, content, fishing, economy, `saveNow()`, `setAutosaveElapsed(ms)`, `setTime`, `teleport`, `setWeather(id | null)`, audio (`audio.track` = playing music file, `audio.level()` = output level), `renderInfo`. Use a fresh isolated browser context when a test needs empty save storage.
 - **Test in an isolated browser (Playwright).** Never reset, teleport or edit state in the user's own browser tab; it holds their real save.
 - The service worker is cache-first, so dev edits can be served stale. Before testing: unregister the worker and clear caches (for example from an off-app URL like `/icons/icon-192.png`), then reload.
 - Before calling work done, check for:

@@ -44,7 +44,7 @@ section, word for word.
 - **Testing:** isolated Playwright only. Never the user's own browser tab: it holds their real save.
   - Serve your worktree with `node tools/serve.mjs <your port>` in the background, and stop it at the end.
   - First open `http://localhost:<port>/icons/icon-192.png`, unregister service workers and delete all caches.
-  - Then load `?debug&reset` once, and only `?debug` afterwards. Call `page.bringToFront()`.
+  - Start with a fresh isolated browser context for empty save storage. Load `?debug` and call `page.bringToFront()`.
   - `window.cozy` has `state`, `game`, `ui`, `teleport(x, z, area)`, `setTime(ms)`, `setWeather(id|null)`,
     `saveNow()` and `renderInfo()`.
 - **Done means:**

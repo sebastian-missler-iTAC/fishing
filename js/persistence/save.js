@@ -113,7 +113,3 @@ export function deleteGame(game) {
     store.delete(nameKey(game));
   });
 }
-
-export function deleteAllSaves() {
-  return tx("readwrite", store => { store.clear(); });
-}

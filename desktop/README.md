@@ -1,6 +1,6 @@
 # Driftwood Cove - desktop (Steam) shell
 
-A thin Electron wrapper around the unchanged web game. The game files in the repo root are the single source of truth; `assemble.mjs` copies the same set the GitHub Pages deploy ships (`index.html style.css sw.js manifest.webmanifest icons js vendor assets`) into `desktop/app/` (git-ignored). Game code never imports Electron.
+A thin Electron wrapper around the web game. The repo root holds the game files. `npm run assemble` copies the GitHub Pages asset set into `desktop/app/` and checks the staged files, including both stylesheets. Game code never imports Electron.
 
 ## Run and build
 

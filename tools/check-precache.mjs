@@ -1,6 +1,6 @@
 // CI check: every PRECACHE entry in sw.js exists, every file the game needs offline is in PRECACHE, and the
 // manifest only uses relative paths to files that exist (root-absolute paths break under the Pages sub-path).
-// Usage: node tools/check-precache.mjs
+// Usage: node tools/check-precache.mjs [assembled-game-directory]
 import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,7 +23,7 @@ const musicProblems = [
 ];
 if (musicProblems.length) console.error(musicProblems.join("\n"));
 const walk = dir => readdirSync(join(root, dir)).flatMap(f => (statSync(join(root, dir, f)).isDirectory() ? walk(`${dir}/${f}`) : [`${dir}/${f}`]));
-const needed = [...walk("js"), ...walk("assets"), ...walk("icons"), "index.html", "style.css", "manifest.webmanifest"];
+const needed = [...walk("js"), ...walk("assets"), ...walk("icons"), "index.html", "style.css", "ui.css", "manifest.webmanifest"];
 const missingFiles = [...files].filter(f => !existsSync(join(root, f)));
 const notCached = needed.filter(f => !files.has(f) && !musicSet.has(f));
 if (missingFiles.length) console.error("PRECACHE lists files that don't exist:", missingFiles);
@@ -55,6 +55,15 @@ for (const [name, entries] of Object.entries(shippers)) {
   for (const f of mustShip) if (!covered(f)) shipProblems.push(`${name} does not ship ${f}`);
   for (const e of entries) if (!existsSync(join(root, e))) shipProblems.push(`${name} lists a missing path: ${e}`);
 }
-if (shipProblems.length) { console.error("Deploy/assemble file lists out of sync with PRECACHE, MUSIC or index.html:"); for (const p of shipProblems) console.error("  " + p); }
+const assembled = process.argv[2];
+if (assembled) {
+  for (const file of mustShip) {
+    if (!statSync(join(assembled, file), { throwIfNoEntry: false })?.isFile()) {
+      shipProblems.push(`${assembled} is missing the packaged file ${file}`);
+    }
+  }
+}
+if (shipProblems.length) console.error("Packaged asset checks failed:\n  " + shipProblems.join("\n  "));
 if (shipProblems.length || missingFiles.length || notCached.length || badManifest.length || musicProblems.length) process.exit(1);
+if (assembled) console.log(`Packaged assets ok: ${mustShip.length} files in ${assembled}`);
 console.log(`PRECACHE ok: ${files.size} files, ${music.length} music tracks cached on first play`);
