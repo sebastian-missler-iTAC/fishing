@@ -1103,7 +1103,7 @@ export function createRenderer(canvas) {
     for (const t of [trawler, mooredTrawler]) t.userData.harpoonGun.visible = !!state.harpoonOwned;
   }
 
-  function render({ state, session, walking, dt, elapsed, result, questReady = false, ordersNew = false, weather = "clear", tour = null, aim = null, ride = null, life = null, reveal = null, hunting = null }) {
+  function render({ state, session, walking, dt, elapsed, result, questReady = false, ordersNew = false, weather = "clear", tour = null, aim = null, ride = null, life = null, reveal = null, hunting = null, flashlightOn = false }) {
     TIME.value = elapsed;
     footstep = false;
     const p = state.player;
@@ -1132,7 +1132,7 @@ export function createRenderer(canvas) {
     if (plopFx) { plopFx.age += dt; if (plopFx.age >= PLOP_S) plopFx = null; }
     rideBoats(p, elapsed);
     vehicles.update(state, ride, dt);
-    flashlight.update(state);
+    flashlight.update(state, flashlightOn);
     lifeView.update({ frame: life, player: p, dt, elapsed, focus: camLook });
     wildlife.update(sampleWildlife(p, state.timeMs, weather, elapsed), p, dt, elapsed);
     npcs.forEach(n => { n.rig.root.visible = overworld; });
