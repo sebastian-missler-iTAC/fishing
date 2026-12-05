@@ -26,10 +26,10 @@ const TERRAIN_BASE = 0.9; // detours around trees, rocks and pools, spawns behin
 const BLOCK_COST = 0.6; // share of an approach lost per blocked line of fire (stepping aside spooks many animals)
 // Share of lines of fire blocked by trees, rocks, hides and hay bales (with each weapon's real arc) between walkable
 // points of the same ground at that weapon's usual shooting distance: bow 7-11 u, longbow 10-14 u, rifle 16-22 u.
-// Measured on the real map with `--los` (2026-12-04).
+// Measured on the real map with `--los` (2026-12-05).
 export const LOS_BLOCKED = {
-  woods: { bow: 0.10, longbow: 0.15, rifle: 0.25 },
-  heath: { bow: 0.11, longbow: 0.15, rifle: 0.28 },
+  woods: { bow: 0.12, longbow: 0.16, rifle: 0.27 },
+  heath: { bow: 0.12, longbow: 0.16, rifle: 0.29 },
   marsh: { bow: 0.04, longbow: 0.05, rifle: 0.09 },
   highlands: { bow: 0.21, longbow: 0.28, rifle: 0.52 },
 };
