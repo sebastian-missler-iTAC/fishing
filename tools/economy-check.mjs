@@ -28,6 +28,7 @@ eq("Mira pays 90% for game", itemRate(shop("store"), g), KIOSK_RATE);
 // Hook & Reel has no market tab: the UI gates on shop.stock (ui.js), because itemRate() alone would still pay 1 for fish
 // there (known gap, reported: shopBuys in content.js only knows the "game" shop). Pin the stock-level rule.
 check("Hook & Reel stocks no fish or game market", !shop("tackle").stock.includes("fish") && !shop("tackle").stock.includes("game"));
+check("Hook & Reel's rate is 0 for fish and game", itemRate(shop("tackle"), { kind: "fish", value: 10 }) === 0 && itemRate(shop("tackle"), { kind: "game", value: 10 }) === 0);
 eq("Hugo pays 0 for fish", itemRate(shop("hunter"), f), 0);
 eq("Hugo pays 100% for game", itemRate(shop("hunter"), g), 1);
 {

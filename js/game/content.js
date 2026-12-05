@@ -83,7 +83,9 @@ export const SHOP_BY_ID = Object.fromEntries(SHOPS.map(s => [s.id, s]));
 /** Share of the fish price a shop pays. */
 export const shopRate = shop => (shop?.sells === "kiosk" ? KIOSK_RATE : 1);
 /** Does this shop buy this bag item? Hugo only buys game; the fish shops buy fish and game. */
-export const shopBuys = (shop, item) => item.kind === "game" ? true : shop?.sells !== "game";
+// A shop buys what its market tab trades: fish where it stocks "fish", game where it stocks "fish" or "game".
+export const shopBuys = (shop, item) => !shop ? true
+  : item.kind === "game" ? shop.stock.includes("fish") || shop.stock.includes("game") : shop.stock.includes("fish");
 /** Share of an item's price a shop pays: game is Hugo's trade (full price), everyone else pays the kiosk rate for it.
  * 0 = the shop doesn't buy it (Hugo and fish). */
 export const itemRate = (shop, item) => !shopBuys(shop, item) ? 0 : item.kind === "game" ? (shop?.sells === "game" ? 1 : KIOSK_RATE) : shopRate(shop);
