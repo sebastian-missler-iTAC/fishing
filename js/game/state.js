@@ -1,5 +1,6 @@
 // Plain-data game state, plus (de)serialization with defensive validation for saves.
-import { STARTING_COINS, DAY_LENGTH_MS, FISH_BY_ID, GEAR, GEAR_SLOTS, RARITIES, FISH, PERMITS, BAGS, STREAK, MILESTONES, VEHICLES } from "./content.js";
+import { STARTING_COINS, DAY_LENGTH_MS, FISH_BY_ID, GEAR, GEAR_SLOTS, RARITIES, FISH, PERMITS, BAGS, STREAK, MILESTONES, VEHICLES, PROJECT_BY_ID } from "./content.js";
+import { sanitizeProjects, missingConditions } from "./projects.js";
 import { WORLD, isWalkable } from "./world.js";
 import { sanitizeSkills } from "./skills.js";
 import { sanitizeLakeOrder, sanitizeOrders } from "./orders.js";
@@ -70,6 +71,7 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     legendSeen: {}, // { legendId: game day } a game legend shows up at most once a day
     huntTour: null, // { weapon, done: [step ids] } while Hugo's hunting tour runs (js/game/huntTour.js)
     waypoint: null, // { x, z } map pin that drives the ground arrow and beacon, or null
+    projects: {}, // village restoration projects: { [id]: { paid, handed: [requirement ids], stage, done } } (js/game/projects.js)
     tutorial: null, // { done: [step ids] } while Wren's new-game tour runs (see tutorial.js); a New Game starts it
     rngSeed: seed >>> 0,
     weatherSeed: Math.imul(seed ^ 0x3c6ef372, 0x2545f491) >>> 0, // fixed per save: weather is derived from it
@@ -114,6 +116,7 @@ export function serialize(state, rng) {
     weatherSeed: state.weatherSeed,
     milestonesClaimed: [...state.milestonesClaimed],
     tutorial: state.tutorial ? { done: [...state.tutorial.done] } : null,
+    projects: Object.fromEntries(Object.entries(state.projects).map(([id, e]) => [id, { paid: e.paid, handed: [...e.handed], stage: e.stage, done: e.done }])),
     letters: [...state.letters],
     secretsFound: [...state.secretsFound],
     clues: Object.fromEntries(Object.entries(state.clues).map(([id, keys]) => [id, [...keys]])),
@@ -236,6 +239,9 @@ export function deserialize(data) {
   s.weatherSeed = Math.floor(num(data.weatherSeed, Math.imul(s.rngSeed ^ 0x3c6ef372, 0x2545f491))) >>> 0; // pre-v6: derive once
   // Only known milestones that this save has actually reached (older saves start with nothing claimed).
   s.tutorial = sanitizeTutorial(data.tutorial);
+  // Projects (older v13 saves lack them): an entry only stays while the project could really be funded (permit chain and level hold).
+  s.projects = sanitizeProjects(data.projects);
+  for (const id of Object.keys(s.projects)) if (PROJECT_BY_ID[id].later || missingConditions(s, PROJECT_BY_ID[id]).length) delete s.projects[id];
   s.waypoint = sanitizeWaypoint(data.waypoint);
   // Phase 8 fields: older v12 saves simply lack them. A found secret that handed out a letter keeps that letter.
   s.secretsFound = sanitizeSecrets(data.secretsFound);

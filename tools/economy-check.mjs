@@ -2,7 +2,8 @@
 // Pins what the game does today (itemRate in content.js, economy.js); it never changes prices.
 // Usage: node tools/economy-check.mjs
 import { createState } from "../js/game/state.js";
-import { PERMITS, KIOSK_RATE, SHOP_BY_ID, SHOPS, itemRate, BAGS, VEHICLES, LOCATIONS, FREE_WATER } from "../js/game/content.js";
+import { PERMITS, KIOSK_RATE, SHOP_BY_ID, SHOPS, itemRate, BAGS, VEHICLES, LOCATIONS, FREE_WATER, PROJECT_BY_ID, FISH, GAME_SPECIES } from "../js/game/content.js";
+import { pay, handIn, handedOf, projectDone, projectStatus, projectDecks } from "../js/game/projects.js";
 import { priceOf, priceAt, sellOne, sellAll, sellCooler, buyPermit, buyBag, bagCapacity, moveCoolerFish, waterOpen } from "../js/game/economy.js";
 import { reachableLocations } from "../js/game/orders.js";
 
@@ -115,6 +116,65 @@ eq("truck cooler capacity", VEHICLES.truck.coolerSlots, 20);
   // reachableLocations stays at least as strict as waterOpen (the trench also needs gear).
   check("reachableLocations is a subset of waterOpen", reachableLocations(s).every(l => waterOpen(s, l)));
   check("trench is open but not reachable without the gear gate", waterOpen(s, "trench") && !reachableLocations(s).includes("trench"));
+}
+
+// --- Village projects (js/game/projects.js): prices, unlocks, paying, handing in, stages ------------------------
+{
+  const P = PROJECT_BY_ID;
+  eq("Forest Lake Pier costs 1,500", P.forestPier.coins, 1500);
+  eq("Old Mine costs 6,000", P.oldMine.coins, 6000);
+  eq("Lighthouse costs 12,000", P.lighthouse.coins, 12000);
+  eq("Island Bridge costs 25,000", P.islandBridge.coins, 25000);
+  check("lighthouse and bridge are visible but not fundable yet", P.lighthouse.later && P.islandBridge.later);
+  const s = fresh();
+  eq("fresh game: pier locked", projectStatus(s, "forestPier"), "locked");
+  eq("pay refused while locked", pay(s, "forestPier", 100), null);
+  s.permits = ["forestLake"];
+  eq("Forest Lake permit opens the pier", projectStatus(s, "forestPier"), "open");
+  eq("mine still locked (permit + level)", projectStatus(s, "oldMine"), "locked");
+  s.coins = 1000;
+  eq("pay clamps to coins", pay(s, "forestPier", 99999).paid, 1000);
+  eq("coins spent", s.coins, 0);
+  eq("pay with no coins is refused", pay(s, "forestPier", 10), null);
+  s.coins = 5000;
+  eq("pay clamps to the remaining price", pay(s, "forestPier", 99999).paid, 500);
+  eq("leftover coins stay", s.coins, 4500);
+  eq("coins alone do not finish it", projectDone(s, "forestPier"), false);
+  const f = (id, location) => ({ uid: id, speciesId: PROJECT_FISH[location], rarity: "common", sizeCm: 20, value: 50 });
+  const PROJECT_FISH = { forestLake: FISH.find(x => x.location === "forestLake").id, sea: FISH.find(x => x.location === "sea").id };
+  s.inventory = [f(1, "sea"), f(2, "forestLake"), f(3, "forestLake"), f(4, "forestLake"), f(5, "forestLake"), f(6, "forestLake"), f(7, "forestLake")];
+  eq("a sea fish does not fit the lake slot", handIn(s, "forestPier", "forestLake", 1), null);
+  eq("an unknown uid is refused", handIn(s, "forestPier", "forestLake", 99), null);
+  let last;
+  for (const uid of [2, 3, 4, 5]) last = handIn(s, "forestPier", "forestLake", uid);
+  eq("four handed in", handedOf(s, "forestPier", "forestLake"), 4);
+  check("the stage rose along the way", s.projects.forestPier.stage >= 2, s.projects.forestPier.stage);
+  last = handIn(s, "forestPier", "forestLake", 6);
+  check("the fifth completes the pier", projectDone(s, "forestPier") && last.events.some(e => e.type === "done"));
+  eq("final stage", s.projects.forestPier.stage, P.forestPier.stages.length + 1);
+  eq("a sixth fish is refused", handIn(s, "forestPier", "forestLake", 7), null);
+  eq("handed fish left the bag", s.inventory.length, 2);
+  eq("the pier becomes two walkable decks (pier and end platform)", projectDecks(s).length, 2);
+  eq("done projects are no longer payable", pay(s, "forestPier", 10), null);
+  // The mine: level 10, the Mountain Lake permit; game requirements by ground and size.
+  const m = fresh();
+  m.permits = PERMITS.map(p => p.id).slice(0, 4);
+  eq("mine locked below level 10", projectStatus(m, "oldMine"), "locked");
+  m.xp = 400000;
+  eq("mine opens with the permit and level", projectStatus(m, "oldMine"), "open");
+  const hl = GAME_SPECIES.filter(x => x.grounds.includes("highlands")), bigOther = GAME_SPECIES.find(x => x.size === "big" && !x.grounds.includes("highlands") && !x.legend);
+  const g = (uid, sp) => ({ uid, kind: "game", speciesId: sp.id, quality: "clean", weightKg: 1, rarity: "common", value: 100 });
+  m.inventory = [g(1, hl[0]), g(2, hl[1]), g(3, bigOther), g(4, bigOther)];
+  eq("a non-highland animal does not fit the highland slot", handIn(m, "oldMine", "highland", 3), null);
+  check("highland animals fit", !!handIn(m, "oldMine", "highland", 1) && !!handIn(m, "oldMine", "highland", 2));
+  eq("a third highland hand-in is refused", handIn(m, "oldMine", "highland", 4), null);
+  check("any big animal fits the big slot", !!handIn(m, "oldMine", "big", 3));
+  m.coins = 6000; pay(m, "oldMine", 6000);
+  check("mine done once coins and catches are in", m.projects.oldMine.done === true && projectDone(m, "oldMine"));
+  eq("lighthouse can not be paid", pay(m, "lighthouse", 100), null);
+  // The cooler and trophies are never taken: only bag items are handed in.
+  const t = fresh(); t.permits = ["forestLake"]; t.cooler = [f(9, "forestLake")]; t.vehicles.truck = true;
+  eq("a cooler fish is not a hand-in", handIn(t, "forestPier", "forestLake", 9), null);
 }
 
 console.log(failures ? `${failures} of ${checks} economy checks FAILED` : `OK  ${checks} economy checks passed (${SHOPS.length} shops, ${PERMITS.length} permits)`);

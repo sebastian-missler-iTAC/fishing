@@ -13,6 +13,7 @@ import * as rumours from "./game/rumours.js";
 import * as economy from "./game/economy.js";
 import * as skills from "./game/skills.js";
 import * as orders from "./game/orders.js";
+import * as projectsLogic from "./game/projects.js";
 import * as weather from "./game/weather.js";
 import * as tutorial from "./game/tutorial.js";
 import { createLife } from "./game/life.js";
@@ -296,6 +297,23 @@ const ui = createUI({
     ui.toast(`Order done: ${orders.orderText(order)} · +${res.coins} coins, +${res.xp} XP`);
     audio.play("coin"); setTimeout(() => audio.play("coin"), 140);
     if (res.levels > 0) announceLevelUp(res.levels);
+    afterChange();
+  },
+  payProject(id, amount) {
+    const res = projectsLogic.pay(state, id, amount);
+    if (!res) { audio.play("denied"); return; }
+    ui.toast(`${content.PROJECT_BY_ID[id].name}: ${res.paid.toLocaleString("en-US")} coins paid in`);
+    audio.play("coin");
+    projectEvents(res.events);
+    afterChange();
+  },
+  handInProject(id, reqId, uid) {
+    const res = projectsLogic.handIn(state, id, reqId, uid);
+    if (!res) { audio.play("denied"); return; }
+    const item = res.item, name = (item.kind === "game" ? content.GAME_BY_ID : content.FISH_BY_ID)[item.speciesId]?.name ?? "catch";
+    ui.toast(`${content.PROJECT_BY_ID[id].name}: ${name} handed in`);
+    audio.play("pickup");
+    projectEvents(res.events);
     afterChange();
   },
   toggleRumour(id) {
@@ -613,7 +631,25 @@ function checkMilestones() {
   ui.refreshOpenPanels();
 }
 
+/** Stage-ups and the finish of a village project (js/game/projects.js): a toast and a sound each. */
+function projectEvents(events) {
+  for (const ev of events) {
+    const project = content.PROJECT_BY_ID[ev.id];
+    if (ev.type === "stage" && !events.some(e => e.type === "done")) { ui.toast(`${project.name}: ${ev.name}`); setTimeout(() => audio.play("chime"), 160); }
+    if (ev.type === "done") {
+      ui.toast(`${project.name} is finished! The village thanks you.`);
+      audio.play("unlock"); setTimeout(() => audio.play("levelup"), 300);
+    }
+  }
+}
+/** World effects of projects: finished piers become walkable decks, and the stage visuals are redrawn. */
+function syncProjects() {
+  terrain.setExtraDecks(projectsLogic.projectDecks(state));
+  renderer.setProjects(state);
+}
+
 function afterChange() {
+  syncProjects();
   ui.refreshOpenPanels();
   renderer.setWallboard(state.discovered);
   renderer.setTrophies(state.trophies);
@@ -746,6 +782,7 @@ function setGameState(data) {
   renderer.setTrophies(state.trophies);
   renderer.setHuntExhibit(state.huntLog);
   renderer.setOwned(state);
+  syncProjects();
   renderer.setMilestones(milestoneEffects(state));
   renderer.setKeepsakes(secretsLogic.keepsakes(state));
   input.releaseAll();
@@ -1973,6 +2010,7 @@ async function boot() {
       /** Override the weather for tests (null = back to the forecast). */
       setWeather(id) { game.forcedWeather = id; }, audio, camera: renderer.camera, scene: renderer.scene, env: renderer.env, pickGround: renderer.pickGround,
       life, lifeView: renderer.lifeView, letters: secretsLogic, clues, secrets: renderer.secrets,
+      projects: projectsLogic, syncProjects: () => { syncProjects(); ui.refreshOpenPanels(); },
       /** Fish up a letter now (by id, or the next unfound one of the water): plays the bottle reveal, then opens it. */
       forceLetter(id, location = "lake") {
         const letter = secretsLogic.LETTER_BY_ID.get(id) ?? secretsLogic.pickLetter(rng, location, state.letters)

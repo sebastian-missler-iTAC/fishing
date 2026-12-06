@@ -409,6 +409,16 @@ export const roads = () => MAP.roads;
 export const bridges = () => MAP.bridges;
 export const piers = () => MAP.buildings.filter(b => b.kind === "pier");
 
+// Decks that finished village projects add at runtime (js/game/projects.js projectDecks): { id, x, z, w, d, ry } piers over water.
+// They act exactly like the map's piers: walkable, a deck to stand on, not water for casting. Empty in tools and new games.
+let extraDecks = [];
+export function setExtraDecks(decks) {
+  const next = decks.map(d => ({ ...d, kind: "pier" }));
+  if (JSON.stringify(next) === JSON.stringify(extraDecks)) return; // unchanged: keep the walk grid
+  extraDecks = next;
+  walk = null;
+}
+
 /** Distance to the nearest road/trail/path edge (negative on it). */
 export function roadEdgeAt(x, z) { ensureHeights(); return bilinear(roadEdge, x, z); }
 
@@ -442,6 +452,10 @@ export function deckAt(x, z, inset = 0) {
     if (b.kind !== "pier") continue;
     const [lx, lz] = toLocal(b, x, z);
     if (Math.abs(lx) <= b.w / 2 - inset && Math.abs(lz) <= b.d / 2 - inset) return { kind: "pier", id: b.id, y: PIER_DECK_Y };
+  }
+  for (const b of extraDecks) {
+    const [lx, lz] = toLocal(b, x, z);
+    if (Math.abs(lx) <= b.w / 2 - inset && Math.abs(lz) <= b.d / 2 - inset) return { kind: "pier", id: b.id, y: b.y ?? PIER_DECK_Y };
   }
   for (const b of MAP.bridges) {
     const [lx, lz] = toLocal(b, x, z);
@@ -770,7 +784,7 @@ function buildWalk() {
       if (Math.abs(lx) <= hw && Math.abs(lz) <= hd) walk[iz * WX + ix] &= ~(BLOCK.water | BLOCK.steep);
     });
   };
-  for (const b of piers()) clearDeck(b, b.w / 2 - 0.2, b.d / 2 - 0.1);
+  for (const b of [...piers(), ...extraDecks]) clearDeck(b, b.w / 2 - 0.2, b.d / 2 - 0.1);
   for (const b of MAP.bridges) clearDeck(b, b.width / 2 - 0.15, b.length / 2);
   // Railings: a thin wall along each side of every bridge, for the whole length of the deck (the ends stay open to the
   // road). A band half-thickness of 0.36 (just over half a cell diagonal) cannot be crossed between cell centres at any

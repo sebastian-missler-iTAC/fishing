@@ -12,6 +12,7 @@ import { createRng } from "../js/game/rng.js";
 import { LETTERS, SECRETS } from "../js/game/letters.js";
 import { addGame, makeGameItem } from "../js/game/hunt.js";
 import { priceOf, sellOne } from "../js/game/economy.js";
+import { stageOf as projectStage } from "../js/game/projects.js";
 
 const RUNS = Number(process.argv[2]) || 4000;
 let failures = 0;
@@ -48,6 +49,7 @@ function richSave() {
   s.secretsFound = SECRETS.slice(0, 3).map(x => x.id);
   s.clues = { [C.GAME_LEGENDS[0].id]: ["ground", "time"] };
   s.nextFishUid = uid;
+  s.projects = { forestPier: { paid: 1500, handed: Array(5).fill("forestLake"), stage: 3, done: true }, oldMine: { paid: 2000, handed: ["highland", "big"], stage: 1, done: false } };
   s.streak = 4; s.waypoint = { x: 10, z: -20 };
   return serialize(s, null);
 }
@@ -71,6 +73,12 @@ function rules(s) {
   if (uids.some(u => u >= s.nextFishUid)) out.push("nextFishUid not above every item uid");
   s.permits.forEach((id, i) => { const p = C.PERMITS.find(x => x.id === id); if (!p || (p.requires && !s.permits.slice(0, i).includes(p.requires))) out.push(`permit chain broken at ${id}`); });
   if (s.cooler.length && !s.vehicles.truck) out.push("cooler without a truck");
+  for (const [id, e] of Object.entries(s.projects)) {
+    const pr = C.PROJECT_BY_ID[id];
+    if (!pr || pr.later || !(e.paid >= 0 && e.paid <= pr.coins) || e.handed.some(h => !pr.reqs.some(r => r.id === h)) || pr.reqs.some(r => e.handed.filter(h => h === r.id).length > r.count)) out.push(`bad project ${id}`);
+    else if (e.done && (e.paid < pr.coins || pr.reqs.some(r => e.handed.filter(h => h === r.id).length < r.count))) out.push(`project ${id} done but unpaid`);
+    else if (e.stage !== projectStage(s, id)) out.push(`project ${id} stage ${e.stage}`);
+  }
   if (s.trophies.length !== TROPHY_SLOTS) out.push(`trophy slots ${s.trophies.length}`);
   for (const f of [...s.inventory, ...s.cooler, ...s.trophies.filter(Boolean), ...s.dropped.map(d => d.item)]) {
     if (f.kind === "game") {
