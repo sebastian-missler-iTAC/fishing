@@ -3,6 +3,7 @@ import { huntChecks, inHuntWindow, missingGear, moonPhase } from "./fishing.js";
 import { reachableLocations } from "./orders.js";
 import { currentWeather, weatherAt } from "./weather.js";
 import { foundSpecies, isGameSpecies } from "./clues.js";
+import { mineOpen } from "./mine.js";
 import { createRng } from "./rng.js";
 
 // Bait-only species cannot use the rumour guarantee until bait is playable. Game legends join once the player owns a
@@ -13,7 +14,7 @@ const byId = new Map(RUMOUR_SPECIES.map(f => [f.id, f]));
 
 const GROUND_PERMIT = Object.fromEntries(HUNT_GROUNDS.map(g => [g.id, HUNT_PERMIT_BY_REGION[g.region]]));
 /** May the player hunt on at least one ground this game species lives on? (Hunting needs the area's fishing permit.) */
-export const huntableGrounds = (state, species) => !!species.grounds?.length && species.grounds.some(g => state.permits?.includes(GROUND_PERMIT[g]));
+export const huntableGrounds = (state, species) => !!species.grounds?.length && species.grounds.some(g => state.permits?.includes(GROUND_PERMIT[g]) && (g !== "mine" || mineOpen(state)));
 
 const availableAt = (state, species, locations = reachableLocations(state)) => isGameSpecies(species)
   ? state.weapons?.length > 0 && huntableGrounds(state, species)
@@ -68,6 +69,7 @@ export function rumourChecks(state, species, weather = currentWeather(state)) {
     const checks = [];
     if (species.weapon) checks.push({ icon: species.weapon, label: `${WEAPONS[species.weapon].name} advised`, ok: state.weapons.includes(species.weapon), advice: true });
     if (species.weather) checks.push({ icon: "wx_" + species.weather[0], label: species.weather.map(id => WEATHER[id].label).join(" or "), ok: species.weather.includes(weather) });
+    if (species.moon) checks.push({ icon: "moon", label: MOON.names[MOON[species.moon]], ok: moonPhase(state.day) === MOON[species.moon] });
     return checks;
   }
   const checks = species.hunt ? huntChecks(state, species, weather) : [];
@@ -106,8 +108,8 @@ export function rumourForecast(state, species = pinnedSpecies(state), weather = 
   if (!species) return null;
   const blocked = permanentBlocks(state, species);
   if (blocked.length) return { blocked };
-  const phase = species.hunt?.moon;
-  const times = species.hunt ? [species.hunt.bucket] : species.times;
+  const phase = species.hunt?.moon ?? species.moon;
+  const times = species.hunt ? [species.hunt.bucket] : species.times ?? TIME_BUCKETS;
   const [start, end] = species.hunt?.window ?? [0, 1];
   for (let day = state.day; day <= state.day + RUMOURS.forecastDays; day++) {
     if (phase && moonPhase(day) !== MOON[phase]) continue;

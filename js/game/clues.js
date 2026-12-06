@@ -29,6 +29,7 @@ function buildGame(f) {
   out.push({ key: "ground", free: !legend, grounds: f.grounds, label: speciesPlaces(f).join(" / ") + (f.spawnNear === "pool" ? ", by the reed pools" : "") });
   if (f.times) out.push({ key: "time", free: !legend, times: f.times, window: null, label: f.times.map(t => TIME_LABELS[t]).join(" / ") });
   if (f.weather) out.push({ key: "weather", free: false, weather: f.weather });
+  if (f.moon) out.push({ key: "moon", free: false, phase: f.moon, label: MOON.names[MOON[f.moon]] });
   if (f.weapon) out.push({ key: "weapon", free: false, weapon: f.weapon, label: `${WEAPONS[f.weapon].name} advised` });
   return out;
 }
@@ -165,6 +166,7 @@ export const KEEPER_CLUES = {
     { speciesId: "game_white_stag", facts: ["weather"], text: "The white stag? Only on a clear morning. In any other weather he's just mist on the heather." },
     { speciesId: "game_ghost_goose", facts: ["weather", "time"], text: "Fog over the marsh at dawn or dusk, and listen for one goose that doesn't honk. That's the one." },
     { speciesId: "game_silverhorn", facts: ["weapon"], text: "The silverhorn ram sees you from the next valley. An arrow won't get near him. Save up for a Hunting Rifle." },
+    { speciesId: "game_pale_queen", facts: ["weapon"], text: "The Pale Queen of the Old Mine? Bring a Hunting Bow and leave the rifle on its peg. A shot echoes through every tunnel and she hears all of it." },
     { speciesId: "black_bear", facts: ["weapon"], text: "A black bear at dusk is no deer. Wound it with a plain bow and it comes for you, so carry a Longbow at least, and aim for the chest." },
     { speciesId: "brown_bear", facts: ["weapon"], text: "Brown bears sleep on the Highland Slopes and fish the Mountain River in the half-light. Don't wound one. Bring a Hunting Rifle." },
   ],

@@ -25,9 +25,9 @@ export function sanitizeLakeOrder(raw, caughtSpecies, hasForestLakePermit) {
   return { progress: Math.max(0, Math.min(progress, LAKE_ORDER.count)), done };
 }
 
-/** Locations the player can fish: the free pond, every permitted water, the boat's deck and the trench. */
+/** Locations the player can fish for orders: the free pond, every permitted water, the boat deck and the trench (the mine lake is a side trip and never part of orders). */
 export function reachableLocations(state) {
-  return LOCATIONS.filter(l => waterOpen(state, l) && (l === "trench" ? Object.entries(LOCATION_GATES.trench.gear).every(([slot, tier]) => state.gear[slot] >= tier)
+  return LOCATIONS.filter(l => l !== "mine" && waterOpen(state, l) && (l === "trench" ? Object.entries(LOCATION_GATES.trench.gear).every(([slot, tier]) => state.gear[slot] >= tier)
     : true));
 }
 

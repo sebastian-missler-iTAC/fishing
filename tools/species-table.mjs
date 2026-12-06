@@ -28,8 +28,9 @@ for (const loc of C.LOCATIONS) {
   console.log(C.LOCATION_LABELS[loc].padEnd(15), String(list.length).padStart(5), KINDS.map(k => String(n[k]).padStart(7)).join(""),
     `  ${r.fullPrice.toFixed(1).padStart(10)}  ${(r.xp / r.land).toFixed(1).padStart(8)}  ${best.name} (${best.baseValue})`);
 }
-const order = C.LOCATIONS.map(l => totals[l]);
-const dips = C.LOCATIONS.filter((l, i) => i > 0 && totals[l] < totals[C.LOCATIONS[i - 1]]);
+const WATERS = C.LOCATIONS.filter(l => l !== "mine"); // the mine lake is a side trip with its own two fish: not part of the climb
+const order = WATERS.map(l => totals[l]);
+const dips = WATERS.filter((l, i) => i > 0 && totals[l] < totals[WATERS[i - 1]]);
 console.log(dips.length ? `\nVariety dips at: ${dips.map(l => C.LOCATION_LABELS[l]).join(", ")}` : `\nVariety never drops: ${order.join(" <= ")}`);
 
 console.log("\nFish tables per time of day (regular fish + odd catches without gear or weather conditions):");

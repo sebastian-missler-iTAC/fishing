@@ -3,6 +3,7 @@
 // are small separate areas far outside the map.
 import { MAP } from "./map.js";
 import { SECRET_SOLIDS } from "./letters.js";
+import { MINE, MINE_BOUNDS, DOOR as MINE_DOOR, ENTER as MINE_ENTER, mineWalkable } from "./mine.js";
 import { isLandWalkable, regionAt, surfaceAt as terrainSurface, setSolids } from "./terrain.js";
 
 export const PLAYER_RADIUS = 0.45;
@@ -52,6 +53,8 @@ export const WORLD = {
     minX: TRENCH.cx - 1.75, maxX: TRENCH.cx + 1.75, minZ: TRENCH.cz - 4.6, maxZ: TRENCH.cz + 5.2, cx: TRENCH.cx, cz: TRENCH.cz,
     cabin: { minX: TRENCH.cx - 1.1, maxX: TRENCH.cx + 1.1, minZ: TRENCH.cz - 4.6, maxZ: TRENCH.cz - 2.6 },
   },
+  // The Old Mine: a small cave far outside the map (js/game/mine.js has its layout); the door is the old mine secret in the mountains.
+  mine: { ...MINE_BOUNDS, cx: MINE.cx, cz: MINE.cz },
   trawlerMooring: { x: pierTip.x, z: pierTip.z + 6 }, // straight out beyond the old pier's end
   harpoonRack: { x: poi("harpoonRack").x, z: poi("harpoonRack").z },
 };
@@ -97,6 +100,7 @@ export const INTERACTIONS = [
   { id: "harpoon_rack", type: "harpoon", area: "land", x: WORLD.harpoonRack.x, z: WORLD.harpoonRack.z, r: 1.05, label: "Harpoon rack" },
   { id: "return", type: "return", area: "offshore", x: OFFSHORE.cx, z: OFFSHORE.cz - 2.8, r: 1.4, label: "Sail back to shore" },
   { id: "return_trench", type: "return", area: "trench", x: TRENCH.cx - 1.2, z: TRENCH.cz - 1.8, r: 1.1, label: "Sail back to shore" },
+  { id: "exit_mine", type: "exitMine", area: "mine", x: MINE.cx + MINE_DOOR.x, z: MINE.cz + MINE_DOOR.z - 1.1, r: 1.5, label: "Leave the mine" },
 ];
 
 // Villagers. Positions are also collision circles (NPC_RADIUS).
@@ -109,6 +113,8 @@ export const NPCS = [
   ...KEEPERS.map(k => ({ id: k.npc, name: k.name, outfit: k.outfit, x: k.x, z: k.z, facing: k.facing })),
 ];
 const NPC_RADIUS = 0.4;
+/** The old mine's door in the mountains (the `secret_old_mine` point of interest). */
+export const MINE_DOOR_SPOT = poi("secret_old_mine");
 
 // Positions used when travelling by boat or through a door.
 export const TRAVEL = {
@@ -118,6 +124,8 @@ export const TRAVEL = {
   toShore: { x: dockTip.x, z: dockTip.z - 4.2, area: "land" },
   toHome: { x: HOME.cx, z: HOME.cz + 3.2, area: "home", facing: Math.PI },
   fromHome: { x: homeDoor.x, z: homeDoor.z + 1.2, area: "land", facing: 0 },
+  toMine: { x: MINE.cx + MINE_ENTER.x, z: MINE.cz + MINE_ENTER.z, area: "mine", facing: MINE_ENTER.facing },
+  fromMine: { x: MINE_DOOR_SPOT.x, z: MINE_DOOR_SPOT.z + 1.5, area: "land", facing: 0 }, // just outside the old mine's door
 };
 
 function inRect(x, z, r, pad = 0) {
@@ -140,6 +148,7 @@ export function isWalkable(x, z, area) {
     const c = WORLD.trench.cabin;
     return inRect(x, z, WORLD.trench, pr * 0.8) && !(x > c.minX - pr && x < c.maxX + pr && z < c.maxZ + pr);
   }
+  if (area === "mine") return mineWalkable(x, z);
   if (area === "home") {
     const h = WORLD.home;
     return inRect(x, z, h, pr * 0.8) && !WORLD.homeFurniture.some(([fx, fz, r]) => Math.hypot(x - h.cx - fx, z - h.cz - fz) < r + pr * 0.6);
@@ -168,6 +177,7 @@ export function regionName(player) {
   if (player.area === "offshore") return "Offshore";
   if (player.area === "trench") return "Deep Trench";
   if (player.area === "home") return "Home";
+  if (player.area === "mine") return "The Old Mine";
   return regionAt(player.x, player.z).name;
 }
 
@@ -178,5 +188,5 @@ export function biomeAt(player) {
 
 /** Ground surface under a point (drives footstep sounds). */
 export function surfaceAt(x, z, area) {
-  return area === "land" ? terrainSurface(x, z) : "wood";
+  return area === "land" ? terrainSurface(x, z) : area === "mine" ? "stone" : "wood";
 }

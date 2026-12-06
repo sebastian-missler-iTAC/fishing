@@ -255,7 +255,7 @@ export function guideRoute(from, to) {
   return [...path, goal];
 }
 
-const EXITS = { home: spot("exit_home"), offshore: spot("return"), trench: spot("return_trench") };
+const EXITS = { home: spot("exit_home"), offshore: spot("return"), trench: spot("return_trench"), mine: spot("exit_mine") };
 const ENTRANCES = { home: spot("enter_home") };
 /**
  * The point the guide marker shows in the player's current area: the step's target, or the door / boat that leads

@@ -1,17 +1,19 @@
 // Hunting in the world (pure: no DOM, no Three.js): weapons the player owns, the tool in hand, hunting grounds on the
 // map, game items in the bag and the hunting log. The shot and animal rules live in hunting.js.
-import { WEAPONS, GAME_BY_ID, GAME_QUALITY, GAME_RARITY_WEIGHTS, HUNT_GROUNDS, HUNTER_UNLOCK, HUNT_PERMIT_BY_REGION, FREE_WATER, RARITIES, RARITY_MULTIPLIER, RARITY_RANK } from "./content.js";
+import { WEAPONS, GAME_BY_ID, GAME_QUALITY, GAME_RARITY_WEIGHTS, HUNT_GROUNDS, HUNTER_UNLOCK, HUNT_PERMIT_BY_REGION, FREE_WATER, RARITIES, RARITY_MULTIPLIER, RARITY_RANK, MOON } from "./content.js";
 import { regionAt, decor, trees, rocks, waterAt } from "./terrain.js";
 import { decorSolids } from "./decor.js";
 import { levelOf } from "./skills.js";
+import { mineOpen, inMineArea, mineGroundAt } from "./mine.js";
 
 const GROUND_BY_REGION = Object.fromEntries(HUNT_GROUNDS.map(g => [g.region, g.id]));
 
 /** Hunting ground id at a point on land, or null (village, beach, roads and the rest stay animal-free). */
-export const groundAt = (x, z) => GROUND_BY_REGION[regionAt(x, z).id] ?? null;
+export const groundAt = (x, z) => mineGroundAt(x, z) ?? GROUND_BY_REGION[regionAt(x, z).id] ?? null;
 
 /** Why a point is closed to hunting: "closed", the missing permit id, or null if open. */
 export function huntBlock(state, x, z) {
+  if (inMineArea(x, z)) return mineOpen(state) ? null : "closed"; // the Old Mine: open once its project is done (that stands in for the permit)
   const region = regionAt(x, z).id;
   const landPermit = HUNT_PERMIT_BY_REGION[region];
   if (!landPermit) return "closed"; // the village (and any region without a permit) wins over water rules
@@ -102,7 +104,8 @@ export function spawnOk(sp, x, z) {
  */
 export function legendReady(sp, { bucket, weather, day, seenDay }) {
   if (!sp.legend) return true;
-  return sp.times.includes(bucket) && (!sp.weather || sp.weather.includes(weather)) && seenDay !== day;
+  const moon = ((day % MOON.cycle) + MOON.cycle) % MOON.cycle; // a legend of the dark waits for its moon phase
+  return (!sp.times || sp.times.includes(bucket)) && (!sp.weather || sp.weather.includes(weather)) && (!sp.moon || moon === MOON[sp.moon]) && seenDay !== day;
 }
 
 /** Where a bear may not charge the player: the village (the hunt never spawns there, but a bear can follow into it). */

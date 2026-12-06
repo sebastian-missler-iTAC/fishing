@@ -3,7 +3,8 @@ import * as content from "./game/content.js";
 import { createRng } from "./game/rng.js";
 import { createState, serialize, deserialize, isCurrentSave } from "./game/state.js";
 import { advanceTime, timeBucket, bucketProgress, sleepUntil } from "./game/time.js";
-import { PLAYER_SPEED, WORLD, isWalkable, nearestInteraction, regionName, biomeAt, surfaceAt, TRAVEL } from "./game/world.js";
+import { PLAYER_SPEED, WORLD, isWalkable, nearestInteraction, regionName, biomeAt, surfaceAt, TRAVEL, MINE_DOOR_SPOT } from "./game/world.js";
+import { MINE, ROOST, mineOpen, mineSolid, mineSightClear, minePillars, mineSpawnPoints, minePlaces, mineZoneAt } from "./game/mine.js";
 import { driveVehicle, findDismount } from "./game/vehicles.js";
 import * as terrain from "./game/terrain.js";
 import * as fishing from "./game/fishing.js";
@@ -693,7 +694,7 @@ function openOrders() {
 
 function toggleFlashlight() {
   if (game.menu || game.travelling || gameMenu.anyDialogOpen() || ui.anyDialogOpen() || mapView.isOpen()) return;
-  if (!["dusk", "night"].includes(timeBucket(state.timeMs))) {
+  if (state.player.area !== "mine" && !["dusk", "night"].includes(timeBucket(state.timeMs))) {
     ui.toast("It's bright enough.");
     return;
   }
@@ -703,7 +704,7 @@ function toggleFlashlight() {
   } else game.flashlight = !game.flashlight;
   flashlightButton.setAttribute("aria-pressed", String(game.flashlight));
 }
-const canOpenMap = () => !game.menu && !game.travelling && !game.session && !gameMenu.anyDialogOpen() && !ui.anyDialogOpen();
+const canOpenMap = () => state.player.area !== "mine" && !game.menu && !game.travelling && !game.session && !gameMenu.anyDialogOpen() && !ui.anyDialogOpen();
 function mapViewData() {
   const p = state.player;
   const vehicles = Object.keys(content.VEHICLES).flatMap(kind => {
@@ -736,7 +737,7 @@ function setGameState(data) {
     session: null, sessionResult: null, moveTarget: null, walking: false, travelling: false, charge: null,
     ride: { speed: 0, steer: 0 }, autosaveMs: 0, ordersSeen: false, milestoneKey: undefined, weather: null, tourLost: false,
     pendingLetter: null, closeCatchWhenReady: false, reveal: null, secretBusy: false,
-    hunt: null, huntRng: null, pendingNote: null, knock: 0, bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false }, speedMult: 1, flashlight: false, woundTip: false, scareTips: { n: 0, last: -Infinity, cause: null, since: -Infinity },
+    hunt: null, landHunt: null, mineHunt: null, huntRng: null, pendingNote: null, stalkTip: false, rebuffTip: false, knock: 0, bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false }, speedMult: 1, flashlight: false, woundTip: false, scareTips: { n: 0, last: -Infinity, cause: null, since: -Infinity },
   });
   document.getElementById("btn-flashlight")?.setAttribute("aria-pressed", "false");
   queuedToasts.length = 0;
@@ -1129,12 +1130,13 @@ function dismountVehicle() {
 function travel(to) {
   if (state.riding) { ui.toast("Get off first"); return; }
   game.travelling = true;
-  audio.play(to.area === "home" || state.player.area === "home" ? "door" : "boat");
+  audio.play(["home", "mine"].includes(to.area) || ["home", "mine"].includes(state.player.area) ? "door" : "boat");
   ui.fade(true);
   setTimeout(() => {
     state.player.x = to.x; state.player.z = to.z; state.player.area = to.area;
     state.player.facing = to.facing ?? (to.area === "offshore" ? 0 : Math.PI);
     if (to.area === "trench") ui.toast("The Deep Trench. Hold on tight: the sea is rough out here.");
+    if (to.area === "mine") ui.toast("The Old Mine. It is dark and still down here. A flashlight helps (F).");
     game.moveTarget = null;
     progressChanged();
     setTimeout(() => { ui.fade(false); game.travelling = false; }, 250);
@@ -1189,7 +1191,19 @@ function interact(it) {
       break;
     case "harpoon": openHarpoonRack(); break;
     case "return": travel(state.player.area === "trench" ? TRAVEL.fromTrench : TRAVEL.toShore); break;
+    case "enterMine":
+      if (mineOpen(state)) travel(TRAVEL.toMine);
+      else { ui.toast("The old mine door is boarded up. Maybe the village can restore it. Ask Nell at the notice board."); audio.play("denied"); }
+      break;
+    case "exitMine": travel(TRAVEL.fromMine); break;
   }
+}
+
+/** The boarded door of the old mine in the mountains (a dynamic interaction: it only exists on land, next to the door). */
+function mineDoorInteraction() {
+  const p = state.player;
+  if (p.area !== "land" || state.riding || Math.hypot(p.x - MINE_DOOR_SPOT.x, p.z - MINE_DOOR_SPOT.z) > 2.6) return null;
+  return { id: "enter_mine", type: "enterMine", area: "land", x: MINE_DOOR_SPOT.x, z: MINE_DOOR_SPOT.z, r: 2.6, label: mineOpen(state) ? "Enter the Old Mine" : "Boarded-up mine door" };
 }
 
 function actionLabelFor(it) {
@@ -1425,28 +1439,51 @@ function updateMovement(actions, dt) {
 const TOUCH = () => document.body.classList.contains("touch");
 const AIM_LINE = Array.from({ length: 24 }, () => ({ x: 0, y: 0, z: 0 }));
 let huntObstacles = null;
-let fixedObstacleCount = null;
-/** Trees, rocks, hides, hay bales and building walls catch shots (see huntLogic.fixedObstacles). */
-const obstacles = () => (huntObstacles ??= huntLogic.fixedObstacles());
+let mineObstacles = null;
+/** Trees, rocks, hides, hay bales and building walls catch shots (see huntLogic.fixedObstacles); in the mine, its pillars. */
+const obstacles = () => (state.player.area === "mine" ? (mineObstacles ??= minePillars()) : (huntObstacles ??= huntLogic.fixedObstacles()));
+const inMine = () => state.player.area === "mine";
 
+/** The active hunt: the land's, or the old mine's own (a separate director with its own animals; bundles keep their ids apart). */
 function ensureHunt() {
-  if (game.hunt) return game.hunt;
-  game.huntRng = createRng((state.rngSeed ^ 0x6a09e667) >>> 0); // its own stream: hunting never shifts the fishing rolls
+  if (inMine()) return (game.hunt = game.mineHunt ??= makeMineHunt());
+  return (game.hunt = game.landHunt ??= makeLandHunt());
+}
+
+/** Legends need their time (and moon) and weather and come at most once per game day; they only show up for hunters with a weapon. */
+const legendEligible = hunt => sp => !sp.legend || (state.weapons.length > 0 && huntLogic.legendReady(sp, { bucket: hunt.bucket, weather: weatherNow(), day: state.day, seenDay: state.legendSeen[sp.id] }));
+
+function makeMineHunt() {
+  const places = minePlaces();
+  game.huntRng ??= createRng((state.rngSeed ^ 0x6a09e667) >>> 0);
+  const hunt = createHunt(game.huntRng, {
+    bounds: WORLD.mine, isWalkable: places.landOk, groundAt: huntLogic.groundAt, placeAt: places.placeAt, swimOk: places.swimOk, wetAt: places.wetAt, shoreOf: places.shoreOf,
+    groundTuning: Object.fromEntries(content.HUNT_GROUNDS.filter(g => g.tuning).map(g => [g.id, g.tuning])),
+    species: content.GAME_BY_ID, tuning: { ...content.HUNT_TUNING, roost: { x: MINE.cx + ROOST.x, z: MINE.cz + ROOST.z } }, obstacles: minePillars(), bucket: timeBucket(state.timeMs),
+    spawnOk: huntLogic.spawnOk, canHitAt: () => true, solidAt: mineSolid, sightClear: mineSightClear, spawnPoints: mineSpawnPoints(),
+    eligible: sp => legendEligible(hunt)(sp),
+  });
+  hunt.nextId = 1e6; // its animals' ids never clash with the land's (downed animals become bundles under their ids)
+  return hunt;
+}
+
+function makeLandHunt() {
+  game.huntRng ??= createRng((state.rngSeed ^ 0x6a09e667) >>> 0); // its own stream: hunting never shifts the fishing rolls
   const places = huntLogic.huntPlaces((x, z) => isWalkable(x, z, "land"), (x, z) => !huntLogic.huntBlock(state, x, z)); // grounds, habitats, water and shores
-  game.hunt = createHunt(game.huntRng, {
+  const hunt = createHunt(game.huntRng, {
     bounds: WORLD.bounds, isWalkable: places.landOk, groundAt: huntLogic.groundAt, placeAt: places.placeAt, swimOk: places.swimOk, wetAt: places.wetAt, shoreOf: places.shoreOf,
     groundTuning: Object.fromEntries(content.HUNT_GROUNDS.filter(g => g.tuning).map(g => [g.id, g.tuning])),
     species: content.GAME_BY_ID, tuning: content.HUNT_TUNING, obstacles: obstacles(), bucket: timeBucket(state.timeMs),
     // Legends need their time and weather and come at most once per game day; they only show up for hunters with a weapon.
     spawnOk: huntLogic.spawnOk,
     canHitAt: (x, z) => !huntLogic.huntBlock(state, x, z),
-    eligible: sp => !sp.legend || (state.weapons.length > 0 && huntLogic.legendReady(sp, { bucket: game.hunt.bucket, weather: weatherNow(), day: state.day, seenDay: state.legendSeen[sp.id] })),
+    eligible: sp => legendEligible(hunt)(sp),
   });
-  return game.hunt;
+  return hunt;
 }
 
 /** A weapon is in hand and can be used here (on land, on foot). */
-const armedWeapon = () => (!state.riding && state.player.area === "land" ? huntLogic.weaponInHand(state) : null);
+const armedWeapon = () => (!state.riding && (state.player.area === "land" || state.player.area === "mine") ? huntLogic.weaponInHand(state) : null);
 
 /** Q cycles the owned tools, including the rod. */
 function cycleTool() {
@@ -1545,8 +1582,10 @@ function aimView(w) {
   if (b.aiming) {
     const probe = { flight: dist, dist }, height = u => shotHeight(probe, w, u);
     const block = firstObstacle(obstacles(), p.x, p.z, b.x, b.z, height);
-    b.blocked = !!block;
-    const end = block ? block.t : 1;
+    let rock = null; // the cave wall stops the line of fire too
+    if (inMine()) for (let k = 1; k <= 40 && rock === null; k++) if (mineSolid(p.x + (b.x - p.x) * k / 40, p.z + (b.z - p.z) * k / 40)) rock = k / 40;
+    b.blocked = !!block || rock !== null;
+    const end = Math.min(block ? block.t : 1, rock ?? 1);
     AIM_LINE.forEach((pt, i) => {
       const u = (i / (AIM_LINE.length - 1)) * end;
       pt.x = p.x + (b.x - p.x) * u; pt.z = p.z + (b.z - p.z) * u; pt.y = height(u);
@@ -1569,6 +1608,7 @@ function handleHuntEvents(events) {
       audio.play("chime");
     } else if (e.type === "shot") {
       audio.play(content.WEAPONS[e.weapon]?.kind === "bow" ? "bowshot" : "rifleshot");
+      if (inMine() && content.WEAPONS[e.weapon]?.kind !== "bow") audio.play("rifleecho"); // the cave throws a rifle shot back
       huntTourEvent("shot");
       if (e.dist >= 20) huntTourEvent("long");
     }
@@ -1585,6 +1625,11 @@ function handleHuntEvents(events) {
       ui.toast(`The ${animalName(e.speciesId)} charges!`);
     } else if (e.type === "maul") knockDown(e);
     else if (e.type === "despawn" && e.reason === "escaped") ui.toast(`The wounded ${animalName(e.speciesId)} got away.`);
+    else if (e.type === "stalk") {
+      if (!game.stalkTip) { game.stalkTip = true; ui.toast("Something is following you. Face it with the flashlight, and never turn your back for long."); }
+    } else if (e.type === "stalkTell") { audio.play("stalk"); if (e.close) ui.dangerPulse(); }
+    else if (e.type === "stalkRebuff") { audio.play("growl"); if (!game.rebuffTip) { game.rebuffTip = true; ui.toast("The light holds it back for now."); } }
+    else if (e.type === "burst") audio.play("burst");
     else if (e.type === "flee" && e.cause) scareTip(e);
   }
 }
@@ -1598,7 +1643,7 @@ function knockDown(e) {
   input.releaseAll();
   audio.play("maul");
   ui.dangerPulse(true);
-  const drop = huntLogic.dropBagItem(state, game.huntRng ?? rng, p.x, p.z, e.dirX, e.dirZ, (x, z) => isWalkable(x, z, "land") && !huntLogic.attackSafe(x, z));
+  const drop = huntLogic.dropBagItem(state, game.huntRng ?? rng, p.x, p.z, e.dirX, e.dirZ, (x, z) => isWalkable(x, z, state.player.area) && !huntLogic.attackSafe(x, z));
   ui.toast(drop ? `The ${animalName(e.speciesId)} knocked you down and ran off. Your ${droppedName(drop.item)} is on the ground.` : `The ${animalName(e.speciesId)} knocked you down and ran off.`);
   if (drop) afterChange();
 }
@@ -1621,7 +1666,7 @@ function scareTip(e) {
   t.n++; t.last = game.elapsed;
   const who = withArticle(animalName(e.speciesId));
   const sneak = !armedWeapon() ? "Keep your distance." : document.body.classList.contains("touch") ? "Move slowly to get closer." : "Hold Shift to sneak closer.";
-  ui.toast(e.cause === "scent" ? `${who} caught your scent. Approach with the wind in your face.`
+  ui.toast(e.cause === "scent" ? (inMine() ? `${who} smelled you. The air is still down here, so scent carries every way.` : `${who} caught your scent. Approach with the wind in your face.`)
     : e.cause === "light" ? `${who} saw your flashlight. Switch it off (F).`
     : `${who} heard you. ${sneak}`);
 }
@@ -1632,22 +1677,25 @@ function stepHunt(dt, actions, wx, lifeFrame) {
     for (const b of state.bundles) b.left -= dt;
     state.bundles = state.bundles.filter(b => b.left > 0);
   }
-  if (state.player.area !== "land") { // wild animals live on land, with or without a weapon
-    if (game.hunt?.animals.length || game.hunt?.projectiles.length) game.hunt.reset();
+  const area = state.player.area;
+  if (area !== "land" && area !== "mine") { // wild animals live on land (and in the old mine), with or without a weapon
+    for (const h of [game.landHunt, game.mineHunt]) if (h && (h.animals.length || h.projectiles.length)) h.reset();
     return [];
   }
   const hunt = ensureHunt();
+  for (const other of [game.landHunt, game.mineHunt]) if (other && other !== hunt && (other.animals.length || other.projectiles.length)) other.reset(); // the other place is empty while you are away
   // The reticle and projectile simulation share the obstacles. People stop shots without blocking animal paths.
-  fixedObstacleCount ??= hunt.obstacles.length;
-  hunt.obstacles.length = fixedObstacleCount;
-  if (lifeFrame) hunt.obstacles.push(...lifeFrame.villagers);
+  hunt.fixedCount ??= hunt.obstacles.length;
+  hunt.obstacles.length = hunt.fixedCount;
+  if (lifeFrame && area === "land") hunt.obstacles.push(...lifeFrame.villagers);
   hunt.setBucket(timeBucket(state.timeMs));
   const fx = skills.skillEffects(state);
   hunt.effects.notice = fx.noticeMult; // Light Step
   hunt.effects.vital = fx.vitalMult; // Clean Shot
   syncSought(hunt);
-  const flashlightActive = game.flashlight && !state.riding && state.player.area === "land" && ["dusk", "night"].includes(timeBucket(state.timeMs));
-  hunt.update(dt, { player: { x: state.player.x, z: state.player.z, facing: state.player.facing, moving: game.walking, safe: !!state.riding || huntLogic.attackSafe(state.player.x, state.player.z), sneak: !!armedWeapon() && actions.sneak, flashlight: flashlightActive }, wind: huntWind(wx, lifeFrame) });
+  const flashlightActive = game.flashlight && !state.riding && (area === "mine" || ["dusk", "night"].includes(timeBucket(state.timeMs)));
+  const safe = !!state.riding || (area === "mine" ? mineZoneAt(state.player.x, state.player.z) === "entrance" : huntLogic.attackSafe(state.player.x, state.player.z));
+  hunt.update(dt, { player: { x: state.player.x, z: state.player.z, facing: state.player.facing, moving: game.walking, safe, sneak: !!armedWeapon() && actions.sneak, flashlight: flashlightActive }, wind: area === "mine" ? { dx: 0, dz: 0, speed: 0 } : huntWind(wx, lifeFrame) });
   if (dt > 0) handleHuntEvents(hunt.events);
   return dt > 0 ? hunt.events : [];
 }
@@ -1782,7 +1830,7 @@ function frame(now) {
     if (game.reveal.t >= game.reveal.dur) endReveal();
   }
   const bucket = timeBucket(state.timeMs);
-  if ((!["dusk", "night"].includes(bucket) || state.player.area === "home" || state.riding) && game.flashlight) {
+  if ((!(["dusk", "night"].includes(bucket) || state.player.area === "mine") || state.player.area === "home" || state.riding) && game.flashlight) {
     game.flashlight = false;
     flashlightButton.setAttribute("aria-pressed", "false");
   }
@@ -1844,11 +1892,11 @@ function frame(now) {
       if (weapon) updateBow(actions, dt, weapon);
       const walkedOver = !state.riding && bundleNear(1.1);
       if (walkedOver && !walkedOver.fullWarned) pickUpBundle(walkedOver);
-      const bundle = !state.riding && state.player.area === "land" ? bundleNear(2.4) : null;
+      const bundle = !state.riding && (state.player.area === "land" || state.player.area === "mine") ? bundleNear(2.4) : null;
       const worldInteraction = nearestInteraction(state.player) ?? life.interaction(state.player) ?? secretsLogic.secretInteraction(state)
-        ?? (bundle ? { type: "bundle", bundle, label: bundleLabel(bundle) } : null);
+        ?? mineDoorInteraction() ?? (bundle ? { type: "bundle", bundle, label: bundleLabel(bundle) } : null);
       if (state.riding) {
-        const needsDismount = worldInteraction && ["enter", "dock", "trawler", "harpoon"].includes(worldInteraction.type);
+        const needsDismount = worldInteraction && ["enter", "dock", "trawler", "harpoon", "enterMine"].includes(worldInteraction.type);
         ui.setAction(needsDismount ? "Get off first" : `Get off the ${state.riding}`);
         if (actions.interact) dismountVehicle();
       } else {
@@ -1874,12 +1922,12 @@ function frame(now) {
   const free = !game.travelling && !game.session && !dialogOpen;
   const charging = !!game.charge || game.bow.aiming;
   ui.setHotbar({ show: free && state.player.area !== "home" && !game.secretBusy,
-    land: state.player.area === "land", riding: !!state.riding, busy: charging, cooler: truckWithin(2.8) });
+    land: state.player.area === "land" || state.player.area === "mine", riding: !!state.riding, busy: charging, cooler: truckWithin(2.8) });
   ui.setCastButton(free && !state.riding && state.player.area !== "home", weapon ? state.tool : "rod");
   const cursorTool = free && !state.riding && state.player.area !== "home" ? (weapon ? "weapon" : "rod") : "";
   document.body.classList.toggle("cursor-weapon", cursorTool === "weapon");
   document.body.classList.toggle("cursor-rod", cursorTool === "rod");
-  ui.setWind(free && weapon?.kind === "bow" ? huntWind(wx, game.lastLifeFrame) : null);
+  ui.setWind(free && weapon?.kind === "bow" && !inMine() ? huntWind(wx, game.lastLifeFrame) : null);
   const huntEvents = active && !dialogOpen && !game.travelling ? stepHunt(dt, actions, wx, game.lastLifeFrame) : stepHunt(0, actions, wx, null);
   const bowAim = weapon && free ? aimView(weapon) : null;
   if (game.charge) ui.setCharge({ value: game.charge.value, distance: aim.distance, kind: aim.kind });
@@ -1987,6 +2035,8 @@ async function boot() {
       renderInfo: () => ({ ...renderer.renderer.info.render, geometries: renderer.renderer.info.memory.geometries }),
       setTime(ms) { state.timeMs = ms; },
       teleport(x, z, area = "land") { Object.assign(state.player, { x, z, area }); },
+      /** Test hook: marks the Old Mine restored (the restoration project is another module's) and returns the spot outside the door. */
+      openMine() { state.projects = { ...(state.projects ?? {}), oldMine: { ...(state.projects?.oldMine ?? {}), done: true } }; return { x: MINE_DOOR_SPOT.x, z: MINE_DOOR_SPOT.z + 1.5 }; },
       terrain: { heightAt: terrain.heightAt, waterAt: terrain.waterAt, regionAt: terrain.regionAt, surfaceAt: terrain.surfaceAt, slopeAt: terrain.slopeAt, standHeight: terrain.standHeight },
       walkable(x, z, area = "land") { return isWalkable(x, z, area); },
     };

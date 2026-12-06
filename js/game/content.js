@@ -5,10 +5,10 @@ export const TIME_LABELS = { dawn: "Dawn", day: "Day", dusk: "Dusk", night: "Nig
 export const DAY_LENGTH_MS = 24 * 60 * 1000; // 6 real minutes per time of day; the bed at home skips ahead
 export const BUCKET_LENGTH_MS = DAY_LENGTH_MS / TIME_BUCKETS.length;
 
-export const LOCATIONS = ["lake", "forestLake", "river", "forestRiver", "mountainLake", "sea", "offshore", "trench"];
+export const LOCATIONS = ["lake", "forestLake", "river", "forestRiver", "mountainLake", "sea", "offshore", "trench", "mine"];
 export const LOCATION_LABELS = {
   lake: "Village Pond", forestLake: "Forest Lake", river: "Mountain River", forestRiver: "Forest River",
-  mountainLake: "Mountain Lake", sea: "Sea Shore", offshore: "Offshore", trench: "Deep Trench",
+  mountainLake: "Mountain Lake", sea: "Sea Shore", offshore: "Offshore", trench: "Deep Trench", mine: "Underground Lake",
 };
 // Spots that need more than getting there: the Deep Trench (reached on the Ironhull Trawler) tears weak tackle apart.
 export const LOCATION_GATES = { trench: { gear: { rod: 3, reel: 3, line: 3 }, hint: "The trench tears weak tackle apart. You need at least a Master Rod, a Pro Reel and a Heavy Line." } };
@@ -25,6 +25,8 @@ export const LOCATION_FIGHT = {
   sea: { fishSpeed: 1.42, progressGain: 0.9, burstMult: 1.18, tensionGrowthMult: 1.12, zoneWidthMult: 0.9, hookMult: 0.82, nibbles: [1, 2], swell: { every: [6, 9], time: 0.7, push: 0.18 } },
   offshore: { fishSpeed: 1.58, progressGain: 0.85, burstMult: 1.26, tensionGrowthMult: 1.18, zoneWidthMult: 0.86, hookMult: 0.75, nibbles: [1, 3], swell: { every: [4, 7], time: 0.8, push: 0.24 } },
   trench: { fishSpeed: 1.72, progressGain: 0.8, burstMult: 1.34, tensionGrowthMult: 1.24, zoneWidthMult: 0.82, hookMult: 0.68, nibbles: [1, 3], swell: { every: [3, 5], time: 0.9, push: 0.3 } },
+  // The Underground Lake: still black water in a side cave, as hard as the Mountain Lake (a bonus water, not a stage).
+  mine: { fishSpeed: 1.28, progressGain: 0.95, burstMult: 1.14, tensionGrowthMult: 1.1, zoneWidthMult: 0.92, hookMult: 0.85, nibbles: [1, 2] },
 };
 export const RIVER_SPOTS = {
   eddy: { oddWeightMult: 0.65, fight: { fishSpeed: 0.9, hookMult: 0.95, nibbles: [0, 1] } },
@@ -115,6 +117,7 @@ export const HUNT_PERMIT_BY_REGION = {
   westmoor: "forestRiver",
   mountainLake: "mountainLake", highlands: "mountainLake", peaks: "mountainLake",
   beach: "sea", ocean: "sea",
+  mine: "mountainLake", // the Old Mine: opened by its restoration project, and it asks for the Mountain Lake permit like the slopes above it
 };
 // The encounter director: few animals at a time, spawned out of view, and a quiet spell after a loud shot.
 // bigKillChance: a body hit on a "big" animal drops it with this chance (vital hits always do; "small" animals always drop).
@@ -136,6 +139,11 @@ export const HUNT_GROUNDS = [
   // Open slopes and wary animals with big alert radii: within bow range they are long gone (rifle country). `tuning` overrides
   // the director here: the slopes stay sparse, so the rifle's pricey animals do not become easy money.
   { id: "highlands", region: "highlands", name: "Highland Slopes", tuning: { groupBudget: 4, spawnInterval: [11, 28], spawnDist: 17 } },
+  // The Old Mine (js/game/mine.js): its own small world, always dark, bow country. No wind (scent spreads every way but only a
+  // short way: scentOmni x alertRadius), sound carries (a loud shot reaches loudNoiseMult x its radius, scares everything and wakes the
+  // bat roost) and animals only appear at the cave's spawn points, out of sight or at least spawnDist away. `region: "mine"` is the
+  // virtual region of the cave (its permit is in HUNT_PERMIT_BY_REGION; the cave is only open after its project, see hunt.huntBlock).
+  { id: "mine", region: "mine", name: "The Old Mine", tuning: { groupBudget: 4, spawnInterval: [5, 12], spawnDist: 11, scentOmni: 0.85, loudNoiseMult: 6, windless: true, hiddenFar: 17, spawnAhead: 0.5 } },
 ];
 export const GROUND_NAMES = Object.fromEntries(HUNT_GROUNDS.map(g => [g.id, g.name]));
 // Habitats: places outside the four grounds where small game lives (see habitatsAt in hunt.js). A species lists the ground
@@ -262,6 +270,27 @@ export const GAME_SPECIES = [
     danger: { charge: 9.4, warn: 1, surprise: 5, reach: 1.9, giveUp: 7 },
     body: { rx: 0.78, rz: 1.32, cz: 0.2 }, vital: { rx: 0.32, rz: 0.34, cz: 0.62 }, height: 2.2,
     flavor: "The king of the slopes. Nothing else up here is this big, or this angry when hit." },
+  // The Old Mine (js/game/mine.js): bow country. `zones` = the chambers a species lives in (gallery, den, lake, tunnel); `flier`
+  // flutters through the air instead of walking; `sleeps` lies still until you come too close (then it charges like a bear);
+  // `danger.stalk` makes a predator follow you silently and pounce when your back stays turned (hunting.js, stalk state).
+  { id: "cave_bat", name: "Cave Bat", kind: "mammal", size: "small", flier: true, model: "cave-bat", grounds: ["mine"], zones: ["gallery"], value: 70, xp: 12, weightKg: [0.02, 0.05],
+    weights: { dawn: 3, day: 3, dusk: 3, night: 3 }, walk: 2.2, flee: 7.5, alertRadius: 5.5, alertTime: 0.5, groupSize: [2, 4], bodyHits: 1, wander: 6,
+    body: { rx: 0.28, rz: 0.26, cz: 0 }, vital: { rx: 0.14, rz: 0.13, cz: 0.06 }, height: 2,
+    flavor: "Hangs by its feet in the dark and goes off like a thrown handful of rags." },
+  { id: "cave_salamander", name: "Cave Salamander", kind: "mammal", size: "small", model: "cave-salamander", grounds: ["mine"], zones: ["lake"], value: 160, xp: 24, weightKg: [0.1, 0.3],
+    weights: { dawn: 2, day: 2, dusk: 2, night: 2 }, walk: 0.5, flee: 2.6, alertRadius: 3.5, alertTime: 0.9, groupSize: [1, 2], bodyHits: 1, wander: 2.5,
+    body: { rx: 0.17, rz: 0.4, cz: -0.02 }, vital: { rx: 0.1, rz: 0.12, cz: 0.2 }, height: 0.25,
+    flavor: "Pale as a candle and about as quick to move. It likes the wet rocks at the lake." },
+  { id: "mountain_lion", name: "Mountain Lion", kind: "mammal", size: "big", model: "mountain-lion", grounds: ["mine"], zones: ["gallery", "tunnel", "den", "lake"], value: 500, xp: 80, weightKg: [45, 90],
+    weights: { dawn: 0.6, day: 0.6, dusk: 0.6, night: 0.6 }, walk: 1.5, flee: 9, alertRadius: 8, alertTime: 2, groupSize: [1, 1], bodyHits: 4, bigKillChance: 0.35, wander: 8, weapon: "bow",
+    danger: { charge: 11, warn: 0.35, surprise: 3.2, reach: 1.7, giveUp: 5, stalk: { dist: 8.5, speed: 4.4, patience: 6, backCos: -0.15, beamCos: 0.9, beamRange: 13, light: 1.2, backoff: 3.5, rebuffs: 3, pounceDist: 10, maxTime: 70, lose: 26 } },
+    body: { rx: 0.34, rz: 0.88, cz: 0 }, vital: { rx: 0.16, rz: 0.18, cz: 0.44 }, height: 1.2,
+    flavor: "It never makes a sound. You only notice the two green coins that follow your light." },
+  { id: "cave_bear", name: "Cave Bear", kind: "mammal", size: "big", model: "cave-bear", grounds: ["mine"], zones: ["den"], sleeps: true, value: 620, xp: 95, weightKg: [220, 420],
+    weights: { dawn: 0.45, day: 0.45, dusk: 0.45, night: 0.45 }, walk: 1.1, flee: 7, alertRadius: 7, alertTime: 2.5, groupSize: [1, 1], bodyHits: 5, bigKillChance: 0.25, wander: 3, weapon: "longbow",
+    danger: { charge: 9, warn: 1, surprise: 5.5, reach: 1.9, giveUp: 6 },
+    body: { rx: 0.7, rz: 1.25, cz: 0.15 }, vital: { rx: 0.3, rz: 0.32, cz: 0.58 }, height: 2,
+    flavor: "Sleeps through the winters, the summers and most visitors. Don't count yourself among the last." },
   // Legends: they only show up when their conditions are met (ground, time of day, weather), at most once per game day,
   // and they are warier than their kin. `weapon` is advice only (a clue fact), never a hard lock. Nell's rumour board
   // can pin one: its spawn is then guaranteed after HUNT_TUNING.pityN other groups that met the conditions.
@@ -281,6 +310,11 @@ export const GAME_SPECIES = [
     weights: { dawn: 0.5 }, walk: 1.0, flee: 9.5, alertRadius: 9, alertTime: 0.9, groupSize: [1, 1], bodyHits: 1, wander: 3,
     body: { rx: 0.24, rz: 0.34, cz: 0 }, vital: { rx: 0.09, rz: 0.1, cz: 0.15 }, height: 0.58,
     flavor: "Honey and copper feathers. It struts along the reeds when the rain keeps everyone else indoors." },
+  { id: "game_pale_queen", name: "The Pale Queen", kind: "mammal", size: "big", model: "pale-queen", legend: true, grounds: ["mine"], zones: ["den", "gallery", "tunnel"], moon: "new", weapon: "bow", value: 20000, xp: 1100, weightKg: [55, 80],
+    weights: { dawn: 0.5, day: 0.5, dusk: 0.5, night: 0.5 }, walk: 1.5, flee: 9.5, alertRadius: 10, alertTime: 2, groupSize: [1, 1], bodyHits: 4, bigKillChance: 0.3, wander: 8,
+    danger: { charge: 12, warn: 0.3, surprise: 3.6, reach: 1.7, giveUp: 5, stalk: { dist: 9, speed: 4.8, patience: 5, backCos: -0.15, beamCos: 0.9, beamRange: 13, light: 1.5, backoff: 3, rebuffs: 4, pounceDist: 10.5, maxTime: 80, lose: 28 } },
+    body: { rx: 0.36, rz: 0.92, cz: 0 }, vital: { rx: 0.16, rz: 0.18, cz: 0.46 }, height: 1.25,
+    flavor: "White as a candle flame, and she knows the mine better than you ever will. Only on moonless nights." },
   { id: "game_silverhorn", name: "Silverhorn Ram", kind: "mammal", size: "big", model: "silverhorn-ram", legend: true, grounds: ["highlands"], times: ["day"], weapon: "rifle", value: 16000, xp: 1000, weightKg: [100, 150],
     weights: { day: 0.5 }, walk: 1.2, flee: 7.5, alertRadius: 30, skittish: true, alertTime: 2.4, groupSize: [1, 1], bodyHits: 3, wander: 5,
     body: { rx: 0.44, rz: 0.82, cz: 0 }, vital: { rx: 0.18, rz: 0.19, cz: 0.44 }, height: 1.75,
@@ -400,6 +434,9 @@ export const FISH = [
   { id: "mountain_lake_minnow", name: "Alpine Minnow", location: "mountainLake", times: ["dawn", "day", "night"], baseValue: 60, sizeCm: [6, 15], behavior: "darting", assetId: "fish_lake_minnow", flavor: "The first fish to leave its hiding place after a cold night.", art: { color: "#729a96", back: "#416466", belly: "#f1e1b5", fin: "#d89d59", shape: "slim", pattern: "vbars", patternColor: "#e2cf86", len: 0.63, h: 0.26 } },
   { id: "mountain_lake_fairy_shrimp", name: "Fairy Shrimp", location: "mountainLake", times: ["dawn", "dusk"], baseValue: 305, sizeCm: [2, 7], behavior: "darting", special: true, weight: 0.055, assetId: "odd_lake_fairy_shrimp", flavor: "Rows upside down with more paddles than it needs.", art: { portrait: "fairyShrimp", color: "#d39f9d", back: "#875870", belly: "#f3ddc2", fin: "#dda7ae", shape: "lobster", pattern: "lightspots", patternColor: "#faf2d4" } },
   { id: "mountain_lake_cloud_char", name: "Cloud Char", location: "mountainLake", times: ["dawn", "dusk"], weather: ["fog"], baseValue: 88, sizeCm: [30, 53], behavior: "calm", assetId: "fish_lake_cloud_char", flavor: "White patches drift along its back like low clouds.", art: { color: "#a6babf", back: "#657d8a", belly: "#f4eeeb", fin: "#bdaed0", shape: "salmon", pattern: "mottle", patternColor: "#e8eaf6", len: 0.87, h: 0.35 } },
+  // The Underground Lake (the Old Mine, location "mine"): two pale cave fish. The dark never changes, so they bite round the clock.
+  { id: "mine_blind_cavefish", name: "Blind Cavefish", location: "mine", times: ["dawn", "day", "dusk", "night"], baseValue: 68, sizeCm: [6, 14], behavior: "calm", assetId: "fish_blind_cavefish", flavor: "Has no use for eyes and does well without them.", art: { color: "#e8d9d0", back: "#c9aaa2", belly: "#fbf1e8", fin: "#e8c9c2", shape: "slim", pattern: "none", patternColor: "#d8b8b0", len: 0.7, h: 0.28 } },
+  { id: "mine_pale_eel", name: "Pale Eel", location: "mine", times: ["dusk", "night"], baseValue: 150, sizeCm: [45, 95], behavior: "zigzag", assetId: "fish_pale_eel", flavor: "Colourless, slow and quietly everywhere in the black water.", art: { color: "#dcd7cc", back: "#9fa4a8", belly: "#f4f1e8", fin: "#c9c8c0", shape: "eel", pattern: "none", patternColor: "#b4b2aa", len: 1, h: 0.2 } },
   { id: "legend_bell_of_the_tarn", name: "Bell of the Tarn", location: "mountainLake", times: ["night"], baseValue: 1450, sizeCm: [77, 128], behavior: "boss", legendary: true, assetId: "fish_bell_of_the_tarn", flavor: "The ice-blue lake rings softly when its fins meet the surface.",
     hunt: { bucket: "night", window: [0.18, 0.5], gear: { line: 2 }, chance: 0.22, clue: "Early on a Mountain Lake night listen for a bell over the water. A Braided Line can reach it." },
     art: { color: "#9b90be", back: "#514a77", belly: "#f5ddb1", fin: "#cead74", shape: "deep", pattern: "moon", patternColor: "#fff0b8", len: 0.83, h: 0.55, shine: true } },
@@ -537,13 +574,13 @@ export const regularAt = loc => FISH.filter(f => f.location === loc && kindOf(f)
 // Collection milestones: purely cosmetic rewards (no gameplay bonus), claimed at the collection board once reached.
 const KEEPER_NAMES = {
   lake: "Village Pond Keeper", forestLake: "Forest Lake Keeper", river: "Mountain River Keeper", forestRiver: "Forest River Keeper",
-  mountainLake: "Mountain Lake Keeper", sea: "Shore Keeper", offshore: "Offshore Keeper", trench: "Trench Keeper",
+  mountainLake: "Mountain Lake Keeper", sea: "Shore Keeper", offshore: "Offshore Keeper", trench: "Trench Keeper", mine: "Cave Keeper",
 };
-const GROUND_TITLES = { woods: "Woods Stalker", heath: "Heath Ranger", marsh: "Marsh Fowler", highlands: "Highland Hunter" };
-const GROUND_PENNANTS = { woods: "#6f7f3a", heath: "#9a6a8e", marsh: "#5f8a86", highlands: "#8a7a62" };
+const GROUND_TITLES = { woods: "Woods Stalker", heath: "Heath Ranger", marsh: "Marsh Fowler", highlands: "Highland Hunter", mine: "Cave Delver" };
+const GROUND_PENNANTS = { woods: "#6f7f3a", heath: "#9a6a8e", marsh: "#5f8a86", highlands: "#8a7a62", mine: "#55606e" };
 const PENNANT_COLORS = {
   lake: "#5f8f4e", forestLake: "#ae6b43", river: "#4f86c6", forestRiver: "#3f8772",
-  mountainLake: "#9b82b2", sea: "#e0a13a", offshore: "#3f6e8c", trench: "#5a4a9a",
+  mountainLake: "#9b82b2", sea: "#e0a13a", offshore: "#3f6e8c", trench: "#5a4a9a", mine: "#4d6a78",
 };
 export const MILESTONES = [
   ...LOCATIONS.map(loc => ({ id: `keeper_${loc}`, name: KEEPER_NAMES[loc], icon: "fish", need: { regular: loc }, reward: `${LOCATION_LABELS[loc]} pennant at home`, pennant: PENNANT_COLORS[loc] })),
@@ -573,6 +610,7 @@ export const RARITY_WEIGHTS = {
   sea: { common: 83, rare: 14, legendary: 3 },
   offshore: { common: 78, rare: 18, legendary: 4 },
   trench: { common: 74, rare: 21, legendary: 5 },
+  mine: { common: 84, rare: 13, legendary: 3 },
 };
 
 // Rarer fish fight longer and burst harder (not just faster everywhere).
@@ -669,7 +707,7 @@ export const GEAR_LABELS = { rod: "Rod", reel: "Reel", line: "Line" };
 // One skill point per level gained. XP per catch depends on the place, not the price, so it grows gently.
 export const LEVEL_CAP = 25;
 export const LEVEL_XP = { base: 150, perLevel: 80, perLevelSq: 6 };
-export const LOCATION_XP = { lake: 5, forestLake: 6, river: 8, forestRiver: 10, mountainLake: 12, sea: 14, offshore: 19, trench: 26 };
+export const LOCATION_XP = { lake: 5, forestLake: 6, river: 8, forestRiver: 10, mountainLake: 12, sea: 14, offshore: 19, trench: 26, mine: 12 };
 export const RARITY_XP = { common: 1, rare: 2.5, legendary: 6 };
 // Extra XP factor for odd catches, giants, legends and myths (on top of their place's XP).
 export const KIND_XP = { fish: 1, odd: 3, giant: 5, legend: 12, mythic: 20 };

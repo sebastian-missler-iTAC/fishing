@@ -2,6 +2,7 @@
 import { GEAR, BOAT_PRICE, TRAWLER, HARPOON, PERMIT_BY_ID, FREE_WATER, RARITY_RANK, BAGS, STREAK, VEHICLES, regularAt } from "./content.js";
 import { skillEffects } from "./skills.js";
 import { defaultParking } from "./vehicles.js";
+import { mineOpen } from "./mine.js";
 import { BAITS_BY_ID, DEFAULT_BAIT, MAX_BAIT_STOCK, addBaitPack, baitsSoldAt, equipBait } from "./bait.js";
 
 export const bagCapacity = state => BAGS[state.bag].slots + skillEffects(state).bagBonus;
@@ -167,7 +168,7 @@ export const hasPermit = (state, location) => location === FREE_WATER || !PERMIT
 /** Is this water open to the player? The pond is free, land waters need their permit, the offshore deck needs the boat and
  * the Deep Trench the trawler. (Gear gates for the trench are a separate rule, see reachableLocations in orders.js.) */
 export const waterOpen = (state, location) => hasPermit(state, location)
-  && (location === "offshore" ? state.boatOwned : location === "trench" ? state.trawlerOwned : true);
+  && (location === "offshore" ? state.boatOwned : location === "trench" ? state.trawlerOwned : location === "mine" ? mineOpen(state) : true);
 
 /** Permits are bought in order: the previous one must be owned first. */
 export const permitAvailable = (state, id) => !!PERMIT_BY_ID[id] && (!PERMIT_BY_ID[id].requires || state.permits.includes(PERMIT_BY_ID[id].requires));

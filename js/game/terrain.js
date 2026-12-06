@@ -10,6 +10,7 @@
 // - deckAt / standHeight: piers and bridges are walkable decks above the water (bridge decks arch from bank to bank).
 import { MAP } from "./map.js";
 import { decorSolids } from "./decor.js";
+import { inMineArea, MINE_FLOOR_Y } from "./mine.js";
 
 const B = MAP.bounds;
 const X0 = B.minX, Z0 = B.minZ;
@@ -383,7 +384,7 @@ function buildHeights() {
 
 function ensureHeights() { if (!grid) buildHeights(); }
 
-export function heightAt(x, z) { ensureHeights(); return bilinear(grid, x, z); }
+export function heightAt(x, z) { if (inMineArea(x, z)) return MINE_FLOOR_Y; ensureHeights(); return bilinear(grid, x, z); } // the Old Mine is a flat room far outside the map
 
 export function slopeAt(x, z) {
   const e = 0.5;

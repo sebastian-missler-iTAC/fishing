@@ -158,9 +158,14 @@ export function firstObstacle(obstacles, ax, az, bx, bz, heightAt = null) {
  * spawnOk(sp, x, z): may this species appear at this spot (the Golden Pheasant only at the reed edge of a pool).
  * canHitAt(x, z): is an animal at this point in play? False (a closed area): shots fly past it and a bear there never charges.
  * The pity counter for a sought species only counts groups spawned while the sought one was eligible too.
+ * The Old Mine (js/game/mine.js) is a hunt of its own with more hooks: solidAt(x, z) = rock (shots stop in it), sightClear(ax, az, bx, bz)
+ * = walls hide the player from animals (noticing needs a clear line), spawnPoints = [{ x, z, zone }] where the director may put
+ * animals (out of sight, or at least `hiddenFar` away) and tuning flags `windless` / `scentOmni` (scent in every direction, a short
+ * way), `loudNoiseMult` (a loud shot is heard that much farther and wakes the roost: event "burst" at `roost`). A place may carry a
+ * `zone`, and a species with `zones` only lives in those. A species with `danger.stalk` follows silently (state "stalk"), see below.
  */
-export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, isWalkable = () => true, bucket = "day", sought = null, tuning = {}, obstacles = [], species = ANIMALS_DEMO, groundAt = null, eligible = () => true, spawnOk = () => true, placeAt = null, swimOk = () => false, wetAt = () => false, shoreOf = null, groundTuning = {}, canHitAt = () => true } = {}) {
-  const T = { spawning: true, groupBudget: 4, spawnDist: 24, spawnReach: [3, 15], spawnView: null, recycleDist: Infinity, spawnAhead: 0, aheadArc: 1.1, spawnInterval: [9, 22], pityN: 4, vitalScale: 1, despawnDist: 50, quietAfterLoud: 60, bigKillChance: 0.8, skittishRun: { time: 7, turn: 1.45, speed: 0.6 }, scentMult: 1.5, attackCooldown: 150, ...tuning };
+export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, isWalkable = () => true, bucket = "day", sought = null, tuning = {}, obstacles = [], species = ANIMALS_DEMO, groundAt = null, eligible = () => true, spawnOk = () => true, placeAt = null, swimOk = () => false, wetAt = () => false, shoreOf = null, groundTuning = {}, canHitAt = () => true, solidAt = null, sightClear = null, spawnPoints = null } = {}) {
+  const T = { spawning: true, groupBudget: 4, spawnDist: 24, spawnReach: [3, 15], spawnView: null, recycleDist: Infinity, spawnAhead: 0, aheadArc: 1.1, spawnInterval: [9, 22], pityN: 4, vitalScale: 1, despawnDist: 50, quietAfterLoud: 60, bigKillChance: 0.8, skittishRun: { time: 7, turn: 1.45, speed: 0.6 }, scentMult: 1.5, attackCooldown: 150, windless: false, scentOmni: 0.85, loudNoiseMult: 1, hiddenFar: 17, roost: null, ...tuning };
   const hunt = {
     animals: [], projectiles: [], events: [], groups: [], tuning: T, bounds,
     bucket, sought, pity: 0, quiet: 0, time: 0, spawnTimer: 2, nextId: 1,
@@ -190,7 +195,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       const a = {
         id: hunt.nextId++, speciesId, sp, group, x: ok ? px : x, z: ok ? pz : z, y: 0, facing: rng.range(0, TAU),
         state: "graze", timer: rng.range(1, 6), home: { x, z }, target: null, threat: { x: 0, z: 0 },
-        hits: 0, limp: false, flying: false, flyT: 0, fleeT: 0, calmUntil: 0, dist: 0, panic: false, born: hunt.time, wet,
+        hits: 0, limp: false, flying: false, flyT: 0, sleeping: !!sp.sleeps, lit: false, fleeT: 0, calmUntil: 0, dist: 0, panic: false, born: hunt.time, wet,
       };
       group.members.push(a);
       animals.push(a);
@@ -202,7 +207,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
 
   // Where a species lives. With placeAt: the spot's ground or habitat tags; without: the player's ground (old rule).
   const livesAt = (sp, place) => (placeAt
-    ? !!place && (sp.grounds?.includes(place.ground) || !!sp.habitats?.some(t => place.tags.includes(t)))
+    ? !!place && (sp.grounds?.includes(place.ground) || !!sp.habitats?.some(t => place.tags.includes(t))) && (!sp.zones || !place.zone || sp.zones.includes(place.zone))
     : !hunt.ground || !sp.grounds || sp.grounds.includes(hunt.ground)) && eligible(sp);
   const livesHere = sp => (!hunt.ground || !sp.grounds || sp.grounds.includes(hunt.ground)) && eligible(sp);
   const soughtHere = () => !!hunt.sought && !!species[hunt.sought] && livesHere(species[hunt.sought]);
@@ -235,6 +240,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
 
   /** A spot out of view: just beyond the screen edge. With placeAt anywhere animals may live, else in the player's ground. */
   function spawnSpot() {
+    if (spawnPoints) return spawnAtPoint();
     for (let i = 0; i < 24; i++) {
       // A moving player meets new animals ahead of them more often than behind: they are the ones that come into view.
       const ang = T.spawnAhead > 0 && hunt.heading && rng.next() < T.spawnAhead ? hunt.heading.ang + rng.range(-T.aheadArc, T.aheadArc) : rng.range(0, TAU), d = offscreenDist(ang) + rng.range(T.spawnReach[0], T.spawnReach[1]);
@@ -244,6 +250,26 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       if (isWalkable(x, z) && (!groundAt || groundAt(x, z) === hunt.ground)) return { x, z, place: null };
     }
     return null;
+  }
+
+  /** Mine director: one of the cave's spawn points, far enough away and out of sight (or far enough that darkness hides it). */
+  function spawnAtPoint() {
+    const ok = spawnPoints.filter(p => {
+      const d = Math.hypot(p.x - player.x, p.z - player.z);
+      if (d < T.spawnDist || d > T.despawnDist - 8 || animals.some(m => Math.hypot(m.x - p.x, m.z - p.z) < 5)) return false;
+      return d >= T.hiddenFar || !sightClear || !sightClear(p.x, p.z, player.x, player.z);
+    });
+    if (!ok.length) return null;
+    let pool = ok;
+    if (T.spawnAhead > 0 && hunt.heading && rng.next() < T.spawnAhead) {
+      const hx = Math.cos(hunt.heading.ang), hz = Math.sin(hunt.heading.ang);
+      const ahead = ok.filter(p => { const d = Math.hypot(p.x - player.x, p.z - player.z) || 1; return ((p.x - player.x) * hx + (p.z - player.z) * hz) / d > 0.25; });
+      if (ahead.length) pool = ahead;
+    }
+    const p = pool[Math.floor(rng.next() * pool.length)];
+    const x = p.x + rng.range(-1, 1), z = p.z + rng.range(-1, 1), at = placeAt && (placeAt(x, z) ? { x, z } : placeAt(p.x, p.z) ? { x: p.x, z: p.z } : null);
+    if (!at) return null;
+    return { x: at.x, z: at.z, place: placeAt(at.x, at.z) };
   }
 
   // Director spawn (counts toward the pity counter when it lands in the player's ground). Returns the group or null.
@@ -260,6 +286,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       if (!spawnOk(species[id], spot.x, spot.z)) continue;
       if (forced && place && place.ground !== hunt.ground) continue;
       const group = makeGroup(id, spot.x, spot.z, undefined, !!place?.wet && !!species[id].swims);
+      if (group && species[id].danger?.stalk && !player.safe) for (const m of group.members) if (species[id].legend || rng.next() < 0.75) startStalk(m); // a legend of the dark is always on your trail
       if (group && hunt.sought && (!place || place.ground === hunt.ground)) hunt.pity = id === hunt.sought ? 0 : counts ? hunt.pity + 1 : hunt.pity;
       return group;
     }
@@ -363,8 +390,8 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     a.chase = from === player;
     a.state = a.hits > 0 ? "wounded" : "flee";
     a.limp = a.hits > 0;
-    a.fleeT = 0; a.flyT = 0; a.fleeSide = fleeFlip = -fleeFlip; // alternates, so neighbours part ways
-    a.flying = a.sp.kind === "bird";
+    a.fleeT = 0; a.flyT = a.sp.flier ? (a.y || 0) / 5 : 0; a.fleeSide = fleeFlip = -fleeFlip; // alternates, so neighbours part ways
+    a.flying = a.sp.kind === "bird" || !!a.sp.flier; a.sleeping = false; a.stalk = null;
     emit({ type: "flee", id: a.id, speciesId: a.speciesId, x: a.x, z: a.z, cause: a.hits > 0 ? null : cause });
     if (!spread) return;
     for (const m of a.group.members) {
@@ -377,6 +404,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
   // by charges instead.
   function spook(a, cause = "noise") {
     if (a.sp.danger && a.dist < surpriseRadius(a) && startCharge(a)) return;
+    if (stalker(a)) { startStalk(a); return; }
     if (a.sp.lookBack && !a.looked) { a.looked = true; a.state = "trot"; a.timer = 1.1; a.limp = false; return; }
     startFlee(a, player, true, cause);
   }
@@ -393,7 +421,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     if (!d || !alive(a)) return false;
     if (mauling(a)) return true;
     if (player.safe || !canHitAt(a.x, a.z) || hunt.attackCooldown > 0 || animals.some(m => m !== a && mauling(m))) return false; // never out of a closed area
-    a.state = "warn"; a.timer = d.warn; a.chargeT = 0; a.limp = false; a.chase = false; a.flying = false;
+    a.state = "warn"; a.timer = d.warn; a.chargeT = 0; a.limp = false; a.chase = false; a.flying = false; a.sleeping = false; a.stalk = null;
     emit({ type: "charge", id: a.id, speciesId: a.speciesId, x: a.x, z: a.z });
     return true;
   }
@@ -431,8 +459,71 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     }
   }
 
+  // ---- stalkers: the mountain lion and the Pale Queen -------------------------------------------------------
+  // A species with `danger.stalk` that notices the player (or spawns on their trail) does not run or warn: it follows silently
+  // in the `stalk` state, keeping `dist` away, behind the player and out of their sight when it can (it holds still while you
+  // look its way, with a wall in between it closes in). Two things decide how it ends:
+  //  - Light: while the player's flashlight beam holds it (inside beamCos / beamRange) it hesitates; after `light` seconds in
+  //    the beam it backs off for `backoff` seconds, and after `rebuffs` such rebuffs it gives up and leaves.
+  //  - Back turned: while it is behind the player (the player looks more than backCos away from it) within pounceDist, a
+  //    clock runs; after `patience` seconds it pounces (startCharge: the same charge, maul, knock-down and retreat as a bear).
+  //    Facing it (even without light) winds the clock back. It never pounces on a safe player, within the attack cooldown or
+  //    while another animal is mauling. Tells: event "stalkTell" (a soft sound; `close` once the clock is past 60%), eyes in the beam (a.lit).
+  const stalker = a => !!a.sp.danger?.stalk && !player.safe;
+  const sees = a => !sightClear || sightClear(a.x, a.z, player.x, player.z);
+  function startStalk(a) {
+    if (!alive(a) || a.state === "stalk" || !a.sp.danger?.stalk) return;
+    a.state = "stalk"; a.limp = false; a.chase = false; a.flying = false; a.sleeping = false; a.lit = false;
+    a.stalk = { t: 0, backT: 0, litT: 0, back: 0, rebuffs: a.stalk?.rebuffs ?? 0, tell: rng.range(2.5, 5), side: rng.next() < 0.5 ? -1 : 1, warned: false };
+    emit({ type: "stalk", id: a.id, speciesId: a.speciesId, x: a.x, z: a.z });
+  }
+  function updateStalk(a, dt, d, dx, dz) {
+    const st = a.sp.danger.stalk, S = a.stalk, len = d || 1;
+    S.t += dt;
+    a.lit = false;
+    if (player.safe) { a.state = "graze"; a.timer = rng.range(2, 5); a.home = { x: a.x, z: a.z }; a.calmUntil = hunt.time + 8; return; }
+    if (S.t > st.maxTime) { retreat(a); return; }
+    if (d > st.lose) { removeAnimal(a, "far"); return; }
+    const fx = Math.sin(player.facing), fz = Math.cos(player.facing);
+    const cosA = (fx * -dx + fz * -dz) / len; // 1: the player looks straight at it, -1: it is right behind them
+    const inBeam = player.flashlight && cosA > st.beamCos && d < st.beamRange && sees(a);
+    a.lit = inBeam;
+    if (S.back > 0) { // backing off from the light
+      S.back -= dt;
+      moveDir(a, -dx / len, -dz / len, st.speed * 0.8 * dt, dt, false, true);
+      return;
+    }
+    if (inBeam) {
+      S.litT += dt;
+      if (S.litT >= st.light) {
+        S.litT = 0; S.backT = 0; S.back = st.backoff; S.side = -S.side; S.warned = false;
+        emit({ type: "stalkRebuff", id: a.id, speciesId: a.speciesId, x: a.x, z: a.z });
+        if (++S.rebuffs >= st.rebuffs) retreat(a);
+        return;
+      }
+    } else S.litT = Math.max(0, S.litT - dt * 0.5);
+    // The clock: it only runs while the lion is behind the player and close enough to spring.
+    if (cosA < st.backCos && d < st.pounceDist) S.backT += dt;
+    else S.backT = Math.max(0, S.backT - dt * (cosA > 0.3 ? 2 : 0.5));
+    if (!S.warned && S.backT > st.patience * 0.6) { S.warned = true; emit({ type: "stalkTell", id: a.id, speciesId: a.speciesId, x: a.x, z: a.z, close: true }); }
+    if (S.backT < st.patience * 0.3) S.warned = false;
+    if (S.backT >= st.patience) {
+      if (startCharge(a)) return; // the pounce: a short crouch, then the same charge as a bear
+      S.backT = st.patience * 0.55; // cooldown or someone else is mauling: not now
+    }
+    S.tell -= dt;
+    if (S.tell <= 0 && d < 18) { emit({ type: "stalkTell", id: a.id, speciesId: a.speciesId, x: a.x, z: a.z, close: false }); S.tell = rng.range(5.5, 10); }
+    // Where it wants to be: behind the player, `dist` away, a little to one side. Watched (and not lit) it holds still.
+    const watched = cosA > 0.35 && sees(a);
+    if (watched && d < st.dist * 1.6) { turnTo(a, Math.atan2(dx, dz), dt, 6); return; }
+    if (d < st.dist * 0.75) { moveDir(a, -dx / len, -dz / len, st.speed * 0.5 * dt, dt, false, true); return; } // too close: eases away
+    const ang = Math.atan2(-fz, -fx) + S.side * 0.6, tx = player.x + Math.cos(ang) * st.dist - a.x, tz = player.z + Math.sin(ang) * st.dist - a.z, left = Math.hypot(tx, tz);
+    if (left > 1.2) { moveDir(a, tx / left, tz / left, st.speed * dt, dt); watchStuck(a, dt, st.speed); } else turnTo(a, Math.atan2(dx, dz), dt, 6);
+  }
+
   function startAlert(a, toward, cause = "noise") {
     if (a.state !== "graze" && a.state !== "walk") return;
+    a.sleeping = false;
     a.state = "alert"; a.timer = a.sp.alertTime * rng.range(0.85, 1.15); a.panic = false; a.cause = cause;
     a.threat.x = toward.x; a.threat.z = toward.z;
   }
@@ -440,6 +531,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
   /** Wind carries scent from the player to the animal when the animal is downwind of them (inside a ~60 degree cone). */
   const scentRadius = a => a.sp.alertRadius * T.scentMult;
   function scentReaches(a, d) {
+    if (T.windless) return !a.sp.skittish && d > 1e-6 && d < a.sp.alertRadius * T.scentOmni; // still air: every way, a short way
     const w = hunt.wind, wl = Math.hypot(w.dx, w.dz);
     if (a.sp.skittish || w.speed < 0.2 || wl < 1e-6 || d >= scentRadius(a) || d < 1e-6) return false;
     return ((a.x - player.x) * w.dx + (a.z - player.z) * w.dz) / (d * wl) > 0.5;
@@ -481,11 +573,13 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     if (a.state === "graze" || a.state === "walk") {
       if (a.state === "graze") a.walkWatch = null; // standing still is not being stuck
       if (sp.danger && d < surpriseRadius(a) && startCharge(a)) return; // walked right up to a bear
+      if (a.sleeping) { a.timer = 5; return; } // a sleeper only wakes when you step too close (above), are hit or make a loud noise
       // Skittish animals (open mountain slopes) skip the stare and bolt the moment they notice you.
       if (hunt.time >= a.calmUntil) {
-        if (d < noticeRadius(a)) { const cause = noticeCause(a, d); if (sp.skittish) startFlee(a, player, true, cause); else startAlert(a, player, cause); return; }
-        if (scentReaches(a, d)) { startAlert(a, player, "scent"); return; }
+        if (d < noticeRadius(a) && sees(a)) { const cause = noticeCause(a, d); if (stalker(a)) startStalk(a); else if (sp.skittish) startFlee(a, player, true, cause); else startAlert(a, player, cause); return; }
+        if (scentReaches(a, d)) { if (stalker(a)) startStalk(a); else startAlert(a, player, "scent"); return; }
       }
+      if (sp.flier) { a.flying = true; a.y = 1.15 + 0.4 * Math.sin(hunt.time * 2.3 + a.id * 1.7); } // bats flutter in a loose swarm
       a.timer -= dt;
       if (a.state === "graze") {
         if (a.timer <= 0) {
@@ -502,6 +596,8 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       }
       return;
     }
+
+    if (a.state === "stalk") { updateStalk(a, dt, d, dx, dz); return; }
 
     if (a.state === "alert") {
       turnTo(a, Math.atan2(player.x - a.x, player.z - a.z), dt, 6);
@@ -623,13 +719,14 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     for (const a of living) {
       if (a === best || !alive(a)) continue;
       const fromShooter = Math.hypot(a.x - shooter.x, a.z - shooter.z), fromImpact = Math.hypot(a.x - p.x, a.z - p.z);
-      if (w.loud ? fromShooter < w.noise : (fromImpact < 3.5 || a.id === p.targetId) && !best) {
+      if (w.loud ? fromShooter < w.noise * T.loudNoiseMult : (fromImpact < 3.5 || a.id === p.targetId) && !best) {
         const before = a.state;
         startFlee(a, shooter, true, "noise");
         if (a.state !== before) scared++;
       } else if (!w.loud && fromShooter < w.noise) startAlert(a, shooter);
     }
     if (scared) emit({ type: "scare", count: scared, x: p.x, z: p.z });
+    if (w.loud && T.roost) emit({ type: "burst", x: T.roost.x, z: T.roost.z }); // the echo wakes the whole roost
     // The animal that was hit can still alarm the quiet-shot group mates.
     if (best && !w.loud) for (const m of best.group.members) if (m !== best && alive(m)) startAlert(m, shooter);
   }
@@ -678,6 +775,8 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       const u0 = Math.min(1, (p.t - dt) / p.T);
       const heightAt = t => shotHeight(p, w, u0 + (u - u0) * t);
       const block = firstObstacle(obstacles, px, pz, nx, nz, heightAt);
+      let wallT = null; // rock (the mine's walls) stops a shot too
+      if (solidAt) { const steps = Math.max(1, Math.ceil(Math.hypot(nx - px, nz - pz) / 0.4)); for (let k = 1; k <= steps; k++) if (solidAt(px + (nx - px) * k / steps, pz + (nz - pz) * k / steps)) { wallT = k / steps; break; } }
       let hit = null;
       for (const a of animals) {
         if (!alive(a) || !canHitAt(a.x, a.z)) continue; // an animal in a closed area is not there for the shot: it flies past
@@ -685,7 +784,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
         // An arrow high in its arc sails over an animal; it only strikes on the way down.
         if (t !== null && heightAt(t) <= (a.flying ? 3 : a.sp.height ?? 1.3) && (!hit || t < hit.t)) hit = { t, animal: a };
       }
-      const stopT = Math.min(block?.t ?? 2, hit?.t ?? 2);
+      const stopT = Math.min(block?.t ?? 2, wallT ?? 2, hit?.t ?? 2);
       const k = stopT <= 1 ? stopT : 1;
       p.x = px + (nx - px) * k; p.z = pz + (nz - pz) * k;
       p.y = shotHeight(p, w, u0 + (u - u0) * k);

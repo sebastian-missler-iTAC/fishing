@@ -18,6 +18,8 @@ import { createRng } from "../js/game/rng.js";
 import { createState } from "../js/game/state.js";
 import { perCast } from "./progression-sim.mjs";
 import { gearAt, REFERENCE_TIER } from "./balance-sim.mjs";
+import { WORLD } from "../js/game/world.js";
+import { MINE, ROOST, minePlaces, mineSolid, mineSightClear, minePillars, mineSpawnPoints, mineGroundAt, mineWalkable } from "../js/game/mine.js";
 
 const MINUTES = Number(process.argv[2]) || 120;
 const DT = 0.05;
@@ -33,6 +35,7 @@ export const LOS_BLOCKED = {
   heath: { bow: 0.12, longbow: 0.16, rifle: 0.29 },
   marsh: { bow: 0.04, longbow: 0.05, rifle: 0.09 },
   highlands: { bow: 0.21, longbow: 0.28, rifle: 0.52 },
+  mine: { bow: 0.3, longbow: 0.38, rifle: 0.55 }, // walls, pillars and tunnel bends (measure with --los)
 };
 export const terrainFactor = (ground, weaponId) => TERRAIN_BASE - BLOCK_COST * (LOS_BLOCKED[ground]?.[weaponId] ?? 0.15);
 const LOS_BANDS = { bow: [7, 11], longbow: [10, 14], rifle: [16, 22] };
@@ -46,6 +49,7 @@ export const GROUND_SALE = {
   heath: { rate: C.KIOSK_RATE, rt: 55 },
   marsh: { rate: C.KIOSK_RATE, rt: 55 },
   highlands: { rate: C.KIOSK_RATE, rt: 45 },
+  mine: { rate: 1, rt: 100 }, // out of the mine, down the mountain road to the Hunter's Lodge
   // Habitats outside the grounds (informational rows): the nearest kiosk or the village.
   lake: { rate: C.KIOSK_RATE, rt: 45 },
   shore: { rate: C.KIOSK_RATE, rt: 45 },
@@ -55,6 +59,20 @@ export const GROUND_SALE = {
 const SELL_UI_S = 15;
 
 const WIND = { dx: 1, dz: 0 }; // the wind blows toward +x
+
+/** A hunt on a ground, and where the hunter starts. The Old Mine is a room of its own with spawn points, rock and still air (as in main.js makeMineHunt);
+ * its walls are not simulated for the hunter's walk, which LOS_BLOCKED.mine and the terrain factor pay for. */
+function newHunt(rng, ground, species, bucket, groundTuning) {
+  if (ground !== "mine") return { hunt: createHunt(rng, { bounds: BOUNDS, species, tuning: C.HUNT_TUNING, bucket, groundTuning }), start: { x: 0, z: 0 } };
+  const mp = minePlaces();
+  const hunt = createHunt(rng, {
+    bounds: WORLD.mine, isWalkable: mp.landOk, groundAt: mineGroundAt, placeAt: mp.placeAt, swimOk: mp.swimOk, wetAt: mp.wetAt, shoreOf: mp.shoreOf, groundTuning,
+    species, tuning: { ...C.HUNT_TUNING, roost: { x: MINE.cx + ROOST.x, z: MINE.cz + ROOST.z } }, obstacles: minePillars(), bucket,
+    solidAt: mineSolid, sightClear: mineSightClear, spawnPoints: mineSpawnPoints(),
+  });
+  return { hunt, start: { x: MINE.cx, z: MINE.cz - 2 } };
+}
+const MINE_WIND = { dx: 0, dz: 0, speed: 0 };
 const gauss = rng => Math.sqrt(-2 * Math.log(1 - rng.next())) * Math.cos(2 * Math.PI * rng.next());
 
 /** Play `minutes` of hunting on a ground with a weapon. Returns per-minute rates and shot stats. */
@@ -65,9 +83,9 @@ export function huntRun(ground, weaponId, { minutes = MINUTES, seed = 11, capaci
     .map(sp => [sp.id, sp.grounds.includes(ground) || sp.habitatMult === undefined ? sp : { ...sp, weights: Object.fromEntries(Object.entries(sp.weights).map(([k, w]) => [k, w * sp.habitatMult])) }]));
   const rng = createRng(seed), aimRng = createRng(seed * 7 + 1);
   const groundTuning = Object.fromEntries(C.HUNT_GROUNDS.filter(g => g.tuning).map(g => [g.id, g.tuning]));
-  const hunt = createHunt(rng, { bounds: BOUNDS, species, tuning: C.HUNT_TUNING, bucket: "dawn", groundTuning });
+  const { hunt, start } = newHunt(rng, ground, species, "dawn", groundTuning);
   if (C.GROUND_NAMES[ground]) hunt.ground = ground; // habitats (lake, shore...) have no ground
-  const me = { x: 0, z: 0 };
+  const me = { ...start };
   let t = 0, coins = 0, xp = 0, kills = 0, clean = 0, walkS = 0;
   let aim = 0, reload = 0, target = null, last = new Map();
   const total = minutes * 60;
@@ -116,7 +134,7 @@ export function huntRun(ground, weaponId, { minutes = MINUTES, seed = 11, capaci
       }
     }
     for (const a of hunt.animals) last.set(a.id, { x: a.x, z: a.z });
-    hunt.update(DT, { player: { x: me.x, z: me.z, moving, sneak }, wind: { ...WIND, speed: 0.6 } });
+    hunt.update(DT, { player: { x: me.x, z: me.z, moving, sneak, facing: target ? Math.atan2(target.x - me.x, target.z - me.z) : 0, flashlight: ground === "mine" }, wind: ground === "mine" ? MINE_WIND : { ...WIND, speed: 0.6 } });
     t += DT;
     for (const e of hunt.events) {
       if (e.type !== "down") continue;
@@ -149,15 +167,22 @@ export function walkerSightings(ground, bucket, seed, { minutes = 60, view = 18 
   const species = Object.fromEntries(C.GAME_SPECIES.filter(sp => sp.grounds.includes(ground) && !sp.legend).map(sp => [sp.id, sp]));
   const groundTuning = Object.fromEntries(C.HUNT_GROUNDS.filter(g => g.tuning).map(g => [g.id, g.tuning]));
   const rng = createRng(seed), dirRng = createRng(seed + 5);
-  const hunt = createHunt(rng, { bounds: BOUNDS, species, tuning: C.HUNT_TUNING, bucket, groundTuning });
+  const { hunt, start } = newHunt(rng, ground, species, bucket, groundTuning);
   hunt.ground = ground;
-  const me = { x: 0, z: 0 };
+  const me = { ...start };
+  const mine = ground === "mine", path = mine ? [[0, -2], [-14, -3], [-30, -5], [-40, -9], [-30, -5], [-14, -3], [0, -2], [14, -1], [28, -1], [36, 2], [28, -1], [14, -1]].map(([x, z]) => ({ x: MINE.cx + x, z: MINE.cz + z })) : null;
+  let leg = 0;
   let ang = 0, t = 0, visT = 0, firstSeen = null;
   const seen = new Set(), kinds = new Set();
   while (t < minutes * 60) {
-    if (Math.floor(t / 20) !== Math.floor((t - DT) / 20)) ang += (dirRng.next() - 0.5) * 2;
-    me.x = Math.max(-380, Math.min(380, me.x + Math.cos(ang) * WALK * DT)); me.z = Math.max(-380, Math.min(380, me.z + Math.sin(ang) * WALK * DT));
-    hunt.update(DT, { player: { x: me.x, z: me.z, moving: true, sneak: false }, wind: { ...WIND, speed: 0.6 } });
+    if (mine) { // a walker tours the chambers along the tunnels (the room is small, so it loops)
+      const g = path[leg % path.length], d = Math.hypot(g.x - me.x, g.z - me.z);
+      if (d < 1) leg++; else { me.x += (g.x - me.x) / d * WALK * DT; me.z += (g.z - me.z) / d * WALK * DT; ang = Math.atan2(g.x - me.x, g.z - me.z); }
+    } else {
+      if (Math.floor(t / 20) !== Math.floor((t - DT) / 20)) ang += (dirRng.next() - 0.5) * 2;
+      me.x = Math.max(-380, Math.min(380, me.x + Math.cos(ang) * WALK * DT)); me.z = Math.max(-380, Math.min(380, me.z + Math.sin(ang) * WALK * DT));
+    }
+    hunt.update(DT, { player: { x: me.x, z: me.z, moving: true, sneak: false, facing: mine ? ang : 0, flashlight: mine }, wind: mine ? MINE_WIND : { ...WIND, speed: 0.6 } });
     const vis = hunt.animals.filter(a => a.state !== "down" && Math.hypot(a.x - me.x, a.z - me.z) < view);
     if (vis.length) { visT += DT; firstSeen ??= t; }
     for (const a of vis) { seen.add(a); kinds.add(a.speciesId); }
@@ -186,6 +211,7 @@ export const STAGES = [
   { ground: "heath", weapon: "longbow", vs: "sea", capacity: 14, check: true, note: "longbow: around the Mountain Lake and Sea Shore" },
   { ground: "marsh", weapon: "longbow", vs: "sea", capacity: 14, check: true },
   { ground: "highlands", weapon: "rifle", vs: "offshore", capacity: 14, check: true, note: "rifle: level 12, around the boat" },
+  { ground: "mine", weapon: "longbow", vs: "sea", capacity: 14, check: true, note: "the Old Mine: dark, close quarters, a bow and a flashlight" },
   // Habitats outside the grounds (informational): small game at lakes, banks, the beach and the mountain rocks.
   { ground: "lake", weapon: "bow", vs: "forestLake", capacity: 8, note: "habitats outside the grounds, for comparison" },
   { ground: "shore", weapon: "bow", vs: "forestLake", capacity: 8 },
@@ -194,6 +220,7 @@ export const STAGES = [
   // Off-stage (informational): the early woods later on, the highlands without a rifle (meant to be poor), the rifle
   // on open heath (its noise empties the area for a minute after every shot).
   { ground: "woods", weapon: "longbow", vs: "mountainLake", capacity: 14, note: "off-stage, for comparison" },
+  { ground: "mine", weapon: "bow", vs: "mountainLake", capacity: 8 },
   { ground: "highlands", weapon: "longbow", vs: "sea", capacity: 14, poor: true },
   { ground: "heath", weapon: "rifle", vs: "offshore", capacity: 14 },
 ];
@@ -221,6 +248,23 @@ export async function measureLos(samples = 600) {
       }
       out[g][w] = n ? Math.round(blocked / n * 100) / 100 : 0;
     }
+  }
+  // The Old Mine: random walkable points of the cave, rock and pillars in between.
+  const pillars = minePillars(), pts = [];
+  for (let i = 0; pts.length < samples && i < 400000; i++) { const x = MINE.cx + rng.range(-62, 60), z = MINE.cz + rng.range(-28, 38); if (mineWalkable(x, z)) pts.push([x, z]); }
+  out.mine = {};
+  for (const [w, [lo, hi]] of Object.entries(LOS_BANDS)) {
+    let n = 0, blocked = 0;
+    for (const [ax, az] of pts) for (let k = 0; k < 6; k++) {
+      const ang = rng.range(0, Math.PI * 2), d = rng.range(lo, hi), bx = ax + Math.cos(ang) * d, bz = az + Math.sin(ang) * d;
+      if (!mineWalkable(bx, bz)) continue;
+      const probe = { flight: d, dist: d };
+      n++;
+      let wall = false;
+      for (let i = 1; i < 24 && !wall; i++) wall = mineSolid(ax + (bx - ax) * i / 24, az + (bz - az) * i / 24);
+      if (wall || firstObstacle(pillars, ax, az, bx, bz, u => shotHeight(probe, C.WEAPONS[w], u))) blocked++;
+    }
+    out.mine[w] = n ? Math.round(blocked / n * 100) / 100 : 0;
   }
   return out;
 }

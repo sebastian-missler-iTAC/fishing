@@ -21,6 +21,8 @@ import { createFlashlightView } from "./flashlight.js";
 import { animateAt, createLifeView } from "./life.js";
 import { createSecretsView } from "./secrets.js";
 import { createHuntView } from "./hunt.js";
+import { createMineView } from "./mine.js";
+import { LAKE_Y as MINE_LAKE_Y } from "../game/mine.js";
 import { createFaunaView } from "./fauna.js";
 import { createAmbience } from "./ambience.js";
 import { makeKeepsake } from "./models/treasure.js";
@@ -28,7 +30,8 @@ import { makeKeepsake } from "./models/treasure.js";
 const CAMERA_OFFSET = new THREE.Vector3(9, 26, 22);
 const LINE_POINTS = 14;
 // Waters with a still, flat surface (the sea and the boats' waters ride the waves instead).
-const STILL_WATERS = new Set(["lake", "forestLake", "river", "forestRiver", "mountainLake"]);
+const STILL_WATERS = new Set(["lake", "forestLake", "river", "forestRiver", "mountainLake", "mine"]);
+const MINE_DARK = { bg: new THREE.Color("#040507"), sky: new THREE.Color("#46506e"), ground: new THREE.Color("#17181f") };
 
 // Day palette keyframes over the 0..1 day (Dawn .00-.25, Day .25-.50, Dusk .50-.75, Night .75-1).
 const KEYS = [
@@ -105,6 +108,7 @@ export function createRenderer(canvas) {
   // Home interior: collection board with real portraits and the trophy shelf.
   const home = buildHome(M);
   scene.add(home.root);
+  const mine = createMineView(scene); // the Old Mine: a dark cave far outside the map (js/render/mine.js)
   const board = createBoardTexture();
   const boardMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 2.46), new THREE.MeshStandardMaterial({ map: board.texture, roughness: 0.9 }));
   boardMesh.position.copy(home.boardPos);
@@ -552,7 +556,7 @@ export function createRenderer(canvas) {
   dustPts.visible = dustRing.visible = false;
   scene.add(dustPts, dustRing);
   let plopFx = null; // { age, x, z, y }
-  const castWaterY = (location, x, z, y, elapsed) => STILL_WATERS.has(location) ? y + 0.05 : SEA_Y + 0.1 + waveHeight(x, z, elapsed, location === "trench" ? TRENCH_WAVES : undefined);
+  const castWaterY = (location, x, z, y, elapsed) => location === "mine" ? MINE_LAKE_Y + 0.05 : STILL_WATERS.has(location) ? y + 0.05 : SEA_Y + 0.1 + waveHeight(x, z, elapsed, location === "trench" ? TRENCH_WAVES : undefined);
   const plopSession = { mode: "rod", phase: "cast", t: 0, castMs: 450 };
   const aimTip = new THREE.Vector3();
 
@@ -1137,7 +1141,7 @@ export function createRenderer(canvas) {
     splash2.material.color.copy(splash.material.color);
     const mode = result === "caught" ? "celebrate" : result ? "sad" : active ? (active.phase === "harpoon" ? "harpoon" : active.phase === "cast" ? (harpoonMode ? "wait" : "cast") : active.phase === "fight" ? "fight" : active.phase === "bite" ? "bite" : "wait") : aim ? "charge" : plopFx ? "cast" : walking && !state.riding ? "walk" : "idle";
     animatePlayer(mode, active ?? (mode === "charge" ? aim : plopFx ? Object.assign(plopSession, { t: plopFx.age * 1000 }) : null), dt, elapsed, active ? null : hunting);
-    if (hunting && overworld) {
+    if (hunting && (overworld || p.area === "mine")) {
       huntView.update(hunting.hunt, { dt, t: elapsed, events: hunting.events, bundles: hunting.bundles });
       huntView.setAim(hunting.aim);
     } else huntView.hide();
@@ -1303,7 +1307,15 @@ export function createRenderer(canvas) {
 
     const inTrench = p.area === "trench";
     if (inTrench) { scene.background.lerp(TRENCH_TINT, 0.5); hemi.intensity = Math.max(0.6, hemi.intensity * 0.85); sun.intensity *= 0.75; }
-    const lightning = applyWeather(weather, dt, elapsed, indoors, inTrench);
+    const inMine = p.area === "mine";
+    if (inMine) { // underground: black, a faint cool fill, no sun; the lamp, the flashlight, the door and the lake do the lighting
+      scene.background.copy(MINE_DARK.bg);
+      hemi.color.copy(MINE_DARK.sky); hemi.groundColor.copy(MINE_DARK.ground); hemi.intensity = 0.55;
+      sun.intensity = 0;
+    }
+    const lightning = applyWeather(weather, dt, elapsed, indoors || inMine, inTrench);
+    if (inMine) { scene.fog.color.copy(MINE_DARK.bg); scene.fog.near = 36; scene.fog.far = 68; } // fog is measured from the camera, about 35 units from the player
+    mine.update({ active: inMine, player: p, elapsed, dt });
     if (inTrench) {
       trench.update({ elapsed, dt, boat: trawler, night: lamps, flash: lightning });
       // At the bow the floodlight swings forward onto the water where the giants surface.

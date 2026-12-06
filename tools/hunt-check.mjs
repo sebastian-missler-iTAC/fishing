@@ -417,6 +417,7 @@ for (const sought of ["stag", "boar"]) {
     check(ids.join() === "game_old_one_ear", `forestLake only: just the woods legend can be a rumour (${ids})`);
     check(pinRumour(s, "game_white_stag") === false && pinRumour(s, "game_old_one_ear") === true, "a legend of a closed ground cannot be pinned");
     s.permits = ["forestLake", "river", "forestRiver", "mountainLake"];
+    s.projects = { oldMine: { done: true } }; // the Pale Queen's ground, the Old Mine, needs its project
     check(GAME_LEGENDS.every(f => availableRumours(s).includes(f)), "with the permits every game legend is a rumour");
     const t = stateWith(); t.weapons = ["bow"];
     check(dailyRumours(t).length > 0 && dailyRumours(t).every(f => !f.legend), "without permits the daily rumours fall back to fish");
@@ -492,6 +493,82 @@ for (const sought of ["stag", "boar"]) {
     const w = hurt.spawn("roe", 0, 0, 1).members[0]; w.state = "wounded"; w.hits = 1; w.limp = true; w.threat.x = 6; w.chase = true;
     sim(hurt, { x: 6, z: 0 }, 10, 0.05);
     check(hurt.animals.includes(w) && w.atBay, "a wounded animal boxed in near the player stands at bay instead of despawning");
+  }
+}
+
+// The Old Mine's stalkers (mountain lion, Pale Queen): they follow instead of fleeing; the flashlight drives them off; a turned
+// back starts a pounce clock that ends in the normal charge and maul; never on a safe player; one attacker at a time.
+{
+  const WIND0 = { dx: 0, dz: 0, speed: 0 };
+  const ROOM = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 };
+  const setup = (seed, id = "mountain_lion") => {
+    const hunt = createHunt(createRng(seed), { bounds: ROOM, tuning: { spawning: false, windless: true, scentOmni: 0.85 }, species: GAME_BY_ID });
+    const cat = hunt.spawn(id, 0, 6, 1).members[0];
+    cat.state = "graze"; cat.timer = 99;
+    return { hunt, cat };
+  };
+  const names = hunt => hunt.events.map(e => (e.type === "despawn" ? `despawn:${e.reason}` : e.type));
+  const run = (hunt, player, seconds, types = [], face = null) => {
+    for (let t = 0; t < seconds; t += 0.05) {
+      if (face) player.facing = face(hunt);
+      hunt.update(0.05, { player, wind: WIND0 }); types.push(...names(hunt));
+    }
+    return types;
+  };
+  const towards = (hunt, cat) => () => Math.atan2(cat.x - 0, cat.z - 0);
+
+  { // it notices you: no flee, no warning, it starts stalking
+    const { hunt, cat } = setup(3);
+    const me = { x: 0, z: 0, facing: 0, flashlight: false, safe: false };
+    const types = run(hunt, me, 4, [], () => 0);
+    check(types.includes("stalk") && !types.includes("flee") && ["stalk", "warn", "charge"].includes(cat.state), `a lion that notices you stalks (${cat.state})`);
+  }
+  { // facing it with the flashlight: it hesitates, backs off and finally leaves; nobody is mauled
+    const { hunt, cat } = setup(4);
+    const me = { x: 0, z: 0, facing: 0, flashlight: true, safe: false };
+    const types = run(hunt, me, 80, [], towards(hunt, cat));
+    check(!types.includes("maul") && !types.includes("charge") && types.includes("stalkRebuff"), "facing the lion with the flashlight rebuffs it (no pounce)");
+    check(types.includes("despawn:left") || !hunt.animals.includes(cat), `a lion held at bay by the light gives up in the end (${cat.state})`);
+  }
+  { // back turned: the clock runs and it pounces (charge then maul), once
+    const { hunt, cat } = setup(5);
+    const me = { x: 0, z: 0, facing: 0, flashlight: false, safe: false };
+    run(hunt, me, 3, [], () => 0); // it starts to stalk
+    cat.state = "stalk"; cat.stalk ??= { t: 0, backT: 0, litT: 0, back: 0, rebuffs: 0, tell: 3, side: 1, warned: false };
+    cat.x = 0; cat.z = -6; // directly behind a player who looks away along +z
+    const types = run(hunt, me, 20, [], () => 0);
+    check(types.includes("stalkTell") && types.includes("charge") && types.filter(t => t === "maul").length === 1, `a lion behind a player who never turns pounces and mauls once (${types.filter((t, i) => types.indexOf(t) === i).join(",")})`);
+  }
+  { // facing it without light winds the clock back: no pounce in a minute
+    const { hunt, cat } = setup(6);
+    const me = { x: 0, z: 0, facing: 0, flashlight: false, safe: false };
+    run(hunt, me, 3, [], () => 0);
+    const types = run(hunt, me, 40, [], towards(hunt, cat));
+    check(!types.includes("maul") && !types.includes("charge"), "a player who keeps facing the lion is never pounced");
+  }
+  { // a safe player (the entrance, riding) is never attacked and the lion stops stalking
+    const { hunt, cat } = setup(7);
+    const me = { x: 0, z: 0, facing: 0, flashlight: false, safe: false };
+    run(hunt, me, 3, [], () => 0);
+    cat.x = 0; cat.z = -6;
+    me.safe = true;
+    const types = run(hunt, me, 20, [], () => 0);
+    check(!types.includes("maul") && !types.includes("charge") && cat.state !== "stalk", "a safe player is never attacked by a stalker");
+  }
+  { // two stalkers behind you: they never charge together
+    const { hunt, cat } = setup(8, "game_pale_queen");
+    const other = hunt.spawn("mountain_lion", 2, -7, 1).members[0];
+    const me = { x: 0, z: 0, facing: 0, flashlight: false, safe: false };
+    let both = false;
+    for (let t = 0; t < 30; t += 0.05) {
+      for (const a of [cat, other]) if (a.state !== "stalk" && a.state !== "warn" && a.state !== "charge" && a.state !== "maul" && a.state !== "retreat") { a.state = "stalk"; a.stalk = { t: 0, backT: 0, litT: 0, back: 0, rebuffs: 0, tell: 3, side: 1, warned: false }; }
+      cat.x = 0; if (cat.state === "stalk") cat.z = -6;
+      other.x = 2; if (other.state === "stalk") other.z = -7;
+      hunt.update(0.05, { player: me, wind: WIND0 });
+      const att = [cat, other].filter(a => ["warn", "charge", "maul"].includes(a.state)).length;
+      if (att > 1) both = true;
+    }
+    check(!both, "two stalkers never attack at the same time");
   }
 }
 

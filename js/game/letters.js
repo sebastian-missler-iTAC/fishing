@@ -408,6 +408,19 @@ I'm too old for this slope. Whoever goes up next: middle of the day, and don't e
 I don't think anybody gets within bow range of him. Hugo keeps a rifle behind the counter for exactly this sort of animal. I'm writing it down so I stop trying.`,
     clues: [{ speciesId: "game_silverhorn", facts: ["weapon"] }],
   },
+  {
+    id: "note_pale_queen",
+    kind: "note",
+    ground: "mine",
+    title: "Green Coins in the Dark",
+    from: "Hugo",
+    body: `The Old Mine, a moonless night by the calendar, though down there every hour is a moonless night.
+
+Something followed me from the Bat Gallery to the Den. I never heard it once. My light caught two green coins, low and steady, then they were gone. Pale fur in the beam, white as a candle. The miners wrote about her. The Pale Queen only walks when the moon is new.
+
+Light on her and she thinks twice. Turn your back for too long and she stops thinking. Take the bow.`,
+    clues: [{ speciesId: "game_pale_queen", facts: ["ground", "moon"] }],
+  },
 ];
 
 export const SECRETS = [

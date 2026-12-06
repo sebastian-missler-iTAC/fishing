@@ -51,7 +51,7 @@ export function createAudio() {
   let white, brown, reverb;
   let meterNode = null;
   const music = { key: null, deck: null, queue: {}, last: {} }; // queue: shuffled tracks left per key, last: track played last
-  const timers = { crackle: 0, tick: 0, creak: 0 };
+  const timers = { crackle: 0, tick: 0, creak: 0, drip: 0, hum: 0 };
   const nature = { biome: undefined, blend: 1, last: 0 };
 
   // --- Graph ------------------------------------------------------------------------------
@@ -210,6 +210,7 @@ export function createAudio() {
       const brush = (freq, q, peak, decay) => noise(S(), { t, peak, type: "bandpass", freq: freq * v, q, attack: 0.012, decay });
       if (surface === "wood") { knock(320, 0.07); brush(1300, 1.2, 0.02, 0.04); }
       else if (surface === "path") { brush(1900, 1.1, 0.1, 0.05); brush(2900, 2, 0.035, 0.03); knock(240, 0.035); }
+      else if (surface === "stone") { knock(270, 0.06); brush(2300, 1.4, 0.045, 0.035); }
       else if (surface === "sand") { brush(1200, 0.7, 0.11, 0.1); knock(200, 0.02); }
       else { brush(1500, 0.9, 0.09, 0.07); knock(220, 0.03); }
     },
@@ -262,6 +263,14 @@ export function createAudio() {
     // A bear: the warning growl (low saw, rough noise) and the knock-down (a heavy thump and a rush of air).
     growl() { const t = ctx.currentTime; tone(S(), { freq: 96, glide: 58, type: "sawtooth", t, peak: 0.2, attack: 0.08, decay: 0.85 }); tone(S(), { freq: 141, glide: 83, type: "square", t, peak: 0.05, attack: 0.12, decay: 0.7, detune: 14 }); noise(S(), { t, peak: 0.16, type: "lowpass", freq: 700, sweep: 220, attack: 0.1, decay: 0.8, buffer: brown }); },
     maul() { const t = ctx.currentTime; tone(S(), { freq: 110, glide: 38, type: "sine", t, peak: 0.45, decay: 0.35 }); noise(S(), { t, peak: 0.3, type: "lowpass", freq: 1800, sweep: 200, attack: 0.01, decay: 0.45 }); tone(S(), { freq: 180, glide: 70, type: "sawtooth", t: t + 0.02, peak: 0.1, decay: 0.3 }); },
+    // The Old Mine: water drips (each with two fading echoes), the stalker's tell, the roost bursting awake and a shot's echo.
+    drip() {
+      const t = ctx.currentTime, f = rand(900, 1700), p = rand(0.05, 0.1);
+      for (let i = 0; i < 3; i++) tone(S(), { freq: f * (1 - i * 0.04), glide: f * 0.55, t: t + i * 0.23, peak: p / (1 + i * 1.8), decay: 0.07 + i * 0.03, pan: rand(-0.6, 0.6) });
+    },
+    stalk() { const t = ctx.currentTime; noise(S(), { t, peak: 0.07, type: "bandpass", freq: 420, sweep: 160, q: 1.6, attack: 0.5, decay: 1.1, buffer: brown }); tone(S(), { freq: 58, glide: 52, type: "sine", t, peak: 0.07, attack: 0.5, decay: 1 }); },
+    burst() { const t = ctx.currentTime; for (let i = 0; i < 9; i++) noise(S(), { t: t + i * 0.06, peak: 0.07, type: "bandpass", freq: 2600 + rand(-500, 900), q: 3, attack: 0.01, decay: 0.12, pan: rand(-0.8, 0.8) }); },
+    rifleecho() { const t = ctx.currentTime; for (let i = 1; i <= 3; i++) noise(S(), { t: t + i * 0.28, peak: 0.2 / (i + 0.5), type: "lowpass", freq: 900 / i, sweep: 150, decay: 0.55 }); },
     thud() { const t = ctx.currentTime; tone(S(), { freq: 130, glide: 50, type: "sine", t, peak: 0.22, decay: 0.16 }); noise(S(), { t, peak: 0.08, type: "lowpass", freq: 1200, sweep: 300, decay: 0.08 }); },
     pickup() { const t = ctx.currentTime; tone(S(), { freq: 520, glide: 540, type: "sine", t, peak: 0.08, decay: 0.12 }); tone(S(), { freq: 700, glide: 720, type: "sine", t: t + 0.09, peak: 0.08, decay: 0.14 }); },
     boat() { const t = ctx.currentTime; noise(S(), { t, peak: 0.18, type: "lowpass", freq: 400, sweep: 1500, attack: 0.4, decay: 1.4, buffer: brown }); tone(S(), { freq: 110, glide: 85, type: "sawtooth", t: t + 0.2, peak: 0.02, attack: 0.1, decay: 0.5 }); },
@@ -308,7 +317,7 @@ export function createAudio() {
       if (soundingVehicle) world[soundingVehicle].setSpeed(env.vehicleSpeed, env.vehicleSurface);
       updateMusic(env.menu ? "menu" : env.bucket);
       // Ambience: worldAudio owns every nature layer (biome beds, water, wind, weather, wildlife calls).
-      const indoors = env.area === "home", sea = env.area === "offshore" || env.area === "trench";
+      const cave = env.area === "mine", indoors = env.area === "home" || cave, sea = env.area === "offshore" || env.area === "trench";
       let biome = indoors ? "home" : sea ? "sea" : env.biome;
       if (!NATURE_BIOMES.has(biome)) biome = "meadow";
       const spots = indoors || sea ? null : soundscapeAt(env.x, env.z);
@@ -320,11 +329,18 @@ export function createAudio() {
       world.setBiome(nature.biome, nature.blend);
       world.setWaterfall(spots ? spots.waterfall : Infinity);
       world.setRiverFlow(spots ? spots.river : Infinity, spots ? spots.rapids : 0);
-      world.setWind(env.area === "trench" ? 0.85 : sea ? Math.max(0.45, env.wind ?? 0) : env.wind ?? 0.25);
-      world.setTimeOfDay(env.bucket);
-      world.setWeather(env.weather);
+      world.setWind(cave ? 0 : env.area === "trench" ? 0.85 : sea ? Math.max(0.45, env.wind ?? 0) : env.wind ?? 0.25);
+      world.setTimeOfDay(cave ? "night" : env.bucket);
+      world.setWeather(cave ? "clear" : env.weather);
       world.setActive(!prefs.muted && prefs.ambience > 0);
       if (prefs.muted || !prefs.ambience) return;
+      if (cave) {
+        // Underground: water drips in the dark, now and then a low shift of the rock. Nothing else.
+        if (now > timers.drip) { this.play("drip"); timers.drip = now + rand(0.9, 3.8); }
+        if (now > timers.hum) { this.play("stalk"); timers.hum = now + rand(25, 60); }
+        if (env.fightHeld && now > timers.tick) { this.play("reelTick"); timers.tick = now + 0.07; }
+        return;
+      }
       if (indoors) {
         // Muffled indoors: only the fire crackles.
         if (now > timers.crackle) { this.play("crackle"); timers.crackle = now + rand(0.05, 0.5); }
