@@ -351,7 +351,7 @@ export function bakeMeshes(root, keep = new Set(), { skip = [] } = {}) {
     for (const child of [...node.children]) {
       child.updateMatrix();
       if (child.isMesh && !child.isInstancedMesh && !Array.isArray(child.material) && child.visible) {
-        entryFor(owner, child.material, child.castShadow, child.receiveShadow).parts.push([child.geometry, m.clone().multiply(child.matrix)]);
+        entryFor(owner, child.material, child.castShadow, child.receiveShadow).parts.push([child.geometry, m.clone().multiply(child.matrix), child.material.color]);
         node.remove(child);
       } else if (keep.has(child)) visit(child, child, new THREE.Matrix4());
       else if (child.isGroup && child.visible) {
@@ -363,12 +363,12 @@ export function bakeMeshes(root, keep = new Set(), { skip = [] } = {}) {
   visit(root, root, new THREE.Matrix4());
   const normalMatrix = new THREE.Matrix3(), v = new THREE.Vector3();
   for (const [owner, entries] of owners) for (const e of entries.values()) {
-    const flat = e.parts.map(([geo, m]) => [geo.index ? geo.toNonIndexed() : geo, m]);
+    const flat = e.parts.map(([geo, m, color]) => [geo.index ? geo.toNonIndexed() : geo, m, color]);
     const count = flat.reduce((n, [g]) => n + g.attributes.position.count, 0);
     const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
     const col = e.baked ? new Float32Array(count * 3) : null, uv = e.baked ? null : new Float32Array(count * 2);
     let o = 0;
-    for (const [g, m] of flat) {
+    for (const [g, m, color] of flat) {
       normalMatrix.getNormalMatrix(m);
       const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
       for (let i = 0; i < P.count; i++, o++) {
@@ -376,7 +376,7 @@ export function bakeMeshes(root, keep = new Set(), { skip = [] } = {}) {
         pos[o * 3] = v.x; pos[o * 3 + 1] = v.y; pos[o * 3 + 2] = v.z;
         if (N) v.fromBufferAttribute(N, i).applyMatrix3(normalMatrix).normalize(); else v.set(0, 1, 0);
         nor[o * 3] = v.x; nor[o * 3 + 1] = v.y; nor[o * 3 + 2] = v.z;
-        if (col) { col[o * 3] = e.mat.color.r; col[o * 3 + 1] = e.mat.color.g; col[o * 3 + 2] = e.mat.color.b; }
+        if (col) { col[o * 3] = color.r; col[o * 3 + 1] = color.g; col[o * 3 + 2] = color.b; }
         if (uv && U) { uv[o * 2] = U.getX(i); uv[o * 2 + 1] = U.getY(i); }
       }
     }

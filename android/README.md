@@ -50,13 +50,14 @@ Play Console -> your app -> Test and release -> App integrity -> App signing -> 
 
 - Developer account: one-time US$25 fee, identity verification.
 - New **personal** accounts must run a closed test with at least **12 testers for 14 continuous days** before applying for production. Rules change, so check the current Play requirement.
-- Privacy policy URL (mandatory, publicly reachable): the game has no backend or accounts and stores saves only locally on the device (browser storage). It collects no data and sends none to a server. State exactly that.
-- Data safety form: answer "no data collected / shared" if still true when you submit.
-- Content rating: IARC questionnaire (fishing game, no violence beyond harpooning a whale; answer honestly).
-- Target audience and content: choose age groups; including under 13 triggers Families policy requirements.
+- Use the [German privacy and Impressum drafts and Play Console worksheet](../docs/release/web-and-play.md) to prepare the public privacy policy, in-game link, and required storefront declarations.
+- Data safety: game saves and settings are stored locally. GitHub Pages logs visitor IP addresses. Review the final hosting setup and signed Android build before answering the form.
+- Content rating: answer the IARC questionnaire for the release build, including bow and rifle hunting, wounded or killed animals, bear attacks, and harpoon fishing.
+- Target audience and content: choose the actual age groups. Google Play's Families policy applies if children are included.
+- Trader details: confirm status and public contact details. If publishing as a trader, prepare a per-app Terms of Service URL and complete the Play Console declaration.
 - Ads declaration: no ads. App category: Game. Contact email required.
 - Store listing: 512x512 icon (`icons/icon-512.png` can serve), 1024x500 feature graphic, at least 2 phone screenshots, plus 7-inch and 10-inch tablet screenshots (landscape). These images are not in the repo and must be produced.
-- Target API level: Play requires new apps to target a recent API level. Check `targetSdkVersion` in the generated `android/app/build.gradle` against the current Play requirement and update Bubblewrap if needed.
+- Target API level: verify a target of Android 16 (API 36) or later for a new app under the [current Play requirement](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en). Check the generated Gradle project and final bundle.
 - Upload the `.aab` to the closed testing track first.
 
 ## Notes

@@ -1,0 +1,12 @@
+"AppBuild"
+{
+    "AppID" "REPLACE_WITH_APP_ID"
+    "Desc" "Driftwood Cove Windows depot preview"
+    "ContentRoot" "..\..\..\desktop\out\win-unpacked"
+    "BuildOutput" "..\..\..\desktop\out\steampipe-preview"
+    "Preview" "1"
+    "Depots"
+    {
+        "REPLACE_WITH_WINDOWS_DEPOT_ID" "depot_build.vdf"
+    }
+}

@@ -28,6 +28,19 @@ import { clueRowsHtml, clueToastNode } from "./clueCard.js";
 
 const pct = v => `${Math.round(v * 100)}%`;
 const mult = v => `${+v.toFixed(2)}×`;
+const BAIT_TARGETS = { small: "small fish", predator: "large, active fish", night: "night-active fish", bottom: "bottom dwellers", saltwater: "saltwater fish" };
+const BAIT_DETAILS = Object.fromEntries(BAITS.map(bait => {
+  if (bait.id === DEFAULT_BAIT) return [bait.id, "Free, unlimited bait with standard bite and catch odds."];
+  const { tagWeights, biteWaitMult, rarityMult, nightBonus } = bait.effects;
+  const targets = Object.keys(tagWeights ?? {}).map(tag => BAIT_TARGETS[tag]).join(" and ");
+  const waters = bait.locations.map(id => LOCATION_LABELS[id]).join(", ");
+  return [bait.id, [
+    `Favors ${targets}.`,
+    biteWaitMult && `Bites come ${pct(1 - biteWaitMult)} sooner in ${waters}.`,
+    rarityMult && `Better odds of higher-rarity catches in ${waters}${nightBonus ? ", especially at night" : ""}.`,
+    bait.unlocks.length && "Required for certain species.",
+  ].filter(Boolean).join("\n")];
+}));
 const STAT_DEFS = {
   rod: [{ icon: "width", label: "Catch zone width", get: i => `${+(i.zoneWidth * 100).toFixed(1)}%` }],
   reel: [{ icon: "speed", label: "Reel speed", get: i => mult(i.speed) }, { icon: "recovery", label: "Tension recovery", get: i => mult(i.recovery) }],
@@ -458,15 +471,14 @@ export function createUI(handlers) {
       + (respec ? `<h3 class="section-title">Skills <span class="muted">coins buy gear, XP buys technique</span></h3>${respec}` : "");
   }
 
-  const baitPlaces = bait => bait.locations.map(id => LOCATION_LABELS[id]).join(", ");
   function renderBait() {
     const cards = baitsSoldAt(shop.id).map(bait => {
       const have = state.bait.stock[bait.id] ?? 0, full = have >= MAX_BAIT_STOCK;
       return `<article class="ui-slot gear-card bait-card" aria-label="${bait.name}">
-        <div class="gear-art bait-art" title="${bait.name}">${baitIcon(bait.id)}</div>
+        <div class="gear-art bait-art" title="${BAIT_DETAILS[bait.id]}">${baitIcon(bait.id)}</div>
         <div class="gear-main"><div class="gear-title">${bait.name}<span class="bait-owned" title="In your tackle box">${have ? `×${have}` : ""}</span></div>
           <div class="next-name">${bait.description}</div>
-          <div class="next-name bait-where" title="Works best at">${ICONS.wave} ${baitPlaces(bait)}</div></div>
+          <div class="next-name bait-effects">${BAIT_DETAILS[bait.id]}</div></div>
         ${full ? `<span class="max-badge">Full</span>`
           : `<button type="button" class="buy" data-buy-bait="${bait.id}" ${state.coins < bait.price ? "disabled" : ""} aria-label="Buy ${bait.stack} ${bait.name} for ${bait.price} coins" title="${bait.stack} per pack">${coinHtml(bait.price)}<span class="pack">×${bait.stack}</span></button>`}
       </article>`;
@@ -791,7 +803,11 @@ export function createUI(handlers) {
     const owned = ownedBaits(state.bait);
     el.baitPicker.innerHTML = owned.map(id => {
       const bait = BAITS_BY_ID[id];
-      return `<button type="button" role="menuitemradio" aria-checked="${id === state.bait.equipped}" data-bait="${id}" title="${bait.name}">${baitIcon(id)}<span class="bait-name">${bait.name}</span>${baitStackBadge(baitCount(state.bait, id))}</button>`;
+      const details = BAIT_DETAILS[id];
+      return `<button type="button" role="menuitemradio" aria-checked="${id === state.bait.equipped}" data-bait="${id}" title="${details}" aria-description="${details}">
+        ${baitIcon(id)}<span class="bait-name">${bait.name}</span>${baitStackBadge(baitCount(state.bait, id))}
+        <span class="bait-effects" aria-hidden="true">${details}</span>
+      </button>`;
     }).join("");
     el.baitPicker.hidden = false;
     el.baitBtn.setAttribute("aria-expanded", "true");
@@ -814,7 +830,7 @@ export function createUI(handlers) {
     e.preventDefault();
     const options = [...el.baitPicker.querySelectorAll("button")];
     const current = options.indexOf(document.activeElement);
-    options[(current + direction + options.length) % options.length].focus({ preventScroll: true });
+    options[(current + direction + options.length) % options.length].focus();
   });
   el.baitPicker.addEventListener("click", e => {
     const b = e.target.closest("button[data-bait]");
@@ -1221,7 +1237,8 @@ export function createUI(handlers) {
         el.baitBtn.innerHTML = `${baitIcon(id)}<span class="ui-count">${count === Infinity ? "∞" : count}</span>`;
         const label = `Bait: ${BAITS_BY_ID[id].name}${count === Infinity ? "" : `, ${count} left`}`;
         el.baitBtn.setAttribute("aria-label", label);
-        el.baitBtn.title = `${label} (B)`;
+        el.baitBtn.setAttribute("aria-description", BAIT_DETAILS[id]);
+        el.baitBtn.title = `${label} (B)\n${BAIT_DETAILS[id]}`;
       }
     },
     setWind(wind) {
