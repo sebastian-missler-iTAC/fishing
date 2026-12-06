@@ -124,7 +124,37 @@ function riverMeshes(w, mat) {
     const z = lerp(pts[i][1], pts[Math.min(i + 1, pts.length - 1)][1], t);
     return [speed, foam, 1 - smooth(91, SEA_CLIP, z)];
   };
-  return ribbon(pts, half, surface, flow, mat);
+  const group = ribbon(pts, half, surface, flow, mat);
+  if (!lead.length) group.add(springCap(pts[0], pts[1], half, surface(0, 0) + 0.03, flow(0, 0, 0), mat)); // the creek's spring
+  return group;
+}
+
+/**
+ * The round head of a river that starts at a spring: a half disc upstream of the first path point, so the water fills the
+ * rounded end of its bed (waterAt already counts it) instead of stopping in a straight cut. The arc counts as bank (|uv.x| = 1)
+ * for the shore foam, and the flow matches the first ribbon section so there is no seam.
+ */
+function springCap([x0, z0], [x1, z1], half, y, flowAt, mat) {
+  const l = Math.hypot(x1 - x0, z1 - z0) || 1, ux = (x1 - x0) / l, uz = (z1 - z0) / l, nx = -uz, nz = ux, K = 14;
+  const pos = [], uv = [], fl = [];
+  const arc = k => { const a = -Math.PI / 2 + (k / K) * Math.PI, s = Math.sin(a), c = Math.cos(a); return [x0 + nx * half * s - ux * half * c, z0 + nz * half * s - uz * half * c, s, -half * c]; };
+  for (let k = 0; k < K; k++) {
+    const [ax, az, as, av] = arc(k), [bx, bz, bs, bv] = arc(k + 1), side = as + bs < 0 ? -1 : 1;
+    // One triangle per slice: centre, then the arc (wound to face up like the ribbon).
+    pos.push(x0, y, z0, ax, y, az, bx, y, bz);
+    uv.push(0, 0, side, av, side, bv);
+    for (let i = 0; i < 3; i++) fl.push(...flowAt);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute("aFlow", new THREE.Float32BufferAttribute(fl, 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  geo.computeBoundingSphere();
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  mesh.renderOrder = 1;
+  return mesh;
 }
 
 /** A decorative stream as one smooth ribbon (Catmull-Rom through the path, width and height per point, one draw call). */
