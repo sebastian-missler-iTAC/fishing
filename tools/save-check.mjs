@@ -141,9 +141,10 @@ check("rich save", rich);
 }
 
 // The Old Mine: a player inside is restored only when the mine is open (projects.oldMine.done), else put back at its door; mine bundles survive.
+// (The open case carries the permit chain and level the project needs, or project validation rightly closes the mine.)
 {
   const inside = { version: 13, player: { x: 6000, z: 10, facing: 1, area: "mine" }, bundles: [{ id: "m1", x: 5990, z: 4, speciesId: "cave_bat", quality: "clean", left: 60 }] };
-  const open = deserialize({ ...inside, projects: { oldMine: { done: true } } });
+  const open = deserialize({ ...inside, permits: ["forestLake", "river", "forestRiver", "mountainLake"], xp: 30000, projects: { oldMine: { paid: 6000, handed: ["highland", "highland", "big"], done: true } } });
   if (open.player.area !== "mine" || open.player.x !== 6000) fail("a player in an open mine must stay in the mine", JSON.stringify(open.player));
   if (open.bundles.length !== 1) fail("a bundle in the mine must be kept");
   const shut = deserialize(inside);
