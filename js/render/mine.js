@@ -3,7 +3,7 @@
 // cold light of the door. Lights stay in the scene all the time and only change intensity (adding or removing a light would
 // recompile every material); the meshes hide when the player is elsewhere. Reads only the player's position.
 import * as THREE from "three";
-import { G, Kit, Batch } from "./kit.js";
+import { G, Kit, Batch, TIME } from "./kit.js";
 import { MINE, SHAPES, PILLARS, LAKE, LAKE_Y, ROOST, DOOR, wallSamples } from "../game/mine.js";
 
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.95, flatShading: true, ...o });
@@ -32,7 +32,11 @@ export function createMineView(scene) {
   // --- Floor ---------------------------------------------------------------------------------------------------
   SHAPES.forEach((s, i) => {
     const mat = i % 2 ? floorA : floorB;
-    if (s.t === "e") k.part(G.circle(1, 32), mat, [s.x, 0.0, s.z], [0, 0, 0], [s.rx, 1, s.rz]);
+    if (s.zone === "lake") { // the lake chamber's floor has the lake cut out of it: the water sits in a sunken basin
+      const floor = new THREE.Shape().absellipse(s.x, -s.z, s.rx, s.rz, 0, Math.PI * 2);
+      floor.holes.push(new THREE.Path(LAKE.map(([x, z]) => new THREE.Vector2(x, -z))));
+      k.part(new THREE.ShapeGeometry(floor, 40).rotateX(-Math.PI / 2), mat, [0, 0, 0]);
+    } else if (s.t === "e") k.part(G.circle(1, 32), mat, [s.x, 0.0, s.z], [0, 0, 0], [s.rx, 1, s.rz]);
     else {
       const dx = s.bx - s.ax, dz = s.bz - s.az, len = Math.hypot(dx, dz);
       k.push((s.ax + s.bx) / 2, 0, (s.az + s.bz) / 2, -Math.atan2(dz, dx));
@@ -117,7 +121,45 @@ export function createMineView(scene) {
   // --- The lake --------------------------------------------------------------------------------------------------------
   const lakeShape = new THREE.Shape(LAKE.map(([x, z]) => new THREE.Vector2(x, -z)));
   const lakeGeo = new THREE.ShapeGeometry(lakeShape).rotateX(-Math.PI / 2);
-  const lakeMat = new THREE.MeshStandardMaterial({ color: "#0a2330", emissive: "#0e4a5c", emissiveIntensity: 0.9, roughness: 0.12, metalness: 0.55, transparent: true, opacity: 0.9, flatShading: true });
+  // The basin under the water: a dark bed and steep stone sides down from the floor's cut edge.
+  const BED = -0.9, bedMat = std("#101b20"), sideMat = std("#262a30", { side: THREE.DoubleSide });
+  const bed = new THREE.Mesh(lakeGeo.clone(), bedMat);
+  bed.position.y = BED;
+  root.add(bed);
+  const sidePos = [];
+  for (let i = 0; i < LAKE.length; i++) {
+    const [ax, az] = LAKE[i], [bx, bz] = LAKE[(i + 1) % LAKE.length];
+    sidePos.push(ax, 0, az, bx, 0, bz, ax, BED, az, bx, 0, bz, bx, BED, bz, ax, BED, az);
+  }
+  const sideGeo = new THREE.BufferGeometry();
+  sideGeo.setAttribute("position", new THREE.Float32BufferAttribute(sidePos, 3));
+  sideGeo.computeVertexNormals();
+  root.add(new THREE.Mesh(sideGeo, sideMat));
+  const lakeMat = new THREE.MeshStandardMaterial({ color: "#0a2330", emissive: "#0e4a5c", emissiveIntensity: 0.9, roughness: 0.12, metalness: 0.55, transparent: true, opacity: 0.88 });
+  // Still water in the dark: deep in the middle, lighter toward the shallow rim, with slow shimmering ripple lines of the
+  // glow-worm light drifting across it.
+  {
+    const cx = LAKE.reduce((n, p) => n + p[0], 0) / LAKE.length, cz = LAKE.reduce((n, p) => n + p[1], 0) / LAKE.length;
+    const rx = Math.max(...LAKE.map(p => Math.abs(p[0] - cx))), rz = Math.max(...LAKE.map(p => Math.abs(p[1] - cz)));
+    lakeMat.customProgramCacheKey = () => "mineLake";
+    lakeMat.onBeforeCompile = shader => {
+      shader.uniforms.uTime = TIME;
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying vec2 vLakeP;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\n vLakeP = position.xz;");
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform float uTime;\nvarying vec2 vLakeP;")
+        .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+          vec2 q = (vLakeP - vec2(${cx.toFixed(2)}, ${cz.toFixed(2)})) / vec2(${rx.toFixed(2)}, ${rz.toFixed(2)});
+          float rim = smoothstep(0.45, 1.0, length(q));
+          float a = sin(vLakeP.x * 1.7 + uTime * 0.6 + sin(vLakeP.y * 1.3 + uTime * 0.4) * 1.4);
+          float b = sin(vLakeP.y * 2.3 - uTime * 0.5 + sin(vLakeP.x * 0.9 - uTime * 0.3) * 1.6);
+          float shimmer = 1.0 - smoothstep(0.0, 0.09, abs(a + 0.7 * b)); // thin wavy lines where the two swells cancel
+          totalEmissiveRadiance *= 0.45 + 0.75 * rim;
+          totalEmissiveRadiance += vec3(0.3, 0.65, 0.75) * shimmer * (0.08 + 0.16 * rim) * (0.6 + 0.4 * sin(vLakeP.x * 0.7 + vLakeP.y * 0.5 + uTime * 0.8));
+          diffuseColor.a = mix(0.95, 0.78, rim);`);
+    };
+  }
   const lake = new THREE.Mesh(lakeGeo, lakeMat);
   lake.position.y = LAKE_Y;
   root.add(lake);
