@@ -1469,7 +1469,7 @@ function selectTool(tool) {
 
 /** Wind for arrows: a direction that changes with the day and time of day, stronger in rain and storms. */
 function huntWind(wx, lifeFrame) {
-  const ang = state.day * 2.4 + Math.floor(state.timeMs / content.BUCKET_LENGTH_MS) * 1.1;
+  const ang = weather.windAngle(state.day, state.timeMs);
   const speed = (wx === "storm" ? 3 : wx === "rain" ? 1.4 : 0.8) * (0.6 + (lifeFrame?.wind ?? 0.3));
   return { dx: Math.cos(ang), dz: Math.sin(ang), speed };
 }

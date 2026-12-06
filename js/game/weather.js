@@ -27,3 +27,6 @@ export function weatherAt(seed, slot) {
 export const slotOf = state => state.day * TIME_BUCKETS.length + Math.floor(state.timeMs / BUCKET_LENGTH_MS);
 export const currentWeather = state => weatherAt(state.weatherSeed, slotOf(state));
 export const nextWeather = state => weatherAt(state.weatherSeed, slotOf(state) + 1);
+
+/** Shared prevailing direction for arrow drift, the wind arrow and cosmetic effects. */
+export const windAngle = (day, timeMs) => day * 2.4 + Math.floor(timeMs / BUCKET_LENGTH_MS) * 1.1;

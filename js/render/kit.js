@@ -43,6 +43,30 @@ function withSway(mat, amount, base = 0.4) {
   fxOf(mat).sway = [amount, base];
   return applyFx(mat);
 }
+// Cloth uses the same shadowless sway batch as grass, with its bend weight measured from a pinned edge.
+const cloths = new WeakMap(), clothBoxes = new Map();
+export function windCloth(material, pinnedEdge) {
+  let cloth = cloths.get(material);
+  if (!cloth) {
+    cloth = withSway(material.clone(), 0.12, 0.02);
+    cloth.userData.noShadow = true;
+    cloths.set(material, cloth);
+  }
+  let box = clothBoxes.get(pinnedEdge);
+  if (!box) {
+    box = new THREE.BoxGeometry(1, 1, 1, 1, 3, 3);
+    const pos = box.attributes.position;
+    const weight = new Float32Array(pos.count);
+    for (let i = 0; i < weight.length; i++) {
+      const loose = pinnedEdge === "top" ? 0.5 - pos.getY(i) : 0.5 + pos.getZ(i);
+      weight[i] = loose * loose;
+    }
+    box.setAttribute("clothWeight", new THREE.BufferAttribute(weight, 1));
+    clothBoxes.set(pinnedEdge, box);
+  }
+  return { box, cloth };
+}
+
 // Wave model shared by the water shader and JS (boats/bobbers ride the same surface).
 // Height ramps from `near` at the shore (z <= z0) to `far` out at sea (z >= z1). The coast runs along z ~ 94..97:
 // a gentle surf on the beach, bigger swells beyond the docks.
@@ -224,9 +248,7 @@ export function createMaterials() {
     steel: std("#8a3a30", { roughness: 0.6, metalness: 0.2 }), steelDark: std("#2a2c30", { roughness: 0.6, metalness: 0.3 }), steelLight: std("#d8d2c4", { roughness: 0.7 }),
     rust: std("#9a5a34"), tyre: std("#1e1e20"), deckSteel: std("#5c6268", { roughness: 0.8, metalness: 0.2 }),
     foam: new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.5, depthWrite: false }),
-    glint: new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.55, depthWrite: false }),
     spot: new THREE.MeshBasicMaterial({ color: "#fff4d6", transparent: true, opacity: 0.45, depthWrite: false }),
-    smoke: new THREE.MeshStandardMaterial({ color: "#e8e4dc", transparent: true, opacity: 0.6, roughness: 1, flatShading: true, depthWrite: false }),
     barrier: std("#ffffff", { map: stripeTexture("#f4efe4", "#d4463a") }),
     cone: std("#ec7a2c"),
   };
@@ -239,6 +261,7 @@ export function createMaterials() {
   withSway(M.reed, 0.09, 0.1);
   withSway(M.reedTop, 0.09, 0.1);
   withSway(M.grassLight, 0.12, 0.02);
+  M.windCloth = windCloth;
   return M;
 }
 
@@ -390,7 +413,10 @@ export class Batch {
     const v = new THREE.Vector3();
     const groups = new Map(); // output material -> [[mat, parts], ...]
     // Keep the original shadow policy for each sway preset (e.g. fern shares the shadowless grass preset).
-    const shadowless = new Set(noShadow.filter(mat => this.byMat.has(mat)).map(mat => bake ? bakeKey(mat) ?? mat : mat));
+    const shadowless = new Set();
+    for (const mat of this.byMat.keys()) {
+      if (mat.userData.noShadow || noShadow.includes(mat)) shadowless.add(bake ? bakeKey(mat) ?? mat : mat);
+    }
     const swayKeys = new Map();
     const swayPresets = new Map();
     const packedSways = new Map();
@@ -437,7 +463,7 @@ export class Batch {
       let o = 0;
       for (const [g, m, ground, color, sway] of flat) {
         normalMatrix.getNormalMatrix(m);
-        const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+        const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, cloth = g.attributes.clothWeight;
         for (let i = 0; i < P.count; i++, o++) {
           v.fromBufferAttribute(P, i).applyMatrix4(m);
           pos[o * 3] = v.x; pos[o * 3 + 1] = v.y; pos[o * 3 + 2] = v.z;
@@ -445,7 +471,7 @@ export class Batch {
           nor[o * 3] = v.x; nor[o * 3 + 1] = v.y; nor[o * 3 + 2] = v.z;
           if (uv && U) { uv[o * 2] = U.getX(i); uv[o * 2 + 1] = U.getY(i); }
           if (col) { col[o * 3] = color.r; col[o * 3 + 1] = color.g; col[o * 3 + 2] = color.b; }
-          if (gnd) gnd[o] = ground;
+          if (gnd) gnd[o] = cloth ? pos[o * 3 + 1] - 0.02 - cloth.getX(i) : ground;
           if (sway) swayData.set(sway, o * 3);
         }
       }

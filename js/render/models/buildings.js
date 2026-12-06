@@ -1,6 +1,6 @@
-// Low-poly village kit. Closed façades use local +Z for their front.
+// Low-poly village kit. Closed faÃ§ades use local +Z for their front.
 import * as THREE from "three";
-import { G, GroupSink, Kit } from "../kit.js";
+import { G, GroupSink, Kit, windCloth } from "../kit.js";
 import { fenceLine, prop } from "../models.js";
 import { WALL_OUT, cottageVariant, decorFor, solidsFor, worldPoint } from "../../game/decor.js";
 
@@ -159,13 +159,18 @@ function porch(k, M, z, w, depth, h = 0.28) {
   steps(k, M, w * 0.67, z + depth, h * 0.59, 1, 0.33);
 }
 
+function clothPanel(k, mat, w, h, d, x, y, z, pinnedEdge, rotation) {
+  const { box: panel, cloth } = windCloth(mat, pinnedEdge);
+  k.part(panel, cloth, [x, y, z], rotation, [w, h, d]);
+}
+
 function awning(k, M, z, w, y, paint, stripe = M.cream, count = 9) {
   const step = w / count;
   for (let i = 0; i < count; i++) {
     const x = (i + 0.5) * step - w * 0.5;
     const colour = i % 2 ? stripe : paint;
-    box(k, colour, step - 0.016, 0.095, 1.37, x, y, z + 0.69, [0.26, 0, 0]);
-    box(k, colour, step - 0.022, 0.29, 0.07, x, y - 0.28, z + 1.34);
+    clothPanel(k, colour, step - 0.016, 0.095, 1.37, x, y, z + 0.69, "back", [0.26, 0, 0]);
+    clothPanel(k, colour, step - 0.022, 0.29, 0.07, x, y - 0.28, z + 1.34, "top");
   }
   for (const x of [-w / 2 + 0.21, w / 2 - 0.21]) {
     rod(k, M.woodDark, 0.048, [x, y - 0.65, z], [x, y - 0.15, z + 1.18]);
@@ -264,6 +269,12 @@ function generalStore(k, M, { w, d }) {
   shell(k, M, w, d, eaves, M.sand, M.woodDark);
   crossRoof(k, M, w, d, eaves, 1.84, M.roofGreen, M.roofGreenDark, M.cream);
   awning(k, M, f, w - 0.31, 3.18, M.roofGreen);
+  // Short pennants hang from the gable, clear of the doorway and cast-free.
+  rod(k, M.rope, 0.017, [-1.28, 4.19, f + 0.14], [1.28, 4.19, f + 0.14], 4);
+  for (let i = 0; i < 5; i++) {
+    const h = i % 2 ? 0.34 : 0.47;
+    clothPanel(k, [M.terracotta, M.cream, M.boatTrim][i % 3], 0.29, h, 0.03, (i - 2) * 0.46, 4.19 - h / 2, f + 0.14, "top");
+  }
   door(k, M, f, 0.28, M.roofRed, { glass: true });
   steps(k, M, 1.65, f, 0.28, 2, 0.34);
   for (const x of [-w * 0.29, w * 0.29]) windowUnit(k, M, { x, y: 1.76, z: f, w: 1.75, h: 1.25 });
@@ -569,7 +580,7 @@ const DRAW = {
     const clothes = [[-0.62, 0.24, 0.78, 0.72, "cream"], [0.18, 0.24, 0.5, 0.56, "pink"], [0.7, 0.24, 0.42, 0.48, "blue"],
       [-0.12, -0.24, 0.66, 0.6, "petalWhite"], [0.58, -0.24, 0.5, 0.42, "terracotta"]];
     for (const [t, z, cw, ch, mat] of clothes) {
-      box(k, M[mat], cw, ch, 0.035, t * L, 1.97 - ch / 2, z, [0, (t * 7) % 0.3 - 0.15, 0]);
+      clothPanel(k, M[mat], cw, ch, 0.035, t * L, 1.97 - ch / 2, z, "top");
       box(k, M.woodLight, 0.04, 0.09, 0.05, t * L - cw * 0.35, 1.97, z);
     }
   },
