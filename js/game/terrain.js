@@ -787,8 +787,24 @@ function buildWalk() {
       if (Math.abs(lx) <= hw && Math.abs(lz) <= hd) walk[iz * WX + ix] &= ~(BLOCK.water | BLOCK.steep);
     });
   };
-  for (const b of [...piers(), ...extraDecks]) clearDeck(b, b.w / 2 - 0.2, b.d / 2 - 0.1);
+  const decks = [...piers(), ...extraDecks];
+  for (const b of decks) clearDeck(b, b.w / 2 - 0.2, b.d / 2 - 0.1);
   for (const b of MAP.bridges) clearDeck(b, b.width / 2 - 0.15, b.length / 2);
+  // Pier sides are a wall: a deck stands above the bank, so you climb on only at its shore end (the end with the higher
+  // ground). A 0.75 band (more than a cell diagonal) just outside both long sides and the water end is blocked, except
+  // where it lies on another deck (a pier meeting its end platform).
+  const onDeck = (x, z) => decks.some(d => { const [lx, lz] = toLocal(d, x, z); return Math.abs(lx) <= d.w / 2 - 0.2 && Math.abs(lz) <= d.d / 2 - 0.1; });
+  for (const b of decks) {
+    const hw = b.w / 2 - 0.2, hd = b.d / 2 - 0.1, band = 0.75, r = Math.hypot(hw + band, hd + band);
+    const endH = sign => { const c = Math.cos(b.ry), s = Math.sin(b.ry), lz = sign * (hd + 1); return heightAt(b.x + lz * s, b.z + lz * c); };
+    const shore = endH(1) > endH(-1) ? 1 : -1; // the open end
+    eachCell(b.x - r, b.z - r, b.x + r, b.z + r, (ix, iz, x, z) => {
+      const [lx, lz] = toLocal(b, x, z), ax = Math.abs(lx), az = Math.abs(lz);
+      if (ax > hw + band || az > hd + band || (ax <= hw && az <= hd)) return;
+      if (az > hd && Math.sign(lz) === shore && ax <= hw) return; // the shore end stays open
+      if (!onDeck(x, z)) walk[iz * WX + ix] |= BLOCK.prop;
+    });
+  }
   // Railings: a thin wall along each side of every bridge, for the whole length of the deck (the ends stay open to the
   // road). A band half-thickness of 0.36 (just over half a cell diagonal) cannot be crossed between cell centres at any
   // bridge angle; a truck (radius 1.2) still fits between the walls of the 5-wide road bridges.
