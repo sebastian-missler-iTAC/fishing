@@ -51,7 +51,7 @@ export function winRate(state, location, { rarity = null, n = N, skill = 1, spec
 }
 
 // Reference tackle for the open-world comparison. New waters will get actual access rules with the map.
-export const REFERENCE_TIER = { lake: 0, forestLake: 0, river: 0, forestRiver: 1, mountainLake: 1, sea: 1, offshore: 2, trench: 3 };
+export const REFERENCE_TIER = { lake: 0, forestLake: 0, river: 0, forestRiver: 1, mountainLake: 1, mine: 1, sea: 1, offshore: 2, trench: 3 };
 export const gearAt = t => ({ rod: Math.min(t, GEAR.rod.length - 1), reel: Math.min(t, GEAR.reel.length - 1), line: Math.min(t, GEAR.line.length - 1) });
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const tiers = GEAR.rod.length;
@@ -66,7 +66,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(loc.padEnd(13), row.join("  "));
   }
   console.log("\nodd catches (rare), one tier above the reference tackle:");
-  for (const loc of LOCATIONS) {
+  for (const loc of LOCATIONS.filter(l => l !== "mine")) { // the mine lake has no odd catches
     const state = createState(1);
     state.gear = gearAt(REFERENCE_TIER[loc] + 1);
     const result = winRate(state, loc, { special: true, rarity: "rare" });

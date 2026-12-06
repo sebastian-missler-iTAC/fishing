@@ -180,9 +180,9 @@ function mammal(spec, decorate) {
  * back; the black bear is near-black with a plain back, a straight tan muzzle and big round ears. The hunt scales them
  * (models/wild.js) and their hit ellipses are fitted to that.
  */
-function bearModel(brown) {
+function bearModel(brown, paints = brown ? ["espresso", "biscuit", "bark"] : ["soot", "wheat", "charcoal"]) {
   return mammal({
-    paints: brown ? ["espresso", "biscuit", "bark"] : ["soot", "wheat", "charcoal"],
+    paints,
     hull: brown ? brownBearGeometry : blackBearGeometry, skull: sphere,
     barrel: [0.75, 0.39, 0.359, 0.67], headAt: brown ? [0.98, 0.5] : [0.94, 0.5], face: brown ? [0.34, 0.3, 0.31] : [0.31, 0.29, 0.321],
     ear: brown ? { x: 0.2, y: 0.235, z: -0.05, tilt: 0.21, size: [0.098, 0.105, 0.06], geometry: boot }
@@ -205,6 +205,10 @@ function bearModel(brown) {
 
 export const makeBlackBear = () => bearModel(false);
 export const makeBrownBear = () => bearModel(true);
+/** The Old Mine's cave bear: the brown bear's hump and wide face in the pale grey-brown coat of an animal that lives in the dark. */
+export const makeCaveBear = () => bearModel(true, ["slate", "fog", "charcoal"]);
+// Building blocks for the cave species in wild.js.
+export { mammal, bird, feature, eye, MAMMAL, BIRD };
 
 export function makeSquirrel() {
   return mammal({

@@ -13,6 +13,7 @@ import { LETTERS, SECRETS } from "../js/game/letters.js";
 import { addGame, makeGameItem } from "../js/game/hunt.js";
 import { priceOf, sellOne } from "../js/game/economy.js";
 import { stageOf as projectStage } from "../js/game/projects.js";
+import { isWalkable } from "../js/game/world.js";
 
 const RUNS = Number(process.argv[2]) || 4000;
 let failures = 0;
@@ -137,6 +138,18 @@ check("rich save", rich);
   if (s.cooler.length !== rich.cooler.length) fail("rich save lost cooler items", `${rich.cooler.length} -> ${s.cooler.length}`);
   if (JSON.stringify(s.bundles.map(b => [b.x, b.z, b.speciesId, b.quality, b.left])) !== JSON.stringify(rich.bundles.map(b => [b.x, b.z, b.speciesId, b.quality, b.left]))) fail("rich save lost the downed animals on the ground");
   if (JSON.stringify(s.dropped.map(d => [d.x, d.z, d.item])) !== JSON.stringify(rich.dropped.map(d => [d.x, d.z, d.item]))) fail("rich save lost the items a bear knocked out of the bag");
+}
+
+// The Old Mine: a player inside is restored only when the mine is open (projects.oldMine.done), else put back at its door; mine bundles survive.
+{
+  const inside = { version: 13, player: { x: 6000, z: 10, facing: 1, area: "mine" }, bundles: [{ id: "m1", x: 5990, z: 4, speciesId: "cave_bat", quality: "clean", left: 60 }] };
+  const open = deserialize({ ...inside, projects: { oldMine: { done: true } } });
+  if (open.player.area !== "mine" || open.player.x !== 6000) fail("a player in an open mine must stay in the mine", JSON.stringify(open.player));
+  if (open.bundles.length !== 1) fail("a bundle in the mine must be kept");
+  const shut = deserialize(inside);
+  if (shut.player.area !== "land" || !isWalkable(shut.player.x, shut.player.z, "land")) fail("a player in a closed mine must be put back on land at the door", JSON.stringify(shut.player));
+  const bad = deserialize({ ...inside, player: { x: 1e9, z: -1e9, area: "mine" }, projects: { oldMine: { done: true } } });
+  if (bad.player.area !== "land") fail("a bad spot in the mine must fall back to land", JSON.stringify(bad.player));
 }
 
 // Downed animals: old saves have none, bad entries (unknown species, bad numbers, no time left) are dropped, time is capped.

@@ -3,6 +3,7 @@
 import { CAST, LOCATION_LABELS } from "./content.js";
 import { waterAt, standHeight, deckAt } from "./terrain.js";
 import { onDeck } from "./world.js";
+import { mineWaterAt } from "./mine.js";
 import { hasPermit } from "./economy.js";
 
 const SHORE_DIRS = 8;
@@ -16,6 +17,7 @@ export const castDistance = (state, charge) => CAST.min + (maxCast(state) - CAST
 /** The water at a point as the casting rules see it: { location, y, zone? } or null. Off the boat's deck is open water. */
 function waterFor(x, z, area) {
   if (area === "offshore" || area === "trench") return onDeck(x, z, area) ? null : { location: area, y: 0 };
+  if (area === "mine") { const m = mineWaterAt(x, z); return m ? { location: "mine", y: m.y } : null; } // the cave's still lake
   if (deckAt(x, z)) return null; // a pier or bridge deck is something to stand on
   const w = waterAt(x, z);
   return w ? { location: w.location, y: w.surfaceY, zone: w.zone, id: w.id } : null;

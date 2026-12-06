@@ -17,7 +17,7 @@ import { BAITS } from "../js/game/bait.js";
 import { projectDone, missingConditions } from "../js/game/projects.js";
 import { gearAt, REFERENCE_TIER, winRate } from "./balance-sim.mjs";
 
-const HOOK_RATE = { lake: 0.95, forestLake: 0.93, river: 0.9, forestRiver: 0.89, mountainLake: 0.87, sea: 0.86, offshore: 0.82, trench: 0.78 }; // bites hooked (nibbles, reaction)
+const HOOK_RATE = { lake: 0.95, forestLake: 0.93, river: 0.9, forestRiver: 0.89, mountainLake: 0.87, mine: 0.87, sea: 0.86, offshore: 0.82, trench: 0.78 }; // bites hooked (nibbles, reaction)
 const CARD_S = 3;
 
 // Vehicles. Mirror VEHICLES in content.js once merged (prices and speeds are defined here only for now).
@@ -42,6 +42,7 @@ export const GEO = {
   river: { dist: 140, road: 0.9, kioskRt: 12, sail: 0 }, // bridge 17 s, camp 20 s
   forestRiver: { dist: 168, road: 0.85, kioskRt: 30, sail: 0 }, // creek bridge 22 s; the kiosks are a trail away
   mountainLake: { dist: 347, road: 0.93, kioskRt: 14, sail: 0 }, // hut 49 s
+  mine: { dist: 290, road: 0.6, kioskRt: 14, sail: 0 }, // the door in the western mountains, then through the tunnel to the lake
   sea: { dist: 125, road: 0.8, kioskRt: 12, sail: 0 }, // beach via road_south
   offshore: { dist: 134, road: 0.9, kioskRt: 12, sail: 15 }, // docks 17 s
   trench: { dist: 230, road: 0.7, kioskRt: 14, sail: 20 }, // old pier, docks 15 s further along the coast

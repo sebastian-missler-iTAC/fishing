@@ -1,0 +1,195 @@
+// The Old Mine view (js/game/mine.js has the layout and rules): a dark cave built from rock blocks around the open floor,
+// an old rail line with a rusted cart and timber arches, stalagmites, the black lake with slow ripples, glow-worms, drips and the
+// cold light of the door. Lights stay in the scene all the time and only change intensity (adding or removing a light would
+// recompile every material); the meshes hide when the player is elsewhere. Reads only the player's position.
+import * as THREE from "three";
+import { G, Kit, Batch } from "./kit.js";
+import { MINE, SHAPES, PILLARS, LAKE, LAKE_Y, ROOST, DOOR, wallSamples } from "../game/mine.js";
+
+const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.95, flatShading: true, ...o });
+const lcg = seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+const CAM = { x: 9 / Math.hypot(9, 22), z: 22 / Math.hypot(9, 22) }; // horizontal direction from the player toward the camera
+const DOT = document.createElement("canvas");
+DOT.width = DOT.height = 32;
+{ const g = DOT.getContext("2d"), grad = g.createRadialGradient(16, 16, 0, 16, 16, 15); grad.addColorStop(0, "#fff"); grad.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = grad; g.fillRect(0, 0, 32, 32); }
+
+export function createMineView(scene) {
+  const rand = lcg(0x6d1e);
+  const root = new THREE.Group();
+  root.name = "old-mine";
+  root.position.set(MINE.cx, 0, MINE.cz);
+  root.visible = false;
+  scene.add(root);
+
+  const floorA = std("#3a3a40"), floorB = std("#2f3036"), rockA = std("#4a4a52"), rockB = std("#3b3b43"), rockC = std("#575559"), rockPale = std("#7d7a74");
+  const timber = std("#5a4330"), timberDark = std("#3f2f22"), iron = std("#6a5a52", { roughness: 0.7 }), rust = std("#7a4a30"), guano = std("#26262a");
+  const glowCyan = new THREE.MeshBasicMaterial({ color: "#7fe8ff", fog: false }), glowPink = new THREE.MeshBasicMaterial({ color: "#d9a0ff", fog: false });
+  const daylight = new THREE.MeshBasicMaterial({ color: "#d4e8ff", fog: false });
+
+  const batch = new Batch(), k = new Kit(batch);
+
+  // --- Floor ---------------------------------------------------------------------------------------------------
+  SHAPES.forEach((s, i) => {
+    const mat = i % 2 ? floorA : floorB;
+    if (s.t === "e") k.part(G.circle(1, 32), mat, [s.x, 0.0, s.z], [0, 0, 0], [s.rx, 1, s.rz]);
+    else {
+      const dx = s.bx - s.ax, dz = s.bz - s.az, len = Math.hypot(dx, dz);
+      k.push((s.ax + s.bx) / 2, 0, (s.az + s.bz) / 2, -Math.atan2(dz, dx));
+      k.part(G.box(len, 0.1, s.w * 2), mat, [0, -0.05, 0]);
+      k.pop();
+      for (const [x, z] of [[s.ax, s.az], [s.bx, s.bz]]) k.part(G.circle(1, 18), mat, [x, 0, z], [0, 0, 0], [s.w, 1, s.w]);
+    }
+  });
+  // A few loose stones on the floor.
+  for (let i = 0; i < 70; i++) {
+    const s = SHAPES[Math.floor(rand() * SHAPES.length)];
+    let x, z;
+    if (s.t === "e") { const a = rand() * 6.28, r = Math.sqrt(rand()) * 0.85; x = s.x + Math.cos(a) * s.rx * r; z = s.z + Math.sin(a) * s.rz * r; }
+    else { const u = rand(); x = s.ax + (s.bx - s.ax) * u + (rand() - 0.5) * s.w; z = s.az + (s.bz - s.az) * u + (rand() - 0.5) * s.w; }
+    const r = 0.1 + rand() * 0.2;
+    k.part(G.dodeca(1), rand() < 0.5 ? rockB : rockA, [x, r * 0.3, z], [rand() * 3, rand() * 3, 0], [r * 1.3, r * 0.8, r]);
+  }
+  k.part(G.circle(1, 20), guano, [ROOST.x, 0.012, ROOST.z + 1], [0, 0, 0], [3.4, 1, 2.4]); // the bats' droppings
+
+  // --- Walls: rock blocks around the rim. Walls facing the camera stay low (a cutaway), the others stand tall. -----------
+  for (const w of wallSamples(1.25)) {
+    if (Math.abs(w.x - DOOR.x) < 1.9 && w.z > DOOR.z - 2) continue; // the doorway
+    const f = w.nx * CAM.x + w.nz * CAM.z; // 1: the wall faces the camera
+    const h = f > 0.55 ? 0.8 + rand() * 0.6 : f > 0.2 ? 2.1 + rand() * 0.7 : 4 + rand() * 1.2;
+    const pick = rand(), mat = pick < 0.4 ? rockA : pick < 0.75 ? rockB : rockC;
+    const out = 0.55 + rand() * 0.35, r = 1.05 + rand() * 0.35;
+    k.part(G.dodeca(1), mat, [w.x + w.nx * out, h / 2 - 0.15, w.z + w.nz * out], [rand() * 3, rand() * 6, rand() * 3], [r, h / 2 + 0.1, r]);
+    if (h > 3) k.part(G.dodeca(1), rand() < 0.5 ? rockB : rockA, [w.x + w.nx * (out + 1.7), h / 2, w.z + w.nz * (out + 1.7)], [rand() * 3, rand() * 6, 0], [1.5, h / 2 + 0.6, 1.5]); // a second row closes the gaps
+  }
+
+  // --- Stalagmites ---------------------------------------------------------------------------------------------
+  for (const [x, z, r] of PILLARS) {
+    k.part(G.dodeca(1), rockB, [x, 0.25, z], [0.4, rand() * 6, 0], [r * 1.25, 0.35, r * 1.25]);
+    k.part(G.cone(r, 2.5, 7), rockPale, [x, 1.25, z], [0, rand() * 6, 0]);
+    k.part(G.cone(r * 0.45, 1.3, 6), rockPale, [x + r * 0.9, 0.65, z + r * 0.3], [0, 0, 0.1]);
+  }
+
+  // --- The old rail line and timber arches along the entrance tunnel -------------------------------------------------
+  const line = [[0, 30], [0, 28], [1.5, 19.5], [0, 10], [0, 6]];
+  for (let i = 0; i < line.length - 1; i++) {
+    const [ax, az] = line[i], [bx, bz] = line[i + 1], dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz), ry = -Math.atan2(dz, dx);
+    k.push(ax, 0, az, ry);
+    for (let u = 0.5; u < len; u += 0.95) k.part(G.box(0.22, 0.08, 1.15), timberDark, [u, 0.05, 0]); // ties
+    for (const side of [-0.38, 0.38]) k.part(G.box(len, 0.07, 0.07), iron, [len / 2, 0.12, side]);
+    k.pop();
+  }
+  for (const [ax, az, bx, bz] of [[0, 28, 1.5, 19.5], [1.5, 19.5, 0, 10]]) {
+    const dx = bx - ax, dz = bz - az, ry = -Math.atan2(dz, dx);
+    for (const u of [0.25, 0.7]) {
+      k.push(ax + dx * u, 0, az + dz * u, ry);
+      for (const side of [-1.65, 1.65]) k.part(G.box(0.28, 2.5, 0.28), timber, [0, 1.25, side]);
+      k.part(G.box(0.3, 0.3, 4.2), timberDark, [0, 2.55, 0]);
+      k.pop();
+    }
+  }
+  // A rusted cart that never made it out.
+  k.push(-8, 0, 6.2, 0.5);
+  k.part(G.box(1.5, 0.6, 0.95), rust, [0, 0.55, 0]);
+  k.part(G.box(1.4, 0.1, 0.85), rockB, [0, 0.82, 0]);
+  for (const [x, z] of [[-0.5, 0.5], [0.5, 0.5], [-0.5, -0.5], [0.5, -0.5]]) k.part(G.cyl(0.2, 0.2, 0.08, 8), iron, [x, 0.2, z * 0.95], [Math.PI / 2, 0, 0]);
+  for (const [x, z, r] of [[-0.3, 0, 0.25], [0.25, 0.1, 0.2], [0.05, -0.15, 0.22]]) k.part(G.dodeca(1), rockPale, [x, 0.95, z], [x * 5, 1, 0], [r, r * 0.7, r]);
+  k.pop();
+
+  // --- The door ------------------------------------------------------------------------------------------------------
+  for (const s of [-1, 1]) k.part(G.box(0.3, 2.7, 0.32), timber, [s * 1.45, 1.35, DOOR.z]);
+  k.part(G.box(3.4, 0.34, 0.4), timberDark, [0, 2.8, DOOR.z]);
+  k.part(G.box(2.6, 2.6, 0.06), daylight, [0, 1.3, DOOR.z + 0.35]); // the world outside, a cold bright rectangle
+
+  // --- Glow crystals around the lake and the den -------------------------------------------------------------------------
+  for (const [x, z, n, mat] of [[35.5, -8.4, 5, glowCyan], [48.5, 3.2, 4, glowCyan], [41, 8.7, 4, glowPink], [-37, -12, 3, glowCyan], [-49.5, -9.5, 4, glowPink], [-34, 12, 3, glowCyan]]) {
+    for (let i = 0; i < n; i++) k.part(G.cone(0.08 + rand() * 0.07, 0.35 + rand() * 0.5, 5), mat, [x + (rand() - 0.5) * 1.6, 0.2, z + (rand() - 0.5) * 1.2], [(rand() - 0.5) * 0.4, 0, (rand() - 0.5) * 0.4]);
+  }
+  // Wet stones along the lake's edge.
+  for (let i = 0; i < LAKE.length; i++) {
+    const [ax, az] = LAKE[i], [bx, bz] = LAKE[(i + 1) % LAKE.length];
+    for (let u = 0; u < 1; u += 0.34) k.part(G.dodeca(1), rockB, [ax + (bx - ax) * u, 0.06, az + (bz - az) * u], [rand() * 3, rand() * 3, 0], [0.32, 0.2, 0.3]);
+  }
+
+  const rock = batch.build({ castShadow: false, receiveShadow: false });
+  root.add(rock);
+
+  // --- The lake --------------------------------------------------------------------------------------------------------
+  const lakeShape = new THREE.Shape(LAKE.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const lakeGeo = new THREE.ShapeGeometry(lakeShape).rotateX(-Math.PI / 2);
+  const lakeMat = new THREE.MeshStandardMaterial({ color: "#0a2330", emissive: "#0e4a5c", emissiveIntensity: 0.9, roughness: 0.12, metalness: 0.55, transparent: true, opacity: 0.9, flatShading: true });
+  const lake = new THREE.Mesh(lakeGeo, lakeMat);
+  lake.position.y = LAKE_Y;
+  root.add(lake);
+  const lakeCx = LAKE.reduce((n, p) => n + p[0], 0) / LAKE.length, lakeCz = LAKE.reduce((n, p) => n + p[1], 0) / LAKE.length;
+  const rings = Array.from({ length: 4 }, (_, i) => {
+    const mat = new THREE.MeshBasicMaterial({ color: "#9fdcec", transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 28).rotateX(-Math.PI / 2), mat);
+    m.position.y = LAKE_Y + 0.02;
+    root.add(m);
+    return { m, mat, t: -i * 1.7, x: 0, z: 0 };
+  });
+
+  // --- Glow-worms over the lake and the gallery, and drips -------------------------------------------------------------
+  const WORMS = 46, wormBase = new Float32Array(WORMS * 3), wormPos = new Float32Array(WORMS * 3);
+  for (let i = 0; i < WORMS; i++) {
+    const inLake = i < 28;
+    wormBase[i * 3] = inLake ? lakeCx + (rand() - 0.5) * 14 : (rand() - 0.5) * 22;
+    wormBase[i * 3 + 1] = 0.9 + rand() * 2.6;
+    wormBase[i * 3 + 2] = inLake ? lakeCz + (rand() - 0.5) * 9 : -2 + (rand() - 0.5) * 16;
+  }
+  const wormGeo = new THREE.BufferGeometry();
+  wormGeo.setAttribute("position", new THREE.BufferAttribute(wormPos, 3));
+  const worms = new THREE.Points(wormGeo, new THREE.PointsMaterial({ color: "#8ff0ff", size: 0.28, map: new THREE.CanvasTexture(DOT), transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  worms.frustumCulled = false;
+  root.add(worms);
+  const DRIPS = 10, dripPos = new Float32Array(DRIPS * 3).fill(-50), dripState = Array.from({ length: DRIPS }, () => ({ t: -rand() * 6, x: 0, z: 0, fall: 0.8 + rand() * 0.3 }));
+  const dripGeo = new THREE.BufferGeometry();
+  dripGeo.setAttribute("position", new THREE.BufferAttribute(dripPos, 3));
+  const drips = new THREE.Points(dripGeo, new THREE.PointsMaterial({ color: "#bfe6ff", size: 0.14, map: new THREE.CanvasTexture(DOT), transparent: true, opacity: 0.8, depthWrite: false, fog: false }));
+  drips.frustumCulled = false;
+  root.add(drips);
+
+  // --- Lights (always in the scene; intensity 0 elsewhere) ------------------------------------------------------------------
+  const lamp = new THREE.PointLight("#ffcf94", 0, 11, 1.5); // the soft pool of the player's own lamp
+  const doorLight = new THREE.PointLight("#b5d2ff", 0, 17, 1.4);
+  doorLight.position.set(MINE.cx + DOOR.x, 1.9, MINE.cz + DOOR.z - 2.2);
+  const lakeLight = new THREE.PointLight("#4fd6e6", 0, 20, 1.5);
+  lakeLight.position.set(MINE.cx + lakeCx, 1.3, MINE.cz + lakeCz);
+  scene.add(lamp, doorLight, lakeLight);
+
+  function update({ active, player, elapsed, dt }) {
+    root.visible = active;
+    lamp.intensity = active ? 6.5 : 0;
+    doorLight.intensity = active ? 11 + Math.sin(elapsed * 1.3) * 0.6 : 0;
+    lakeLight.intensity = active ? 5 + Math.sin(elapsed * 0.9) * 0.8 : 0;
+    if (!active) return;
+    lamp.position.set(player.x, 2.1, player.z);
+    // ripples: a slow ring now and then at a random spot on the lake
+    for (const r of rings) {
+      r.t += dt;
+      if (r.t > 6.5) { r.t = 0; const a = Math.random() * 6.28, d = Math.random() * 5; r.x = lakeCx + Math.cos(a) * d * 1.4; r.z = lakeCz + Math.sin(a) * d * 0.9; }
+      const u = r.t / 3.2;
+      r.m.visible = u >= 0 && u < 1;
+      if (r.m.visible) { r.m.position.x = r.x; r.m.position.z = r.z; r.m.scale.setScalar(0.2 + u * 2.4); r.mat.opacity = 0.5 * (1 - u) * Math.min(1, u * 8); }
+    }
+    for (let i = 0; i < WORMS; i++) {
+      wormPos[i * 3] = wormBase[i * 3] + Math.sin(elapsed * 0.35 + i * 1.7) * 0.7;
+      wormPos[i * 3 + 1] = wormBase[i * 3 + 1] + Math.sin(elapsed * 0.5 + i) * 0.25;
+      wormPos[i * 3 + 2] = wormBase[i * 3 + 2] + Math.cos(elapsed * 0.3 + i * 2.3) * 0.7;
+    }
+    wormGeo.attributes.position.needsUpdate = true;
+    worms.material.opacity = 0.55 + Math.sin(elapsed * 1.7) * 0.2;
+    for (let i = 0; i < DRIPS; i++) {
+      const d = dripState[i];
+      d.t += dt;
+      if (d.t < 0) { dripPos[i * 3 + 1] = -50; continue; }
+      if (d.t > d.fall + 3 || d.x === 0) { d.t = 0; const a = Math.random() * 6.28, r = 2 + Math.random() * 9; d.x = player.x - MINE.cx + Math.cos(a) * r; d.z = player.z - MINE.cz + Math.sin(a) * r * 0.8; } // a new drip above a spot near the player
+      const u = d.t / d.fall;
+      dripPos[i * 3] = d.x; dripPos[i * 3 + 2] = d.z;
+      dripPos[i * 3 + 1] = u < 1 ? 5 - u * u * 5 : -50;
+    }
+    dripGeo.attributes.position.needsUpdate = true;
+  }
+
+  return { root, update, lamp, doorLight, lakeLight };
+}

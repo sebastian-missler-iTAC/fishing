@@ -13,6 +13,8 @@ const ANIM_OF = { graze: "graze", walk: "walk", alert: "alert", trot: "walk", fl
 const BIRD_ANIM_OF = { graze: "peck", walk: "walk", alert: "idle", trot: "walk", flee: "fly", wounded: "fly" };
 const PALETTES = { leaf: ["#6f9d58", "#88ad5c", "#a3c476", "#b9a35c", "#8a6242"], feather: ["#efe4cc", "#b9854a", "#9b5a2e", "#ffffff", "#2f6b5a"], dust: ["#d8bf8e", "#c4a676", "#b89a6a"] };
 const PUFF_N = 300;
+// Two bright eyes of the cave's stalkers (and anything hit by the flashlight beam there): the only thing you see of them in the dark.
+const EYE_MAT = new THREE.MeshBasicMaterial({ color: "#fff09a", fog: false });
 const LINE_POINTS = 24;
 
 export function createHuntView(scene) {
@@ -58,11 +60,19 @@ export function createHuntView(scene) {
     inner.add(model);
     wrap.add(inner);
     root.add(wrap);
-    const v = { wrap, inner, model, far: null, farKey: null, pose: WILD_BY_ID[sp.model]?.pose ?? (sp.kind === "bird" ? BIRD_ANIM_OF : ANIM_OF), downT: 0, phase: Math.random() * 10 };
+    let eyes = null;
+    if (sp.danger?.stalk) {
+      eyes = new THREE.Group();
+      for (const side of [-1, 1]) { const e = new THREE.Mesh(G.sphere(0.05, 6, 5), EYE_MAT); e.position.set(side * 0.1, 0, 0); eyes.add(e); }
+      eyes.position.set(0, (sp.height ?? 1.2) * 0.8, (sp.body?.cz ?? 0) + (sp.body?.rz ?? 0.8) * 0.98);
+      wrap.add(eyes);
+    }
+    const v = { wrap, inner, model, eyes, far: null, farKey: null, pose: WILD_BY_ID[sp.model]?.pose ?? (sp.kind === "bird" ? BIRD_ANIM_OF : ANIM_OF), downT: 0, phase: Math.random() * 10 };
     views.set(a.id, v);
     return v;
   }
   function syncAnimals(hunt, dt, t) {
+    const dark = hunt.ground === "mine";
     const crowd = hunt.animals.reduce((n, a) => n + (a.state !== "down" && a.dist <= CROWD_DIST), 0);
     const near = new Set(hunt.animals.filter(a => a.state !== "down" && a.dist <= NEAR_DIST).sort((p, q) => p.dist - q.dist).slice(0, nearMax(crowd)).map(a => a.id));
     for (const a of hunt.animals) {
@@ -81,7 +91,8 @@ export function createHuntView(scene) {
         continue;
       }
       const swimming = a.wet && !a.flying && !!water;
-      const pose = swimming ? "swim" : v.pose[a.state] ?? "idle";
+      const pose = swimming ? "swim" : a.sleeping && a.state === "graze" ? "sleep" : v.pose[a.state] ?? "idle";
+      if (v.eyes) v.eyes.visible = dark && (a.lit || ((a.state === "stalk" || a.state === "warn" || a.state === "charge") && (t + v.phase) % 6 < 4.2));
       if (!near.has(a.id) && a.dist !== undefined) {
         const key = `${a.speciesId}:${pose}`;
         if (v.farKey !== key) {

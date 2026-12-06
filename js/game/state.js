@@ -1,7 +1,8 @@
 // Plain-data game state, plus (de)serialization with defensive validation for saves.
 import { STARTING_COINS, DAY_LENGTH_MS, FISH_BY_ID, GEAR, GEAR_SLOTS, RARITIES, FISH, PERMITS, BAGS, STREAK, MILESTONES, VEHICLES, PROJECT_BY_ID } from "./content.js";
 import { sanitizeProjects, missingConditions } from "./projects.js";
-import { WORLD, isWalkable } from "./world.js";
+import { WORLD, isWalkable, TRAVEL } from "./world.js";
+import { mineOpen } from "./mine.js";
 import { sanitizeSkills } from "./skills.js";
 import { sanitizeLakeOrder, sanitizeOrders } from "./orders.js";
 import { milestoneDone } from "./collection.js";
@@ -219,10 +220,11 @@ export function deserialize(data) {
   for (const uid of seen) s.nextFishUid = Math.max(s.nextFishUid, uid + 1);
   const p = data.player;
   if (p && typeof p === "object") {
-    const area = p.area === "offshore" && s.boatOwned ? "offshore" : p.area === "trench" && s.trawlerOwned ? "trench" : p.area === "home" ? "home" : "land";
+    const area = p.area === "offshore" && s.boatOwned ? "offshore" : p.area === "trench" && s.trawlerOwned ? "trench" : p.area === "home" ? "home" : p.area === "mine" && (mineOpen(s) || mineOpen(data)) ? "mine" : "land"; // open from the loaded state or the raw save (the projects field is another module's)
     const x = num(p.x, s.player.x);
     const z = num(p.z, s.player.z);
     if (isWalkable(x, z, area) && (!["offshore", "trench"].includes(area) || s.permits.includes("sea"))) s.player = { x, z, facing: num(p.facing, Math.PI), area };
+    else if (p.area === "mine") s.player = { x: TRAVEL.fromMine.x, z: TRAVEL.fromMine.z, facing: 0, area: "land" }; // a closed mine (or a bad spot): back out at its door
   }
   restoreVehicles(s, data);
   s.xp = Math.max(0, Math.floor(num(data.xp, 0)));
@@ -242,6 +244,8 @@ export function deserialize(data) {
   // Projects (older v13 saves lack them): an entry only stays while the project could really be funded (permit chain and level hold).
   s.projects = sanitizeProjects(data.projects);
   for (const id of Object.keys(s.projects)) if (PROJECT_BY_ID[id].later || missingConditions(s, PROJECT_BY_ID[id]).length) delete s.projects[id];
+  // The area check above trusted the raw save; if the mine project did not survive validation, step back out at its door.
+  if (s.player.area === "mine" && !mineOpen(s)) s.player = { x: TRAVEL.fromMine.x, z: TRAVEL.fromMine.z, facing: 0, area: "land" };
   s.waypoint = sanitizeWaypoint(data.waypoint);
   // Phase 8 fields: older v12 saves simply lack them. A found secret that handed out a letter keeps that letter.
   s.secretsFound = sanitizeSecrets(data.secretsFound);
