@@ -1,7 +1,14 @@
 # Codex: next tasks for Driftwood Cove
 
-Written 2026-12-05. Everything from the earlier Codex waves (A–F) is merged into `main`. **Start only after Claude's
-"drop the hunt counts" commit is on `main`** (check `git log` for it), because task 1 builds on it.
+Written 2026-12-05, refreshed 2026-12-06. Everything from the earlier Codex waves, including the living-world wave
+(`codex/dense-scenery`, `codex/ambient-motion`), is merged into `main`. Claude's "drop the hunt counts" commit
+(`dd3ab2b`) is on `main`, so task 1 can start.
+
+**Claude is working in parallel** on two branches (`claude/projects`, `claude/old-mine`): village restoration projects
+(a Projects tab on Nell's board, the Old Pier) and the Old Mine hunting area (`js/game/hunting.js`, `content.js`,
+`world.js`, `state.js`, `main.js`, `js/render/secrets.js` and new mine and project files). Avoid those files where your
+task allows. If you must touch one, keep the change small and mention it in your report, because the user will merge
+both sides.
 
 ## For the orchestrator (read this, then spawn subagents)
 
@@ -37,7 +44,7 @@ section, word for word.
   - New files go into `PRECACHE`.
   - Relative URLs only.
 - **Saves:**
-  - `SAVE_VERSION` stays 12.
+  - Don't change `SAVE_VERSION` (currently 13).
   - New state fields get safe defaults in `deserialize()`, never throw, and go into the rich save in
     `tools/save-check.mjs`.
   - Never change save data or balance numbers unless your task says so.
@@ -103,11 +110,11 @@ software GL (shadow pass included). The real game shows up to about 230, and the
    was only checked on land.
    - Check it over the pond, a river, the sea from the boat deck and the trench.
    - It must sit on the water surface, never under it.
-3. **Secret glints at the mine and the waterfall:** from the normal approach, they land at the top screen edge or under
-   the HUD.
-   - Check whether the spots are still findable.
-   - If not, move the glint or prop slightly (`js/render/secrets.js` and the secret data). Don't change the reward or
-     where it is.
+3. **Secret glint at the waterfall:** from the normal approach, it lands at the top screen edge or under the HUD.
+   - Check whether the spot is still findable.
+   - If not, move the glint or prop slightly (the secret data). Don't change the reward or where it is.
+   - **Skip the Old Mine glint.** Claude is changing the mine door right now (project stages and a door into the new
+     cave).
 4. **Offshore has fewer species:** at day it has 7 regular species, fewer than the Sea Shore's 9. The user wants each
    later water to have at least as many as the one before.
    - Report the numbers from `node tools/species-table.mjs` and a proposal (which existing species' time windows to

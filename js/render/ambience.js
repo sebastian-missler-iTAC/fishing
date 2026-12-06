@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { MAP } from "../game/map.js";
 import { WORLD } from "../game/world.js";
-import { PLAZA_FLOWERBEDS, cottageVariant, worldPoint } from "../game/decor.js";
+import { PLAZA_FLOWERBEDS, worldPoint } from "../game/decor.js";
 import { heightAt, trees, waterAt } from "../game/terrain.js";
 import { BUCKET_LENGTH_MS } from "../game/content.js";
 import { windAngle } from "../game/weather.js";
@@ -158,16 +158,12 @@ function wingPool() {
   };
 }
 
+// The inn, cottages, garage and lodges already smoke from js/render/life.js (chimneyPoints); only add the rest here.
 function chimneySources() {
   return MAP.buildings.flatMap(b => {
     let point;
     if (b.kind === "home") point = [-0.32 * b.w, -0.17 * b.d, 6.56];
     if (b.kind === "bakery") point = [0.34 * b.w, -0.27 * b.d, 5.52];
-    if (b.kind === "inn") point = [0.35 * b.w, -0.18 * b.d, 8.82];
-    if (b.kind === "cottage") {
-      const { style } = cottageVariant(b);
-      point = [style.chimney * b.w * 0.28, -0.83, 5.1 + style.porch * 0.12];
-    }
     if (!point) return [];
     const at = worldPoint(b, point[0], point[1]);
     return [{ ...at, y: heightAt(b.x, b.z) + point[2], phase: hash(at.x, at.z) }];
