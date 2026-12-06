@@ -24,7 +24,8 @@ export function createMineView(scene) {
   const floorA = std("#3a3a40"), floorB = std("#2f3036"), rockA = std("#4a4a52"), rockB = std("#3b3b43"), rockC = std("#575559"), rockPale = std("#7d7a74");
   const timber = std("#5a4330"), timberDark = std("#3f2f22"), iron = std("#6a5a52", { roughness: 0.7 }), rust = std("#7a4a30"), guano = std("#26262a");
   const glowCyan = new THREE.MeshBasicMaterial({ color: "#7fe8ff", fog: false }), glowPink = new THREE.MeshBasicMaterial({ color: "#d9a0ff", fog: false });
-  const daylight = new THREE.MeshBasicMaterial({ color: "#d4e8ff", fog: false });
+  // A faint cold glow from the way out, not a solid panel: dim, see-through and never written to depth.
+  const daylight = new THREE.MeshBasicMaterial({ color: "#8fa6bb", transparent: true, opacity: 0.32, depthWrite: false, fog: false });
 
   const batch = new Batch(), k = new Kit(batch);
 
@@ -98,7 +99,7 @@ export function createMineView(scene) {
   // --- The door ------------------------------------------------------------------------------------------------------
   for (const s of [-1, 1]) k.part(G.box(0.3, 2.7, 0.32), timber, [s * 1.45, 1.35, DOOR.z]);
   k.part(G.box(3.4, 0.34, 0.4), timberDark, [0, 2.8, DOOR.z]);
-  k.part(G.box(2.6, 2.6, 0.06), daylight, [0, 1.3, DOOR.z + 0.35]); // the world outside, a cold bright rectangle
+  k.part(G.box(2.6, 2.6, 0.06), daylight, [0, 1.3, DOOR.z + 0.35]); // the world outside, a faint cold glow
 
   // --- Glow crystals around the lake and the den -------------------------------------------------------------------------
   for (const [x, z, n, mat] of [[35.5, -8.4, 5, glowCyan], [48.5, 3.2, 4, glowCyan], [41, 8.7, 4, glowPink], [-37, -12, 3, glowCyan], [-49.5, -9.5, 4, glowPink], [-34, 12, 3, glowCyan]]) {

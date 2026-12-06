@@ -2074,7 +2074,7 @@ async function boot() {
       setTime(ms) { state.timeMs = ms; },
       teleport(x, z, area = "land") { Object.assign(state.player, { x, z, area }); },
       /** Test hook: marks the Old Mine restored (the restoration project is another module's) and returns the spot outside the door. */
-      openMine() { state.projects = { ...(state.projects ?? {}), oldMine: { paid: 6000, handed: ["highland", "highland", "big"], stage: 3, done: true } }; return { x: MINE_DOOR.x, z: MINE_DOOR.z + 1.5 }; },
+      openMine() { state.projects = { ...(state.projects ?? {}), oldMine: { paid: 6000, handed: ["highland", "highland", "big"], stage: 3, done: true } }; syncProjects(); return { x: MINE_DOOR.x, z: MINE_DOOR.z + 1.5 }; },
       terrain: { heightAt: terrain.heightAt, waterAt: terrain.waterAt, regionAt: terrain.regionAt, surfaceAt: terrain.surfaceAt, slopeAt: terrain.slopeAt, standHeight: terrain.standHeight },
       walkable(x, z, area = "land") { return isWalkable(x, z, area); },
     };

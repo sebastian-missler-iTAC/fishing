@@ -13,9 +13,9 @@ const PAY_STEPS = [100, 1000];
 /** What one requirement slot asks for, as { icon, text }. */
 function reqLabel(req) {
   if (req.kind === "fish") return { icon: "fish", text: `Fish from ${LOCATION_LABELS[req.location]}` };
-  if (req.kind === "game") return { icon: "paw", text: `Game from ${GROUND_NAMES[req.ground]}` };
-  if (req.kind === "bigGame") return { icon: "paw", text: "Big game, any ground" };
-  return { icon: "star", text: "A legendary catch, fish or game" };
+  if (req.kind === "game") return { icon: "paw", text: `Animals from ${GROUND_NAMES[req.ground]}` };
+  if (req.kind === "bigGame") return { icon: "paw", text: "A big animal, any ground" };
+  return { icon: "star", text: "A legendary fish or animal" };
 }
 
 const itemName = item => (item.kind === "game" ? GAME_BY_ID[item.speciesId] : FISH_BY_ID[item.speciesId])?.name ?? "Catch";
