@@ -2,8 +2,8 @@ import * as THREE from "three";
 import { timeBucket } from "../game/time.js";
 
 function makeBeam() {
-  const geometry = new THREE.ConeGeometry(0.92, 8, 16, 1, true)
-    .translate(0, -4, 0)
+  const geometry = new THREE.ConeGeometry(1.7, 13, 20, 1, true)
+    .translate(0, -6.5, 0)
     .rotateX(-Math.PI / 2);
   const material = new THREE.ShaderMaterial({
     uniforms: { strength: { value: 0 }, glow: { value: new THREE.Color("#ffdfa0") } },
@@ -41,9 +41,9 @@ function makeBeam() {
 
 /** A stable player light; runtime toggles only adjust intensity/uniforms, never scene membership. */
 export function createFlashlightView(player) {
-  const spot = new THREE.SpotLight("#ffe3ad", 0, 14, 0.42, 0.72, 2);
+  const spot = new THREE.SpotLight("#ffe3ad", 0, 24, 0.56, 0.6, 1.6);
   spot.position.set(0.32, 0.88, 0.2);
-  spot.target.position.set(0.32, 0.35, 10);
+  spot.target.position.set(0.32, 0.2, 10);
   spot.castShadow = false;
   player.root.add(spot, spot.target);
 
@@ -57,8 +57,8 @@ export function createFlashlightView(player) {
     update(state, flashlightOn) {
       const dark = state.player.area === "mine" || ["dusk", "night"].includes(timeBucket(state.timeMs));
       const on = dark && state.player.area !== "home" && !state.riding && flashlightOn;
-      spot.intensity = on ? 40 : 0;
-      material.uniforms.strength.value = on ? 0.105 : 0;
+      spot.intensity = on ? 110 : 0;
+      material.uniforms.strength.value = on ? 0.17 : 0;
     },
   };
 }
