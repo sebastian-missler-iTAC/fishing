@@ -1111,9 +1111,8 @@ function truckCanSell() {
 function cycleBait() {
   const owned = baits.ownedBaits(state.bait);
   if (owned.length < 2) { ui.toast("Only worms in the tin. Buy bait at Hook & Reel or a kiosk."); return; }
-  const id = baits.cycleBait(state.bait);
-  ui.peekBait();
-  ui.toast(`${baits.BAITS_BY_ID[id].name} on the hook`);
+  baits.cycleBait(state.bait);
+  ui.peekBait(); // the peek names the new bait: no toast, so quick presses don't stack them
   audio.play("ui");
   afterChange();
 }
