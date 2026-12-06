@@ -411,7 +411,7 @@ I don't think anybody gets within bow range of him. Hugo keeps a rifle behind th
 ];
 
 export const SECRETS = [
-  { id: "secret_falls_cave", type: "waterfall", glint: { x: 0.3, y: 0.65, z: 1.6 }, reward: { letterId: "journal_at_skyfall", text: "An angler's journal rests in a dry niche beside three old cuts in the rock." } },
+  { id: "secret_falls_cave", type: "waterfall", glint: { x: -2.2, y: 1.5, z: 1.3 }, reward: { letterId: "journal_at_skyfall", text: "An angler's journal rests in a dry niche beside three old cuts in the rock." } },
   { id: "secret_hollow_stump", type: "stump", reward: { cosmetic: { id: "golden_lure", name: "Golden Lure" }, text: "Under a layer of acorn hats, a golden lure catches the light." } },
   { id: "secret_troll_nook", type: "bridge", reward: { coins: 45, text: "The jar says TROLL TOLL. There are biscuit crumbs around the lid." } },
   { id: "secret_treasure_dig", type: "dig", needs: { letterId: "robin_dune_chart" }, reward: { cosmetic: { id: "ship_in_bottle", name: "Ship in a Bottle" }, text: "A little blue ship sits at anchor inside a bottle, snug in Robin's wooden box." } },
