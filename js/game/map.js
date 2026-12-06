@@ -381,7 +381,7 @@ export const MAP = {
       [-61, -188], [-132, -163], [-126, -145], [-143, -127], [-128, -123], [-124, -107],
       [-137, -99], [-160, -102],
       ] },
-    { id: "woods_lakeside", density: 2.4, kinds: ["pine", "oak", "birch"],
+    { id: "woods_lakeside", density: 3.05, kinds: ["pine", "oak", "birch", "spruce"],
       poly: [
       [-120, -135], [-117, -141], [-113, -142], [-108, -133], [-102, -133], [-98, -137],
       [-98, -143], [-102, -147], [-112, -145], [-113, -149], [-107, -159], [-102, -159],
@@ -403,13 +403,13 @@ export const MAP = {
       [-38, -56], [-47, -64], [-58, -63], [-50, -80], [-54, -83], [-52, -97],
       [-56, -105], [-51, -122], [-59, -144], [-53, -165],
       ] },
-    { id: "woods_creek_north", density: 2, kinds: ["oak", "birch", "pine"],
+    { id: "woods_creek_north", density: 2.6, kinds: ["oak", "birch", "pine", "spruce"],
       poly: [
       [16, -169], [44, -175], [41, -185], [18, -190], [33, -198], [34, -206],
       [63, -193], [84, -198], [81, -153], [88, -123], [49, -134], [49, -142],
       [58, -147], [53, -158], [42, -153], [45, -135], [23, -141], [26, -159],
       ] },
-    { id: "woods_creek_south", density: 2, kinds: ["oak", "birch", "pine"],
+    { id: "woods_creek_south", density: 2.65, kinds: ["oak", "birch", "pine", "spruce"],
       poly: [
       [1, -81], [16, -99], [13, -122], [65, -108], [64, -99], [54, -93],
       [59, -82], [69, -85], [71, -106], [86, -104], [79, -90], [79, -60],
@@ -455,13 +455,13 @@ export const MAP = {
       [156, 46], [150, 45], [142, -12], [148, -35], [133, -37], [135, -70],
       [143, -90], [135, -102],
       ] },
-    { id: "coastal_pines", density: 1, kinds: ["pine"],
+    { id: "coastal_pines", density: 1.15, kinds: ["pine", "windPine"],
       poly: [
       [-160, 51], [-156, 44], [-159, 30], [-137, 22], [-129, 24], [-119, 35],
       [-89, 36], [-87, 40], [-97, 64], [-108, 75], [-116, 77], [-131, 65],
       [-148, 64], [-160, 68],
       ] },
-    { id: "village_orchard", density: 0.4, kinds: ["fruit"],
+    { id: "village_orchard", density: 0.5, kinds: ["fruit", "blossom"],
       poly: [
       [26, -48], [30, -56], [50, -57], [53, -52], [66, -50], [68, -44],
       [65, -41], [66, -37], [59, -35], [55, -31], [46, -31], [37, -33],
@@ -504,8 +504,66 @@ export const MAP = {
   // Boulders frame the turn below Mountain Hut.
   landmarkRocks: [[33, -211, 1.65], [37, -208, 1.37]],
 
+  // Open approaches and casting lanes left clear by the bankside scatter: [x, z, radius].
+  castingClearings: [[-31, 15, 5], [-80, -86, 6], [-111, -71, 4], [105, -89, 5],
+    [111, -57, 4], [50, -128, 4], [60, -235, 5]],
+
+  // Named groups of roadside props, shown in the map preview.
+  sceneryScenes: [
+    { x: -65.8, z: -22.6, label: "Woodcutter's clearing" },
+    { x: 54, z: -39.5, label: "Orchard hives" },
+    { x: 77.6, z: -5.5, label: "Scarecrow field" },
+    { x: -103, z: -67, label: "Forest Lake fishing hut" },
+    { x: 107, z: -15.6, label: "Stone bridge shrine" },
+  ],
+
+  // Small decorations attached to a building or tucked against the wall: [building, kind, local x, y, z].
+  facadeDecor: [
+    ["home", "pot", 3.2, 0.06, 3.45],
+    ["generalStore", "crate", 3.68, 0.08, 3.9],
+    ["generalStore", "barrel", -4.18, 0.04, 3.96],
+    ["tackleShop", "barrel", -3.48, 0.04, 3.42],
+    ["inn", "pot", -4.88, 0.07, 4.5],
+    ["inn", "pot", 4.88, 0.07, 4.5],
+    ["inn", "woodpile", 5.85, 0.05, -2.25],
+    ["cottage3", "windowBox", -1.78, 1.12, 2.63],
+    ["cottage6", "windowBox", 1.78, 1.12, 2.63],
+  ],
+
   // Roadside furniture is shared with the walk grid: [kind, x, z, scale, yaw, width, depth].
   roadside: [
+    // Market and homesteads. Entries remain separated from roads, counters and doors.
+    ["marketStall", -3.35, 4.9, 0.82, 0.12, 2.5, 1.55],
+    ["marketStall", 3.45, 4.9, 0.82, -0.08, 2.5, 1.55],
+    ["laundry", -29.8, -16.9, 1, -1.55, 3.4, 0.42],
+    ["laundry", -20.6, -45.4, 0.94, -1.5, 3.4, 0.42],
+    ["garden", -33.7, -16.3, 0.95, 0.2, 3.3, 2.5],
+    ["garden", -10.4, -46.6, 0.95, 0.12, 3.3, 2.5],
+    ["bench", -4.9, 93.3, 1, Math.PI, 1.7, 0.58],
+    ["lamp", 6, -24, 1, Math.PI, 0.56, 0.56],
+    ["lamp", -15.6, 2.45, 1, Math.PI / 2, 0.56, 0.56],
+    ["lamp", 26, -0.65, 1, -Math.PI / 2, 0.56, 0.56],
+    ["lamp", -1.3, 22, 1, Math.PI / 2, 0.56, 0.56],
+    ["lamp", -6.8, 84.9, 1, Math.PI / 2, 0.56, 0.56],
+    // Roadside destinations, with all taller scenery sharing the usual collision footprints.
+    ["choppingBlock", -67.1, -21.2, 1, 0.32, 1.35, 1.05],
+    ["cutStump", -63.4, -20.9, 0.86, 0.42, 0.86, 0.86],
+    ["cutStump", -67.9, -23.15, 0.73, 1.3, 0.86, 0.86],
+    ["beehive", 52.5, -39, 1, 0.02, 0.86, 0.78],
+    ["beehive", 54, -39.5, 1, 0.11, 0.86, 0.78],
+    ["beehive", 55.6, -40, 0.9, 0.17, 0.86, 0.78],
+    ["field", 77.6, -5.5, 1, 0.23, 5.1, 2.9],
+    ["fishingHut", -104.8, -66.4, 1, -0.21, 3.35, 2.3],
+    ["netRack", -101.4, -66.8, 1, 2.8, 2.6, 0.7],
+    ["bridgeShrine", 107, -15.6, 0.88, -0.18, 1.25, 0.94],
+    ["splitFence", 78.1, -3.45, 0.95, 0.23, 3.2, 0.14],
+    ["ruins", -78.3, -59.4, 0.82, -0.54, 2.65, 1.15],
+    ["picnic", -73, -61.7, 1, -0.24, 2.1, 1.55],
+    ["haybale", -18, 68, 1, 0.23, 1.2, 1.25],
+    ["well", -22.2, 53.1, 0.9, -0.2, 2.2, 2.2],
+    ["cart", 24.9, -152.9, 0.94, -0.74, 1.35, 2.45],
+    ["milestone", 32, -119.5, 0.9, 0.12, 0.62, 0.34],
+
     ["beehive", -39.5, -36, 1, 0.35, 0.86, 0.78],
     ["beehive", -40.6, -37.4, 0.92, -0.14, 0.86, 0.78],
     ["beehive", -41.5, -35.6, 1.06, 0.46, 0.86, 0.78],
@@ -543,7 +601,7 @@ export const MAP = {
     ["haystack", 82.83, -8.6, 1, 0.23, 1.9, 1.9],
     ["haystack", 87.04, -8.13, 0.9, 0.23, 1.9, 1.9],
     ["haystack", 91.71, -9.53, 1.1, 0.1, 1.9, 1.9],
-    ["scarecrow", 78.82, -8.19, 1, 0.23, 0.28, 0.28],
+
     ["cart", 73.93, -20.5, 1, 1.73, 1.35, 2.45],
     ["milestone", 107.11, -16.39, 1, -3.04, 0.62, 0.34],
     ["ruins", 101.14, -25.85, 1, 0.1, 2.65, 1.15],

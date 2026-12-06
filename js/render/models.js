@@ -465,6 +465,21 @@ export function wallboardFrame(k, M, wb) {
   k.pop();
 }
 
+export function boardPapers(k, M) {
+  const sheets = [
+    [-1.72, 2.45, -0.15, M.cream], [1.73, 2.53, 0.1, M.petalWhite],
+    [-1.55, 1.49, 0.1, M.plaster], [1.59, 1.57, -0.16, M.sand],
+    [-0.73, 1.13, -0.08, M.petalWhite], [0.7, 1.11, 0.06, M.cream],
+  ];
+  for (const [x, y, angle, paper] of sheets) {
+    k.push(x, y, 0.105, 0, 1, 0, angle);
+    k.part(G.box(0.37, 0.48, 0.03), paper);
+    k.part(G.box(0.12, 0.04, 0.036), M.terracotta, [0.01, 0.20, 0.01]);
+    for (let j = 0; j < 3; j++) k.part(G.box(0.23 - j * 0.028, 0.016, 0.033), M.wood, [0, 0.09 - j * 0.07, 0.013]);
+    k.pop();
+  }
+}
+
 export function lampPost(k, M) {
   k.part(G.cyl(0.22, 0.28, 0.25, 8), M.stoneDark, [0, 0.12, 0]);
   k.part(G.cyl(0.07, 0.09, 2.6, 7), M.woodDark, [0, 1.4, 0]);
@@ -977,10 +992,18 @@ export function driftwood(k, M, i = 0) {
 }
 
 /** A small cluster of wildflowers. */
-export function flowerCluster(k, M, i = 0) {
-  const colors = [M.pink, M.petalWhite, M.petalYellow, M.lilac, M.red];
+const WILDFLOWERS = {
+  village: ["pink", "petalYellow", "petalWhite", "red"],
+  meadow: ["petalYellow", "petalWhite", "petalYellow", "lilac"],
+  forest: ["lilac", "petalWhite", "pink"],
+  river: ["blue", "petalWhite", "lilac"],
+  mountain: ["lilac", "petalWhite", "petalYellow"],
+};
+const MIXED_FLOWERS = ["pink", "petalWhite", "petalYellow", "lilac", "red"];
+export function flowerCluster(k, M, i = 0, biome) {
+  const colors = WILDFLOWERS[biome] ?? MIXED_FLOWERS;
   const n = 1 + (i % 3);
-  for (let j = 0; j < n; j++) flower(k, M, Math.cos(j * 2.1 + i) * 0.22 * (j ? 1 : 0), Math.sin(j * 2.1 + i) * 0.22 * (j ? 1 : 0), colors[(i + j * 2) % colors.length], 0.26 + ((i + j) % 3) * 0.06);
+  for (let j = 0; j < n; j++) flower(k, M, Math.cos(j * 2.1 + i) * 0.22 * (j ? 1 : 0), Math.sin(j * 2.1 + i) * 0.22 * (j ? 1 : 0), M[colors[(i + j * 2) % colors.length]], 0.26 + ((i + j) % 3) * 0.06);
 }
 
 // --- Hunting grounds (Far Bank Heath, Westmoor Marsh) ------------------------------------------------------------

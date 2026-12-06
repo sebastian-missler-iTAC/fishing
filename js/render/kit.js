@@ -471,16 +471,17 @@ export class Batch {
 /**
  * Static scenery merged per chunk: `place(x, z, fn)` queues a build closure on the chunk under (x, z); `build(key)`
  * runs a chunk's closures into its own Batch (one merged mesh per baked material) when the chunk is needed.
+ * Pass { shadow: false } to batch small details without including them in the shadow pass.
  * Chunks cull individually and only nearby ones cast shadows (the caller toggles `castShadow`).
  */
 export class ChunkedBatch {
-  constructor(chunkOf) { this.chunkOf = chunkOf; this.queued = new Map(); }
-  place(x, z, fn) {
-    const key = this.chunkOf(x, z);
-    if (!this.queued.has(key)) this.queued.set(key, []);
-    this.queued.get(key).push(fn);
+  constructor(chunkOf) { this.chunkOf = chunkOf; this.queued = new Map(); this.details = new Map(); }
+  place(x, z, fn, { shadow = true } = {}) {
+    const key = this.chunkOf(x, z), entries = shadow ? this.queued : this.details;
+    if (!entries.has(key)) entries.set(key, []);
+    entries.get(key).push(fn);
   }
-  has(key) { return this.queued.has(key); }
+  has(key) { return this.queued.has(key) || this.details.has(key); }
   /**
    * Runs the chunk's closures as fn(kit, batch, ctx) and merges the result. `ctx.group` takes loose meshes and `ctx.dynamic`
    * animated objects. Returns { group, merged, dynamic }: group holds the merged meshes, `merged` (a Group) is inside it.
@@ -489,6 +490,15 @@ export class ChunkedBatch {
     const batch = new Batch(), kit = makeKit(batch), ctx = { group: new THREE.Group(), dynamic: [] };
     for (const fn of this.queued.get(key) ?? []) { kit.stack.length = 1; batch.ground = 0; fn(kit, batch, ctx); }
     const merged = batch.build({ bake: true, ...options });
+    if (this.details.has(key)) {
+      const detail = new Batch(), detailKit = makeKit(detail);
+      for (const fn of this.details.get(key)) { detailKit.stack.length = 1; detail.ground = 0; fn(detailKit, detail, ctx); }
+      const shadowsOff = detail.build({ bake: true, castShadow: false });
+      for (const mesh of [...shadowsOff.children]) {
+        mesh.userData.noShadow = true;
+        merged.add(mesh);
+      }
+    }
     ctx.group.add(merged);
     return { group: ctx.group, merged, dynamic: ctx.dynamic };
   }

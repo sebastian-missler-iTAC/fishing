@@ -59,6 +59,7 @@
     const pads = arr(T.pads), peaks = arr(T.peaks);
     const water = arr(M.water), roads = arr(M.roads), bridges = arr(M.bridges), buildings = arr(M.buildings);
     const pois = arr(M.pois), npcs = arr(M.npcs), regions = arr(M.regions), forests = arr(M.forests);
+    const scenery = arr(M.sceneryScenes);
     const B = Object.assign({ minX: -100, maxX: 100, minZ: -100, maxZ: 100 }, M.bounds || {});
     const SPEEDS = { walk: 6.5, bike: 14.3, truck: 22.75 };
 
@@ -126,7 +127,7 @@
     const LAYERS = [
       ["height", "Height shading", true], ["contours", "Contour lines (2u)", true], ["regions", "Regions", true],
       ["forests", "Forests", true], ["water", "Water", true], ["roads", "Roads", true], ["bridges", "Bridges", true],
-      ["buildings", "Buildings", true], ["pois", "POIs", true], ["npcs", "NPC routes", true],
+      ["buildings", "Buildings", true], ["scenery", "Scenery scenes", true], ["pois", "POIs", true], ["npcs", "NPC routes", true],
       ["spawn", "Spawn", true], ["grid", "Grid (20u)", true],
     ];
     const on = {};
@@ -293,6 +294,12 @@
         ctx.beginPath(); ctx.moveTo(-w / 2, -d / 2); ctx.lineTo(w / 2, d / 2); ctx.moveTo(w / 2, -d / 2); ctx.lineTo(-w / 2, d / 2);
         ctx.strokeStyle = "rgba(90,47,26,.25)"; ctx.stroke(); ctx.restore();
         label(b.label || b.id || "", b.x, b.z, { size: 10 });
+      }
+      if (on.scenery) for (const p of scenery) {
+        const [sx, sy] = toS(p.x, p.z);
+        ctx.fillStyle = "#b46a3c"; ctx.strokeStyle = "#fbf4e4"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(sx, sy, 4.5, 0, Math.PI * 2); ctx.stroke(); ctx.fill();
+        label(p.label, p.x, p.z + 11 / view.s, { size: 10, color: "#6f4327" });
       }
       if (on.npcs) {
         ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
