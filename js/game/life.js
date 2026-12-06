@@ -1,11 +1,11 @@
 // Ambient simulation. The game clock drives schedules, while each animal has its own seeded behavior stream.
-import { BUCKET_LENGTH_MS, DAY_LENGTH_MS } from "./content.js";
+import { DAY_LENGTH_MS } from "./content.js";
 import { MAP } from "./map.js";
-import { worldPoint } from "./decor.js";
 import { createRng } from "./rng.js";
 import { deckAt, heightAt, isLandWalkable, roadEdgeAt, standHeight, waterAt } from "./terrain.js";
 import { timeBucket } from "./time.js";
-import { guideRoute } from "./tutorial.js";
+import { frontStep, landLine, nearbyLand } from "./lifeRoutes.js";
+import { dayWeathers, planActor, scheduledPose } from "./lifePlan.js";
 import { nearestInteraction, PLAYER_RADIUS, WORLD } from "./world.js";
 import { unknownKeys } from "./clues.js";
 
@@ -15,46 +15,37 @@ const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const within = (a, b, r = RANGE) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 <= r * r;
 const point = ([x, z]) => ({ x, z });
-const bucketSeconds = BUCKET_LENGTH_MS / 1000;
 const daySeconds = DAY_LENGTH_MS / 1000;
-const nightfall = bucketSeconds * 3;
-// Night starts around 21:00. An hour into the eight-hour night is one eighth of its bucket.
-const lightsOut = nightfall + bucketSeconds / 8;
-
-const PLAZA = [[-4.3, 5.2], [4.1, 3.5], [1.1, 6.7], [-4.7, -4.1], [4.9, -4.8]];
-// The inn and bakery doors face south, towards the camera: these spots stand in the yards in front of them.
-const INN = [[-13.2, 38.0], [-7.8, 38.1], [-4.4, 37.0], [-11.6, 38.9], [-6.2, 38.9]];
-const BAKERY = [[-17.8, 13.6], [-15.0, 14.0], [-12.6, 13.2], [-10.8, 12.0]];
 
 const VILLAGER_ROLES = {
   baker: {
-    outfit: "pip", meet: BAKERY[2], evening: PLAZA[0],
+    outfit: "pip", busy: 0.8, shelter: "bakery", outings: { plaza: 2, market: 1, inn: 1.5, bench: 1, home: 1 },
     lines: { dawn: "The first loaves are still warm enough to fog my glasses.", day: "I left the bakery window open. The whole lane smells like rye.", dusk: "There's always a heel of bread left for the walk home.", rain: "A rainy morning calls for a second batch of cinnamon buns." },
   },
   innkeeper: {
-    outfit: "martha", meet: PLAZA[1], evening: INN[0],
+    outfit: "martha", busy: 0.75, shelter: "inn", outings: { plaza: 2, market: 2, bakery: 2, bench: 1, pond: 1, inn: 1 },
     lines: { dawn: "I aired the quilts before the gulls were awake.", day: "There's always a spare stool by the inn window.", dusk: "The kettle's on, and nobody needs to be in a hurry.", rain: "Leave your wet boots by the hearth. They'll be dry by supper." },
     clues: [
       { speciesId: "myth_sea_serpent", facts: ["time","need"], place: "the inn", text: "A sailor told me, over my soup, that some waves have a face. Late dusk, once you know every fish of the open sea." },
     ],
   },
   miller: {
-    outfit: "otto", meet: BAKERY[1], evening: INN[1],
+    outfit: "otto", busy: 0.6, radius: 5, outings: { bakery: 2, inn: 2.5, plaza: 1, market: 1, bench: 1 },
     lines: { dawn: "The sails usually catch their first breeze just after breakfast.", day: "You can tell how the wind is doing by listening to the millstone.", dusk: "That's another sack of flour on Pip's doorstep.", storm: "The sails have plenty to say when the wind blows like this." },
   },
   oldAbe: {
-    outfit: "grandpaAbe", activity: "fish", facing: -0.75, meet: PLAZA[2], evening: INN[2],
+    outfit: "grandpaAbe", activity: "fish", facing: -0.75, busy: 0.45, radius: 2.5, pause: [30, 80], outings: { pier: 3, pond: 2, inn: 3, bench: 2, plaza: 1 },
     lines: { dawn: "The trick is to watch the water before you watch your float.", day: "I once caught a fish so old it remembered when this was a puddle.", dusk: "No bites today, but plenty of time to sit and think.", fog: "Listen for the rings on the water. Your ears will find them first." },
     clues: [
       { speciesId: "legend_old_whiskers", facts: ["time","gear"], place: "the Village Pond", text: "Late at night, when the lamps burn low, something ancient stirs under the pier. Bring a proper rod and a stout line, or it won't even consider you." },
     ],
   },
   juniper: {
-    outfit: "juniper", activity: "water", facing: 0.75, meet: BAKERY[3], evening: PLAZA[1],
+    outfit: "juniper", activity: "water", facing: 0.75, busy: 0.65, radius: 4, outings: { plaza: 3, market: 1, bakery: 1.5, bench: 2, inn: 1 },
     lines: { dawn: "I water the flowerbeds while the village is still yawning.", day: "The bees like the little flowers best. I've started doing the same.", dusk: "I leave the last of the water in the saucers for the birds.", rain: "The clouds got to my flowerbeds before I did." },
   },
   toby: {
-    outfit: "toby", activity: "hop", meet: PLAZA[3], evening: PLAZA[2],
+    outfit: "toby", activity: "hop", kid: true, lively: true, busy: 0.2, radius: 5, outings: { pond: 3, plaza: 1.5, well: 1.5, picnic: 1, market: 0.5 },
     lines: { dawn: "I heard two frogs before breakfast. I'm looking for the third!", day: "If you stand very still, a dragonfly might land right on your boot.", dusk: "Grandpa Abe says the best puddles are on the way home.", rain: "My boots are full, but I'm still looking for a bigger puddle." },
     clues: [
       { speciesId: "lake_tench", facts: ["weather"], place: "the Village Pond", text: "When it rains the tench at the Forest Lake come up to look at the raindrops! I think they like puddles too." },
@@ -63,14 +54,14 @@ const VILLAGER_ROLES = {
     ],
   },
   elsie: {
-    outfit: "elsie", activity: "paint", facing: 0.2, meet: PLAZA[4], evening: PLAZA[3],
+    outfit: "elsie", activity: "paint", facing: 0.2, busy: 0.6, radius: 2.5, pause: [30, 90], outings: { dunes: 2, pier: 2, plaza: 1.5, inn: 2, bench: 1, beach: 1.5 },
     lines: { dawn: "The sea was peach for six whole minutes. I counted.", day: "I brought three blues, and of course the sea is green today.", dusk: "If you like that color, wait until the sun drops a little farther.", fog: "Fog leaves out all the fussy parts of the picture." },
     clues: [
       { speciesId: "offshore_moonfish", facts: ["weather"], place: "the dune top", text: "Out past the boats, in the fog, I saw a round silver shape rise like a second moon. Only in the fog, mind." },
     ],
   },
   rowan: {
-    outfit: "rowan", activity: "watch", facing: 2.1, meet: INN[2], evening: PLAZA[4],
+    outfit: "rowan", activity: "watch", facing: 2.1, busy: 0.7, radius: 4, pause: [20, 60], outings: { bench: 2, plaza: 1, inn: 2, pond: 2.5, dunes: 1 },
     lines: { dawn: "The woods sound different before the first footprints.", day: "The heron stands so still even the river seems to forget about it.", dusk: "I think that last call was a thrush. Tomorrow I'll bring my notebook.", fog: "Even in fog, you can tell a bird by where it chooses to sing." },
     clues: [
       { speciesId: "forest_river_rain_chub", facts: ["weather"], place: "the deer clearing", text: "Rain chub rise to watch the raindrops. Watch the creek when it's drizzling." },
@@ -80,7 +71,7 @@ const VILLAGER_ROLES = {
     ],
   },
   gus: {
-    outfit: "gus", activity: "nets", facing: 0.45, meet: INN[3], evening: INN[3],
+    outfit: "gus", activity: "nets", facing: 0.45, busy: 0.6, radius: 2.5, outings: { pier: 3, inn: 3, beach: 2, bench: 1, market: 0.5 },
     lines: { dawn: "Come down to the pier early enough and the tide will bring you ribbons of kelp.", day: "One good knot saves a long afternoon at the mending bench.", dusk: "The gulls have stopped arguing. I suppose it's time for supper.", storm: "Leave a little slack on a mooring line when the wind's up." },
     clues: [
       { speciesId: "myth_island_turtle", facts: ["time","need"], place: "the old pier", text: "One of the little islands swims. Midday, near shore, for anglers who've seen thirty kinds of creature. I've counted my own. Twenty-nine." },
@@ -92,7 +83,7 @@ const VILLAGER_ROLES = {
     ],
   },
   hazel: {
-    outfit: "hazel", meet: INN[4], evening: [-67, -75],
+    outfit: "hazel", busy: 0.65, radius: 6, outings: { inn: 2, plaza: 1, bench: 1, market: 1.5, pond: 1 },
     lines: { dawn: "By the lake I can usually spot the first deer tracks before breakfast.", day: "Keep to the trail if you want to see the deer. They already know every inch of it.", dusk: "There's enough light for one last look back at the hills.", rain: "Rain makes the tracks sharper. It takes the sound out of your footsteps, too." },
     clues: [
       { speciesId: "legend_willow_warden", facts: ["water","time","gear"], place: "the lake trail", text: "The long leaves that swim upstream in the Forest River? In the second half of dusk, with a Quick Reel. Don't wave, it startles." },
@@ -102,47 +93,47 @@ const VILLAGER_ROLES = {
     ],
   },
   maribel: {
-    outfit: "maribel", activity: "hives", facing: -Math.PI / 2, meet: [-32, -34], evening: [-29, -36],
+    outfit: "maribel", activity: "hives", facing: -Math.PI / 2, busy: 0.65, radius: 2.5, outings: { market: 2, plaza: 2, bakery: 2, bench: 1, picnic: 1.5 },
     lines: { dawn: "I count the hives by sound before I open a lid.", day: "The clover's in flower. You can taste it in this week's honey.", dusk: "They're landing with their legs full. Another good day for the hives.", rain: "The bees stay inside in the rain. I patch the roofs while they wait." },
   },
   lark: {
-    outfit: "lark", meet: INN[4], evening: [14, -38], roadRoute: true, rest: 2,
+    outfit: "lark", busy: 0.85, pause: [5, 18], outings: { bakery: 2, inn: 1.5, plaza: 1, market: 1.5 },
     lines: { dawn: "The bakery gets the first letter. I get the first bun.", day: "I can tell who's home by which gates the wind blows open.", dusk: "That was the last envelope. The sack is much lighter on the way home.", rain: "The letters are dry. Ask me about my socks some other day." },
   },
   silas: {
-    outfit: "silas", activity: "carve", facing: -Math.PI / 2, meet: [-45, -32], evening: [-54, 6],
+    outfit: "silas", activity: "carve", facing: -Math.PI / 2, busy: 0.7, radius: 2.5, outings: { inn: 3, plaza: 1, market: 1.5, bench: 1 },
     lines: { dawn: "I sharpen my tools before the lane fills up.", day: "The grain already knows which way the tail ought to curve.", dusk: "A few more curls of wood and this little trout can go home.", rain: "Wet cedar smells beautiful. I give it a day to dry before carving." },
   },
   kit: {
-    outfit: "kid", activity: "hop", moving: "run", rest: 2, meet: [-39, 36], evening: [-34, 39],
+    outfit: "kid", activity: "hop", moving: "run", rest: 2, kid: true, lively: true, busy: 0.25, outings: { plaza: 2, pond: 2.5, well: 1.5, picnic: 1.5, market: 0.5 },
     lines: { day: "I can make the kite turn. I'm still working on making it come down." },
   },
   fern: {
-    outfit: "kidAlt", activity: "hop", moving: "run", rest: 1.4, meet: [29, 34], evening: [31, 35],
+    outfit: "kidAlt", activity: "hop", moving: "run", rest: 1.4, kid: true, lively: true, busy: 0.25, outings: { plaza: 2, pond: 1.5, well: 1.5, picnic: 2.5, market: 0.5 },
     lines: { day: "I nearly caught it with one hand that time!" },
   },
   iva: {
-    outfit: "hiker", backtrack: true, rest: 16,
+    outfit: "hiker", backtrack: true, rest: 16, fair: true,
     lines: { day: "The lake comes into view between the trees just up the trail." },
   },
   oren: {
-    outfit: "hikerAlt", backtrack: true, rest: 12,
+    outfit: "hikerAlt", backtrack: true, rest: 12, fair: true,
     lines: { day: "I stop at each switchback. There's a different view every time." },
   },
   edda: {
-    outfit: "angler", activity: "fish", facing: 0,
+    outfit: "angler", activity: "fish", facing: 0, radius: 3, pause: [25, 80],
     lines: { day: "You can have the rest of the bank. This little gap suits me fine." },
   },
   perry: {
-    outfit: "anglerAlt", activity: "fish", facing: Math.PI / 2,
+    outfit: "anglerAlt", activity: "fish", facing: Math.PI / 2, radius: 3, pause: [25, 80],
     lines: { day: "It took me longer to walk up here than I plan to spend fishing." },
   },
   ash: {
-    outfit: "forester", backtrack: true, rest: 14,
+    outfit: "forester", backtrack: true, rest: 14, fair: true,
     lines: { day: "I keep the fallen branches off the trail so the new growth can fill in around it." },
   },
   tess: {
-    outfit: "cyclist", vehicle: "bike", speed: 4.2,
+    outfit: "cyclist", vehicle: "bike", speed: 4.2, fair: true,
     lines: { day: "I take the bends slowly. Someone's usually crossing by the flowerbeds." },
   },
 };
@@ -154,212 +145,21 @@ const VILLAGERS = MAP.npcs.filter(npc => Object.hasOwn(VILLAGER_ROLES, npc.id));
 const talkDistance = 1.95;
 const villagerRadius = PLAYER_RADIUS + 0.38;
 
-// Doors in the blueprint may be represented by the building center. Find a dry standing point outside.
-function nearbyLand(origin, toward = origin) {
-  if (isLandWalkable(origin.x, origin.z)) return origin;
-  for (let r = 0.75; r <= 12; r += 0.75) {
-    const heading = Math.atan2(toward.z - origin.z, toward.x - origin.x);
-    for (let i = 0; i < 16; i++) {
-      const a = heading + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * TAU / 16;
-      const p = { x: origin.x + r * Math.cos(a), z: origin.z + r * Math.sin(a) };
-      if (isLandWalkable(p.x, p.z)) return p;
-    }
-  }
-  return origin;
-}
-
-function landLine(a, b) {
-  const steps = Math.ceil(distance(a, b) / 0.08);
-  for (let s = 1; s <= steps; s++) {
-    const t = s / steps;
-    if (!isLandWalkable(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t)) return false;
-  }
-  return true;
-}
-
-// The road graph's center lines can brush a tree, sign or solid building trim. Repair only those links
-// in the walk grid. Neighbors are cardinal so a detour cannot cut a solid corner.
-function detour(from, to) {
-  const cell = 0.5;
-  const ix = x => Math.floor(x / cell);
-  const at = i => (i + 0.5) * cell;
-  const targetX = ix(to.x), targetZ = ix(to.z);
-  const start = { x: ix(from.x), z: ix(from.z), prev: null };
-  for (const margin of [8, 20]) {
-    const minX = Math.min(start.x, targetX) - margin, maxX = Math.max(start.x, targetX) + margin;
-    const minZ = Math.min(start.z, targetZ) - margin, maxZ = Math.max(start.z, targetZ) + margin;
-    const width = maxX - minX + 1;
-    const key = (x, z) => (z - minZ) * width + x - minX;
-    const visited = new Uint8Array(width * (maxZ - minZ + 1));
-    const queue = [start];
-    visited[key(start.x, start.z)] = 1;
-    const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-    for (let i = 0; i < queue.length; i++) {
-      const current = queue[i];
-      if (current.x === targetX && current.z === targetZ) {
-        const path = [to];
-        for (let p = current; p.prev; p = p.prev) path.push({ x: at(p.x), z: at(p.z) });
-        path.reverse();
-        const simple = [];
-        let last = from;
-        for (let j = 0; j < path.length; j++) {
-          let k = j;
-          while (k + 1 < path.length && landLine(last, path[k + 1])) k++;
-          last = path[k];
-          simple.push(last);
-          j = k;
-        }
-        return simple;
-      }
-      for (const [dx, dz] of dirs) {
-        const x = current.x + dx, z = current.z + dz, index = key(x, z);
-        if (x < minX || x > maxX || z < minZ || z > maxZ || visited[index] || !isLandWalkable(at(x), at(z))) continue;
-        visited[index] = 1;
-        queue.push({ x, z, prev: current });
-      }
-    }
-  }
-  return [];
-}
-
-function walkRoute(from, waypoints) {
-  const points = [from];
-  for (const end of waypoints) {
-    const next = nearbyLand(end);
-    const previous = points[points.length - 1];
-    if (distance(next, previous) < 0.06) continue;
-    if (landLine(previous, next)) points.push(next);
-    else {
-      const around = detour(previous, next);
-      if (!around.length) break;
-      points.push(...around);
-    }
-  }
-  let length = 0;
-  const legs = [];
-  for (let i = 1; i < points.length; i++) {
-    const from = points[i - 1], to = points[i];
-    const span = distance(from, to);
-    if (span < 0.05) continue;
-    legs.push({ from, to, start: length, span, facing: Math.atan2(to.x - from.x, to.z - from.z) });
-    length += span;
-  }
-  return { legs, length, end: points[points.length - 1] };
-}
-
-function roadWalk(from, to) {
-  return walkRoute(from, guideRoute(from, to).map(point));
-}
-
-function frontStep(home) {
-  const building = MAP.buildings.find(b => b.x === home.x && b.z === home.z);
-  if (!building) return nearbyLand(home);
-  for (let distance = 0.63; distance <= 3; distance += 0.24) {
-    const step = worldPoint(building, 0, building.d / 2 + distance);
-    if (isLandWalkable(step.x, step.z)) return step;
-  }
-  return nearbyLand(worldPoint(building, 0, building.d / 2 + 3));
-}
-
-function makeRound(work, route, speed, role) {
-  if (!route?.length) return null;
-  const stops = route.map(coords => nearbyLand(point(coords)));
-  if (role.backtrack) stops.push(...stops.slice(0, -1).reverse());
-  stops.push(work);
-  const waypoints = role.roadRoute ? stops.flatMap((stop, i) => guideRoute(stops[i - 1] ?? work, stop).map(point)) : stops;
-  const round = walkRoute(work, waypoints);
-  if (!round.length || distance(round.end, work) > 0.1) return null;
-  return { ...round, duration: round.length / speed, rest: role.rest ?? 0 };
-}
-
-function makeSchedule(npc, index, rng) {
+/** A resident or visitor: static facts plus the current day plan (see lifePlan.js). */
+function makeActor(npc, index, rng) {
   const role = VILLAGER_ROLES[npc.id];
   const work = nearbyLand(point(npc.work));
   const speed = role.speed ?? rng.range(1.16, 1.46);
-  const round = makeRound(work, npc.route, speed, role);
-  const actor = {
-    id: npc.id, name: npc.name, outfit: role.outfit, speed, role, work, round, phases: null,
-    clock: null, hold: 0, avoidance: 0, heard: 0, pose: { r: 0.52, vehicle: role.vehicle },
-  };
-  if (!npc.home) return actor;
-
-  const home = frontStep(point(npc.home));
-  const meet = nearbyLand(point(role.meet), work);
-  const evening = nearbyLand(point(role.evening), work);
-  const trip = (from, to, start) => {
-    const route = roadWalk(from, to);
-    const duration = route.length / speed;
-    return { ...route, start, duration, finish: start + duration };
-  };
-  // Starts are staggered, and longer trips push the next stop back.
-  const dawn = trip(home, work, 7 + index * 2.7);
-  const lunch = trip(work, meet, bucketSeconds + 84 + index * 1.8);
-  const back = trip(meet, work, Math.max(bucketSeconds + 228 + index * 1.1, lunch.finish + 23));
-  const social = trip(work, evening, Math.max(bucketSeconds * 2 + 11 + index * 3.5, back.finish + 5));
-  const homeward = trip(evening, home, 0);
-  const homeStart = Math.max(social.finish, lightsOut - homeward.duration - 13 + index * 2);
-  homeward.start = homeStart;
-  homeward.finish = homeStart + homeward.duration;
+  const stops = npc.route ? [work, ...npc.route.map(coords => nearbyLand(point(coords)))] : [];
+  const home = npc.home ? frontStep(point(npc.home)) : null;
   return {
-    ...actor, home,
-    phases: [dawn, lunch, back, social, homeward],
+    id: npc.id, name: npc.name, outfit: role.outfit, speed, role, work, home, homed: Boolean(home), stops, index,
+    plan: null, nextPlan: null, clock: null, hold: 0, avoidance: 0, heard: 0, pose: { r: 0.52, vehicle: role.vehicle },
   };
 }
 
-function walkPose(route, traveled, pose, activity) {
-  const leg = route.legs.find(leg => traveled < leg.start + leg.span) ?? route.legs.at(-1);
-  const t = clamp((traveled - leg.start) / leg.span, 0, 1);
-  pose.x = leg.from.x + (leg.to.x - leg.from.x) * t;
-  pose.z = leg.from.z + (leg.to.z - leg.from.z) * t;
-  pose.facing = leg.facing;
-  pose.moving = true;
-  pose.activity = activity;
-}
-
-function workPose(actor, elapsed, pose, shift = Infinity) {
-  pose.activity = actor.role.activity ?? "idle";
-  if (actor.round) {
-    const cycle = actor.round.duration + actor.round.rest;
-    const age = elapsed % cycle;
-    if (age < actor.round.duration && elapsed - age + actor.round.duration <= shift) {
-      const activity = actor.role.vehicle ? "ride" : actor.role.moving ?? "walk";
-      walkPose(actor.round, age * actor.speed, pose, activity);
-    }
-  }
-}
-
-function scheduledPose(actor, time, pose) {
-  pose.moving = false;
-  pose.activity = "idle";
-  pose.facing = actor.role.facing ?? 0;
-  if (!actor.phases) {
-    if (time >= nightfall) return false;
-    pose.x = actor.work.x;
-    pose.z = actor.work.z;
-    workPose(actor, time, pose);
-    return true;
-  }
-  pose.x = actor.home.x;
-  pose.z = actor.home.z;
-  if (time < actor.phases[0].start) return false;
-  for (let i = 0; i < actor.phases.length; i++) {
-    const trip = actor.phases[i];
-    if (time < trip.start) {
-      if (i === 1 || i === 3) {
-        const start = actor.phases[i - 1].finish;
-        workPose(actor, time - start, pose, trip.start - start);
-      }
-      return true;
-    }
-    if (time < trip.finish) {
-      walkPose(trip, (time - trip.start) * actor.speed, pose, "walk");
-      return true;
-    }
-    pose.x = trip.end.x;
-    pose.z = trip.end.z;
-  }
-  return false;
-}
+/** The cast of a save with no plans yet (the game builds them per day; tools/life-check.mjs calls this too). */
+export const makeCast = seed => VILLAGERS.map((npc, i) => makeActor(npc, i, createRng(seed ^ Math.imul(i + 1, 0x85ebca6b))));
 
 const habitats = [];
 function habitat(id, kind, anchor, offsets = [[0, 0]], options = {}) {
@@ -548,6 +348,34 @@ export function createLife() {
   const current = {};
   let gameState = null, lastSeconds = null, previouslyLand = false;
   let villagers = [], animals = [];
+  // The day's four weathers (the current slot may be overridden, e.g. by the debug weather) and the plan key built from them.
+  let weathers = ["clear", "clear", "clear", "clear"], weatherKey = "", planDay = -1, planSlot = -1, planWeather = "", plansBuilt = false, queuedDay = -1;
+  const tomorrowQueue = [];
+
+  function refreshWeather(seed, day, slot, weather) {
+    if (day === planDay && slot === planSlot && weather === planWeather) return;
+    planDay = day; planSlot = slot; planWeather = weather;
+    weathers = dayWeathers(seed, day);
+    weathers[slot] = weather;
+    weatherKey = weathers.join();
+  }
+
+  function ensurePlan(actor, day, seed) {
+    if (actor.plan?.day === day && actor.plan.key === weatherKey) return true;
+    if (actor.nextPlan?.day === day && actor.nextPlan.key === weatherKey) { actor.plan = actor.nextPlan; actor.nextPlan = null; return true; }
+    planActor(actor, day, seed, weathers, villagers);
+    return true;
+  }
+
+  // While it is night, the next day's plans are built one villager per frame, so the new day starts without a hitch.
+  function prebuildTomorrow(seed, day) {
+    if (!tomorrowQueue.length) return;
+    const actor = tomorrowQueue.pop();
+    const keep = actor.plan;
+    planActor(actor, day + 1, seed, dayWeathers(seed, day + 1), villagers);
+    actor.nextPlan = actor.plan;
+    actor.plan = keep;
+  }
 
   function reset() {
     gameState = null;
@@ -568,17 +396,29 @@ export function createLife() {
       gameState = state;
       animals = habitats.map((habitat, i) => makeAnimal(habitat, seed, i));
       villagers = [];
+      plansBuilt = false;
+      tomorrowQueue.length = 0;
+      queuedDay = -1;
     }
     if (land && !villagers.length) {
-      villagers = VILLAGERS.map((npc, i) => makeSchedule(npc, i, createRng(seed ^ Math.imul(i + 1, 0x85ebca6b))));
+      villagers = makeCast(seed);
     }
     if (timeJump) for (const actor of animals) { actor.active = false; actor.cycle = -1; }
     frame.villagers.length = frame.wildlife.length = frame.events.length = 0;
     const bucket = timeBucket(state.timeMs);
     const now = state.day * daySeconds + seconds;
     frame.wind = gust(now, weather);
+    const slot = Math.floor(seconds / (daySeconds / 4));
     if (land) {
+      refreshWeather(seed, state.day, slot, weather);
+      // The first plans are all built at once; after that a few per frame, and a villager without one waits a moment.
+      let budget = plansBuilt ? 4 : Infinity;
+      plansBuilt = true;
       for (const actor of villagers) {
+        if (!(actor.plan?.day === state.day && actor.plan.key === weatherKey)) {
+          if (budget-- <= 0) { actor.clock = null; continue; }
+          ensurePlan(actor, state.day, seed);
+        }
         const inRange = scheduledPose(actor, seconds, desired) && within(player, desired, RANGE + 4);
         if (!inRange) { actor.clock = null; continue; }
         if (timeJump || !previouslyLand || actor.clock === null) {
@@ -596,7 +436,7 @@ export function createLife() {
         if (!visible) continue;
         const blocked = !cycling && current.moving && within(player, current, 1.48);
         const idle = current.moving && (blocked || actor.hold > 0);
-        const speed = timeDelta && !idle ? actor.speed * (next - actor.clock) / timeDelta : 0;
+        const speed = timeDelta && !idle ? (current.pace ?? actor.speed) * (next - actor.clock) / timeDelta : 0;
         if (!idle || seconds - actor.clock > 7) actor.clock = next;
         if (idle) scheduledPose(actor, actor.clock, current);
         const giveWay = blocked || cycling && within(player, current, 3);
@@ -606,12 +446,22 @@ export function createLife() {
         actor.avoidance += (sidestep - actor.avoidance) * Math.min(1, dt * 4);
         const x = current.x + Math.cos(current.facing) * actor.avoidance, z = current.z - Math.sin(current.facing) * actor.avoidance;
         const canSidestep = Math.abs(actor.avoidance) > 0.05 && isLandWalkable(x, z) && roadEdgeAt(x, z) < 0.45;
-        Object.assign(actor.pose, { id: actor.id, name: actor.name, outfit: actor.outfit, x: canSidestep ? x : current.x,
-          z: canSidestep ? z : current.z, facing: current.facing, moving: current.moving && !idle, activity: idle ? "idle" : current.activity,
-          speed: current.moving ? speed : 0 });
+        const pose = actor.pose;
+        pose.id = actor.id; pose.name = actor.name; pose.outfit = actor.outfit;
+        pose.x = canSidestep ? x : current.x;
+        pose.z = canSidestep ? z : current.z;
+        pose.facing = current.facing;
+        pose.moving = current.moving && !idle;
+        pose.activity = idle ? "idle" : current.activity;
+        pose.speed = current.moving ? speed : 0;
         actor.pose.y = standHeight(actor.pose.x, actor.pose.z) + 0.02;
         if (within(player, actor.pose)) frame.villagers.push(actor.pose);
       }
+    }
+
+    if (land && bucket === "night") {
+      if (queuedDay !== state.day) { queuedDay = state.day; tomorrowQueue.push(...villagers); }
+      prebuildTomorrow(seed, state.day);
     }
 
     for (const actor of animals) {

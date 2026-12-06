@@ -219,7 +219,7 @@ export function createLifeView(scene, materials, camera) {
     v.weight += ((jobId ? 1 : 0) - v.weight) * Math.min(1, dt * 4);
     const working = jobId && v.weight > 0.02;
     jobOptions.weight = v.weight;
-    animatePerson(rig, time, working ? jobId : moving ? pose.activity : "idle", jobOptions);
+    animatePerson(rig, time, working ? jobId : moving ? pose.activity : pose.activity === "talk" ? "talk" : "idle", jobOptions);
     let look = 0;
     if (dist < 6) {
       look = Math.atan2(dx, dz) - pose.facing;
