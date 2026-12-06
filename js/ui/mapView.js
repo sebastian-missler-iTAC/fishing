@@ -1014,6 +1014,22 @@ function paintMapSecret(ctx, x, y) {
   ctx.restore();
 }
 
+function paintMapMine(ctx, x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  const rock = new Path2D("M-8 6-6.5-2-3-6.5 3-7 6.8-2.5 8 6Z");
+  ctx.fillStyle = "#a59a8a";
+  ctx.fill(rock);
+  mapArtStroke(ctx, rock, "#fbebc5", 1.1);
+  const frame = new Path2D("M-4.6 6V-2.2H4.6V6");
+  ctx.strokeStyle = "#7a5634";
+  ctx.lineWidth = 1.8;
+  ctx.stroke(frame);
+  ctx.fillStyle = "#2d241d";
+  ctx.fillRect(-3.4, -1.2, 6.8, 7.2);
+  ctx.restore();
+}
+
 const rumourMarkers = new Map();
 function rumourLocation(species) {
   if (!species) return null;
@@ -1051,6 +1067,20 @@ function drawMapDetails(ctx, view, project, zoom) {
     if (view.permits?.includes(id)) continue;
     const spot = project(...point);
     paintMapLock(ctx, spot.x, spot.y);
+  }
+  if (view.mine) { // the reopened Old Mine: a dark archway in a timber frame, named like the found secrets
+    const spot = project(view.mine.x, view.mine.z);
+    paintMapMine(ctx, spot.x, spot.y);
+    ctx.save();
+    ctx.font = "italic 600 12px " + MAP_ART_SERIF;
+    ctx.textBaseline = "bottom";
+    ctx.textAlign = "center";
+    ctx.strokeStyle = MAP_ART_PAPER;
+    ctx.lineWidth = 2.6;
+    ctx.strokeText("Old Mine", spot.x, spot.y - 9);
+    ctx.fillStyle = MAP_ART_INK;
+    ctx.fillText("Old Mine", spot.x, spot.y - 9);
+    ctx.restore();
   }
   for (const secret of secrets) {
     if (!view.secretsFound?.includes(secret.id)) continue;
