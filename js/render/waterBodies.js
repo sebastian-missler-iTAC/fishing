@@ -178,8 +178,14 @@ function streamMesh(s, mat) {
     const a = sections[Math.max(0, k - 1)], b = sections[Math.min(sections.length - 1, k + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
     const nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l, f = c.v / total;
     // Speeds up toward the lip, foamy only where it gathers (start blends into the lake, the end tumbles over).
-    const flow = [lerp(0.9, 2.4, f * f), 0.05 + 0.5 * smooth(0.55, 1, f), 0.4 + 0.6 * smooth(0, 0.1, f)];
-    for (const side of [-1, 1]) { pos.push(c.x + nx * c.half * side, c.y, c.z + nz * c.half * side); uv.push(side, c.v); fl.push(...flow); }
+    // Little foam on a narrow stream (its banks already foam), more only on the last stretch before the lip.
+    const flow = [lerp(0.9, 2.4, f * f), 0.35 * smooth(0.7, 1, f), 0.4 + 0.6 * smooth(0, 0.1, f)];
+    for (const side of [-1, 1]) {
+      // Never hang over a drop: pull each edge in while the ground under it falls away (the cliff beside the falls).
+      let h = c.half;
+      while (h > 0.6 && heightAt(c.x + nx * h * side, c.z + nz * h * side) < c.y - 0.4) h -= 0.1;
+      pos.push(c.x + nx * h * side, c.y, c.z + nz * h * side); uv.push(side, c.v); fl.push(...flow);
+    }
     if (k) index.push(2 * k - 2, 2 * k - 1, 2 * k, 2 * k - 1, 2 * k + 1, 2 * k);
   });
   const geo = new THREE.BufferGeometry();

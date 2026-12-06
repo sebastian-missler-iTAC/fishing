@@ -92,7 +92,10 @@ const SHORE_BODIES = MAP.water.map(w => {
   }
   const xs = w.path.map(p => p[0]), zs = w.path.map(p => p[1]), m = w.width / 2 + 6;
   return { w, bbox: [Math.min(...xs) - m, Math.min(...zs) - m, Math.max(...xs) + m, Math.max(...zs) + m] };
-});
+}).concat((MAP.streams ?? []).map(s => { // decorative streams get a river's gravel bank and wet edge (half width per point)
+  const xs = s.path.map(p => p[0]), zs = s.path.map(p => p[1]), m = Math.max(...s.halfAt) + 6;
+  return { w: { kind: "river", id: s.id, path: s.path }, halfAt: s.halfAt, bbox: [Math.min(...xs) - m, Math.min(...zs) - m, Math.max(...xs) + m, Math.max(...zs) + m] };
+}));
 function segDist(x, z, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz, t = l2 > 0 ? clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1) : 0;
   return Math.hypot(x - ax - dx * t, z - az - dz * t);
@@ -117,6 +120,13 @@ export function shoreDistance(x, z) {
       d = Infinity;
       for (const [ax, az, bx, bz] of s.edges) d = Math.min(d, segDist(x, z, ax, az, bx, bz));
       if (inPoly(x, z, s.w.poly)) d = -d;
+    } else if (s.halfAt) {
+      d = Infinity;
+      for (let i = 0; i < s.w.path.length - 1; i++) {
+        const [ax, az] = s.w.path[i], [bx, bz] = s.w.path[i + 1], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+        const t = l2 > 0 ? clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1) : 0;
+        d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t) - lerp(s.halfAt[i], s.halfAt[i + 1], t));
+      }
     } else {
       d = Infinity;
       for (let i = 0; i < s.w.path.length - 1; i++) d = Math.min(d, segDist(x, z, ...s.w.path[i], ...s.w.path[i + 1]));
