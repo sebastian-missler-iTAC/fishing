@@ -259,6 +259,7 @@ const ui = createUI({
     ui.toast(`${bait.stack} ${bait.name} added${state.bait.equipped === id ? " and equipped" : ""}`);
     audio.play("buy"); afterChange();
   },
+  cycleBait,
   equipBait(id) {
     if (!baits.equipBait(state.bait, id)) return;
     ui.toast(`${baits.BAITS_BY_ID[id].name} on the hook`);
@@ -1050,7 +1051,7 @@ addEventListener("keydown", e => {
   if (e.code === "KeyI" || e.code === "Tab" || e.code === "KeyB") tourEvent("hotbar");
   if (/^Digit[1-6]$/.test(e.code) && ui.activateSlot(Number(e.code.at(-1)))) { e.preventDefault(); return; }
   if (PANEL_KEYS[e.code]) { PANEL_KEYS[e.code](); return; }
-  if (e.code === "KeyB" && ui.closeBaitPicker()) return; // B closes the picker the HUD button opened
+  if (e.code === "KeyB" && ui.baitPickerOpen()) { ui.closeBaitPicker(); return; } // B closes the picker the HUD button opened (a peek just cycles)
   if (e.code === "KeyB" && !game.travelling && !state.riding && state.player.area !== "home") cycleBait();
   if (e.code === "KeyQ" && !game.travelling && !state.riding) cycleTool();
   if (e.code === "KeyH" && state.riding && !game.travelling) {
@@ -1106,11 +1107,12 @@ function truckCanSell() {
   return state.riding === null && truckWithin(15);
 }
 
-/** Key B: switch to the next bait you own (the HUD button opens a picker instead). */
+/** Key B / the bait slot key: next bait you own, with a short peek of the options (the HUD button click opens the picker instead). */
 function cycleBait() {
   const owned = baits.ownedBaits(state.bait);
   if (owned.length < 2) { ui.toast("Only worms in the tin. Buy bait at Hook & Reel or a kiosk."); return; }
   const id = baits.cycleBait(state.bait);
+  ui.peekBait();
   ui.toast(`${baits.BAITS_BY_ID[id].name} on the hook`);
   audio.play("ui");
   afterChange();

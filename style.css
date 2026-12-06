@@ -1563,6 +1563,8 @@ body.touch .cast-btn .key { display: none; }
 }
 .bait-picker button:focus-visible .bait-effects,
 body.touch .bait-picker .bait-effects { display: block; }
+.bait-picker.peek { pointer-events: none; }
+.bait-picker.peek button[aria-checked="true"] .bait-effects { display: block; }
 body.at-title .bait-picker { visibility: hidden; }
 
 .action-btn { bottom: calc(16px + var(--hotbar-clearance)); max-width: min(50vw, 440px); text-align: left; }

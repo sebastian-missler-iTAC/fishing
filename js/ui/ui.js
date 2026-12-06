@@ -792,15 +792,17 @@ export function createUI(handlers) {
   }
 
   // --- Bait picker above the hotbar ---------------------------------------------------------------
+  let baitPeekTimer = 0;
+  const BAIT_PEEK_MS = 1800;
   function closeBaitPicker() {
+    clearTimeout(baitPeekTimer);
     if (el.baitPicker.hidden) return;
     el.baitPicker.hidden = true;
+    el.baitPicker.classList.remove("peek");
     el.baitBtn.setAttribute("aria-expanded", "false");
   }
-  function toggleBaitPicker() {
-    if (!el.baitPicker.hidden) { closeBaitPicker(); return; }
-    const owned = ownedBaits(state.bait);
-    el.baitPicker.innerHTML = owned.map(id => {
+  function renderBaitPicker() {
+    el.baitPicker.innerHTML = ownedBaits(state.bait).map(id => {
       const bait = BAITS_BY_ID[id];
       const details = BAIT_DETAILS[id];
       return `<button type="button" role="menuitemradio" aria-checked="${id === state.bait.equipped}" data-bait="${id}" title="${details}" aria-description="${details}">
@@ -808,9 +810,23 @@ export function createUI(handlers) {
         <span class="bait-effects" aria-hidden="true">${details}</span>
       </button>`;
     }).join("");
+  }
+  function toggleBaitPicker() {
+    if (!el.baitPicker.hidden && !el.baitPicker.classList.contains("peek")) { closeBaitPicker(); return; }
+    closeBaitPicker();
+    renderBaitPicker();
     el.baitPicker.hidden = false;
     el.baitBtn.setAttribute("aria-expanded", "true");
     el.baitPicker.querySelector("[aria-checked=true]")?.focus({ preventScroll: true });
+  }
+  /** Non-modal preview after B / the bait key: the options with the equipped one and its tooltip, gone after a moment. */
+  function peekBaitPicker() {
+    if (!el.baitPicker.hidden && !el.baitPicker.classList.contains("peek")) return; // the full picker is open
+    renderBaitPicker();
+    el.baitPicker.classList.add("peek");
+    el.baitPicker.hidden = false;
+    clearTimeout(baitPeekTimer);
+    baitPeekTimer = setTimeout(closeBaitPicker, BAIT_PEEK_MS);
   }
   el.baitBtn.addEventListener("click", toggleBaitPicker);
   el.hotbarTools.addEventListener("click", e => {
@@ -1188,17 +1204,23 @@ export function createUI(handlers) {
       $("cast-meter-ico").innerHTML = icon;
       el.castBtn.setAttribute("aria-label", tool === "rod" ? "Hold to cast" : "Hold to aim, release to shoot");
     },
+    /** Closes the picker or the peek; returns true if one was showing. */
     closeBaitPicker() {
       if (el.baitPicker.hidden) return false;
+      const full = !el.baitPicker.classList.contains("peek");
       closeBaitPicker();
-      if (!el.hotbar.hidden) el.baitBtn.focus({ preventScroll: true });
+      if (full && !el.hotbar.hidden) el.baitBtn.focus({ preventScroll: true });
       return true;
     },
+    /** True while the full (clickable) picker is open, not just the peek. */
+    baitPickerOpen() { return !el.baitPicker.hidden && !el.baitPicker.classList.contains("peek"); },
+    peekBait: peekBaitPicker,
     activateSlot(index) {
       if (el.hotbar.hidden || el.hotbar.inert) return false;
       const slot = el.hotbar.querySelector(`[data-shortcut="${index}"]:not(:disabled)`);
       if (!slot) return false;
-      slot.click();
+      if (slot === el.baitBtn) handlers.cycleBait(); // the key cycles, a mouse click opens the picker
+      else slot.click();
       return true;
     },
     setHotbar({ show, land, riding, busy, cooler }) {
