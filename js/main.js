@@ -1278,7 +1278,7 @@ function beginSession(location, mode, options = {}) {
 
 /** A free cast that landed on water the player may fish: the session hangs on the landing point. */
 function startFishing(aim) {
-  const session = beginSession(aim.location, "rod", { spot: aim.zone, depth: aim.depth });
+  const session = beginSession(aim.location, "rod", { spot: aim.zone, depth: aim.depth, pier: aim.pier });
   session.cast = { x: aim.x, z: aim.z, y: aim.y, facing: aim.facing, ox: aim.ox, oz: aim.oz };
   state.player.facing = aim.facing;
   audio.play("cast");
@@ -1916,7 +1916,7 @@ function frame(now) {
     if (game.charge) {
       ui.setAction(null);
       if (aim.kind === "water" && skills.skillEffects(state).fishFinder) {
-        finder = fishing.fishTable(aim.location, bucket, wx, state.gear, "rod", state.bait.equipped);
+        finder = fishing.fishTable(aim.location, bucket, wx, state.gear, "rod", state.bait.equipped, aim.pier);
         const progress = bucketProgress(state.timeMs);
         const target = rumours.rumourAt(state, aim.location, bucket, progress, wx);
         finderHunt = target?.legendary ? target : fishing.huntAt(state, aim.location, bucket, progress, wx);

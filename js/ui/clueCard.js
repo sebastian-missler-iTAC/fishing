@@ -38,7 +38,7 @@ function factIcon(c) {
     case "water": return ICONS[WATER_ICON[c.location]] ?? ICONS.wave;
     case "ground": return ICONS.paw;
     case "weapon": return ICONS[c.weapon] ?? ICONS.bow;
-    case "spot": return ICONS.river;
+    case "spot": return c.spot === "pier" ? ICONS.pier : ICONS.river;
     case "time": return c.times.length === 1 ? TIME_ICONS[c.times[0]] : c.times.map(t => TIME_ICONS[t]).join("");
     case "weather": return c.weather.map(w => ICONS[`wx_${w}`]).join("");
     case "moon": return moonIcon(c.phase);
@@ -60,7 +60,7 @@ export function hintFor(fish, key) {
   const villager = VILLAGER_CLUES.find(l => l.speciesId === fish.id && l.facts.includes(key));
   if (villager) parts.push(`Ask around ${villager.place}`);
   if (LETTERS.some(l => l.clues?.some(c => c.speciesId === fish.id && c.facts.includes(key)))) parts.push("Maybe a letter mentions it");
-  const rumourSpecies = fish.legend || (!fish.bait && (fish.legendary || fish.special || fish.weather || fish.giant));
+  const rumourSpecies = fish.legend || (!fish.bait && !fish.pier && (fish.legendary || fish.special || fish.weather || fish.giant));
   if (rumourSpecies && key !== "bait") parts.push("Check Nell's rumours");
   if (!parts.length) parts.push(fish.harpoon ? "Watch the giants at the bow" : fish.grounds ? "Hunt one to find out" : "Catch one to find out");
   return parts.slice(0, 2).join(" · ");

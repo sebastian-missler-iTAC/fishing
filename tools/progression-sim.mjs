@@ -82,7 +82,7 @@ export function perCast(state, loc, own = {}) {
   const rareMult = stats.rareWeightMult * (1 + C.CAST.depthRare * AVG_DEPTH(state.gear.rod));
   let value = 0, xp = 0, n = 0;
   for (const bucket of C.TIME_BUCKETS) {
-    const table = fishing.fishTable(loc, bucket, "clear", state.gear); // no bait yet: bait-only species never show up
+    const table = fishing.fishTable(loc, bucket, "clear", state.gear, "rod", null, own.pier ? "forestPier" : null); // no bait yet: bait-only species never show up; own.pier = cast from the finished pier
     const total = table.reduce((a, f) => a + (f.weight ?? 1), 0);
     const w = fishing.rarityWeights(loc, rareMult), wt = w.common + w.rare + w.legendary;
     for (const f of table) for (const r of C.RARITIES) {

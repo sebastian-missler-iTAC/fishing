@@ -17,7 +17,7 @@ console.log("Fish per water: species by kind, average value and XP per landed ca
 console.log("water".padEnd(15), "total", KINDS.map(k => k.padStart(7)).join(""), "  coins/catch  XP/catch  best regular (base value)");
 const totals = {};
 for (const loc of C.LOCATIONS) {
-  const list = C.FISH.filter(f => f.location === loc);
+  const list = C.FISH.filter(f => f.location === loc && !f.pier); // pier fish are a bonus on top (own row below)
   const n = Object.fromEntries(KINDS.map(k => [k, list.filter(f => kind(f) === k).length]));
   const state = createState(7);
   state.gear = gearAt(REFERENCE_TIER[loc]);
@@ -28,6 +28,13 @@ for (const loc of C.LOCATIONS) {
   console.log(C.LOCATION_LABELS[loc].padEnd(15), String(list.length).padStart(5), KINDS.map(k => String(n[k]).padStart(7)).join(""),
     `  ${r.fullPrice.toFixed(1).padStart(10)}  ${(r.xp / r.land).toFixed(1).padStart(8)}  ${best.name} (${best.baseValue})`);
 }
+{ // Forest Lake cast from the finished pier: the same table plus the pier fish (species.pier)
+  const state = createState(7);
+  state.gear = gearAt(REFERENCE_TIER.forestLake);
+  const shore = perCast(state, "forestLake", {}), pier = perCast(state, "forestLake", { pier: true });
+  const extra = C.FISH.filter(f => f.pier);
+  console.log("Forest Lake pier".padEnd(15), `+${extra.length}`.padStart(5), `  ${pier.fullPrice.toFixed(1).padStart(10)} per catch (shore ${shore.fullPrice.toFixed(1)}), ${(pier.xp / pier.land).toFixed(1)} XP: ${extra.map(f => `${f.name} (${f.baseValue})`).join(", ")}`);
+}
 const WATERS = C.LOCATIONS.filter(l => l !== "mine"); // the mine lake is a side trip with its own two fish: not part of the climb
 const order = WATERS.map(l => totals[l]);
 const dips = WATERS.filter((l, i) => i > 0 && totals[l] < totals[WATERS[i - 1]]);
@@ -35,7 +42,7 @@ console.log(dips.length ? `\nVariety dips at: ${dips.map(l => C.LOCATION_LABELS[
 
 console.log("\nFish tables per time of day (regular fish + odd catches without gear or weather conditions):");
 for (const loc of C.LOCATIONS) {
-  const row = C.TIME_BUCKETS.map(b => C.FISH.filter(f => f.location === loc && !f.legendary && !f.weather && !f.bait && !f.gear && f.times.includes(b)).length);
+  const row = C.TIME_BUCKETS.map(b => C.FISH.filter(f => f.location === loc && !f.legendary && !f.weather && !f.bait && !f.gear && !f.pier && f.times.includes(b)).length);
   console.log(C.LOCATION_LABELS[loc].padEnd(15), C.TIME_BUCKETS.map((b, i) => `${b} ${row[i]}`).join("   "));
 }
 

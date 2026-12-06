@@ -37,9 +37,9 @@ function playFight(state, location, speciesId, rarity, rng, skill = 1) {
   return { won: session.outcome === "caught", broke: session.outcome === "broke", time: t };
 }
 
-export function winRate(state, location, { rarity = null, n = N, skill = 1, special = false } = {}) {
+export function winRate(state, location, { rarity = null, n = N, skill = 1, special = false, pier = false } = {}) {
   const rng = createRng(12345);
-  const pool = FISH.filter(f => f.location === location && !f.legendary && !f.giant && !f.weather && !f.bait && !!f.special === special);
+  const pool = FISH.filter(f => f.location === location && !f.legendary && !f.giant && !f.weather && !f.bait && !!f.pier === pier && (pier || !!f.special === special));
   let wins = 0, time = 0, broke = 0;
   for (let i = 0; i < n; i++) {
     const sp = pool[i % pool.length];
@@ -71,6 +71,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     state.gear = gearAt(REFERENCE_TIER[loc] + 1);
     const result = winRate(state, loc, { special: true, rarity: "rare" });
     console.log(loc.padEnd(13), `${(result.win * 100).toFixed(0)}% (${result.time.toFixed(1)}s)`);
+  }
+
+  console.log("\nForest Lake pier fish (all three species, any rarity), reference tackle / one tier above:");
+  for (const t of [REFERENCE_TIER.forestLake, REFERENCE_TIER.forestLake + 1]) {
+    const state = createState(1); state.gear = gearAt(t);
+    const r = winRate(state, "forestLake", { pier: true });
+    console.log(`T${t}`.padEnd(13), `${(r.win * 100).toFixed(0)}% (${r.time.toFixed(1)}s)`);
   }
 
   console.log("\nwith Angler skills (Steady Hands 2, Iron Grip 1, Strong Arm 2), reference tier / one tier above:");

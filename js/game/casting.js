@@ -5,6 +5,7 @@ import { waterAt, standHeight, deckAt } from "./terrain.js";
 import { onDeck } from "./world.js";
 import { mineWaterAt } from "./mine.js";
 import { hasPermit } from "./economy.js";
+import { pierStand } from "./projects.js";
 
 const SHORE_DIRS = 8;
 
@@ -37,7 +38,7 @@ export function depthAt(x, z, area) {
 
 /**
  * Where a cast with this charge would land: { kind, x, z, y, distance, facing, ox, oz, area, location?, zone?, depth?, name? }.
- * kind "water" (may fish), "locked" (water that needs a permit, `name` says which) or "land".
+ * kind "water" (may fish, `pier` = project id of the finished pier under the player's feet), "locked" (water that needs a permit, `name` says which) or "land".
  */
 export function aimAt(state, facing, charge) {
   const p = state.player, distance = castDistance(state, charge);
@@ -47,5 +48,5 @@ export function aimAt(state, facing, charge) {
   if (!w) return aim;
   Object.assign(aim, { y: w.y, location: w.location, zone: w.zone, name: LOCATION_LABELS[w.location] });
   if (!hasPermit(state, w.location)) return { ...aim, kind: "locked" };
-  return { ...aim, kind: "water", depth: depthAt(x, z, p.area) };
+  return { ...aim, kind: "water", depth: depthAt(x, z, p.area), pier: pierStand(state) }; // pier: the finished pier the player stands on (its fish bite)
 }

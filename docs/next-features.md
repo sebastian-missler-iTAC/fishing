@@ -32,7 +32,7 @@ stages. Each finished project visibly changes the map and unlocks something to p
 
 | Project | Needs (guess) | Unlocks | Available after |
 |---|---|---|---|
-| Forest Lake Pier | 1,500 coins, 5 Forest Lake fish | a long pier into the Forest Lake with a new casting spot in deeper water | Forest Lake permit |
+| Forest Lake Pier | 1,500 coins, 5 Forest Lake fish | a long pier into the Forest Lake with a new casting spot in deeper water; casting from the finished pier adds 3 fish that bite nowhere else (`pier` field on the species) | Forest Lake permit |
 | **Reopen the Old Mine** | 6,000 coins, 2 highland animals, 1 hide or trophy item | the **Old Mine** hunting area (section 2) | Mountain Lake permit, level 10 |
 | Relight the Lighthouse | 12,000 coins, 3 sea fish, 1 offshore fish | night fishing at sea: lit water near the lighthouse with its own night species weights, a safe boat route at night | boat |
 | The Island Bridge | 25,000 coins, 1 legendary catch of any kind | a small island off the beach with new fish and a rare game bird | trawler |

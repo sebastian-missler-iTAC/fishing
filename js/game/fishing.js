@@ -52,11 +52,12 @@ const meetsGear = (need, gear) => !need || Object.entries(need).every(([slot, ti
 /**
  * Species that can bite at a location now: weather-only species join while their weather lasts, and odd catches
  * with a minimum gear tier only join when gear is given and meets it. mode "harpoon" (the trawler's bow) has only
- * the giants; every other spot never has them. Bait-only fish require the matching bait id.
+ * the giants; every other spot never has them. Bait-only fish require the matching bait id. Pier fish (`species.pier` =
+ * project id) need `pier` to be that id: the cast was made from the finished pier (pierStand in projects.js).
  */
-export function fishTable(location, bucket, weather = "clear", gear = null, mode = "rod", bait = null) {
+export function fishTable(location, bucket, weather = "clear", gear = null, mode = "rod", bait = null, pier = null) {
   return FISH.filter(f => f.location === location && f.times.includes(bucket) && !f.legendary && !!f.harpoon === (mode === "harpoon")
-    && (!f.weather || f.weather.includes(weather)) && (!f.gear || meetsGear(f.gear, gear)) && (!f.bait || f.bait === bait));
+    && (!f.weather || f.weather.includes(weather)) && (!f.gear || meetsGear(f.gear, gear)) && (!f.bait || f.bait === bait) && (!f.pier || f.pier === pier));
 }
 
 /** Can the player fish this location at all with their gear? (The trench tears weak tackle apart.) */
@@ -128,10 +129,10 @@ export function salePrice(species, rarity, sizeCm) {
   return Math.max(1, Math.round(species.baseValue * (species.legendary ? 1 : RARITY_MULTIPLIER[rarity]) * sizeMultiplier));
 }
 
-/** `depth` (0..1) = how far from the shore the cast landed; deep water nudges the rare weights up a little. */
-export function rollEncounter(rng, location, bucket, stats, hunt = null, mode = "rod", { spot, guaranteed, depth = 0, bait = null } = {}) {
+/** `depth` (0..1) = how far from the shore the cast landed; deep water nudges the rare weights up a little. `pier` = the finished pier the player casts from. */
+export function rollEncounter(rng, location, bucket, stats, hunt = null, mode = "rod", { spot, guaranteed, depth = 0, bait = null, pier = null } = {}) {
   const legend = hunt && rng.next() < Math.min(0.9, hunt.hunt.chance * (stats.huntChanceMult ?? 1));
-  const species = guaranteed ?? (legend ? hunt : pickSpecies(rng, fishTable(location, bucket, stats.weather, stats.gear, mode, bait), riverSpot(location, spot)?.oddWeightMult, bait));
+  const species = guaranteed ?? (legend ? hunt : pickSpecies(rng, fishTable(location, bucket, stats.weather, stats.gear, mode, bait, pier), riverSpot(location, spot)?.oddWeightMult, bait));
   let rarity = species.legendary ? "legendary" : rollRarity(rng, location, stats.rareWeightMult * (1 + CAST.depthRare * Math.min(1, Math.max(0, depth))));
   // Odd catches and giants cap at SPECIAL_MAX_RARITY (so the Fish Whisperer preview already shows the capped rarity).
   if ((species.special || species.giant) && RARITY_RANK[rarity] > RARITY_RANK[SPECIAL_MAX_RARITY]) rarity = SPECIAL_MAX_RARITY;

@@ -34,7 +34,7 @@ export function reachableLocations(state) {
 /** The places the village asks about: the two best ones the player can reach (nobody wants to go back to the lake). */
 export const orderLocations = state => reachableLocations(state).slice(-2);
 
-// Orders only ask for regular fish available without special weather or bait.
+// Orders only ask for regular fish available without special weather, bait or the pier (regularAt skips pier fish).
 const orderFish = loc => regularAt(loc).filter(f => !f.weather);
 
 // Each template builds one order from a seeded rng. Rewards are ORDERS.rewardMult x the plain market price.
@@ -67,7 +67,7 @@ const orderIsReachable = (order, locations) => {
   const { location, speciesId } = order.need;
   const species = FISH_BY_ID[speciesId];
   return (!location || locations.includes(location))
-    && (!speciesId || (species && locations.includes(species.location) && !species.bait));
+    && (!speciesId || (species && locations.includes(species.location) && !species.bait && !species.pier));
 };
 
 /** The day's 3 orders, deterministic for (save seed, day, reachable places), about the best places reached. */

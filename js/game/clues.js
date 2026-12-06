@@ -14,7 +14,7 @@ export const READ_FACTS = ["water", "ground", "time"];
 export const PIN_FACTS = FACT_KEYS.filter(key => key !== "bait");
 
 /** Creatures with a condition beyond "be there at the right time". */
-export const isHard = f => !!(f.legendary || f.legend || f.giant || f.weather || f.bait || f.gear || f.harpoon || f.hunt?.moon);
+export const isHard = f => !!(f.legendary || f.legend || f.giant || f.weather || f.bait || f.pier || f.gear || f.harpoon || f.hunt?.moon);
 
 /** Any creature by id: fish and game animals share the clue system (their ids never overlap). */
 export const speciesById = id => (Object.hasOwn(FISH_BY_ID, id) ? FISH_BY_ID[id] : Object.hasOwn(GAME_BY_ID, id) ? GAME_BY_ID[id] : null);
@@ -44,6 +44,7 @@ function build(f) {
   if (isGameSpecies(f)) return buildGame(f);
   const h = f.hunt, legend = !!f.legendary, hard = isHard(f), out = [];
   out.push({ key: "water", free: true, location: f.location, label: LOCATION_LABELS[f.location] });
+  if (f.pier) out.push({ key: "spot", free: true, spot: "pier", label: `${LOCATION_LABELS[f.location]} Pier` }); // always known: where to stand
   if (f.location === "river" && f.special) out.push({ key: "spot", free: !hard, spot: "bend", label: "Fast Bend" });
   const times = h ? [h.bucket] : f.times;
   const when = h?.window ? windowWord(h.window) : "";

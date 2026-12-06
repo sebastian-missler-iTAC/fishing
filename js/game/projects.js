@@ -11,6 +11,7 @@
 // { type: "pay" | "handIn" | "stage" | "done", id, ... } for the UI and the audio.
 import { PROJECTS, PROJECT_BY_ID, FISH_BY_ID, GAME_BY_ID, PERMIT_BY_ID } from "./content.js";
 import { levelOf } from "./skills.js";
+import { deckAt } from "./terrain.js";
 
 const entryOf = (state, id) => state.projects?.[id] ?? { paid: 0, handed: [], stage: 0, done: false };
 
@@ -133,6 +134,19 @@ export function pierRects(deck, { fraction = 1, platform = true } = {}) {
     rects.push({ id: deck.id + "End", x: x1 + ux * c, z: z1 + uz * c, w: deck.platform.w, d: deck.platform.d, ry, y: deck.y });
   }
   return rects;
+}
+
+/**
+ * The finished project whose deck the player stands on, or null: the id that `pier` species carry (species.pier). Only on land,
+ * on foot, on the real deck or its end platform, and only once the project is done (the half-built deck does not count).
+ */
+export function pierStand(state) {
+  const p = state.player;
+  if (p.area !== "land" || state.riding) return null;
+  const deck = deckAt(p.x, p.z);
+  if (!deck) return null;
+  const project = PROJECTS.find(pr => pr.deck && (deck.id === pr.deck.id || deck.id === pr.deck.id + "End"));
+  return project && projectDone(state, project.id) ? project.id : null;
 }
 
 /** Walkable decks that finished projects add to the world: [{ id, x, z, w, d, ry, y }] (see setExtraDecks in terrain.js). */
