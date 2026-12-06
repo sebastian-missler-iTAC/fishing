@@ -203,11 +203,10 @@ body.fishing .joystick { display: none; }
 .gear-info .muted { color: var(--ink-soft); }
 .boat-row { background: #e6f0f2; }
 
-.board-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 /* One scrolling page per tab: each water (or hunting ground) is a section with small slots. */
-.board-grid.compact { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
-.board-grid.compact .board-slot { padding: 4px 4px 7px; }
-.board-grid.compact .name { font-size: 13px; line-height: 1.15; }
+.board-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 118px), 1fr)); gap: 8px; }
+.board-grid .board-slot { padding: 4px 4px 7px; }
+.board-grid .name { font-size: 13px; line-height: 1.15; }
 .board-water { display: grid; gap: 6px; margin-bottom: 10px; }
 .board-water.locked { opacity: 0.55; }
 .board-tabs { flex-wrap: wrap; }
@@ -290,12 +289,10 @@ body.fishing .joystick { display: none; }
 .muted { color: var(--ink-soft); font-size: 14px; font-weight: 600; }
 .slot-portrait svg { width: 100%; max-width: 142px; height: auto; }
 .board-slot .name { font-weight: 800; font-size: 14px; }
-.board-slot .loc { font-size: 12px; color: var(--ink-soft); }
 .board-slot.found { border-color: var(--leaf); }
 .board-slot:not(.found) .name { color: var(--ink-soft); }
 
 @media (max-width: 640px) {
-  .board-grid { grid-template-columns: repeat(2, 1fr); }
   .fish-row { grid-template-columns: 48px 1fr auto; }
   .fish-row svg { width: 48px; }
   .fish-row .value { grid-column: 2; }

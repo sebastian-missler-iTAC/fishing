@@ -585,17 +585,22 @@ export function createUI(handlers) {
 
   const specimenMeasure = record => record.kind === "game" ? `${record.weightKg} kg` : `${record.sizeCm.toFixed(1)} cm`;
 
+  const collectionRecord = species => isGameSpecies(species) ? state.huntLog[species.id]?.record : state.records[species.id];
+
   function specimenStats(record, measureLabel, speciesId) {
-    const price = record.soldFor ?? (record.sold ? record.value
-      : record.value != null ? priceOf(state, { ...record, speciesId }) : null);
     const sold = record.sold || record.soldFor != null;
     const rarity = RARITY_LABELS[record.rarity];
     const quality = record.kind === "game" ? GAME_QUALITY[record.quality]?.label : null;
-    const location = sold ? "Sold" : record.released ? "Released"
-      : record.uid == null ? ""
-      : state.trophies.some(item => item?.uid === record.uid) ? "On the trophy wall"
-      : state.inventory.some(item => item.uid === record.uid) ? "In your bag"
-      : state.cooler.some(item => item.uid === record.uid) ? "In the truck cooler" : "";
+    const matches = item => record.uid != null && item?.uid === record.uid;
+    const trophy = state.trophies.find(matches);
+    const bag = state.inventory.find(matches);
+    const cooler = state.cooler.find(matches);
+    const dropped = state.dropped.find(drop => matches(drop.item))?.item;
+    const specimen = trophy ?? bag ?? cooler ?? dropped ?? { ...record, speciesId };
+    const price = sold ? record.soldFor ?? record.value
+      : specimen.value != null ? priceOf(state, specimen) : null;
+    const location = record.released ? "Released" : trophy ? "On the trophy wall"
+      : bag ? "In your bag" : cooler ? "In the truck cooler" : dropped ? "Dropped outdoors" : "";
     return `<dl class="exhibit-stats">${exhibitStat(measureLabel, specimenMeasure(record))}
       ${rarity ? exhibitStat("Rarity", `${rarityHtml(record.rarity, 20)} ${rarity}`) : ""}
       ${price != null ? exhibitStat(sold ? "Sold for" : "Value", coinHtml(price)) : ""}
@@ -608,11 +613,11 @@ export function createUI(handlers) {
     const fish = FISH_BY_ID[exhibit.species];
     const game = GAME_BY_ID[exhibit.game];
     const species = fish ?? game;
-    const known = fish ? state.discovered.includes(fish.id) : !!state.huntLog[game.id];
+    const known = foundSpecies(state, species);
     const name = known ? species.name : game && !game.legend ? "Unrecorded wildlife" : "Undiscovered";
     const art = (fish ? fishSvg : gameSvg)(species, { size: 360, silhouette: !known });
     const log = game && state.huntLog[game.id];
-    const record = fish ? state.records[fish.id] : log?.record;
+    const record = collectionRecord(species);
     const hasHeavierLegacyWeight = record?.weightKg < log?.bestKg;
     const measureLabel = fish ? "Best length" : hasHeavierLegacyWeight ? "Recorded weight" : "Best weight";
     let detail = "";
@@ -673,14 +678,7 @@ export function createUI(handlers) {
       const list = COLLECTION.filter(f => f.location === loc), n = list.filter(f => state.discovered.includes(f.id)).length;
       const open = waterOpen(state, loc) || n > 0;
       return `<section class="board-water ${open ? "" : "locked"}"><h3 class="board-section">${open ? ICONS.fish : ICONS.lock} ${LOCATION_LABELS[loc]} <span class="muted">${n} / ${list.length}</span></h3>
-        <div class="board-grid compact">${list.map(fish => {
-          const found = state.discovered.includes(fish.id);
-          return boardSlotHtml(fish, {
-            found, record: found && state.records[fish.id], legend: fish.legendary, key: "species",
-            art: fishSvg(fish, { silhouette: !found }),
-            unknownLabel: "Show clues for an undiscovered creature",
-          });
-        }).join("")}</div></section>`;
+        <div class="board-grid">${list.map(boardSlotHtml).join("")}</div></section>`;
     }).join("");
   }
 
@@ -698,26 +696,25 @@ export function createUI(handlers) {
       const list = g.list;
       const n = list.filter(sp => state.huntLog[sp.id]).length;
       return `<section class="board-water"><h3 class="board-section">${ICONS.paw} ${g.name} <span class="muted">${n} / ${list.length}</span></h3>
-        <div class="board-grid compact">${list.map(gameSlotHtml).join("")}</div></section>`;
+        <div class="board-grid">${list.map(boardSlotHtml).join("")}</div></section>`;
     }).join("") + legendsBoardHtml();
   }
 
-  function boardSlotHtml(species, { found, record, legend, key, art, unknownLabel, legacyMeasure = "" }) {
+  function boardSlotHtml(species) {
+    const animal = isGameSpecies(species);
+    const found = foundSpecies(state, species);
+    const record = found ? collectionRecord(species) : null;
+    const legend = animal ? species.legend : species.legendary;
+    const key = animal ? "game" : "species";
+    const art = (animal ? gameSvg : fishSvg)(species, { silhouette: !found });
+    const unknownLabel = animal ? legend ? "Show clues for an unknown legend" : "Not hunted yet"
+      : "Show clues for an undiscovered creature";
+    const measure = record ? specimenMeasure(record) : animal && found ? `${state.huntLog[species.id].bestKg} kg` : "";
+    const rarity = record?.rarity;
     return `<button type="button" class="ui-slot board-slot ${found ? "found" : ""} ${legend ? "legend" : ""}" data-${key}="${species.id}"${found ? "" : ` aria-label="${unknownLabel}"`}>
       <span class="slot-portrait" aria-hidden="true">${art}</span>
       <span class="name">${found ? species.name : "???"}</span>
-      ${record ? `<span class="slot-measure">${record.rarity ? rarityHtml(record.rarity, 14) : ""} ${specimenMeasure(record)}</span>`
-        : legacyMeasure ? `<span class="slot-measure">${legacyMeasure}</span>` : ""}</button>`;
-  }
-
-  function gameSlotHtml(species) {
-    const log = state.huntLog[species.id];
-    return boardSlotHtml(species, {
-      found: !!log, record: log?.record, legend: species.legend, key: "game",
-      art: gameSvg(species, { silhouette: !log }),
-      unknownLabel: species.legend ? "Show clues for an unknown legend" : "Not hunted yet",
-      legacyMeasure: log ? `${log.bestKg} kg` : "",
-    });
+      ${measure ? `<span class="slot-measure">${rarity ? rarityHtml(rarity, 14) : ""}${measure}</span>` : ""}</button>`;
   }
 
   /** The five game legends in their own row: silhouettes with clue cards until hunted. */
@@ -725,7 +722,7 @@ export function createUI(handlers) {
     const list = GAME_SPECIES.filter(sp => sp.legend);
     const n = list.filter(sp => state.huntLog[sp.id]).length;
     return `<section class="board-water"><h3 class="board-section">${ICONS.star} Legends <span class="muted">${n} / ${list.length}</span></h3>
-      <div class="board-grid compact">${list.map(gameSlotHtml).join("")}</div></section>`;
+      <div class="board-grid">${list.map(boardSlotHtml).join("")}</div></section>`;
   }
 
   // Milestones tab: cosmetic rewards, claimed here once reached.
