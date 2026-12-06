@@ -466,7 +466,9 @@ export function deckAt(x, z, inset = 0) {
 }
 
 /** Height a character stands at: the deck of a pier or bridge, otherwise the ground. */
-export function standHeight(x, z) { return deckAt(x, z)?.y ?? heightAt(x, z); }
+// The walk grid (0.5 m cells) lets you stand up to ~0.15 m past a deck's edge; a small margin keeps you on the planks there
+// instead of dropping to the lake bed.
+export function standHeight(x, z) { return deckAt(x, z, -0.3)?.y ?? heightAt(x, z); }
 
 /** Footstep surface: "wood" | "sand" | "path" | "grass" | "stone". */
 export function surfaceAt(x, z) {

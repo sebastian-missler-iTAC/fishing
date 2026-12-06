@@ -149,6 +149,7 @@ eq("truck cooler capacity", VEHICLES.truck.coolerSlots, 20);
   for (const uid of [2, 3, 4, 5]) last = handIn(s, "forestPier", "forestLake", uid);
   eq("four handed in", handedOf(s, "forestPier", "forestLake"), 4);
   check("the stage rose along the way", s.projects.forestPier.stage >= 2, s.projects.forestPier.stage);
+  eq("the half-built pier is already half a walkable deck", projectDecks(s).length, 1);
   last = handIn(s, "forestPier", "forestLake", 6);
   check("the fifth completes the pier", projectDone(s, "forestPier") && last.events.some(e => e.type === "done"));
   eq("final stage", s.projects.forestPier.stage, P.forestPier.stages.length + 1);

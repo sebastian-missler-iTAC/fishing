@@ -136,7 +136,12 @@ export function pierRects(deck, { fraction = 1, platform = true } = {}) {
 }
 
 /** Walkable decks that finished projects add to the world: [{ id, x, z, w, d, ry, y }] (see setExtraDecks in terrain.js). */
-export const projectDecks = state => PROJECTS.filter(p => p.deck && projectDone(state, p.id)).flatMap(p => pierRects(p.deck));
+// They follow what js/render/projects.js draws: the half-built stage (2) already has half a deck you can stand on.
+export const projectDecks = state => PROJECTS.filter(p => p.deck).flatMap(p => {
+  const stage = stageOf(state, p.id);
+  if (stage >= p.stages.length + 1) return pierRects(p.deck);
+  return stage >= 2 ? pierRects(p.deck, { fraction: 0.5 }) : [];
+});
 
 // Requirement ids renamed after a first draft (the pier's was "lake"): older saves keep their hand-ins.
 const LEGACY_REQ = { forestPier: { lake: "forestLake" } };
