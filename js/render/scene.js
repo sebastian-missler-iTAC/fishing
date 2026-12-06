@@ -20,6 +20,7 @@ import { createVehicleView } from "./vehicles.js";
 import { createFlashlightView } from "./flashlight.js";
 import { animateAt, createLifeView } from "./life.js";
 import { createSecretsView } from "./secrets.js";
+import { createProjectsView } from "./projects.js";
 import { createHuntView } from "./hunt.js";
 import { createFaunaView } from "./fauna.js";
 import { createAmbience } from "./ambience.js";
@@ -644,6 +645,7 @@ export function createRenderer(canvas) {
 
   // Hidden spots, the bottle on the line and the keepsakes from secrets on the house shelf.
   const secrets = createSecretsView(scene);
+  const projectsView = createProjectsView(scene, M, secrets); // restoration project stages: the pond pier and the mine door (js/render/projects.js)
   const huntView = createHuntView(scene); // game animals, arrows, the aim reticle and bundles (js/render/hunt.js)
   /** Empty a group and free the GPU buffers of geometry only its models owned. Shared geometry (kit.js `G`, softKit and
    * module constants carry userData.shared) and all materials stay alive for the next model. */
@@ -1324,5 +1326,5 @@ export function createRenderer(canvas) {
   }
 
   resize();
-  return { hunt: huntView, render, resize, plop, pickGround, screenAxes, setWallboard, setTrophies, setMilestones, setOwned, setKeepsakes, setHuntExhibit, secrets, renderer, camera, scene, env, lifeView };
+  return { hunt: huntView, render, resize, plop, pickGround, screenAxes, setProjects: state => projectsView.set(state), setWallboard, setTrophies, setMilestones, setOwned, setKeepsakes, setHuntExhibit, secrets, renderer, camera, scene, env, lifeView };
 }

@@ -25,6 +25,7 @@ import { LETTERS, LETTER_BY_ID, SECRETS } from "../game/letters.js";
 import { MAP } from "../game/map.js";
 import { isHard, isGameSpecies, foundSpecies } from "../game/clues.js";
 import { clueRowsHtml, clueToastNode } from "./clueCard.js";
+import { createProjectsTab } from "./projects.js";
 
 const pct = v => `${Math.round(v * 100)}%`;
 const mult = v => `${+v.toFixed(2)}×`;
@@ -273,6 +274,7 @@ export function createUI(handlers) {
   document.querySelectorAll("#fishing [data-icon]").forEach(n => { n.innerHTML = ICONS[n.dataset.icon]; });
   el.laneFish.innerHTML = laneFishHtml("fish");
   $("btn-bag").addEventListener("click", () => openBag());
+  const projectsTab = createProjectsTab({ root: $("projects-body"), getState: () => state, handlers });
   el.ordersBody.addEventListener("click", e => { const b = e.target.closest("[data-hand-in]"); if (b && !b.disabled) handlers.handIn(b.dataset.handIn); });
   el.orders.querySelectorAll("[data-notice]").forEach(button => button.addEventListener("click", () => selectNotice(button.dataset.notice)));
   el.rumoursBody.addEventListener("click", e => {
@@ -833,7 +835,7 @@ export function createUI(handlers) {
     if (el.board.open) renderBoard();
     if (el.skills.open) renderSkills();
     if (el.trophy.open) renderTrophies();
-    if (el.orders.open) { renderOrders(); if (!el.rumoursBody.hidden) renderRumours(); }
+    if (el.orders.open) { renderOrders(); if (!el.rumoursBody.hidden) renderRumours(); if (!$("projects-body").hidden) projectsTab.render(); }
     if (el.permit.open) renderPermits();
   }
 
@@ -886,10 +888,12 @@ export function createUI(handlers) {
 
 
   function selectNotice(which) {
-    const showRumours = which === "rumours";
+    const showRumours = which === "rumours", showProjects = which === "projects";
     el.orders.querySelectorAll("[data-notice]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.notice === which)));
-    el.ordersBody.hidden = el.ordersHint.hidden = showRumours;
+    el.ordersBody.hidden = el.ordersHint.hidden = showRumours || showProjects;
     el.rumoursBody.hidden = !showRumours;
+    $("projects-body").hidden = !showProjects;
+    if (showProjects) { projectsTab.closePicker(); projectsTab.render(); }
     if (showRumours) { handlers.readRumours?.(availableRumours(state)); renderRumours(); }
   }
 

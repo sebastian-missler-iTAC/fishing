@@ -167,5 +167,8 @@ export function createSecretsView(scene) {
     return itemPos;
   }
 
-  return { update, play, isPlaying: () => !!anim };
+  /** Show or hide a secret's prop (the open mine door replaces the boarded one, see projects.js). The glint and the secret stay. */
+  function setPropVisible(id, visible) { const entry = byId.get(id); if (entry) entry.prop.visible = visible; }
+
+  return { update, play, isPlaying: () => !!anim, setPropVisible };
 }

@@ -717,6 +717,52 @@ body.touch .finder { left: auto; right: 16px; bottom: 120px; transform: none; }
 .time-chip[data-bucket="dawn"] .time-icon { background: #ffc0a0; }
 .order-glyph .time-icon { width: 26px; height: 26px; }
 
+/* Village projects (Projects tab of the notice board) ------------------------- */
+.proj-list { display: grid; gap: 10px; }
+.proj-card { display: grid; grid-template-columns: 64px 1fr; gap: 12px; padding: 12px 14px; background: var(--ui-cell); border: 2px solid var(--paper-3); border-radius: 16px; }
+.proj-card.done { border-color: var(--leaf); }
+.proj-card.locked, .proj-card.later { opacity: 0.78; }
+.proj-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--paper-2); color: var(--wood-dark); }
+.proj-icon .ico { width: 36px; height: 36px; }
+.proj-main { display: grid; gap: 6px; min-width: 0; }
+.proj-main header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.proj-main strong { font-size: 17px; }
+.proj-main .meta { font-size: 13px; color: var(--ink-soft); }
+.proj-chip .ico { width: 14px; height: 14px; }
+.proj-chip.done { color: var(--leaf-dark); }
+.proj-pips { display: flex; gap: 6px; }
+.proj-pips i { flex: 1; height: 8px; max-width: 56px; border-radius: 4px; background: var(--paper-3); }
+.proj-pips i.on { background: var(--leaf); }
+.proj-pips i.last.on { background: #c9962a; }
+.proj-coins { display: grid; gap: 3px; }
+.proj-coins .ui-progress { height: 10px; }
+.proj-coins .value, .proj-pay .value { display: inline-flex; align-items: center; gap: 4px; font-weight: 800; }
+.proj-req { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.proj-req-text { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; flex: 1 1 180px; }
+.proj-req-text .ico { width: 18px; height: 18px; }
+.proj-slots { display: inline-flex; gap: 5px; }
+.proj-slot { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; }
+.proj-slot .ico { width: 24px; height: 24px; }
+.proj-slot.filled { background: #e3f0d9; color: var(--leaf-dark); }
+.proj-paybar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.proj-pay-ico .ico { width: 22px; height: 22px; }
+.proj-pay { display: inline-flex; align-items: center; gap: 5px; }
+.proj-pay .ico { width: 16px; height: 16px; }
+.proj-locked { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.proj-locked > .ico { width: 18px; height: 18px; color: var(--ink-soft); }
+.proj-locked .ui-chip { display: inline-flex; align-items: center; gap: 4px; }
+.proj-locked .ui-chip .ico { width: 14px; height: 14px; }
+.proj-picker { display: grid; gap: 8px; padding: 10px; border-radius: 12px; background: var(--paper-2); }
+.proj-picker.empty { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+.proj-picker.empty .ico { width: 20px; height: 20px; }
+.proj-picker-grid { display: flex; flex-wrap: wrap; gap: 6px; max-height: 190px; overflow-y: auto; }
+.proj-item { display: grid; justify-items: center; gap: 2px; width: 82px; padding: 6px 4px; }
+.proj-item svg { width: 56px; height: auto; }
+.proj-item-value { font-size: 12px; }
+.proj-give { justify-self: start; display: inline-flex; align-items: center; gap: 6px; }
+.proj-give .ico { width: 16px; height: 16px; }
+@media (max-width: 640px) { .proj-card { grid-template-columns: 44px 1fr; } .proj-icon { width: 40px; height: 40px; } .proj-icon .ico { width: 26px; height: 26px; } }
+
 /* Bed: pick the time of day to wake up at. */
 #sleep-dialog { --panel-width: 520px; }
 .sleep-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

@@ -14,6 +14,7 @@ import * as skills from "../js/game/skills.js";
 import { bagCapacity, buyVehicle, priceOf } from "../js/game/economy.js";
 import { handIn, reachableLocations } from "../js/game/orders.js";
 import { BAITS } from "../js/game/bait.js";
+import { projectDone, missingConditions } from "../js/game/projects.js";
 import { gearAt, REFERENCE_TIER, winRate } from "./balance-sim.mjs";
 
 const HOOK_RATE = { lake: 0.95, forestLake: 0.93, river: 0.9, forestRiver: 0.89, mountainLake: 0.87, sea: 0.86, offshore: 0.82, trench: 0.78 }; // bites hooked (nibbles, reaction)
@@ -111,6 +112,18 @@ export const PLAN = [
   ["gear", "rod"], ["gear", "reel"], ["gear", "line"], ["bag"], ["trawler"],
   ["harpoon"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"],
 ];
+// The same plan with the first two restoration projects bought on the way (coins only in the sim; the catches they ask for
+// are folded into PROJECT_EXTRA_S). The pier comes after the bike, the mine after the boat (it also needs level 10).
+export const PLAN_WITH_PROJECTS = [
+  ["permit", "forestLake"], ["permit", "river"], ["permit", "forestRiver"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"],
+  ["permit", "mountainLake"], ["bike"], ["project", "forestPier"], ["permit", "sea"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"],
+  ["bag"], ["boat"], ["project", "oldMine"], ["truck"],
+  ["gear", "rod"], ["gear", "reel"], ["gear", "line"], ["bag"], ["trawler"],
+  ["harpoon"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"],
+];
+// Extra play time per project (s) for what the catches cost: 5 Forest Lake fish are a few casts, the mine wants 2 highland animals
+// (rifle country, sparse) plus one more big animal, ~4 min of hunting each.
+const PROJECT_EXTRA_S = { forestPier: 3 * 60, oldMine: 12 * 60, lighthouse: 10 * 60, islandBridge: 20 * 60 };
 const SKILL_ORDER = ["steady_hands", "strong_arm", "haggler", "iron_grip", "extra_pockets", "steady_hands", "strong_arm", "fish_courier", "haggler",
   "quick_reflexes", "steady_hands", "strong_arm", "keen_eye", "second_wind", "haggler", "iron_grip", "extra_pockets", "good_neighbour", "fish_finder",
   "patience", "patience", "keen_eye", "trophy_hunter", "iron_grip", "keen_eye"];
@@ -129,6 +142,7 @@ export function simulate({ log = () => {}, plan = PLAN } = {}) {
     if (kind === "harpoon") return state.harpoonOwned ? undefined : C.HARPOON.price;
     if (kind === "bike") return own.bike ? undefined : BIKE.price;
     if (kind === "truck") return own.truck ? undefined : TRUCK.price;
+    if (kind === "project") return projectDone(state, what) ? undefined : C.PROJECT_BY_ID[what].coins;
   };
   const buy = ([kind, what]) => {
     if (kind === "gear") state.gear[what]++;
@@ -139,6 +153,7 @@ export function simulate({ log = () => {}, plan = PLAN } = {}) {
     if (kind === "harpoon") state.harpoonOwned = true;
     if (kind === "bike") own.bike = true;
     if (kind === "truck") own.truck = true;
+    if (kind === "project") { state.projects[what] = { paid: C.PROJECT_BY_ID[what].coins, handed: [], stage: 0, done: true }; t += PROJECT_EXTRA_S[what]; }
   };
   let t = 0, step = 0, levelSeen = 1, skillIdx = 0, lakeCatches = 0, lastGearTier = 0, inVillage = false; // inVillage: purchases bought on the same visit share it
   const say = msg => log(`${(t / 3600).toFixed(2).padStart(5)} h  lvl ${String(skills.levelOf(state.xp)).padStart(2)}  ${msg}`);
@@ -146,14 +161,15 @@ export function simulate({ log = () => {}, plan = PLAN } = {}) {
     while (step < plan.length && priceOfStep(plan[step]) === undefined) step++;
     if (step >= plan.length) break;
     const price = priceOfStep(plan[step]);
-    if (state.coins >= price) {
+    const gated = plan[step][0] === "project" && missingConditions(state, C.PROJECT_BY_ID[plan[step][1]]).length > 0; // e.g. level 10 for the mine
+    if (state.coins >= price && !gated) {
       state.coins -= price; buy(plan[step]);
       if (!inVillage) t += buyVisit(state.where, own);
       inVillage = true;
       const [kind, what] = plan[step];
       const label = kind === "gear" ? C.GEAR[what][state.gear[what]].name : plan[step].join(" ");
       say(`bought ${label} (${price})`);
-      if (kind === "permit" || kind === "boat" || kind === "trawler" || kind === "harpoon" || kind === "bike" || kind === "truck") marks.push({ key: kind === "permit" ? what : kind, t, label });
+      if (kind === "permit" || kind === "boat" || kind === "trawler" || kind === "harpoon" || kind === "bike" || kind === "truck" || kind === "project") marks.push({ key: kind === "permit" || kind === "project" ? what : kind, t, label });
       if (kind === "gear") { lastGearTier = state.gear[what]; if (lastGearTier === 4) { marks.splice(0, marks.length, ...marks.filter(m => m.key !== "tier4")); marks.push({ key: "tier4", t, label }); } }
       step++; continue;
     }
@@ -221,4 +237,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const { marks } = simulate({ log: console.log });
   console.log("\nTimeline:");
   for (const m of marks) console.log(`${m.key.padEnd(14)} ${fmt(m.t)}`);
+  const withProjects = simulate({ plan: PLAN_WITH_PROJECTS }).marks;
+  console.log("\nTimeline with the Forest Lake Pier (1,500) and the Old Mine (6,000, level 10) bought on the way:");
+  for (const m of withProjects) {
+    const before = marks.find(x => x.key === m.key);
+    console.log(`${m.key.padEnd(14)} ${fmt(m.t)}${before ? `  (${m.t >= before.t ? "+" : "-"}${fmt(Math.abs(m.t - before.t))})` : ""}`);
+  }
 }

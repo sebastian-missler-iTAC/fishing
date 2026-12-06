@@ -90,6 +90,13 @@ export const ICONS = {
   trawler: svg(`<path d="M2 14h20l-3 5.5H5Z" fill="#8a3a30" stroke="#4a1e18"/><path d="M2.5 15.5h19" stroke="#e9e1cf"/><rect x="6" y="8" width="7" height="6" fill="#e9e1cf" stroke="#4a4a4a"/><rect x="7" y="9" width="5" height="2" fill="#46586a"/><path d="M9.5 8V3.5M8 4.5h3" stroke="#2a2c30"/><rect x="14.5" y="10" width="2" height="4" fill="#8a3a30" stroke="#4a1e18"/>`),
   lock: svg(`<rect x="5" y="10.5" width="14" height="10" rx="2" ${ink}/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" ${ink}/>`),
 
+  // Village restoration projects (full colour)
+  pier: svg(`<path d="M2.500 15.500c3 1.500 5-1.500 9.500 0s6.500 1.500 9.500 0V20h-19Z" fill="#7bb6c4" stroke="#3d6688"/><path d="M3 11h14.500l3 2.500H3Z" fill="#d4aa71" stroke="#694930"/><path d="M5.500 13.500v5.500M11 13.500v5.500M16.500 13.500v5.500" stroke="#694930"/><path d="M4 11V7.500M17 11V7.500M4 8.500h13" fill="none" stroke="#a88a5a"/>`),
+  pickaxe: svg(`<path d="M5 20 15.500 9.500" stroke="#8a6242" stroke-width="2" stroke-linecap="round"/><path d="M4.500 9.500C8 4.500 15 3.500 20 7.500c-4-1-8 .5-10 4.500Z" fill="#b6bbc0" stroke="#5f656b"/>`),
+  lighthouse: svg(`<path d="M9 21 10 8h4l1 13Z" fill="#f4efe4" stroke="#6b5a48"/><path d="M9.600 13h4.800M9.300 17h5.400" stroke="#c9463d" stroke-width="2"/><path d="M9 8h6V5.500h-6Z" fill="#eed58d" stroke="#6b5a48"/><path d="M10 5.500 12 3l2 2.500Z" fill="#b8664a" stroke="#6b5a48"/><path d="M3 6.500l4.500 1M21 6.500l-4.500 1" stroke="#e8b84a"/>`),
+  bridgeArch: svg(`<path d="M2.500 10.500h19v2.500h-19Z" fill="#d4aa71" stroke="#694930"/><path d="M4 13c1 5 4 6 8 6s7-1 8-6" fill="none" stroke="#694930"/><path d="M5 10.500V7.500M19 10.500V7.500M12 10.500V8" stroke="#694930"/><path d="M2.500 20c3 1 5-1 9.500 0s6 1 9.500 0" fill="none" stroke="#3d6688"/>`),
+  hammer: svg(`<path d="M12 11v9.500" stroke="#8a6242" stroke-width="2" stroke-linecap="round"/><rect x="5" y="4" width="14" height="6" rx="1.500" fill="#b6bbc0" stroke="#5f656b"/>`),
+
   // Waters and the permit stamp (full colour)
   pond: svg(`<ellipse cx="12" cy="15" rx="9.5" ry="5.6" fill="#7fb7d6" stroke="#3f6e8c"/><path d="M7 14.5c2-1 4-1 6 0M12 17c2-.8 3.500-.8 5 0" fill="none" stroke="#e8f4fa"/><path d="M5 12V6M7 12.500 7.500 8M18.500 12 19 7" stroke="#6b8a3a"/><ellipse cx="5" cy="5.500" rx="1" ry="1.800" fill="#8a5a34"/><ellipse cx="19" cy="6.500" rx="1" ry="1.800" fill="#8a5a34"/>`),
   pine: svg(`<ellipse cx="12" cy="18.500" rx="9.500" ry="3.800" fill="#5b8fae" stroke="#33607e"/><path d="M12 2.500 7 9.500h3L6 15h12l-4-5.500h3Z" fill="#4f7a44" stroke="#33552d"/><path d="M12 15v3" stroke="#6b4a2e"/>`),
