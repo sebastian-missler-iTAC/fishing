@@ -3,8 +3,8 @@ import * as content from "./game/content.js";
 import { createRng } from "./game/rng.js";
 import { createState, serialize, deserialize, isCurrentSave } from "./game/state.js";
 import { advanceTime, timeBucket, bucketProgress, sleepUntil } from "./game/time.js";
-import { PLAYER_SPEED, WORLD, isWalkable, nearestInteraction, regionName, biomeAt, surfaceAt, TRAVEL, MINE_DOOR_SPOT } from "./game/world.js";
-import { MINE, ROOST, mineOpen, mineSolid, mineSightClear, minePillars, mineSpawnPoints, minePlaces, mineZoneAt } from "./game/mine.js";
+import { PLAYER_SPEED, WORLD, isWalkable, nearestInteraction, regionName, biomeAt, surfaceAt, TRAVEL } from "./game/world.js";
+import { MINE, MINE_DOOR, ROOST, mineOpen, mineSolid, mineSightClear, minePillars, mineSpawnPoints, minePlaces, mineZoneAt } from "./game/mine.js";
 import { driveVehicle, findDismount } from "./game/vehicles.js";
 import * as terrain from "./game/terrain.js";
 import * as fishing from "./game/fishing.js";
@@ -1202,8 +1202,8 @@ function interact(it) {
 /** The boarded door of the old mine in the mountains (a dynamic interaction: it only exists on land, next to the door). */
 function mineDoorInteraction() {
   const p = state.player;
-  if (p.area !== "land" || state.riding || Math.hypot(p.x - MINE_DOOR_SPOT.x, p.z - MINE_DOOR_SPOT.z) > 2.6) return null;
-  return { id: "enter_mine", type: "enterMine", area: "land", x: MINE_DOOR_SPOT.x, z: MINE_DOOR_SPOT.z, r: 2.6, label: mineOpen(state) ? "Enter the Old Mine" : "Boarded-up mine door" };
+  if (p.area !== "land" || state.riding || Math.hypot(p.x - MINE_DOOR.x, p.z - MINE_DOOR.z) > MINE_DOOR.reach) return null;
+  return { id: "enter_mine", type: "enterMine", area: "land", x: MINE_DOOR.x, z: MINE_DOOR.z, r: MINE_DOOR.reach, label: mineOpen(state) ? "Enter the Old Mine" : "Boarded-up mine door" };
 }
 
 function actionLabelFor(it) {
@@ -2036,7 +2036,7 @@ async function boot() {
       setTime(ms) { state.timeMs = ms; },
       teleport(x, z, area = "land") { Object.assign(state.player, { x, z, area }); },
       /** Test hook: marks the Old Mine restored (the restoration project is another module's) and returns the spot outside the door. */
-      openMine() { state.projects = { ...(state.projects ?? {}), oldMine: { ...(state.projects?.oldMine ?? {}), done: true } }; return { x: MINE_DOOR_SPOT.x, z: MINE_DOOR_SPOT.z + 1.5 }; },
+      openMine() { state.projects = { ...(state.projects ?? {}), oldMine: { ...(state.projects?.oldMine ?? {}), done: true } }; return { x: MINE_DOOR.x, z: MINE_DOOR.z + 1.5 }; },
       terrain: { heightAt: terrain.heightAt, waterAt: terrain.waterAt, regionAt: terrain.regionAt, surfaceAt: terrain.surfaceAt, slopeAt: terrain.slopeAt, standHeight: terrain.standHeight },
       walkable(x, z, area = "land") { return isWalkable(x, z, area); },
     };

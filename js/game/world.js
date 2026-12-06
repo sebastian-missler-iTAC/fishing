@@ -3,7 +3,7 @@
 // are small separate areas far outside the map.
 import { MAP } from "./map.js";
 import { SECRET_SOLIDS } from "./letters.js";
-import { MINE, MINE_BOUNDS, DOOR as MINE_DOOR, ENTER as MINE_ENTER, mineWalkable } from "./mine.js";
+import { MINE, MINE_BOUNDS, MINE_DOOR, DOOR as MINE_INSIDE_DOOR, ENTER as MINE_ENTER, mineWalkable } from "./mine.js";
 import { isLandWalkable, regionAt, surfaceAt as terrainSurface, setSolids } from "./terrain.js";
 
 export const PLAYER_RADIUS = 0.45;
@@ -100,7 +100,7 @@ export const INTERACTIONS = [
   { id: "harpoon_rack", type: "harpoon", area: "land", x: WORLD.harpoonRack.x, z: WORLD.harpoonRack.z, r: 1.05, label: "Harpoon rack" },
   { id: "return", type: "return", area: "offshore", x: OFFSHORE.cx, z: OFFSHORE.cz - 2.8, r: 1.4, label: "Sail back to shore" },
   { id: "return_trench", type: "return", area: "trench", x: TRENCH.cx - 1.2, z: TRENCH.cz - 1.8, r: 1.1, label: "Sail back to shore" },
-  { id: "exit_mine", type: "exitMine", area: "mine", x: MINE.cx + MINE_DOOR.x, z: MINE.cz + MINE_DOOR.z - 1.1, r: 1.5, label: "Leave the mine" },
+  { id: "exit_mine", type: "exitMine", area: "mine", x: MINE.cx + MINE_INSIDE_DOOR.x, z: MINE.cz + MINE_INSIDE_DOOR.z - 1.1, r: 1.5, label: "Leave the mine" },
 ];
 
 // Villagers. Positions are also collision circles (NPC_RADIUS).
@@ -113,8 +113,6 @@ export const NPCS = [
   ...KEEPERS.map(k => ({ id: k.npc, name: k.name, outfit: k.outfit, x: k.x, z: k.z, facing: k.facing })),
 ];
 const NPC_RADIUS = 0.4;
-/** The old mine's door in the mountains (the `secret_old_mine` point of interest). */
-export const MINE_DOOR_SPOT = poi("secret_old_mine");
 
 // Positions used when travelling by boat or through a door.
 export const TRAVEL = {
@@ -125,7 +123,7 @@ export const TRAVEL = {
   toHome: { x: HOME.cx, z: HOME.cz + 3.2, area: "home", facing: Math.PI },
   fromHome: { x: homeDoor.x, z: homeDoor.z + 1.2, area: "land", facing: 0 },
   toMine: { x: MINE.cx + MINE_ENTER.x, z: MINE.cz + MINE_ENTER.z, area: "mine", facing: MINE_ENTER.facing },
-  fromMine: { x: MINE_DOOR_SPOT.x, z: MINE_DOOR_SPOT.z + 1.5, area: "land", facing: 0 }, // just outside the old mine's door
+  fromMine: { x: MINE_DOOR.x, z: MINE_DOOR.z + 1.5, area: "land", facing: 0 }, // just outside the old mine's door
 };
 
 function inRect(x, z, r, pad = 0) {

@@ -6,6 +6,13 @@
 // (toward the camera), so the way in is at the bottom of the screen.
 
 export const MINE = { cx: 6000, cz: 0 };
+/**
+ * The way in from the overworld, in ONE place: where the tunnel mouth is on the western mountain (world coordinates) and how close
+ * you must stand to use it. Everything outside reads this (TRAVEL.fromMine, the door interaction in main.js); nothing depends on the
+ * old secret prop's position. The door is offered when no closer secret interaction exists: the secret prop (its own radius) wins
+ * while it still has something to give, otherwise standing within `reach` of this point enters.
+ */
+export const MINE_DOOR = { x: -55, z: -222, reach: 2.6 };
 /** The mine opens when the other branch's restoration project is done (state.projects is optional here). */
 export const mineOpen = state => state?.projects?.oldMine?.done === true;
 
