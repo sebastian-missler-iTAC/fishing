@@ -1,21 +1,22 @@
 // What village restoration projects look like in the world, stage by stage (rules and state: js/game/projects.js). Reads state
-// only. Today: the Forest Lake Pier (stakes, half a deck, the finished pier) and the boarded Old Mine door in the
-// western mountains (loosened boards, scaffolding, the open door with its lantern). The lighthouse and the island bridge have
-// no world change yet.
+// only. Today: the Forest Lake Pier (stakes, half a deck, the finished pier with its platform) and the Old Mine portal in the
+// western mountains (boarded shut, planks pulled off, open tunnel). The lighthouse and the island bridge have no world change yet.
 import * as THREE from "three";
 import { G, Kit, GroupSink, bakeMeshes } from "./kit.js";
 import { buildBuilding } from "./models/buildings.js";
 import { PROJECT_BY_ID } from "../game/content.js";
-import { stageOf } from "../game/projects.js";
+import { stageOf, pierRects } from "../game/projects.js";
 import { SECRET_YAW, secretSpot } from "../game/letters.js";
 import { heightAt, PIER_DECK_Y } from "../game/terrain.js";
 
-const { PI } = Math;
+const { PI, sin, cos } = Math;
 const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.88, ...extra });
 const P = {
-  wood: mat("#9a5c37"), woodDark: mat("#593b2d"), plank: mat("#b07a4a"), plankPale: mat("#c9a274"), rope: mat("#cdb58a"), hole: mat("#120d0a"),
-  stone: mat("#8b8e86"), stoneDark: mat("#626760"), iron: mat("#5b6168", { metalness: 0.3, roughness: 0.6 }),
-  lantern: new THREE.MeshStandardMaterial({ color: "#f4e3a0", emissive: "#ffcf66", emissiveIntensity: 0.9, flatShading: true }),
+  plank: mat("#b07a4a"), plankPale: mat("#c9a274"), plankGrey: mat("#a89a84"), warn: mat("#b0584c"), iron: mat("#4d5258", { metalness: 0.3, roughness: 0.6 }),
+  ore: mat("#8a7a58"), slab: mat("#d3c8ac"), slabInk: mat("#8d8268"),
+  // The tunnel: near-black faces that get darker with depth, so the opening reads as a hole.
+  dark1: mat("#211a15", { roughness: 1 }), dark2: mat("#120e0b", { roughness: 1 }), dark3: mat("#050403", { roughness: 1 }),
+  timberDark: mat("#3a281c"), timber: mat("#6b4529"), timberLight: mat("#8a5e38"),
   lanternOff: mat("#9b8a5e"),
 };
 
@@ -27,110 +28,171 @@ export function createProjectsView(scene, M, secrets) {
   scene.add(root);
   const shown = new Map(); // project id -> { stage, group }
 
-  function swap(id, stage, build) {
+  /** Rebuild a project's group when its stage changes. `stage` 0 shows nothing unless `always`. */
+  function swap(id, stage, build, { always = false, parent = root } = {}) {
     if (shown.get(id)?.stage === stage) return;
     const old = shown.get(id);
     if (old?.group) { old.group.parent?.remove(old.group); disposeGroup(old.group); }
     let group = null;
-    if (stage > 0) {
+    if (stage > 0 || always) {
       group = new THREE.Group();
       group.name = `Project ${id} stage ${stage}`;
       build(new Kit(new GroupSink(group)), group, stage);
       bakeMeshes(group);
-      root.add(group);
+      parent.add(group);
     }
     shown.set(id, { stage, group });
   }
 
-  // --- Forest Lake Pier: world coordinates, the deck runs along +z from the north shore into the lake ------------------
+  // --- Forest Lake Pier: world coordinates; pierRects gives the straight deck and the square platform at its end ------
   function buildPier(k, group, stage) {
-    const { deck } = PROJECT_BY_ID.forestPier, last = PROJECT_BY_ID.forestPier.stages.length + 1;
-    const z0 = deck.z - deck.d / 2, edge = deck.w / 2 - 0.17;
+    const deck = PROJECT_BY_ID.forestPier.deck, last = PROJECT_BY_ID.forestPier.stages.length + 1;
     const lift = (deck.y ?? PIER_DECK_Y) - PIER_DECK_Y; // the lake sits higher than the sea the pier model is built for
     group.position.y = lift;
-    const post = (x, z, h = 2.5, y = -0.25) => k.part(G.cyl(0.14, 0.2, h, 7), (x + z) % 2 ? P.wood : P.woodDark, [x, y, z]);
+    const [x0, z0] = deck.from, [x1, z1] = deck.to, len = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(x1 - x0, z1 - z0);
+    const ux = sin(ry), uz = cos(ry), px = cos(ry), pz = -sin(ry); // along the pier and across it
+    const edge = deck.w / 2 - 0.17;
+    const rects = stage >= last ? pierRects(deck) : stage >= 2 ? pierRects(deck, { fraction: 0.5 }) : [];
+    for (const r of rects) buildBuilding(k, M, { kind: "pier", id: `${r.id}Built`, x: r.x, z: r.z, w: r.w, d: r.d, ry: r.ry });
     if (stage >= last) {
-      buildBuilding(k, M, { kind: "pier", id: "lakePierBuilt", ...deck });
-      // A lantern post at the far end, where you cast from.
-      const ex = deck.x + deck.w / 2 - 0.2, ez = z0 + deck.d - 0.3;
-      k.part(G.cyl(0.07, 0.09, 2.1, 6), P.woodDark, [ex, 1.5, ez]);
-      k.part(G.box(0.26, 0.3, 0.26), P.lantern, [ex, 2.65, ez]);
-      k.part(G.cone(0.22, 0.2, 4), P.woodDark, [ex, 2.9, ez], [0, PI / 4, 0]);
+      // Lanterns on the platform's outer corners (the lamp glass is lit at dusk and night like the village lamps).
+      const e = deck.platform, ex = x1 + ux * (e.d - 0.3), ez = z1 + uz * (e.d - 0.3);
+      for (const s of [-1, 1]) {
+        const lx = ex + px * s * (e.w / 2 - 0.3), lz = ez + pz * s * (e.w / 2 - 0.3);
+        k.part(G.cyl(0.07, 0.09, 2.1, 6), M.woodDark, [lx, 1.5, lz]);
+        k.part(G.box(0.26, 0.3, 0.26), M.lampGlass, [lx, 2.65, lz]);
+        k.part(G.cone(0.22, 0.2, 4), M.woodDark, [lx, 2.9, lz], [0, PI / 4, 0]);
+      }
       return;
     }
-    const half = stage >= 2 ? deck.d * 0.5 : 0;
-    if (half) buildBuilding(k, M, { kind: "pier", id: "lakePierHalf", x: deck.x, z: z0 + half / 2, w: deck.w, d: half, ry: 0 });
-    // Stakes: pairs every 3 units, the ones past the finished part stand alone with a rope between them.
-    for (let z = z0 + (half ? half + 1.5 : 0.6); z <= z0 + deck.d - 0.2; z += 3) {
-      for (const s of [-1, 1]) post(deck.x + s * edge, z, 2.3, -0.5);
-      k.part(G.cyl(0.025, 0.025, deck.w - 0.3, 4), P.rope, [deck.x, 0.7, z], [0, 0, PI / 2]);
+    // Stakes every 3 units along the unfinished part, with a rope between each pair.
+    for (let t = stage >= 2 ? len * 0.5 + 1.5 : 0.8; t <= len; t += 3) {
+      const cx = x0 + ux * t, cz = z0 + uz * t;
+      for (const s of [-1, 1]) k.part(G.cyl(0.14, 0.2, 2.3, 7), s > 0 ? M.wood : M.woodDark, [cx + px * s * edge, -0.5, cz + pz * s * edge]);
+      k.part(G.cyl(0.025, 0.025, deck.w - 0.3, 4), M.rope, [cx, 0.7, cz], [0, ry, PI / 2]);
     }
     // A stack of planks and a coil of rope on the bank, waiting to be used.
-    const bx = deck.x + 2.4, bz = z0 - 1.2, by = heightAt(bx, bz) - lift;
-    for (let i = 0; i < 4; i++) k.part(G.box(1.4, 0.1, 0.34), i % 2 ? P.plankPale : P.plank, [bx, by + 0.07 + i * 0.11, bz], [0, 0.2 + (i % 2) * 0.08, 0]);
-    k.part(G.torus(0.22, 0.07, 6, 10), P.rope, [bx + 1.2, by + 0.1, bz + 0.2], [PI / 2, 0, 0]);
+    const bx = x0 + px * 2.6 - ux * 1.2, bz = z0 + pz * 2.6 - uz * 1.2, by = heightAt(bx, bz) - lift;
+    for (let i = 0; i < 4; i++) k.part(G.box(1.4, 0.1, 0.34), i % 2 ? M.woodLight : M.plank, [bx, by + 0.07 + i * 0.11, bz], [0, ry + 0.2 + (i % 2) * 0.08, 0]);
+    k.part(G.torus(0.22, 0.07, 6, 10), M.rope, [bx + 1.2, by + 0.1, bz + 0.2], [PI / 2, 0, 0]);
   }
 
-  // --- Old Mine door: local frame of the secret prop (front = +z toward the camera) --------------------------------
+  // --- Old Mine portal: local frame of the secret spot (front, the way the opening faces, is +z toward the camera) -------
   const mineSpot = secretSpot("secret_old_mine");
   const mineRoot = new THREE.Group();
   mineRoot.name = "Project oldMine";
+  let baseY = 0;
   if (mineSpot) {
-    mineRoot.position.set(mineSpot.x, heightAt(mineSpot.x, mineSpot.z), mineSpot.z);
+    baseY = heightAt(mineSpot.x, mineSpot.z);
+    mineRoot.position.set(mineSpot.x, baseY, mineSpot.z);
     mineRoot.rotation.y = SECRET_YAW;
     scene.add(mineRoot);
   }
+  const mc = cos(SECRET_YAW), ms = sin(SECRET_YAW);
+  /** Ground height at a local point, relative to the portal's floor. */
+  const gy = (lx, lz) => (mineSpot ? heightAt(mineSpot.x + lx * mc + lz * ms, mineSpot.z - lx * ms + lz * mc) - baseY : 0);
+  const rock = (k, x, y, z, s, sy = 0.8, m = M.stone, seed = 0) => k.part(G.ico(1, 0), m, [x, y, z], [0.3 + seed, x * 3 + z * 5 + seed, 0.15], [s, s * sy, s * 0.9]);
+
   function buildMine(k, group, stage) {
-    const last = PROJECT_BY_ID.oldMine.stages.length + 1;
-    const rock = (x, z, s, m = P.stone) => k.part(G.ico(1), m, [x, s * 0.36, z], [0.2, x * 5 + z * 3, 0.1], [s, s * 0.7, s * 0.85]);
-    if (stage >= last) {
-      // The door stands open: the prop's boards are hidden (see below), the frame and a dark mouth are drawn here.
-      for (const x of [-0.8, 0.8]) k.part(G.box(0.24, 1.8, 0.26), P.woodDark, [x, 0.9, 0]);
-      k.part(G.box(2.1, 0.26, 0.3), P.woodDark, [0, 1.85, 0]);
-      k.part(G.box(1.5, 1.6, 0.1), P.hole, [0, 0.82, -0.12]);
-      for (const x of [-0.8, 0.8]) k.part(G.box(0.12, 0.12, 0.5), P.woodDark, [x * 0.97, 1.65, 0.2], [0.7, 0, 0]); // struts
-      // Rails and sleepers out of the mouth.
-      for (const x of [-0.3, 0.3]) k.part(G.box(0.06, 0.05, 1.9), P.iron, [x, 0.07, 1.0]);
-      for (let i = 0; i < 5; i++) k.part(G.box(0.9, 0.05, 0.12), P.wood, [0, 0.03, 0.25 + i * 0.4]);
-      // Lantern on a bracket by the left post, scaffolding left standing on the right.
-      k.part(G.box(0.05, 0.05, 0.4), P.iron, [-1.0, 1.55, 0.22]);
-      k.part(G.cyl(0.015, 0.015, 0.2, 4), P.iron, [-1.0, 1.43, 0.4]);
-      k.part(G.box(0.2, 0.26, 0.2), P.lantern, [-1.0, 1.25, 0.4]);
-      k.part(G.cone(0.16, 0.12, 4), P.iron, [-1.0, 1.44, 0.4], [0, PI / 4, 0]);
-      for (const z of [0.5, 1.0]) k.part(G.cyl(0.05, 0.05, 2.2, 5), P.wood, [1.55, 1.1, z]);
-      k.part(G.box(0.1, 0.1, 0.6), P.wood, [1.55, 1.6, 0.75]);
-      k.part(G.box(0.55, 0.07, 0.9), P.plankPale, [1.4, 0.5, 0.75]);
-      k.part(G.cyl(0.28, 0.3, 0.55, 8), P.wood, [-1.5, 0.28, 0.9]); // barrel
-      for (const y of [0.15, 0.42]) k.part(G.torus(0.285, 0.015, 4, 10), P.iron, [-1.5, y, 0.9], [PI / 2, 0, 0]);
-      rock(-1.5, 0.1, 0.5); rock(1.65, -0.1, 0.42, P.stoneDark);
+    const last = PROJECT_BY_ID.oldMine.stages.length + 1, open = stage >= last, W = 2.4, H = 3.0, post = 1.55;
+    // The rock face: a mound of low-poly boulders that the portal is set into, stone and moss as on the mountains.
+    const mass = [[0, 2.3, -2.6, 3.6, 0.75], [-2.8, 1.7, -1.9, 2.5, 0.85], [2.9, 1.6, -2.0, 2.4, 0.85], [-4.6, 0.9, -1.4, 1.8, 0.8], [4.7, 0.9, -1.5, 1.7, 0.8],
+      [0, 4.1, -1.7, 2.5, 0.65], [-2.0, 3.6, -0.9, 1.7, 0.7], [2.1, 3.5, -0.8, 1.6, 0.7], [-3.7, 2.7, -2.8, 2.0, 0.8], [3.8, 2.6, -2.9, 2.1, 0.8],
+      [-3.1, 1.2, -0.3, 1.5, 0.9], [3.15, 1.2, -0.3, 1.45, 0.9], [-3.3, 0.35, 0.9, 0.8, 0.7], [3.5, 0.3, 0.7, 0.75, 0.7], [0.4, 5.3, -3.2, 1.7, 0.6]];
+    mass.forEach(([x, y, z, s, sy], i) => rock(k, x * 0.95, y * 0.85, z * 0.9, s * 0.8, sy, i % 4 === 3 ? M.stoneDark : i % 5 === 2 ? M.stoneLight : M.stone, i * 0.4));
+    for (const [x, y, z, s] of [[-2.0, 4.3, -0.6, 0.9], [1.6, 4.9, -1.4, 0.8], [3.2, 3.5, -1.5, 0.7]]) rock(k, x, y, z, s, 0.4, M.moss, x); // moss on the shoulders
+    // The tunnel: black inner faces receding into the mountain, two dark timber sets on the way.
+    k.part(G.box(W, H, 0.1), P.dark3, [0, H / 2, -3.2]);
+    for (const s of [-1, 1]) k.part(G.box(0.12, H, 3.2), s < 0 ? P.dark1 : P.dark2, [s * (W / 2 - 0.02), H / 2, -1.6]);
+    k.part(G.box(W, 0.1, 3.2), P.dark2, [0, H - 0.05, -1.6]);
+    k.part(G.box(W - 0.1, 0.08, 3.2), P.dark3, [0, 0.02, -1.6]); // floor
+    for (const [z, c] of [[-1.1, P.timberDark], [-2.2, P.dark1]]) {
+      for (const s of [-1, 1]) k.part(G.box(0.2, H - 0.2, 0.22), c, [s * (W / 2 - 0.12), (H - 0.2) / 2, z]);
+      k.part(G.box(W, 0.22, 0.24), c, [0, H - 0.2, z]);
+    }
+    // The portal: two thick posts on stone footings, a heavy lintel with a cap beam, and angled braces at the corners.
+    for (const s of [-1, 1]) {
+      k.part(G.box(0.55, H + 0.3, 0.65), M.woodDark, [s * post, (H + 0.3) / 2 - 0.15, 0.08]);
+      k.part(G.box(0.8, 0.3, 0.9), M.stoneDark, [s * post, 0.1, 0.1]); // footing
+      k.part(G.box(0.12, 1.15, 0.2), M.wood, [s * (post - 0.62), H - 0.55, 0.3], [0, 0, s * 0.78]); // brace
+    }
+    k.part(G.box(post * 2 + 0.9, 0.6, 0.75), M.woodDark, [0, H + 0.15, 0.1]);
+    k.part(G.box(post * 2 + 1.3, 0.2, 0.95), M.wood, [0, H + 0.55, 0.1]);
+    for (const x of [-1.3, -0.4, 0.5, 1.4]) k.part(G.box(0.16, 0.08, 0.1), M.metal, [x, H + 0.15, 0.5]); // nail heads
+    // Rails out of the tunnel onto the path, following the ground.
+    for (const s of [-1, 1]) {
+      for (let z = -2.6; z < 5.4; z += 0.8) {
+        const y0 = gy(s * 0.38, z) + 0.12, y1 = gy(s * 0.38, z + 0.8) + 0.12;
+        k.part(G.box(0.07, 0.07, 0.86), P.iron, [s * 0.38, (y0 + y1) / 2 + 0.02, z + 0.4], [-Math.atan2(y1 - y0, 0.8), 0, 0]);
+      }
+    }
+    for (let z = -2.4; z < 5.4; z += 0.55) k.part(G.box(1.0, 0.08, 0.14), M.woodDark, [0, gy(0, z) + 0.07, z]);
+    // The fossil slab beside the door (the secret's glint hovers over it).
+    const sx = 2.3, sz = 1.5;
+    k.part(G.box(0.85, 1.05, 0.18), P.slab, [sx, gy(sx, sz) + 0.5, sz], [-0.12, -0.3, 0.1]);
+    for (let i = 0; i < 4; i++) k.part(G.box(0.05, 0.4 - i * 0.04, 0.04), P.slabInk, [sx - 0.12 + i * 0.1, gy(sx, sz) + 0.55, sz + 0.1], [-0.12, -0.3, 0.3]);
+    k.part(G.box(0.5, 0.05, 0.05), P.slabInk, [sx, gy(sx, sz) + 0.55, sz + 0.1], [-0.12, -0.3, 0.1]);
+    rock(k, sx - 0.5, gy(sx - 0.5, sz + 0.1) + 0.1, sz + 0.1, 0.3, 0.7, M.stoneDark);
+    // A lantern on a post by the track, lit once the mine is open (the lamp glass glows at dusk and night).
+    const lx = -2.2, lz = 1.3, lg = gy(lx, lz);
+    k.part(G.cyl(0.07, 0.09, 2.3, 6), M.woodDark, [lx, lg + 1.05, lz]);
+    k.part(G.box(0.5, 0.06, 0.06), M.woodDark, [lx + 0.22, lg + 2.15, lz]);
+    k.part(G.cyl(0.015, 0.015, 0.18, 4), P.iron, [lx + 0.45, lg + 2.05, lz]);
+    k.part(G.box(0.22, 0.28, 0.22), open ? M.lampGlass : P.lanternOff, [lx + 0.45, lg + 1.85, lz]);
+    k.part(G.cone(0.18, 0.14, 4), P.iron, [lx + 0.45, lg + 2.05, lz], [0, PI / 4, 0]);
+
+    const cart = (x, z, upright) => { // an ore cart: upright on the rails, or tipped over beside them
+      const g = gy(x, z);
+      k.push(x, g + (upright ? 0.12 : 0.35), z, upright ? 0 : 0.5, 1, 0, upright ? 0 : 1.25);
+      k.part(G.box(1.0, 0.5, 1.5), P.iron, [0, 0.55, 0]);
+      k.part(G.box(1.12, 0.1, 1.62), M.woodDark, [0, 0.83, 0]);
+      for (const sz of [-1, 1]) for (const sx of [-1, 1]) k.part(G.cyl(0.17, 0.17, 0.1, 8), M.woodDark, [sx * 0.38, 0.17, sz * 0.5], [0, 0, PI / 2]);
+      if (upright) for (const [ox, oz, s] of [[-0.2, -0.3, 0.3], [0.2, 0.1, 0.34], [-0.1, 0.4, 0.26]]) rock(k, ox, 0.95, oz, s, 0.8, P.ore, ox * 9);
+      k.pop();
+    };
+    if (open) {
+      cart(0, 2.5, true);
+      // Scaffolding remnants: a pole, a plank stack and a barrel beside the portal.
+      for (const z of [-0.2, 0.7]) k.part(G.cyl(0.05, 0.05, 2.4, 5), M.wood, [-3.0, gy(-3.0, z) + 1.1, z]);
+      k.part(G.box(0.1, 0.1, 1.0), M.wood, [-3.0, gy(-3.0, 0.25) + 1.7, 0.25]);
+      k.part(G.cyl(0.28, 0.3, 0.55, 8), M.wood, [3.3, gy(3.3, 0.9) + 0.28, 0.9]);
+      for (const y of [0.15, 0.42]) k.part(G.torus(0.285, 0.015, 4, 10), P.iron, [3.3, gy(3.3, 0.9) + y, 0.9], [PI / 2, 0, 0]);
       return;
     }
-    // Boarded stages: the prop stays, loosened planks and tools are added in front of it.
-    k.part(G.box(0.2, 1.3, 0.06), P.plank, [-0.5, 0.75, 0.22], [0, 0, 0.95]);
-    k.part(G.box(0.18, 1.1, 0.06), P.plankPale, [0.35, 0.55, 0.25], [0.2, 0, -1.25]);
-    for (let i = 0; i < 3; i++) k.part(G.box(1.3, 0.09, 0.3), i % 2 ? P.plank : P.plankPale, [1.65, 0.07 + i * 0.1, 0.55], [0, 0.35 + i * 0.05, 0]);
-    k.part(G.cyl(0.02, 0.02, 0.9, 4), P.iron, [-1.35, 0.4, 0.7], [0.15, 0, 0.5]); // crowbar
-    if (stage >= 2) {
-      // Scaffolding: two frames, a plank platform, a ladder against the lintel and an unlit lantern waiting on the ground.
-      for (const x of [-1.2, 1.2]) for (const z of [0.55, 1.35]) k.part(G.cyl(0.05, 0.05, 2.3, 5), P.wood, [x, 1.15, z]);
-      for (const x of [-1.2, 1.2]) k.part(G.box(0.08, 0.08, 0.9), P.wood, [x, 1.0, 0.95]);
-      k.part(G.box(2.6, 0.07, 0.8), P.plankPale, [0, 1.04, 0.95]);
-      for (const z of [0.55, 1.35]) k.part(G.box(2.5, 0.07, 0.07), P.wood, [0, 1.9, z]);
-      for (const x of [-0.12, 0.12]) k.part(G.box(0.05, 1.9, 0.05), P.wood, [x + 0.3, 0.95, 1.55], [-0.35, 0, 0]);
-      for (let i = 0; i < 4; i++) { const y = 0.3 + i * 0.4; k.part(G.box(0.3, 0.04, 0.04), P.wood, [0.3, y, 1.55 - (y - 0.95) * 0.343]); }
-      k.part(G.box(0.2, 0.26, 0.2), P.lanternOff, [-0.55, 1.2, 0.95]);
+    cart(-3.0, 2.6, false);
+    for (let i = 0; i < 4; i++) rock(k, -3.5 + i * 0.25, gy(-3.4, 3.1) + 0.1, 3.0 + (i % 2) * 0.3, 0.16, 0.7, P.ore, i);
+    if (stage <= 1) {
+      // Boarded shut: planks across the dark opening, a pair of braces and a faded warning plank. Stage 1 has most of them pulled off.
+      const rows = stage === 0 ? [0.45, 0.98, 1.52, 2.06, 2.6] : [0.45, 2.6];
+      rows.forEach((y, i) => k.part(G.box(W + 0.7, 0.3, 0.09), i % 2 ? P.plankGrey : P.plank, [((i * 5) % 3 - 1) * 0.04, y, 0.46], [0, 0, ((i * 7) % 5 - 2) * 0.012]));
+      if (stage === 0) {
+        for (const s of [-1, 1]) k.part(G.box(0.26, 3.5, 0.08), P.plankPale, [s * 0.4, 1.5, 0.53], [0, 0, s * 0.55]);
+        k.part(G.box(1.9, 0.4, 0.07), P.plankPale, [0.1, 1.75, 0.6], [0, 0, 0.07]);
+        for (const x of [-0.65, -0.2, 0.25, 0.7]) k.part(G.box(0.13, 0.46, 0.04), P.warn, [x, 1.75, 0.65], [0, 0, 0.07 + 0.55]);
+      } else {
+        k.part(G.box(0.3, 2.1, 0.07), P.plank, [0.35, 1.3, 0.55], [0, 0, 0.35]); // one plank hanging by a nail
+        k.part(G.box(0.3, 1.5, 0.07), P.plankPale, [-1.9, 0.75, 1.0], [0.25, 0.3, 1.15]); // pulled off, leaning on a post
+        k.part(G.box(1.9, 0.3, 0.09), P.plankGrey, [1.0, 0.1 + gy(1.0, 1.6), 1.6], [0, 0.4, 0]);
+      }
+    }
+    if (stage >= 1) {
+      // Scaffolding on the left of the portal, a lumber pile on the right and a crowbar against the post.
+      for (const x of [-3.0, -4.2]) for (const z of [-0.2, 0.9]) k.part(G.cyl(0.05, 0.05, 2.6, 5), M.wood, [x, gy(x, z) + 1.2, z]);
+      for (const z of [-0.2, 0.9]) k.part(G.box(1.4, 0.08, 0.08), M.wood, [-3.6, gy(-3.6, z) + 1.9, z]);
+      k.part(G.box(1.4, 0.07, 1.2), P.plankPale, [-3.6, gy(-3.6, 0.35) + 1.0, 0.35]);
+      k.part(G.box(0.07, 2.2, 0.07), M.wood, [-3.0, gy(-3.0, 1.2) + 1.0, 1.2], [-0.2, 0, 0.35]);
+      for (let i = 0; i < 3; i++) k.part(G.box(1.5, 0.09, 0.3), i % 2 ? P.plank : P.plankPale, [3.6, gy(3.6, 1.5) + 0.08 + i * 0.1, 1.5], [0, 0.35 + i * 0.05, 0]);
+      k.part(G.cyl(0.02, 0.02, 1.0, 4), P.iron, [1.9, gy(1.9, 0.7) + 0.5, 0.7], [0.1, 0, -0.45]);
     }
   }
 
-  /** Redraw what changed. The mine door's prop is hidden once the door is open (boards gone). */
+  /** Redraw what changed. The secret's old boarded prop is hidden for good: the portal replaces it (its glint stays). */
   function set(state) {
-    swap("forestPier", stageOf(state, "forestPier"), buildPier);
-    const mineStage = stageOf(state, "oldMine");
+    const pierStage = stageOf(state, "forestPier");
+    swap("forestPier", pierStage, buildPier);
     if (mineSpot) {
-      swap("oldMine", mineStage, (k, group, stage) => { buildMine(k, group, stage); });
-      const entry = shown.get("oldMine");
-      if (entry.group && entry.group.parent !== mineRoot) mineRoot.add(entry.group);
-      secrets.setPropVisible("secret_old_mine", mineStage < PROJECT_BY_ID.oldMine.stages.length + 1);
+      swap("oldMine", stageOf(state, "oldMine"), buildMine, { always: true, parent: mineRoot });
+      secrets.setPropVisible("secret_old_mine", false);
     }
   }
   return { set };

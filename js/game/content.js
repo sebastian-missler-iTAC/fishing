@@ -97,13 +97,14 @@ export const PERMIT_BY_ID = Object.fromEntries(PERMITS.map(p => [p.id, p]));
 // `need`: { permit?, level?, boat?, trawler? } unlocks it. `later`: shown but not fundable yet (its world effect is a later
 // update). `reqs`: { id, kind: "fish" (location) | "game" (ground) | "bigGame" (any ground) | "legend" (fish or game with
 // Legendary rarity), count }. `stages`: completion fractions (coins and catches count half each) at which the next visible
-// stage starts; stage 0 is untouched and the last one (stages.length + 1) is "done". `deck`: the walkable pier it builds.
+// stage starts; stage 0 is untouched and the last one (stages.length + 1) is "done". `deck`: the walkable pier it builds (see pierRects in projects.js).
 export const PROJECTS = [
   { id: "forestPier", name: "Forest Lake Pier", icon: "pier", coins: 1500, need: { permit: "forestLake" }, stages: [0.01, 0.5],
     blurb: "A long pier out into the Forest Lake, with a casting spot over deep water.",
     stageNames: ["Not started", "Stakes in the water", "Half the deck", "Finished"],
-    reqs: [{ id: "lake", kind: "fish", location: "forestLake", count: 5 }],
-    deck: { id: "lakePier", x: -94, z: -96, w: 2.6, d: 16, ry: 0, y: 3.5 } }, // north shore, 6 units south of the lake trail; y = lake surface 2.6 + 0.9
+    reqs: [{ id: "forestLake", kind: "fish", location: "forestLake", count: 5 }],
+    // From the north shore (6 units south of the lake trail) in a gentle angle to the lake centre (-100.9, -84.8), ending in a square platform. y = lake surface 2.6 + 0.9.
+    deck: { id: "lakePier", from: [-94, -104], to: [-99.5, -88.5], w: 2.6, y: 3.5, platform: { w: 5, d: 4 } } },
   { id: "oldMine", name: "Reopen the Old Mine", icon: "pickaxe", coins: 6000, need: { permit: "mountainLake", level: 10 }, stages: [0.34, 0.67],
     blurb: "Pull the boards off the mine door in the western mountains.",
     stageNames: ["Boarded up", "Boards loosened", "Scaffolding up", "Door open"],

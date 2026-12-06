@@ -417,7 +417,7 @@ export const SECRETS = [
   { id: "secret_treasure_dig", type: "dig", needs: { letterId: "robin_dune_chart" }, reward: { cosmetic: { id: "ship_in_bottle", name: "Ship in a Bottle" }, text: "A little blue ship sits at anchor inside a bottle, snug in Robin's wooden box." } },
   { id: "secret_smugglers_cove", type: "wreck", reward: { coins: 180, cosmetic: { id: "cedar_crate", name: "Seafarer's Cedar Crate" }, text: "The crate still smells of cedar. A stack of coins is wrapped in one of Ada's spare socks." } },
   { id: "secret_stone_circle", type: "rock", reward: { cosmetic: { id: "moon_pebble", name: "Moon Pebble" }, text: "A white pebble sits in a shallow carving shaped like a full moon." } },
-  { id: "secret_old_mine", type: "mine", glint: { x: 0.65, y: 0.85, z: 1.4 }, reward: { cosmetic: { id: "fossil_fish", name: "Fossil Fish" }, text: "A fish with tiny ribs is pressed into a loose slab beside the boarded door." } },
+  { id: "secret_old_mine", type: "mine", glint: { x: 2.3, y: 0.75, z: 1.6 }, reward: { cosmetic: { id: "fossil_fish", name: "Fossil Fish" }, text: "A fish with tiny ribs is pressed into a loose slab beside the boarded door." } },
   { id: "secret_sunken_boat", type: "wreck", reward: { cosmetic: { id: "old_compass", name: "Old Compass" }, text: "The old needle quivers in your palm. Two small perch stay behind to mind the boat." } },
   { id: "secret_tidepools", type: "tidepool", reward: { letterId: "hermit_cove_note", text: "A bottle lies between two tide pools. A crab picks its way off the cork." } },
   { id: "secret_fairy_ring", type: "mushroom", reward: { cosmetic: { id: "glowcap_lantern", name: "Glowcap Lantern" }, text: "Someone left a little lantern by the ring. A wooden mushroom is carved into its handle." } },
@@ -505,7 +505,8 @@ const SECRET_COLLIDERS = {
   dig: [[0, 0, 0.55]],
   wreck: [[-0.6, 0, 0.55], [0, 0, 0.55], [0.6, 0, 0.55], [-1.1, 0.5, 0.45], [1.2, -0.6, 0.4]],
   rock: [[0, 0, 0.6], ...Array.from({ length: 5 }, (_, i) => [Math.cos(i * 1.257) * 1.15, Math.sin(i * 1.257) * 1.15, 0.4])],
-  mine: [[-0.8, 0, 0.4], [-0.27, 0, 0.4], [0.27, 0, 0.4], [0.8, 0, 0.4], [-1.3, 0.2, 0.65], [1.25, 0.3, 0.55], [0.2, 0.7, 0.36]],
+  // The portal (js/render/projects.js): two posts, a wall of colliders across the 2.4-wide opening (the tunnel is closed until the mine project is done), rock shoulders and the fossil slab.
+  mine: [[-1.6, 0, 0.55], [1.6, 0, 0.55], [-0.9, 0, 0.45], [-0.3, 0, 0.45], [0.3, 0, 0.45], [0.9, 0, 0.45], [-2.7, 0.2, 0.8], [2.8, 0.2, 0.75], [2.3, 1.5, 0.35]],
   tidepool: [[-0.4, 0, 0.7], [0.55, 0.3, 0.55], [-0.9, -0.5, 0.55], [0.3, -0.5, 0.45], [1.1, 0.2, 0.4], [-0.2, 0.7, 0.38]],
   mushroom: Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * 0.95, Math.sin(i * Math.PI / 4) * 0.95, 0.38]),
   tree: [[0, 0, 0.85]],

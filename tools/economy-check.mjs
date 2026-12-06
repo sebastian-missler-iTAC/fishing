@@ -143,18 +143,18 @@ eq("truck cooler capacity", VEHICLES.truck.coolerSlots, 20);
   const f = (id, location) => ({ uid: id, speciesId: PROJECT_FISH[location], rarity: "common", sizeCm: 20, value: 50 });
   const PROJECT_FISH = { forestLake: FISH.find(x => x.location === "forestLake").id, sea: FISH.find(x => x.location === "sea").id };
   s.inventory = [f(1, "sea"), f(2, "forestLake"), f(3, "forestLake"), f(4, "forestLake"), f(5, "forestLake"), f(6, "forestLake"), f(7, "forestLake")];
-  eq("a sea fish does not fit the lake slot", handIn(s, "forestPier", "lake", 1), null);
-  eq("an unknown uid is refused", handIn(s, "forestPier", "lake", 99), null);
+  eq("a sea fish does not fit the lake slot", handIn(s, "forestPier", "forestLake", 1), null);
+  eq("an unknown uid is refused", handIn(s, "forestPier", "forestLake", 99), null);
   let last;
-  for (const uid of [2, 3, 4, 5]) last = handIn(s, "forestPier", "lake", uid);
-  eq("four handed in", handedOf(s, "forestPier", "lake"), 4);
+  for (const uid of [2, 3, 4, 5]) last = handIn(s, "forestPier", "forestLake", uid);
+  eq("four handed in", handedOf(s, "forestPier", "forestLake"), 4);
   check("the stage rose along the way", s.projects.forestPier.stage >= 2, s.projects.forestPier.stage);
-  last = handIn(s, "forestPier", "lake", 6);
+  last = handIn(s, "forestPier", "forestLake", 6);
   check("the fifth completes the pier", projectDone(s, "forestPier") && last.events.some(e => e.type === "done"));
   eq("final stage", s.projects.forestPier.stage, P.forestPier.stages.length + 1);
-  eq("a sixth fish is refused", handIn(s, "forestPier", "lake", 7), null);
+  eq("a sixth fish is refused", handIn(s, "forestPier", "forestLake", 7), null);
   eq("handed fish left the bag", s.inventory.length, 2);
-  eq("the pier becomes a walkable deck", projectDecks(s).length, 1);
+  eq("the pier becomes two walkable decks (pier and end platform)", projectDecks(s).length, 2);
   eq("done projects are no longer payable", pay(s, "forestPier", 10), null);
   // The mine: level 10, the Mountain Lake permit; game requirements by ground and size.
   const m = fresh();
@@ -174,7 +174,7 @@ eq("truck cooler capacity", VEHICLES.truck.coolerSlots, 20);
   eq("lighthouse can not be paid", pay(m, "lighthouse", 100), null);
   // The cooler and trophies are never taken: only bag items are handed in.
   const t = fresh(); t.permits = ["forestLake"]; t.cooler = [f(9, "forestLake")]; t.vehicles.truck = true;
-  eq("a cooler fish is not a hand-in", handIn(t, "forestPier", "lake", 9), null);
+  eq("a cooler fish is not a hand-in", handIn(t, "forestPier", "forestLake", 9), null);
 }
 
 console.log(failures ? `${failures} of ${checks} economy checks FAILED` : `OK  ${checks} economy checks passed (${SHOPS.length} shops, ${PERMITS.length} permits)`);

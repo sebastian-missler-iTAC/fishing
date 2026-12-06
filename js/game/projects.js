@@ -120,8 +120,26 @@ export function handIn(state, id, reqId, uid) {
   return { item, events };
 }
 
-/** Walkable decks that finished projects add to the world: [{ id, x, z, w, d, ry }] (see setExtraDecks in terrain.js). */
-export const projectDecks = state => PROJECTS.filter(p => p.deck && projectDone(state, p.id)).map(p => ({ ...p.deck }));
+/**
+ * The rectangles of a pier deck: { id, x, z, w, d, ry, y } (centre, size, yaw like the map's piers, deck height). `deck` runs from
+ * `from` (shore) to `to`; `fraction` builds only the shore part of it, and `platform` adds the square at the end.
+ */
+export function pierRects(deck, { fraction = 1, platform = true } = {}) {
+  const [x0, z0] = deck.from, [x1, z1] = deck.to, dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz), ry = Math.atan2(dx, dz);
+  const ux = dx / len, uz = dz / len, d = len * fraction;
+  const rects = [{ id: deck.id, x: x0 + ux * d / 2, z: z0 + uz * d / 2, w: deck.w, d, ry, y: deck.y }];
+  if (platform && deck.platform && fraction >= 1) {
+    const c = deck.platform.d / 2 - 0.3; // overlaps the pier a little
+    rects.push({ id: deck.id + "End", x: x1 + ux * c, z: z1 + uz * c, w: deck.platform.w, d: deck.platform.d, ry, y: deck.y });
+  }
+  return rects;
+}
+
+/** Walkable decks that finished projects add to the world: [{ id, x, z, w, d, ry, y }] (see setExtraDecks in terrain.js). */
+export const projectDecks = state => PROJECTS.filter(p => p.deck && projectDone(state, p.id)).flatMap(p => pierRects(p.deck));
+
+// Requirement ids renamed after a first draft (the pier's was "lake"): older saves keep their hand-ins.
+const LEGACY_REQ = { forestPier: { lake: "forestLake" } };
 
 /** A saved projects object made valid: known projects only, clamped numbers, handed ids that match a requirement and never
  * exceed its count; done only when the numbers really complete it. Never throws. */
@@ -134,7 +152,8 @@ export function sanitizeProjects(raw) {
     const paid = Number.isFinite(r.paid) ? Math.min(project.coins, Math.max(0, Math.floor(r.paid))) : 0;
     const handed = [];
     if (Array.isArray(r.handed)) {
-      for (const h of r.handed) {
+      for (const raw of r.handed) {
+        const h = LEGACY_REQ[project.id]?.[raw] ?? raw;
         const req = project.reqs.find(q => q.id === h);
         if (req && handed.filter(x => x === h).length < req.count) handed.push(h);
       }

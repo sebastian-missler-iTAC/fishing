@@ -49,7 +49,7 @@ function richSave() {
   s.secretsFound = SECRETS.slice(0, 3).map(x => x.id);
   s.clues = { [C.GAME_LEGENDS[0].id]: ["ground", "time"] };
   s.nextFishUid = uid;
-  s.projects = { forestPier: { paid: 1500, handed: Array(5).fill("lake"), stage: 3, done: true }, oldMine: { paid: 2000, handed: ["highland", "big"], stage: 1, done: false } };
+  s.projects = { forestPier: { paid: 1500, handed: Array(5).fill("forestLake"), stage: 3, done: true }, oldMine: { paid: 2000, handed: ["highland", "big"], stage: 1, done: false } };
   s.streak = 4; s.waypoint = { x: 10, z: -20 };
   return serialize(s, null);
 }
