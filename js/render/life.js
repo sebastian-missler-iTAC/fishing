@@ -121,6 +121,7 @@ export function createLifeView(scene, materials, camera) {
 
   // --- Villagers ---------------------------------------------------------------------------------------
   const villagers = new Map();
+  const shown = new Set();
   const easel = models.makeEasel();
   easel.visible = false;
   root.add(easel);
@@ -323,7 +324,7 @@ export function createLifeView(scene, materials, camera) {
       tmp.q.setFromEuler(tmp.e);
       leaves.setMatrixAt(i, tmp.m.compose(tmp.p, tmp.q, tmp.s.setScalar(1)));
     }
-    leaves.instanceMatrix.needsUpdate = true;
+    if (count) leaves.instanceMatrix.needsUpdate = true;
 
     let n = 0;
     if (focus) {
@@ -338,13 +339,13 @@ export function createLifeView(scene, materials, camera) {
       }
     }
     smoke.count = n;
-    smoke.instanceMatrix.needsUpdate = true;
+    if (n) smoke.instanceMatrix.needsUpdate = true;
   }
 
   function hideAll() {
     for (const v of villagers.values()) v.model.visible = v.far.visible = false;
     easel.visible = false;
-    for (const [id, entry] of [...live]) release(id, entry);
+    for (const [id, entry] of live) release(id, entry);
   }
 
   function update({ frame, player, dt, elapsed, focus }) {
@@ -356,7 +357,7 @@ export function createLifeView(scene, materials, camera) {
     }
     const near = pose => (pose.x - player.x) ** 2 + (pose.z - player.z) ** 2 < SHOW_RANGE * SHOW_RANGE;
 
-    const shown = new Set();
+    shown.clear();
     let painting = null;
     for (const pose of frame.villagers) {
       if (!near(pose)) continue;
@@ -379,7 +380,7 @@ export function createLifeView(scene, materials, camera) {
       seen.add(pose.id);
       poseAnimal(pose, player, dt, elapsed);
     }
-    for (const [id, entry] of [...live]) if (!seen.has(id)) release(id, entry);
+    for (const [id, entry] of live) if (!seen.has(id)) release(id, entry);
     for (const e of frame.events) events.push(e);
     updateWind(frame, focus, dt, elapsed);
   }
