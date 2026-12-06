@@ -28,10 +28,12 @@ function applyFx(mat) {
       .replace("#include <common>", `#include <common>\nuniform float uTime;\nuniform float uWind;\nattribute float aGround;${fx.perVertex ? "\nattribute vec3 aSway;" : ""}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         vec3 sway = ${sway};
-        float swayH = max(0.0, transformed.y - aGround - sway.x);
-        float swayP = uTime * 1.6 + transformed.x * 0.35 + transformed.z * 0.27;
-        transformed.x += sin(swayP) * sway.y * swayH * uWind;
-        transformed.z += cos(swayP * 0.8) * sway.z * swayH * uWind;`);
+        ${fx.perVertex ? "if (sway.y > 0.0 || sway.z > 0.0)" : ""} {
+          float swayH = max(0.0, transformed.y - aGround - sway.x);
+          float swayP = uTime * 1.6 + transformed.x * 0.35 + transformed.z * 0.27;
+          transformed.x += sin(swayP) * sway.y * swayH * uWind;
+          transformed.z += cos(swayP * 0.8) * sway.z * swayH * uWind;
+        }`);
   };
   mat.needsUpdate = true;
   return mat;
@@ -418,27 +420,30 @@ export class Batch {
       if (mat.userData.noShadow || noShadow.includes(mat)) shadowless.add(bake ? bakeKey(mat) ?? mat : mat);
     }
     const swayKeys = new Map();
-    const swayPresets = new Map();
+    const compatiblePresets = new Map();
+    const movingKeys = new Set();
     const packedSways = new Map();
     if (bake) for (const mat of this.byMat.keys()) {
-      if (!mat.userData.fx?.sway) continue;
       const preset = bakeKey(mat);
       if (!preset) continue;
-      const [amount, base] = mat.userData.fx.sway;
+      const sway = mat.userData.fx?.sway;
+      const [amount, base] = sway ?? [0, 0];
       // Use the same precision as the uniform material and leave out-of-range presets in their own batch.
       const packed = [Math.round(base * 100), Math.round(amount * 1000), Math.round(amount * 600)];
       if (packed.some(value => value < 0 || value > 255)) continue;
       packedSways.set(mat, packed);
       const key = `${mat.roughness}:${mat.metalness}:vertexSway:${shadowless.has(preset)}`;
       swayKeys.set(mat, key);
-      if (!swayPresets.has(key)) swayPresets.set(key, new Set());
-      swayPresets.get(key).add(preset);
+      if (!compatiblePresets.has(key)) compatiblePresets.set(key, new Set());
+      compatiblePresets.get(key).add(preset);
+      if (sway) movingKeys.add(key);
     }
     for (const [mat, parts] of this.byMat) {
       const key = bake ? bakeKey(mat) : null;
       const skipShadow = shadowless.has(key ?? mat);
       const swayKey = swayKeys.get(mat);
-      const out = swayPresets.get(swayKey)?.size > 1
+      // Stationary parts share the batch with swaying parts when their material and shadow policy match.
+      const out = movingKeys.has(swayKey) && compatiblePresets.get(swayKey).size > 1
         ? bakedMaterial(swayKey, mat, true)
         : key ? bakedMaterial(key, mat) : mat;
       if (!groups.has(out)) groups.set(out, []);
