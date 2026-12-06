@@ -94,6 +94,7 @@ export function huntChecks(state, species, weather = currentWeather(state)) {
   if (h.minSpecies) checks.push({ icon: "board", label: `${h.minSpecies} species found`, ok: state.discovered.length >= h.minSpecies });
   if (h.skill) checks.push({ icon: SKILLS_BY_ID[h.skill].icon, label: `${SKILLS_BY_ID[h.skill].name} skill`, ok: rankOf(state, h.skill) > 0 });
   if (h.level) checks.push({ icon: "star", label: `Level ${h.level}`, ok: levelOf(state.xp) >= h.level });
+  if (h.secret) checks.push({ icon: "letter", label: "The miner's journal", ok: state.secretsFound?.includes(h.secret) === true });
   return checks;
 }
 export const huntReady = (state, species, weather) => huntChecks(state, species, weather).every(c => c.ok);

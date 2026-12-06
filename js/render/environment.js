@@ -555,7 +555,7 @@ export function buildHome(M) {
     k.part(G.box(0.46, 0.13, 0.035), brass, [x, 1.44, -D / 2 + 0.2]);
   }
 
-  // Open cabinet on the west wall, with cubbies sized for the seven keepsakes.
+  // Open cabinet on the west wall, with cubbies for the nine keepsakes (4 on the upper shelf, 5 on the ledge).
   k.push(-W / 2 + 0.06, 0, -2.95, Math.PI / 2);
   k.part(G.box(2.84, 1.64, 0.12), M.woodDark, [0, 1.78, 0]);
   k.part(G.box(2.7, 1.48, 0.08), felt, [0, 1.78, 0.08]);

@@ -48,6 +48,18 @@ export const SPAWN_POINTS = [
   [-33, -7, "den"], [-40, -9, "den"], [-40, -16, "den"], [-33, 4, "den"], [-50.4, -16, "den"], [-49, -6, "den"],
   [30, -1, "lake"], [40, 8.5, "lake"], [46, 8, "lake"], [38, -9.5, "lake"], [51, -1, "lake"], [35, 7, "lake"],
 ];
+/**
+ * Hidden treasures (world coordinates, read by the secret spots in letters.js). The prospector's cache sits in the back of the
+ * Den's north dead end; the miner's journal on a ledge at the far (east) shore of the Underground Lake.
+ */
+export const MINE_SPOTS = {
+  secret_prospector_cache: { x: MINE.cx - 41.5, z: MINE.cz - 22.4 },
+  secret_miners_journal: { x: MINE.cx + 51.6, z: MINE.cz - 4.4 },
+};
+/** Decor that blocks walking (not shots): the two treasure props and the carved stone by the journal ledge, [x, z, radius] local. */
+export const PROPS = [[-41.5, -22.4, 0.75], [51.6, -4.4, 0.7], [52.3, 0.5, 0.5]];
+/** The carved stone (a standing slab with a heart) near the journal, local coordinates. */
+export const CARVED_STONE = { x: 52.3, z: 0.5 };
 /** The bear's bed in the Den (the sleeper spawns here). */
 export const BEAR_BED = { x: -49, z: -6 };
 
@@ -78,11 +90,12 @@ function insideShape(s, x, z, m) {
 export const openLocal = (x, z, m = 0) => SHAPES.some(s => insideShape(s, x, z, m));
 const inPillar = (x, z, pad = 0) => PILLARS.some(([px, pz, r]) => Math.hypot(x - px, z - pz) < r + pad);
 const inLake = (x, z) => pointInPoly(x, z, LAKE);
+const inProp = (x, z, pad = 0) => PROPS.some(([px, pz, r]) => Math.hypot(x - px, z - pz) < r + pad);
 
 /** Can someone stand here (world coordinates)? Walls, pillars and the lake are out. */
 export function mineWalkable(wx, wz) {
   const [x, z] = toLocal(wx, wz);
-  return openLocal(x, z, 0.5) && !inPillar(x, z, 0.45) && !inLake(x, z);
+  return openLocal(x, z, 0.5) && !inPillar(x, z, 0.45) && !inProp(x, z, 0.35) && !inLake(x, z);
 }
 /** Rock at this point: shots stop here (pillars are separate circle obstacles). */
 export const mineSolid = (wx, wz) => { const [x, z] = toLocal(wx, wz); return !openLocal(x, z, 0); };

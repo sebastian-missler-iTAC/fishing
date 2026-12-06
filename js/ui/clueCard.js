@@ -60,7 +60,7 @@ export function hintFor(fish, key) {
   const villager = VILLAGER_CLUES.find(l => l.speciesId === fish.id && l.facts.includes(key));
   if (villager) parts.push(`Ask around ${villager.place}`);
   if (LETTERS.some(l => l.clues?.some(c => c.speciesId === fish.id && c.facts.includes(key)))) parts.push("Maybe a letter mentions it");
-  const rumourSpecies = fish.legend || (!fish.bait && !fish.pier && (fish.legendary || fish.special || fish.weather || fish.giant));
+  const rumourSpecies = fish.legend || (!fish.bait && !fish.pier && !fish.hunt?.secret && (fish.legendary || fish.special || fish.weather || fish.giant));
   if (rumourSpecies && key !== "bait") parts.push("Check Nell's rumours");
   if (!parts.length) parts.push(fish.harpoon ? "Watch the giants at the bow" : fish.grounds ? "Hunt one to find out" : "Catch one to find out");
   return parts.slice(0, 2).join(" · ");

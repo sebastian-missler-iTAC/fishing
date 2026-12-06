@@ -66,6 +66,7 @@ function build(f) {
   if (h?.skill) need.push({ icon: SKILLS_BY_ID[h.skill].icon, label: `${SKILLS_BY_ID[h.skill].name} skill` });
   if (h?.giants) need.push({ icon: "harpoon", label: "Every giant found" });
   if (h?.level) need.push({ icon: "star", label: `Level ${h.level}` });
+  if (h?.secret) need.push({ icon: "letter", label: "The miner's journal" });
   if (need.length) out.push({ key: "need", free: false, items: need, label: need.map(n => n.label).join(", ") });
   return out;
 }

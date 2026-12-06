@@ -4,7 +4,7 @@
 // recompile every material); the meshes hide when the player is elsewhere. Reads only the player's position.
 import * as THREE from "three";
 import { G, Kit, Batch, TIME } from "./kit.js";
-import { MINE, SHAPES, PILLARS, LAKE, LAKE_Y, ROOST, DOOR, wallSamples } from "../game/mine.js";
+import { MINE, SHAPES, PILLARS, LAKE, LAKE_Y, ROOST, DOOR, MINE_SPOTS, CARVED_STONE, wallSamples } from "../game/mine.js";
 
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.95, flatShading: true, ...o });
 const lcg = seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
@@ -109,6 +109,20 @@ export function createMineView(scene) {
   for (const [x, z, n, mat] of [[35.5, -8.4, 5, glowCyan], [48.5, 3.2, 4, glowCyan], [41, 8.7, 4, glowPink], [-37, -12, 3, glowCyan], [-49.5, -9.5, 4, glowPink], [-34, 12, 3, glowCyan]]) {
     for (let i = 0; i < n; i++) k.part(G.cone(0.08 + rand() * 0.07, 0.35 + rand() * 0.5, 5), mat, [x + (rand() - 0.5) * 1.6, 0.2, z + (rand() - 0.5) * 1.2], [(rand() - 0.5) * 0.4, 0, (rand() - 0.5) * 0.4]);
   }
+
+  // --- The two treasures' surroundings: faint amber and cyan glows so they can be found in the dark ------------------------------
+  const glowAmber = new THREE.MeshBasicMaterial({ color: "#ffcf7a", fog: false });
+  const journalAt = [MINE_SPOTS.secret_miners_journal.x - MINE.cx, MINE_SPOTS.secret_miners_journal.z - MINE.cz];
+  const cacheAt = [MINE_SPOTS.secret_prospector_cache.x - MINE.cx, MINE_SPOTS.secret_prospector_cache.z - MINE.cz];
+  for (const [x, z, n, mat] of [[journalAt[0] + 1.3, journalAt[1] - 1.1, 5, glowCyan], [journalAt[0] - 0.9, journalAt[1] + 1.6, 3, glowAmber], [cacheAt[0] - 1.0, cacheAt[1] + 0.4, 3, glowPink]]) {
+    for (let i = 0; i < n; i++) k.part(G.cone(0.07 + rand() * 0.06, 0.3 + rand() * 0.45, 5), mat, [x + (rand() - 0.5) * 1.1, 0.18, z + (rand() - 0.5) * 0.9], [(rand() - 0.5) * 0.4, 0, (rand() - 0.5) * 0.4]);
+  }
+  // A standing slab with a carved heart: "A + R" (the lantern keeper and the mapmaker of the old letters), tucked by the ledge.
+  k.push(CARVED_STONE.x, 0, CARVED_STONE.z, 0.1);
+  k.part(G.box(0.9, 1.15, 0.2), rockPale, [0, 0.575, 0], [0, 0, 0.03]);
+  k.part(G.cone(0.38, 0.34, 4), rockPale, [0, 1.3, 0], [0, Math.PI / 4, 0], [1.2, 1, 0.45]);
+  k.part(G.box(1.1, 0.2, 0.5), rockB, [0, 0.1, 0.05]);
+  k.pop();
   // Wet stones along the lake's edge.
   for (let i = 0; i < LAKE.length; i++) {
     const [ax, az] = LAKE[i], [bx, bz] = LAKE[(i + 1) % LAKE.length];
@@ -117,6 +131,32 @@ export function createMineView(scene) {
 
   const rock = batch.build({ castShadow: false, receiveShadow: false });
   root.add(rock);
+
+  // The carving: a canvas plane on the slab's front (the camera's side).
+  {
+    const c = document.createElement("canvas");
+    c.width = 128; c.height = 128;
+    const g = c.getContext("2d");
+    g.fillStyle = "rgba(0,0,0,0)"; g.clearRect(0, 0, 128, 128);
+    g.strokeStyle = "rgba(38,34,34,0.9)"; g.fillStyle = "rgba(38,34,34,0.85)"; g.lineWidth = 6; g.lineCap = "round"; g.lineJoin = "round";
+    g.beginPath(); g.moveTo(64, 104); g.bezierCurveTo(8, 66, 30, 14, 64, 44); g.bezierCurveTo(98, 14, 120, 66, 64, 104); g.stroke();
+    g.font = "bold 30px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText("A+R", 64, 58);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+    face.position.set(CARVED_STONE.x + 0.02, 0.72, CARVED_STONE.z + 0.125);
+    face.rotation.y = 0.1;
+    root.add(face);
+  }
+  // Soft halos (additive sprites, no lights): the journal's lantern and the cache's tin lamp.
+  const halos = [[journalAt[0] - 0.68, 1.22, journalAt[1] - 0.03, 3.4], [cacheAt[0] + 0.76, 0.2, cacheAt[1] - 0.2, 1.5]].map(([x, y, z, size]) => {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ color: "#ffb860", map: new THREE.CanvasTexture(DOT), transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    sp.position.set(x, y, z);
+    sp.scale.setScalar(size);
+    root.add(sp);
+    return sp;
+  });
 
   // --- The lake --------------------------------------------------------------------------------------------------------
   const lakeShape = new THREE.Shape(LAKE.map(([x, z]) => new THREE.Vector2(x, -z)));
@@ -205,6 +245,7 @@ export function createMineView(scene) {
     lamp.intensity = active ? 6.5 : 0;
     doorLight.intensity = active ? 11 + Math.sin(elapsed * 1.3) * 0.6 : 0;
     lakeLight.intensity = active ? 5 + Math.sin(elapsed * 0.9) * 0.8 : 0;
+    halos.forEach((h, i) => { h.material.opacity = 0.42 + Math.sin(elapsed * 1.9 + i * 2.1) * 0.1; });
     if (!active) return;
     lamp.position.set(player.x, 2.1, player.z);
     // ripples: a slow ring now and then at a random spot on the lake

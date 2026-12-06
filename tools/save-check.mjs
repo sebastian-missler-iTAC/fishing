@@ -47,7 +47,7 @@ function richSave() {
   s.legendSeen = Object.fromEntries(C.GAME_LEGENDS.map(sp => [sp.id, 40]));
   s.milestonesClaimed = C.MILESTONES.filter(m => m.need.game).map(m => m.id); // reached: every species is in the hunt log
   s.letters = LETTERS.slice(0, 10).map(l => l.id);
-  s.secretsFound = SECRETS.slice(0, 3).map(x => x.id);
+  s.secretsFound = [...SECRETS.slice(0, 3), ...SECRETS.filter(x => x.area === "mine")].map(x => x.id); // plus both Old Mine treasures (the journal also hands out its letter)
   s.clues = { [C.GAME_LEGENDS[0].id]: ["ground", "time"] };
   s.nextFishUid = uid;
   s.projects = { forestPier: { paid: 1500, handed: Array(5).fill("forestLake"), stage: 3, done: true }, oldMine: { paid: 2000, handed: ["highland", "big"], stage: 1, done: false } };

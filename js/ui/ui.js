@@ -649,7 +649,7 @@ export function createUI(handlers) {
     const found = SECRETS.filter(secret => state.secretsFound.includes(secret.id));
     if (!found.length) return `<p class="empty cabinet-empty">${ICONS.gem} Hidden places you discover around the cove will be recorded here.</p>`;
     return `<ul class="cabinet-list">${found.map(({ id, reward }) => {
-      const place = MAP.pois.find(poi => poi.id === id).label;
+      const place = MAP.pois.find(poi => poi.id === id)?.label ?? SECRETS.find(secret => secret.id === id).place;
       const letter = LETTER_BY_ID.get(reward.letterId);
       return `<li class="cabinet-entry">
         <span class="cabinet-emblem" aria-hidden="true">${reward.cosmetic ? keepsakeSvg(reward.cosmetic.id) : ICONS[letter ? "letter" : "coin"]}</span>
@@ -1082,7 +1082,7 @@ export function createUI(handlers) {
     $("reward-text").textContent = text;
     const keepsakeArt = {
       golden_lure: "bobber", ship_in_bottle: "bottle", cedar_crate: "crate", moon_pebble: "moon",
-      fossil_fish: "fossil", old_compass: "compass", glowcap_lantern: "lantern",
+      fossil_fish: "fossil", old_compass: "compass", glowcap_lantern: "lantern", gold_nugget: "gem", miners_hat: "lantern",
     };
     const reward = (icon, name, where) => `<li class="ui-slot item-slot">${icon}<strong>${name}</strong><span class="meta">${where}</span></li>`;
     $("reward-items").innerHTML =

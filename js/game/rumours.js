@@ -6,9 +6,9 @@ import { foundSpecies, isGameSpecies } from "./clues.js";
 import { mineOpen } from "./mine.js";
 import { createRng } from "./rng.js";
 
-// Bait-only and pier species never get a rumour (a guaranteed encounter would skip the pier). Bait-only species cannot use the rumour guarantee until bait is playable. Game legends join once the player owns a
+// Bait-only, pier and secret species (the journal's carp) never get a rumour (a guaranteed encounter would skip the pier). Bait-only species cannot use the rumour guarantee until bait is playable. Game legends join once the player owns a
 // weapon: a pinned one becomes the hunt's sought species (its guarantee counts animal groups, not casts).
-const RUMOUR_SPECIES = [...FISH.filter(f => !f.bait && !f.pier && (f.legendary || f.special || f.weather || f.giant)), ...GAME_LEGENDS];
+const RUMOUR_SPECIES = [...FISH.filter(f => !f.bait && !f.pier && !f.hunt?.secret && (f.legendary || f.special || f.weather || f.giant)), ...GAME_LEGENDS];
 const byId = new Map(RUMOUR_SPECIES.map(f => [f.id, f]));
 
 

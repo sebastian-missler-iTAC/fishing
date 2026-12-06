@@ -228,6 +228,9 @@ const P = { ...M,
   hole: mat("#1d1612"), clay: mat("#b8714a"), gold: mat("#e6b84a", { metalness: 0.35, roughness: 0.4 }), water: mat("#6fb3c9", { roughness: 0.25 }),
   star: mat("#e48a58"), capRed: mat("#c9533f"), capPale: mat("#efe2c4"), leaf: mat("#5d8a45"), plank: mat("#8c6a47"), blue: mat("#5b86b8"),
   white: mat("#f1ead8"),
+  hat: mat("#d8a73a"), hatDark: mat("#8a6420"), crate: mat("#7d5a3a"), tin: mat("#6e7d84", { metalness: 0.2 }),
+  amber: new THREE.MeshStandardMaterial({ color: "#ffd98a", emissive: "#ffb347", emissiveIntensity: 1.6, flatShading: true, roughness: 0.5 }),
+  nugget: new THREE.MeshStandardMaterial({ color: "#f0c040", emissive: "#a8741a", emissiveIntensity: 0.6, flatShading: true, roughness: 0.35, metalness: 0.4 }),
   glow: new THREE.MeshStandardMaterial({ color: "#8ee4c8", emissive: "#4fd1b0", emissiveIntensity: 1.1, flatShading: true, roughness: 0.6 }),
   lantern: new THREE.MeshStandardMaterial({ color: "#f4e3a0", emissive: "#ffcf66", emissiveIntensity: 0.9, flatShading: true, transparent: true, opacity: 0.8 }),
 };
@@ -301,6 +304,34 @@ export function makeSecretProp(type) {
       for (let i = 0; i < 4; i++) k.part(G.box(0.2, 0.18, 0.8), P.barkDark, [Math.cos(i * 1.6) * 0.6, 0.08, Math.sin(i * 1.6) * 0.6], [0, -i * 1.6, 0]);
       k.part(G.ico(1.3, 0), P.leaf, [0, 3.0, 0], [0, 0.3, 0], [1.1, 0.85, 1.1]);
       break;
+    case "cache": // the prospector's cache: rotten crates, a tin box, a pickaxe against the rock and a stub of lantern
+      k.part(G.box(0.62, 0.42, 0.5), P.crate, [-0.3, 0.21, -0.05], [0, 0.2, 0]);
+      k.part(G.box(0.5, 0.36, 0.46), P.woodDark, [0.42, 0.18, -0.15], [0, -0.3, 0]);
+      k.part(G.box(0.46, 0.3, 0.4), P.crate, [-0.18, 0.57, -0.02], [0, 0.5, 0]);
+      for (const [x, z, a] of [[-0.3, 0.2, 0.2], [0.42, 0.08, -0.3]]) k.part(G.box(0.6, 0.05, 0.05), P.woodLight, [x, 0.14, z], [0, a, 0]);
+      k.part(G.box(0.34, 0.2, 0.24), P.tin, [0.12, 0.1, 0.36], [0, 0.35, 0]);
+      k.part(G.box(0.36, 0.05, 0.26), P.slate, [0.12, 0.215, 0.36], [0, 0.35, 0]);
+      k.part(G.cyl(0.035, 0.035, 1.25, 6), P.woodLight, [-0.78, 0.62, 0.15], [0.12, 0, -0.28]);
+      k.part(G.box(0.46, 0.07, 0.07), P.tin, [-0.93, 1.2, 0.15], [0, 0, -0.28]);
+      k.part(G.cyl(0.05, 0.06, 0.1, 6), P.brass, [0.78, 0.05, 0.1]);
+      k.part(G.cyl(0.07, 0.07, 0.14, 6), P.amber, [0.78, 0.17, 0.1]);
+      rock(k, 1.0, -0.3, 0.32, P.stoneDark); rock(k, -1.1, -0.4, 0.28);
+      break;
+    case "journal": // a ledge over the black water: an open shift book, a miner's hat with a lamp and a lantern on a post
+      k.part(G.box(1.5, 0.18, 1.0), P.stone, [0, 0.09, 0], [0, 0.1, 0]);
+      k.part(G.box(1.3, 0.08, 0.8), P.stoneDark, [0, 0.04, 0.05], [0, 0.1, 0]);
+      k.part(G.box(0.62, 0.05, 0.46), P.woodDark, [-0.1, 0.205, 0.05], [0, 0.15, 0]);
+      for (const side of [-1, 1]) k.part(G.box(0.29, 0.04, 0.4), P.parchment, [-0.1 + side * 0.15, 0.25, 0.05], [0, 0.15, side * 0.07]);
+      k.part(G.box(0.4, 0.012, 0.02), P.woodDark, [-0.24, 0.285, 0.0], [0, 0.15, 0]);
+      k.part(G.sphere(0.2, 8, 6), P.hat, [0.5, 0.3, 0.12], [0, 0, 0], [1, 0.7, 1]);
+      k.part(G.cyl(0.25, 0.26, 0.03, 10), P.hatDark, [0.5, 0.2, 0.12]);
+      k.part(G.sphere(0.06, 6, 5), P.amber, [0.5, 0.3, 0.33]);
+      k.part(G.cyl(0.04, 0.05, 0.9, 6), P.woodDark, [-0.62, 0.65, -0.28]);
+      k.part(G.box(0.2, 0.22, 0.2), P.amber, [-0.62, 1.2, -0.28]);
+      k.part(G.cone(0.17, 0.12, 4), P.brass, [-0.62, 1.37, -0.28], [0, PI / 4, 0]);
+      k.part(G.torus(0.05, 0.008, 4, 8), P.brassLight, [-0.62, 1.47, -0.28], [PI / 2, 0, 0]);
+      rock(k, 0.95, -0.35, 0.3); rock(k, -1.0, 0.35, 0.26, P.stoneDark);
+      break;
     case "waterfall":
       rock(k, -0.9, -0.2, 0.7, P.stoneDark); rock(k, 0.95, -0.1, 0.62); rock(k, 0, -0.9, 0.9, P.stoneDark);
       k.part(G.box(0.8, 0.07, 0.4), P.stone, [0.2, 0.6, -0.6]);
@@ -359,8 +390,29 @@ export function makeKeepsake(id) {
       k.part(G.sphere(0.08, 7, 5), P.glow, [0, 0.24, 0], [0, 0, 0], [1, 0.6, 1]);
       k.part(G.torus(0.05, 0.008, 4, 8), P.brassLight, [0, 0.31, 0], [PI / 2, 0, 0]);
       break;
+    case "gold_nugget":
+      k.part(G.cyl(0.13, 0.15, 0.03, 8), P.woodDark, [0, 0.015, 0]);
+      k.part(G.ico(0.11, 0), P.nugget, [0, 0.11, 0], [0.4, 0.6, 0.1], [1.15, 0.8, 0.9]);
+      k.part(G.ico(0.06, 0), P.nugget, [0.11, 0.07, 0.04], [0.2, 0.1, 0.3]);
+      break;
+    case "miners_hat":
+      k.part(G.sphere(0.12, 8, 6), P.hat, [0, 0.12, 0], [0, 0, 0], [1, 0.75, 1]);
+      k.part(G.cyl(0.155, 0.165, 0.025, 10), P.hatDark, [0, 0.05, 0]);
+      k.part(G.sphere(0.04, 6, 5), P.amber, [0, 0.13, 0.12]);
+      break;
     default:
       k.part(G.ico(0.1, 0), P.stone, [0, 0.08, 0]);
   }
   return item;
+}
+
+/** A closed old shift book that rises out of the journal ledge while it opens. */
+export function makeJournal() {
+  const book = model("Miner's journal");
+  const k = kit(book);
+  k.part(G.box(0.34, 0.07, 0.46), P.woodDark, [0, 0, 0]);
+  k.part(G.box(0.3, 0.05, 0.42), P.parchment, [0.01, 0.005, 0], [0, 0, 0]);
+  k.part(G.box(0.05, 0.075, 0.46), P.wax, [-0.16, 0, 0]);
+  k.part(G.box(0.2, 0.012, 0.03), P.brassLight, [0.02, 0.04, 0.05]);
+  return book;
 }

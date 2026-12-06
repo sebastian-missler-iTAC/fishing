@@ -5,6 +5,7 @@ import { LETTERS, SECRETS, pickLetter } from "../js/game/letters.js";
 import { conditionsFor, factText, KEEPER_CLUES, speciesById } from "../js/game/clues.js";
 import { VILLAGER_CLUES } from "../js/game/life.js";
 import { MAP } from "../js/game/map.js";
+import { MINE_SPOTS, mineWalkable, mineZoneAt } from "../js/game/mine.js";
 import { createRng } from "../js/game/rng.js";
 
 let bad = 0;
@@ -44,7 +45,16 @@ for (const [shop, lines] of Object.entries(KEEPER_CLUES)) {
   }
 }
 for (const c of VILLAGER_CLUES) check(`villager ${c.villager}`, c);
-for (const s of SECRETS) if (!MAP.pois.some(p => p.id === s.id && p.kind === "secret")) fail(`secret ${s.id}: no poi`);
+for (const s of SECRETS) {
+  if (s.area === "mine") { if (!MINE_SPOTS[s.id] || !mineWalkable(MINE_SPOTS[s.id].x, MINE_SPOTS[s.id].z + 1.4) || mineZoneAt(MINE_SPOTS[s.id].x, MINE_SPOTS[s.id].z) === "entrance") fail(`secret ${s.id}: mine spot missing or not reachable floor`); }
+  else if (!MAP.pois.some(p => p.id === s.id && p.kind === "secret")) fail(`secret ${s.id}: no poi`);
+}
+// A secret legend (hunt.secret) names a real secret and a letter of it teaches how to catch it.
+for (const f of Object.values(FISH_BY_ID).filter(f => f.hunt?.secret)) {
+  const secret = SECRETS.find(s => s.id === f.hunt.secret);
+  if (!secret?.reward.letterId) fail(`secret legend ${f.id}: its secret gives no letter`);
+  else if (!LETTERS.find(l => l.id === secret.reward.letterId)?.clues?.some(c => c.speciesId === f.id)) fail(`secret legend ${f.id}: the journal letter does not teach it`);
+}
 // Every water with a roll must be able to hand out at least one letter, and letters never repeat.
 const found = [];
 for (const loc of LOCATIONS) {

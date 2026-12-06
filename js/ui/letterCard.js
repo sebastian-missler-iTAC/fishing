@@ -3,7 +3,7 @@ import { LETTERS, SECRETS } from "../game/letters.js";
 import { MAP } from "../game/map.js";
 
 const svgNS = "http://www.w3.org/2000/svg";
-const KIND_LABELS = { ancient: "Ancient letter", bottle: "Bottle letter", note: "Sighting note" };
+const KIND_LABELS = { ancient: "Ancient letter", bottle: "Bottle letter", note: "Sighting note", journal: "Shift book" };
 /** Where a letter comes from: a water, or a hunting ground for sighting notes. */
 const placeOf = letter => (letter.kind === "note" ? GROUND_NAMES[letter.ground] : LOCATION_LABELS[letter.location]);
 
@@ -70,7 +70,7 @@ function mapSketch(secretId) {
 
 /** Creates the same paper for the modal and the dev gallery. */
 export function renderLetterPaper(letter, { titleId } = {}) {
-  const paper = node("article", `letter-paper${letter.kind === "ancient" ? " letter-ancient" : letter.kind === "note" ? " letter-note" : ""}`);
+  const paper = node("article", `letter-paper${letter.kind === "ancient" ? " letter-ancient" : letter.kind === "note" || letter.kind === "journal" ? " letter-note" : ""}`);
   const head = node("header", "letter-head");
   const seal = node("span", "letter-seal");
   seal.setAttribute("aria-hidden", "true");
@@ -131,7 +131,7 @@ export function renderLettersTab(container, foundIds = []) {
     const found = ids.has(letter.id);
     const source = SECRETS.find(secret => secret.reward.letterId === letter.id);
     const label = placeOf(letter);
-    const hint = source ? `Search ashore · ${label}` : letter.kind === "note" ? `Hunt here · ${label}` : `Fish here · ${label}`;
+    const hint = source ? `${source.area === "mine" ? "Search below" : "Search ashore"} · ${label}` : letter.kind === "note" ? `Hunt here · ${label}` : `Fish here · ${label}`;
     const tile = node(found ? "button" : "div", `letter-tile${found ? "" : " letter-tile-missing"}`);
     const envelope = node("span", "letter-envelope");
     envelope.setAttribute("aria-hidden", "true");

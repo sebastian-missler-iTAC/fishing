@@ -4,7 +4,7 @@ import { FISH, MILESTONES, GAME_SPECIES, regularAt, kindOf } from "./content.js"
 /** The species a milestone asks for. */
 function milestoneSpecies(m) {
   if (m.need.regular) return regularAt(m.need.regular);
-  if (m.need.kinds) return FISH.filter(f => m.need.kinds.includes(kindOf(f)));
+  if (m.need.kinds) return FISH.filter(f => m.need.kinds.includes(kindOf(f)) && !f.hunt?.secret); // a secret legend is a bonus, never required by Myth Hunter
   return FISH;
 }
 

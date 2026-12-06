@@ -145,7 +145,7 @@ Saves from before v9 get every skill point refunded.
 
 ## Open-world fish
 
-The catalog has 128 species across eight waters (125 plus the three Forest Lake Pier fish, which only bite from the finished pier and are not counted in the table below) (see *Species per water* below for how they are spread). The commands below benchmark all eight locations. The purchase simulation follows the open-world permits and travel times (see above).
+The catalog has 129 species across eight waters (125 plus the three Forest Lake Pier fish and the Old Mine's secret Blind Ghost Carp, which only bite from the finished pier and are not counted in the table below) (see *Species per water* below for how they are spread). The commands below benchmark all eight locations. The purchase simulation follows the open-world permits and travel times (see above).
 
 | Location | Reference gear tier | Win rate at reference tier | Tier 0 | Tier 1 | Tier 2 | Tier 3 | Tier 4 | Coins / landed fish |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|

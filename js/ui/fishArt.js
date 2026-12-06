@@ -429,6 +429,9 @@ export function fishSvg(species, { silhouette = false, size = 96 } = {}) {
 
 /** The shared eye: rim, iris, pupil, two highlights. */
 function eyeSvg(a, x, y, r) {
+  // A blind cave fish: a milky, closed-looking eye with no pupil.
+  if (a.blind) return `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r * 0.8)}" fill="#f4eae8" stroke="${shade(a.back, -0.3)}" stroke-width="0.9" opacity="0.9"/>
+      <path d="M${f1(x - r * 0.5)} ${f1(y)} q${f1(r * 0.5)} ${f1(r * 0.3)} ${f1(r)} 0" stroke="${shade(a.back, -0.35)}" stroke-width="0.8" fill="none" stroke-linecap="round"/>`;
   return `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r + 1.2)}" fill="${shade(a.back, -0.2)}" opacity="0.6"/>
       <circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}" fill="${a.iris ?? "#e9c36a"}"/>
       <circle cx="${f1(x + r * 0.12)}" cy="${f1(y)}" r="${f1(r * 0.62)}" fill="#1d1a18"/>

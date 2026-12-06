@@ -1,4 +1,5 @@
 import { MAP } from "./map.js";
+import { MINE_SPOTS } from "./mine.js";
 // Findable correspondence and one-time rewards for the secret POIs in map.js.
 export const LETTERS = [
   {
@@ -134,6 +135,21 @@ I heard your three knocks in the bronze when we were beyond sight of land. Tern 
       secretId: "secret_smugglers_cove",
       hint: "Follow the coast west past the pier where Gus mends nets. Where the trail ends, knock on the boat that has lost its sea.",
     },
+  },
+  {
+    id: "miners_journal",
+    kind: "journal",
+    location: "mine",
+    title: "The Last Page of the Shift Book",
+    from: "Old Tam, shift boss",
+    body: `Day I stopped counting.
+
+The seam ran dry and the lads went up for good, but I stayed to finish the book and eat my supper by the water. Here is something I never wrote down for the foreman. Down in the black lake lives a carp as pale as a candle stub and as blind as the rock. He has no use for eyes, so he comes up for whatever carries a light.
+
+Only in the dead of night, and only when the full moon is up above us. I cannot see the moon from here, but the water can. It goes quiet and silver, and he rises. Take a good rod and a patient hand. He hides himself in silt the moment he feels the line, the same way he hides from everything else.
+
+I called him the Ghost. He never once took my bread. Be kinder to him than I was clever.`,
+    clues: [{ speciesId: "legend_ghost_carp", facts: ["time", "moon", "need"] }],
   },
   // Letters that teach clues about the legends and myths of their water (see clues.js).
   {
@@ -435,6 +451,8 @@ export const SECRETS = [
   { id: "secret_tidepools", type: "tidepool", reward: { letterId: "hermit_cove_note", text: "A bottle lies between two tide pools. A crab picks its way off the cork." } },
   { id: "secret_fairy_ring", type: "mushroom", reward: { cosmetic: { id: "glowcap_lantern", name: "Glowcap Lantern" }, text: "Someone left a little lantern by the ring. A wooden mushroom is carved into its handle." } },
   { id: "secret_owl_hollow", type: "tree", reward: { coins: 65, text: "An owl hoots from the hollow oak. A few coins glint in the fork below its perch." } },
+  { id: "secret_prospector_cache", type: "cache", area: "mine", place: "Old Mine, Lion's Den", reward: { coins: 150, cosmetic: { id: "gold_nugget", name: "Prospector's Nugget" }, text: "Behind a stack of rotten crates, a prospector's tin box still holds a few coins and one fat nugget the size of a thumb." } },
+  { id: "secret_miners_journal", type: "journal", area: "mine", place: "Old Mine, Underground Lake", reward: { letterId: "miners_journal", cosmetic: { id: "miners_hat", name: "Miner's Hat" }, text: "On a ledge across the black water, a miner's hat keeps watch over an open shift book. A lantern still glows beside it." } },
 ];
 
 // Letters given by secrets sit in the same collection as the fished ones.
@@ -488,6 +506,7 @@ export const SECRET_LABELS = {
   waterfall: "Step behind the falls", stump: "Reach into the stump", bridge: "Look under the bridge", dig: "Dig here",
   wreck: "Search the wreck", rock: "Look at the stones", mine: "Peer into the mine", tidepool: "Search the tide pools",
   mushroom: "Look at the mushroom ring", tree: "Peek into the hollow",
+  cache: "Open the prospector's cache", journal: "Read the miner's journal",
 };
 export const DIG_HINT = "The ground looks disturbed… maybe a map would help.";
 
@@ -497,7 +516,12 @@ export function secretStatus(secret, state) {
   return secretAvailable(secret, state) ? "open" : "blocked";
 }
 
-const secretSpots = MAP.pois.filter(poi => poi.kind === "secret" && SECRET_BY_ID.has(poi.id));
+/** Where a secret is: "land" (the overworld, MAP pois) or "mine" (the Old Mine, MINE_SPOTS). */
+export const secretArea = secret => secret?.area ?? "land";
+const secretSpots = [
+  ...MAP.pois.filter(poi => poi.kind === "secret" && SECRET_BY_ID.has(poi.id)),
+  ...SECRETS.filter(secret => secret.area === "mine").map(secret => ({ id: secret.id, ...MINE_SPOTS[secret.id] })),
+];
 export const secretSpot = id => secretSpots.find(spot => spot.id === id) ?? null;
 
 /**
@@ -526,14 +550,16 @@ const SECRET_COLLIDERS = {
 };
 
 /** The prop colliders of every secret spot in world coordinates: [{ x, z, r }]. Fed to the walk grid by world.js. */
-export const SECRET_SOLIDS = secretSpots.flatMap(spot => {
+export const SECRET_SOLIDS = secretSpots.filter(spot => secretArea(SECRET_BY_ID.get(spot.id)) === "land").flatMap(spot => {
   const type = SECRET_BY_ID.get(spot.id).type, cos = Math.cos(SECRET_YAW), sin = Math.sin(SECRET_YAW);
   return (SECRET_COLLIDERS[type] ?? []).map(([lx, lz, r]) => ({ x: spot.x + lx * cos + lz * sin, z: spot.z - lx * sin + lz * cos, r }));
 });
 
 /** Secret spots within `radius` of a point, closest first, each with its status (found ones left out). */
 export function secretsNear(state, x, z, radius = SECRET_RADIUS) {
+  const area = state?.player?.area ?? "land";
   return secretSpots
+    .filter(spot => secretArea(SECRET_BY_ID.get(spot.id)) === area)
     .map(spot => ({ spot, secret: SECRET_BY_ID.get(spot.id), d: Math.hypot(spot.x - x, spot.z - z) }))
     .filter(({ d, secret }) => d <= radius && !hasId(state?.secretsFound, secret.id))
     .sort((a, b) => a.d - b.d)
@@ -543,11 +569,11 @@ export function secretsNear(state, x, z, radius = SECRET_RADIUS) {
 /** The interaction (same shape as world.js interactions) for the secret under the player's feet, or null. */
 export function secretInteraction(state) {
   const p = state?.player;
-  if (!p || p.area !== "land") return null;
+  if (!p || (p.area !== "land" && p.area !== "mine")) return null;
   const hit = secretsNear(state, p.x, p.z)[0];
   if (!hit) return null;
   return {
-    id: hit.secret.id, type: "secret", area: "land", x: hit.spot.x, z: hit.spot.z, r: SECRET_RADIUS,
+    id: hit.secret.id, type: "secret", area: p.area, x: hit.spot.x, z: hit.spot.z, r: SECRET_RADIUS,
     status: hit.status, label: hit.status === "blocked" ? "Disturbed ground" : SECRET_LABELS[hit.secret.type] ?? "Search here",
   };
 }

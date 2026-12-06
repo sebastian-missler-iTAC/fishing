@@ -668,8 +668,9 @@ export function createRenderer(canvas) {
     const h = WORLD.home;
     list.forEach((k, i) => {
       const item = makeKeepsake(k.id);
-      const upper = i < 4;
-      item.position.set(h.minX + (upper ? 0.36 : 0.81), upper ? 1.70 : 1.08, h.cz - 2.95 + (upper ? i - 1.5 : i - 5) * 0.61);
+      const upper = i < 4, lower = Math.max(1, list.length - 4); // up to 4 on the upper shelf, the rest centred on the ledge (fits 5 in the 2.84 m cabinet)
+      const slot = upper ? (i - 1.5) * 0.61 : (i - 4 - (lower - 1) / 2) * (lower > 4 ? 0.52 : 0.61);
+      item.position.set(h.minX + (upper ? 0.36 : 0.81), upper ? 1.70 : 1.08, h.cz - 2.95 + slot);
       item.rotation.y = Math.PI / 2 + (i % 3 - 1) * 0.15;
       item.scale.setScalar(1.08);
       keepsakeGroup.add(item);
