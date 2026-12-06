@@ -1,7 +1,7 @@
 // Small wildlife models and their distant, shadowless copies.
 import * as THREE from "three";
 import { PUFFIN_LEDGE } from "../game/fauna.js";
-import { Batch, G, Kit, bakeMeshes } from "./kit.js";
+import { Batch, G, Kit, bakeMeshes, bakeCycle, showCycle } from "./kit.js";
 import { makeButterfly, makeCat, makeChicken, makeCrab, makeDog } from "./models/fauna.js";
 
 const MAKERS = {
@@ -12,11 +12,11 @@ const MAKERS = {
 const NEAR_DISTANCE = 9;
 const flatPaint = new Map();
 
-function bakedAnimal(pose, animated) {
+function bakedAnimal(pose, animated, t = 0.25) {
   const root = MAKERS[pose.kind]();
   if (pose.kind === "blueButterfly" || pose.kind === "roseButterfly") root.scale.multiplyScalar(1.55);
   const keep = new Set();
-  if (!animated) root.update(0, 0.25, pose.state);
+  if (!animated) root.update(0, t, pose.state);
   root.traverse(part => {
     if (animated && part.isGroup) keep.add(part);
     if (!part.isMesh) return;
@@ -70,7 +70,7 @@ export function createFaunaView(scene, materials) {
     const key = `${pose.kind}:${pose.state}`;
     let template = distant.get(key);
     if (!template) {
-      template = bakedAnimal(pose, false);
+      template = bakeCycle(MAKERS[pose.kind](), pose.state, t => bakedAnimal(pose, false, t)); // walking ones play a flipbook
       distant.set(key, template);
     }
     const model = template.clone();
@@ -95,8 +95,10 @@ export function createFaunaView(scene, materials) {
       }
       const { model } = entry;
       const t = elapsed + pose.phase;
+      const cycling = !animated && model.userData.period > 0;
+      if (cycling) showCycle(model, t);
       const motion = animated ? 0 : pose.state === "climb" ? (1 - Math.cos(t * 1.42)) * 0.42
-        : pose.state === "walk" || pose.state === "run" ? Math.abs(Math.sin(t * 12)) * 0.035 : 0;
+        : !cycling && (pose.state === "walk" || pose.state === "run") ? Math.abs(Math.sin(t * 12)) * 0.035 : 0;
       model.name = pose.id;
       model.visible = true;
       model.position.set(pose.x, pose.y + motion, pose.z);

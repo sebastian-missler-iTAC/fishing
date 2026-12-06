@@ -396,6 +396,48 @@ export function bakeMeshes(root, keep = new Set(), { skip = [] } = {}) {
   return root;
 }
 
+// --- Flipbooks: far animals play a few baked frames of their walk or run instead of gliding as a statue ---------------
+/** Poses with a movement loop worth playing on a baked far copy. */
+export const CYCLE_POSES = new Set(["walk", "run", "wounded", "fly", "swim", "flop", "follow", "climb", "stalk"]);
+const CYCLE_T0 = 0.037; // a phase where strides are under way, so the half-period mirror pose never looks like a match
+const poseSignature = root => { const out = []; root.traverse(o => out.push(o.position.x, o.position.y, o.position.z, o.rotation.x, o.rotation.y, o.rotation.z, o.scale.y)); return out; };
+/** The loop length (s) of a model whose update(dt, t, pose) is a pure function of t: the first return to its shape at CYCLE_T0. */
+export function cyclePeriod(model, pose) {
+  // Two samples a moment apart, so a pose passing the same spot in the other direction (half a stride later) is no match.
+  const DT = 0.04, at = t => { model.update?.(0, t, pose); const a = poseSignature(model); model.update?.(0, t + DT, pose); return a.concat(poseSignature(model)); };
+  const a = at(CYCLE_T0), ts = [], ds = [];
+  for (let t = CYCLE_T0 + 0.12; t <= CYCLE_T0 + 3; t += 0.01) {
+    const b = at(t);
+    let d = 0;
+    for (let i = 0; i < a.length; i++) d += (a[i] - b[i]) ** 2;
+    ts.push(t - CYCLE_T0); ds.push(d);
+  }
+  // The first strong return (slow extras like a tail swing or breathing make shallow false dips); else the best one.
+  const max = Math.max(...ds);
+  if (!(max > 1e-9)) return 0; // a still pose: one frame
+  for (let i = 1; i < ds.length - 1; i++) if (ds[i] <= ds[i - 1] && ds[i] <= ds[i + 1] && ds[i] < max * 0.03) return ts[i];
+  return ts[ds.indexOf(Math.min(...ds))];
+}
+/**
+ * A baked flipbook of one pose: a Group with 6-12 baked copies over one loop (only one visible at a time, so it costs
+ * what one baked copy costs). `probe` is a fresh model to measure the loop on; `bakeAt(t)` returns a baked copy at time t.
+ * Clones share the geometry; drive them with showCycle.
+ */
+export function bakeCycle(probe, pose, bakeAt) {
+  const period = CYCLE_POSES.has(pose) ? cyclePeriod(probe, pose) : 0, group = new THREE.Group();
+  const n = period > 0 ? Math.min(12, Math.max(6, Math.round(period / 0.07))) : 1; // about 14 frames a second
+  for (let i = 0; i < n; i++) { const f = bakeAt(CYCLE_T0 + (i * period) / n); f.visible = i === 0; group.add(f); }
+  group.userData.period = period;
+  return group;
+}
+/** Show the frame of a flipbook (from bakeCycle) for time t. */
+export function showCycle(group, t) {
+  const n = group.children.length, p = group.userData.period;
+  if (!(p > 0) || n < 2) return;
+  const i = Math.floor((((t / p) % 1) + 1) % 1 * n) % n;
+  for (let j = 0; j < n; j++) group.children[j].visible = j === i;
+}
+
 /** Small separate meshes (shoes, spokes, cranks) add a shadow-pass draw call each for a shadow nobody can see: skip them. Skinned bodies keep theirs. */
 export function skipTinyShadows(root, maxVerts = 100) {
   root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && o.geometry.attributes.position.count < maxVerts) o.castShadow = false; });

@@ -1,7 +1,7 @@
 // Hunting view: game animals, flying arrows, the aim reticle and line, puffs, stuck arrows and bundles to pick up.
 // Reads the hunt (js/game/hunting.js) and the aim the main loop computes; owns no game rules.
 import * as THREE from "three";
-import { G, bakeMeshes } from "./kit.js";
+import { G, bakeMeshes, bakeCycle, showCycle } from "./kit.js";
 import { GAME, makeArrow, makeFurBundle, makeFeatherBundle } from "./models/game.js";
 import { WILD_BY_ID, makeWild } from "./models/wild.js";
 import { standHeight, waterAt } from "../game/terrain.js";
@@ -45,10 +45,8 @@ export function createHuntView(scene) {
   function farCopy(sp, pose) {
     const key = `${sp.id}:${pose}`;
     let t = templates.get(key);
-    if (!t) {
-      t = buildModel(sp);
-      t.update?.(0, 0.4, pose);
-      t = bakeMeshes(t) ?? t;
+    if (!t) { // moving poses become a flipbook of a few baked frames, still ones a single frame
+      t = bakeCycle(buildModel(sp), pose, at => { const m = buildModel(sp); m.update?.(0, at, pose); return bakeMeshes(m) ?? m; });
       templates.set(key, t);
     }
     return t.clone();
@@ -102,6 +100,7 @@ export function createHuntView(scene) {
           v.inner.add(v.far);
         }
         v.model.visible = false; v.far.visible = true;
+        showCycle(v.far, t + v.phase);
         continue;
       }
       if (v.far) v.far.visible = false;
