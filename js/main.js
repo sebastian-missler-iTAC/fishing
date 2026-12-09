@@ -31,6 +31,7 @@ import { createMapView, createMinimap } from "./ui/mapView.js";
 import { ICONS } from "./ui/icons.js";
 import { createGameMenu } from "./ui/gameMenu.js";
 import { createIntro } from "./ui/intro.js";
+import { mountMenuLeaves } from "./ui/ambient.js";
 import { handleLetterKey } from "./ui/letterCard.js";
 import { createRenderer } from "./render/scene.js";
 import { createAudio } from "./audio/audio.js";
@@ -339,6 +340,8 @@ addEventListener("touchstart", markTouch, { once: true, passive: true });
 
 // --- Main and pause menus --------------------------------------------------
 const intro = createIntro();
+mountMenuLeaves();
+intro.progress(0.25, "Loading…"); // scripts parsed and wired
 const gameMenu = createGameMenu({
   npcPortrait,
   onNewGame: (...args) => newGame(...args),
@@ -971,7 +974,9 @@ function frame(now) {
 }
 
 async function boot() {
+  intro.progress(0.4, "Shaping the land…");
   terrain.buildTerrain(); // height grid, trees and walk grid up front (about 150 ms), not in the first frame
+  intro.progress(0.6, "Reading saved games…");
   if (game.menu) gameMenu.showTitle({ loading: true });
   const error = await loadSavedGames();
   if (game.menu) {
@@ -982,7 +987,9 @@ async function boot() {
     const latest = latestGame(); // debug boot: continue the most recently saved game
     setGameState(latest?.save);
   }
+  intro.progress(0.85, "Setting up the cove…");
   requestAnimationFrame(frame);
+  intro.progress(1, "Ready"); // the first frame is queued: renderer, world and menus are up
   setTimeout(() => intro.hideLoading(), 500); // the loading art gives way to the title (or the game)
 
   // Test/debug hook, only with ?debug in the URL.

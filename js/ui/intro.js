@@ -19,14 +19,16 @@ const MAX_SLIDE = 0.14;     // the slide covers at most this share of the pictur
 
 export function createIntro() {
   const root = document.getElementById("intro");
-  if (!root) return { hideLoading() {}, play: () => Promise.resolve() };
+  if (!root) return { hideLoading() {}, progress() {}, play: () => Promise.resolve() };
   const stage = root.querySelector(".intro-stage");
   const caption = root.querySelector(".intro-caption");
   const status = root.querySelector(".intro-status");
+  const swim = root.querySelector(".intro-swim");
   const skip = root.querySelector(".intro-skip");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const disabled = new URLSearchParams(location.search).has("nointro");
   let playing = null;
+  let shown = 0;
 
   const fadeOut = () => new Promise(resolve => {
     root.classList.add("leaving");
@@ -34,6 +36,14 @@ export function createIntro() {
   });
 
   return {
+    /** Real boot progress: the fish swims to `fraction` (0-1, never backwards) and the status shows the step. */
+    progress(fraction, label) {
+      if (playing || root.hidden) return;
+      shown = Math.max(shown, Math.min(1, fraction));
+      swim?.style.setProperty("--p", shown);
+      if (label) status.textContent = label;
+    },
+
     /** Boot finished: reveal the title screen underneath. */
     hideLoading() {
       if (playing || root.hidden) return;
