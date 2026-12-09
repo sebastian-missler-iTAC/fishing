@@ -173,8 +173,3 @@ export const KEEPER_CLUES = {
     { speciesId: "brown_bear", facts: ["weapon"], text: "Brown bears sleep on the Highland Slopes and fish the Mountain River in the half-light. Don't wound one. Bring a Hunting Rifle." },
   ],
 };
-
-/** The next keeper line that teaches something new, or null. */
-export function keeperClue(state, shopId) {
-  return (KEEPER_CLUES[shopId] ?? []).find(c => unknownKeys(state, c.speciesId, c.facts).length) ?? null;
-}

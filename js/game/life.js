@@ -7,7 +7,7 @@ import { timeBucket } from "./time.js";
 import { frontStep, landLine, nearbyLand } from "./lifeRoutes.js";
 import { dayWeathers, planActor, scheduledPose } from "./lifePlan.js";
 import { nearestInteraction, PLAYER_RADIUS, WORLD } from "./world.js";
-import { unknownKeys } from "./clues.js";
+import { talkTurn } from "./talk.js";
 
 const RANGE = 80;
 const TAU = Math.PI * 2;
@@ -154,7 +154,7 @@ function makeActor(npc, index, rng) {
   const home = npc.home ? frontStep(point(npc.home)) : null;
   return {
     id: npc.id, name: npc.name, outfit: role.outfit, speed, role, work, home, homed: Boolean(home), stops, index,
-    plan: null, nextPlan: null, clock: null, hold: 0, avoidance: 0, heard: 0, pose: { r: 0.52, vehicle: role.vehicle },
+    plan: null, nextPlan: null, clock: null, hold: 0, avoidance: 0, pose: { r: 0.52, vehicle: role.vehicle },
   };
 }
 
@@ -498,23 +498,13 @@ export function createLife() {
     return best;
   }
 
-  function dialogue(id, state, weather) {
-    const actor = villagers.find(actor => actor.id === id);
-    if (!actor) return "";
-    actor.hold = 4;
-    const { lines } = actor.role;
-    const timed = lines[timeBucket(state.timeMs)] ?? lines.dusk ?? lines.day;
-    if (lines[weather] && ((actor.heard++ + state.day) % 3 !== 2)) return lines[weather];
-    return timed;
-  }
-
-  /** Like dialogue(), but a villager with something new to teach gives that clue first: { line, clue } (clue may be null). */
+  /** A conversation: { line, clue } (clue may be null). Small talk varies and the clues come one visit day at a time (talk.js). */
   function talk(id, state, weather) {
     const actor = villagers.find(a => a.id === id);
-    const clue = actor?.role.clues?.find(c => unknownKeys(state, c.speciesId, c.facts).length) ?? null;
-    if (!clue) return { line: dialogue(id, state, weather), clue: null };
+    if (!actor) return { line: "", clue: null };
     actor.hold = 4;
-    return { line: clue.text, clue };
+    const { line, clue } = talkTurn(state, id, weather, { roleLines: actor.role.lines, kid: !!actor.role.kid, clues: actor.role.clues });
+    return { line, clue };
   }
 
   function blocked(x, z, fromX, fromZ) {
@@ -526,5 +516,5 @@ export function createLife() {
     return occupied && !nearestInteraction({ x, z, area: "land" }) && !deckAt(x, z);
   }
 
-  return { update, interaction, dialogue, talk, blocked, reset };
+  return { update, interaction, talk, blocked, reset };
 }
