@@ -13,10 +13,15 @@ function isDry(x, z) {
   return !waterAt(x, z) || deckAt(x, z)?.kind === "bridge";
 }
 
+// A parked vehicle blocks like its body, not like one circle: the truck is about 3.4 long, so it is a row of circles along its facing.
+const BODY = { bike: [[0, PLAYER_RADIUS]], truck: [[-1.0, 1.0], [0, 1.2], [1.0, 1.0]] }; // [offset along facing, radius]
+
 function nearParked(x, z, radius, parked, skip) {
   return VEHICLE_IDS.some(id => {
     const pose = id !== skip && parked?.[id];
-    return pose && Math.hypot(pose.x - x, pose.z - z) < RADII[id] + radius;
+    if (!pose) return false;
+    const sx = Math.sin(pose.facing ?? 0), sz = Math.cos(pose.facing ?? 0);
+    return BODY[id].some(([off, r]) => Math.hypot(pose.x + sx * off - x, pose.z + sz * off - z) < r + radius);
   });
 }
 

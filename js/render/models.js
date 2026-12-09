@@ -734,7 +734,8 @@ export function makeGiant(art) {
   add(G.sphere(0.95, 10, 6), belly, 0.4, -0.35, 0, 0, 0, 0, [2.6, 0.45, 0.8]);
   // Tail stock and fluke.
   add(G.cone(0.55, 1.8, 8), body, -3.6, 0.05, 0, 0, 0, PI / 2, [1, 1, 0.8]);
-  for (const s of [-1, 1]) add(G.sphere(0.6, 6, 4), fin, -4.6, 0.1, s * 0.75, 0, s * 0.5, 0, [0.7, 0.12, 1.3]);
+  add(G.sphere(0.3, 8, 6), body, -4.35, 0.07, 0, 0, 0, 0, [1.5, 0.75, 0.7]); // the wrist the two flukes grow from
+  for (const s of [-1, 1]) add(G.sphere(0.6, 6, 4), fin, -4.65, 0.1, s * 0.62, 0, s * 0.5, 0, [0.7, 0.12, 1.3]);
   // Dorsal fin: a tall blade for the orca, a small hump for the others.
   const tall = art.dorsal === "tall";
   add(G.cone(tall ? 0.45 : 0.3, tall ? 1.8 : 0.5, 4), fin, tall ? -0.2 : -1.2, tall ? 1.4 : 0.8, 0, 0, 0, tall ? 0.15 : 0.5, [1, 1, 0.25]);
