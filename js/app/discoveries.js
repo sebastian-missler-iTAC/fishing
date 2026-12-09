@@ -1,0 +1,106 @@
+// Clues, letters and secrets (Phase 8) glue: queued toasts that wait for a closing dialog, learning clues, reading letters,
+// the bottle reveal after a catch, hidden places (openSecret) and the kiosk keeper's gossip. Wired up by js/main.js.
+import * as secretsLogic from "../game/letters.js";
+import * as clues from "../game/clues.js";
+import * as fishing from "../game/fishing.js";
+import { state, rng } from "../game/runtime.js";
+
+export function createDiscoveries({ game, ui, audio, input, renderer, afterChange, progressChanged }) {
+  // Toasts that arrive while a dialog is open wait until it closes (the dialog would cover them).
+  const queuedToasts = [];
+  const clearQueuedToasts = () => { queuedToasts.length = 0; };
+  function queueToast(show) {
+    if (ui.anyDialogOpen()) queuedToasts.push(show);
+    else show();
+  }
+  function flushQueuedToasts() {
+    if (ui.anyDialogOpen()) return;
+    queuedToasts.splice(0).forEach((show, i) => setTimeout(show, 250 + i * 700));
+  }
+
+  /** Learn facts about a species; shows the "clue learned" toast with its silhouette when something was new. */
+  function learnClue(fish, facts, { queue = false } = {}) {
+    const fresh = clues.learnClues(state, fish.id, facts);
+    if (!fresh.length) return fresh;
+    progressChanged();
+    const show = () => { ui.toastClue(fish, `About ${clues.kindWord(fish)}`, clues.describeFacts(fish.id, fresh)); audio.play("chime"); };
+    if (queue) queueToast(show); else show();
+    return fresh;
+  }
+
+  function learnFromLetter(letter) {
+    for (const clue of letter.clues ?? []) learnClue(clues.speciesById(clue.speciesId), clue.facts, { queue: true });
+  }
+
+  /** Read a letter: its clues are learned and their toasts wait until the paper is put away. */
+  function readLetter(letter, { fresh = false } = {}) {
+    input.releaseAll();
+    game.moveTarget = null;
+    ui.openLetter(letter, () => {
+      if (fresh && state.letters.length === 1) ui.toast("Letters are kept in the Letters tab of the collection board at home.");
+    });
+    learnFromLetter(letter); // after the paper is open, so the clue toasts wait for it to close
+  }
+
+  /** After a landed catch: maybe a message in a bottle (or an ancient tube in the cold deep) came up with it. */
+  function rollLetterCatch(s) {
+    if (s.mode !== "rod" || s.practice || !s.cast) return;
+    const letter = secretsLogic.rollLetter(rng, s.location, state, fishing.getStats(state, s.bucket));
+    if (!letter) return;
+    state.letters.push(letter.id);
+    progressChanged();
+    game.pendingLetter = { letter, kind: letter.kind, location: s.location, x: s.cast.x, y: s.cast.y, z: s.cast.z };
+  }
+
+  const REVEAL_S = 2.4;
+  function startReveal(pending) {
+    game.reveal = { ...pending, t: 0, dur: REVEAL_S };
+    audio.play("discover");
+  }
+  function endReveal() {
+    const { letter } = game.reveal;
+    game.reveal = null;
+    readLetter(letter, { fresh: true });
+  }
+
+  /** E on a hiding place. Dig spots wait for their treasure letter; everything else opens with a short animation. */
+  function openSecret(it) {
+    if (it.status === "blocked") { ui.toast(secretsLogic.DIG_HINT); audio.play("denied"); return; }
+    const result = secretsLogic.claimSecret(state, it.id);
+    if (!result) return;
+    const run = state;
+    game.secretBusy = true;
+    game.moveTarget = null;
+    game.charge = null;
+    audio.play(result.secret.type === "dig" ? "plop" : "unlock");
+    progressChanged();
+    renderer.secrets.play(result.secret.id, () => {
+      if (state !== run || game.menu) return;
+      game.secretBusy = false;
+      ui.openReward(result, () => {
+        if (state === run && !game.menu && result.letter && result.newLetter) readLetter(result.letter, { fresh: true });
+      });
+      if (result.coins) audio.play("coin");
+      renderer.setKeepsakes(secretsLogic.keepsakes(state));
+      audio.play("record");
+      afterChange();
+    });
+  }
+
+  /** The kiosk keeper's gossip when the counter opens: the first line that still teaches something. */
+  function keeperLine(shopId) {
+    const clue = clues.keeperClue(state, shopId);
+    if (!clue) return null;
+    const fish = clues.speciesById(clue.speciesId);
+    const fresh = learnClue(fish, clue.facts, { queue: true });
+    return { text: clue.text, clue: clues.describeFacts(fish.id, fresh.length ? fresh : clue.facts) };
+  }
+
+
+  function showNote(note) {
+    ui.toast("Someone left a folded note pinned to a branch nearby.");
+    setTimeout(() => { if (!game.menu && !ui.anyDialogOpen()) readLetter(note, { fresh: true }); }, 900);
+  }
+
+  return { queueToast, flushQueuedToasts, clearQueuedToasts, learnClue, readLetter, rollLetterCatch, startReveal, endReveal, openSecret, keeperLine, showNote };
+}
