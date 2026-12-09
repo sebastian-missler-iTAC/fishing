@@ -8,8 +8,10 @@ import { createFauna } from "../game/fauna.js";
 import { GUIDE, guideRoute } from "../game/tutorial.js";
 import { makeBait } from "./models/bait.js";
 import { makePondDucks } from "./models/fauna.js";
-import { animatePerson, batchPerson, freezePerson, makeWorldPerson, makeWorldPlayer, setPlayerHatBand, syncPerson } from "./models/people.js";
-import { createMaterials, TIME, WAVE_GAIN, TRENCH_GAIN, TRENCH_WAVES, G, Kit, Batch, GroupSink, waveHeight, bakeMeshes, skipTinyShadows } from "./kit.js";
+import { animatePerson, batchPerson, freezePerson, makeWorldPerson, syncPerson } from "./models/people.js";
+import { makeWorldPlayer, setHeroBand } from "./models/hero.js";
+import { lookKey, defaultLook } from "../game/look.js";
+import { createMaterials, TIME, WAVE_GAIN, TRENCH_GAIN, TRENCH_WAVES, G, Kit, Batch, GroupSink, waveHeight, bakeMeshes, skipTinyShadows, disposeOwnGeometry } from "./kit.js";
 import { buildTrench } from "./trench.js";
 import { buildEnvironment, buildHome, SEA_Y, LAKE_Y } from "./environment.js";
 import { MAP } from "../game/map.js";
@@ -255,33 +257,37 @@ export function createRenderer(canvas) {
   scene.add(isleBatch.build());
 
   // Player, rod line, bobber, splash
-  // The hero is the girl or the guy (state.hero). P forwards to the active rig, so everything below, the vehicles and the
-  // flashlight keep using one name; the guy is built the first time a game picks him, and `setHero` swaps the two.
-  const heroRigs = {};
-  const buildHero = hero => {
-    const rig = batchPerson(makeWorldPlayer(hero));
+  // The hero wears the look of state.look (game/look.js). P forwards to the active rig, so everything below, the vehicles and the
+  // flashlight keep using one name; `setLook` builds a fresh rig when the look changes (a few ms, only in the creator or at the mirror)
+  // and swaps it in place.
+  const buildHero = look => {
+    const rig = batchPerson(makeWorldPlayer(look));
     rig.root.name = "Player";
     skipTinyShadows(rig.root);
-    return (heroRigs[hero] = rig);
+    return rig;
   };
-  let activeHero = "girl", activeRig = buildHero("girl");
+  let activeLook = defaultLook("girl"), activeKey = lookKey(activeLook), activeRig = buildHero(activeLook), goldenBand = false;
   const P = new Proxy({}, { get: (_, key) => activeRig[key], set: (_, key, value) => ((activeRig[key] = value), true) });
   const vehicles = createVehicleView(scene, M, P);
   scene.add(activeRig.root);
   const flashlight = createFlashlightView(P);
-  function setHero(hero) {
-    if (hero === activeHero) return;
-    const next = heroRigs[hero] ?? buildHero(hero);
+  function setLook(look) {
+    const key = lookKey(look);
+    if (key === activeKey) return;
+    const next = buildHero(look);
     next.root.position.copy(activeRig.root.position);
     next.root.quaternion.copy(activeRig.root.quaternion);
     next.root.scale.copy(activeRig.root.scale);
     next.root.visible = activeRig.root.visible;
+    next.rod.visible = activeRig.rod.visible;
     scene.remove(activeRig.root);
     scene.add(next.root);
-    flashlight.mount(next.root);
-    setPlayerHatBand(next, false);
+    flashlight.mount(next.root); // the light and its beam move to the new body before the old one is freed
+    disposeOwnGeometry(activeRig.root);
+    setHeroBand(next, goldenBand);
     activeRig = next;
-    activeHero = hero;
+    activeLook = look;
+    activeKey = key;
   }
   const ambience = createAmbience(scene, M);
   const lifeView = createLifeView(scene, M, camera); // villagers on their rounds, wildlife and shared wind
@@ -745,7 +751,7 @@ export function createRenderer(canvas) {
   }
   setCellar(0);
 
-  // Collection milestone rewards: pennants at home, a weathervane on the roof, golden bobber and hat band.
+  // Collection milestone rewards: pennants at home, a weathervane on the roof, golden bobber and wristband.
   const gold = new THREE.MeshStandardMaterial({ color: "#f2c24a", roughness: 0.3, metalness: 0.6, flatShading: true });
   const pennants = new THREE.Group();
   {
@@ -858,7 +864,8 @@ export function createRenderer(canvas) {
     legendCrest.visible = fx.legendCrest;
     deerMount.visible = deerDisplayed && !fx.legendCrest;
     bobber.children[0].material = fx.goldenBobber ? gold : bobberRed;
-    setPlayerHatBand(P, fx.goldenBand);
+    goldenBand = !!fx.goldenBand;
+    setHeroBand(P, goldenBand);
   }
 
   /** Where a screen point meets the ground: the ray is marched down to the terrain (and bridge decks), then refined. */
@@ -1163,7 +1170,7 @@ export function createRenderer(canvas) {
   function render({ state, session, walking, dt, elapsed, result, questReady = false, ordersNew = false, weather = "clear", tour = null, aim = null, hover = null, ride = null, life = null, reveal = null, hunting = null, flashlightOn = false, shake = 0 }) {
     TIME.value = elapsed;
     footstep = false;
-    setHero(state.hero === "guy" ? "guy" : "girl");
+    setLook(state.look);
     const p = state.player;
     areaNow = p.area;
     const overworld = p.area === "land";

@@ -25,6 +25,7 @@ import { doneMilestones, milestoneEffects, claimMilestone } from "./game/collect
 import * as huntLogic from "./game/hunt.js";
 import * as huntTour from "./game/huntTour.js";
 import { npcPortrait } from "./render/npcPortraits.js";
+import { createHeroPreview } from "./render/heroPreview.js";
 import { createInput } from "./input/input.js";
 import { createUI } from "./ui/ui.js";
 import { createMapView, createMinimap } from "./ui/mapView.js";
@@ -344,6 +345,7 @@ mountMenuLeaves();
 intro.progress(0.25, "Loading…"); // scripts parsed and wired
 const gameMenu = createGameMenu({
   npcPortrait,
+  heroPreview: createHeroPreview,
   onNewGame: (...args) => newGame(...args),
   onRequestLoad: (...args) => showLoad(...args),
   onLoad: (...args) => loadGame(...args),

@@ -2,7 +2,9 @@
 import * as THREE from "three";
 import { createMaterials, Batch, Kit, G, TIME, WIND } from "../js/render/kit.js";
 import { tree, bush, rock, grassTuft, flowerCluster, fern, mushrooms } from "../js/render/models.js";
-import { makePlayer, animatePerson } from "../js/render/models/people.js";
+import { animatePerson } from "../js/render/models/people.js";
+import { makeHero } from "../js/render/models/hero.js";
+import { defaultLook } from "../js/game/look.js";
 import {
   makeHare, makeFox, makeRoeDeer, makeWildBoar, makePheasant, makeWhiteStag,
   makeArrow, makeFurBundle, makeFeatherBundle,
@@ -131,7 +133,7 @@ const inClearing = (x, z, k = 1) => clearings.some(([cx, cz, r]) => Math.hypot(x
 // ---------------------------------------------------------------------------------------------------------
 // Player and weapons
 // ---------------------------------------------------------------------------------------------------------
-const rig = makePlayer();
+const rig = makeHero(defaultLook("girl"));
 scene.add(rig.root);
 const flash = new THREE.Mesh(G.sphere(0.28, 8, 6), new THREE.MeshBasicMaterial({ color: "#ffe9a0", transparent: true, opacity: 0.9 }));
 flash.position.set(0, 0.05, 0.49);

@@ -503,6 +503,15 @@ export function buildHome(M) {
   k.part(G.box(1.3, 0.06, 0.08), M.white, [0, 0, 0.08]);
   k.part(G.box(1.65, 0.1, 0.23), M.woodLight, [0, -0.62, 0.08]);
   k.pop();
+  // The wall mirror between the window and the fireplace: an oval in a wooden frame with a little brass hook. Interact to change your look.
+  const glass = new THREE.MeshStandardMaterial({ color: "#cfe6e4", roughness: 0.18, metalness: 0.35, emissive: "#9cc4c6", emissiveIntensity: 0.28 });
+  k.push(-W / 2 + 0.02, 1.55, 1.22, Math.PI / 2);
+  k.part(G.cyl(0.52, 0.52, 0.1, 20), M.woodDark, [0, 0, 0.05], [Math.PI / 2, 0, 0], [0.8, 1, 1.32]);
+  k.part(G.cyl(0.45, 0.45, 0.1, 20), glass, [0, 0, 0.085], [Math.PI / 2, 0, 0], [0.8, 1, 1.32]);
+  k.part(G.box(0.16, 0.12, 0.1), brass, [0, 0.74, 0.07]);
+  k.part(G.box(0.34, 0.06, 0.16), M.wood, [0, -0.78, 0.1]); // a little shelf with a comb
+  k.part(G.box(0.2, 0.025, 0.05), brass, [0.03, -0.735, 0.1]);
+  k.pop();
   // Fireplace on the west wall
   k.push(-W / 2 + 0.55, 0, -0.4);
   k.part(G.box(1.0, 1.5, 2.2), M.stone, [0, 0.75, 0]);
