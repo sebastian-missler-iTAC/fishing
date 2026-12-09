@@ -80,6 +80,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(`T${t}`.padEnd(13), `${(r.win * 100).toFixed(0)}% (${r.time.toFixed(1)}s)`);
   }
 
+  console.log("\nLighthouse fish (lit water at the Sea Shore, all three species, any rarity), reference tackle / one tier above:");
+  for (const t of [REFERENCE_TIER.sea, REFERENCE_TIER.sea + 1]) {
+    const state = createState(1); state.gear = gearAt(t);
+    const r = winRate(state, "sea", { pier: true });
+    console.log(`T${t}`.padEnd(13), `${(r.win * 100).toFixed(0)}% (${r.time.toFixed(1)}s)`);
+  }
+
   console.log("\nwith Angler skills (Steady Hands 2, Iron Grip 1, Strong Arm 2), reference tier / one tier above:");
   for (const loc of LOCATIONS) {
     const tier = REFERENCE_TIER[loc];

@@ -32,8 +32,15 @@ for (const loc of C.LOCATIONS) {
   const state = createState(7);
   state.gear = gearAt(REFERENCE_TIER.forestLake);
   const shore = perCast(state, "forestLake", {}), pier = perCast(state, "forestLake", { pier: true });
-  const extra = C.FISH.filter(f => f.pier);
+  const extra = C.FISH.filter(f => f.pier === "forestPier");
   console.log("Forest Lake pier".padEnd(15), `+${extra.length}`.padStart(5), `  ${pier.fullPrice.toFixed(1).padStart(10)} per catch (shore ${shore.fullPrice.toFixed(1)}), ${(pier.xp / pier.land).toFixed(1)} XP: ${extra.map(f => `${f.name} (${f.baseValue})`).join(", ")}`);
+}
+{ // The Sea Shore cast into the finished lighthouse's lit water: the same table plus its night species (averaged over all four times of day, so the real night gain is about double)
+  const state = createState(7);
+  state.gear = gearAt(REFERENCE_TIER.sea);
+  const shore = perCast(state, "sea", {}), lit = perCast(state, "sea", { pier: "lighthouse" });
+  const extra = C.FISH.filter(f => f.pier === "lighthouse");
+  console.log("Lighthouse water".padEnd(15), `+${extra.length}`.padStart(5), `  ${lit.fullPrice.toFixed(1).padStart(10)} per catch (shore ${shore.fullPrice.toFixed(1)}), ${(lit.xp / lit.land).toFixed(1)} XP: ${extra.map(f => `${f.name} (${f.baseValue})`).join(", ")}`);
 }
 const WATERS = C.LOCATIONS.filter(l => l !== "mine"); // the mine lake is a side trip with its own two fish: not part of the climb
 const order = WATERS.map(l => totals[l]);
