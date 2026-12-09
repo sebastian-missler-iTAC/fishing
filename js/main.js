@@ -39,6 +39,7 @@ import { createAudio } from "./audio/audio.js";
 import { createDiscoveries } from "./app/discoveries.js";
 import { createTours } from "./app/tours.js";
 import { createHuntSession } from "./app/huntSession.js";
+import { installDebug } from "./app/debug.js";
 
 const canvas = document.getElementById("world");
 const params = new URLSearchParams(location.search);
@@ -1500,34 +1501,6 @@ async function boot() {
   requestAnimationFrame(frame);
 
   // Test/debug hook, only with ?debug in the URL.
-  if (params.has("debug")) {
-    window.cozy = {
-      get state() { return state; }, get game() { return game; }, get rng() { return rng; },
-      ui, content, fishing, casting, economy, skills, orders, weather, tutorial, saveNow, get gameId() { return gameId; },
-      setAutosaveElapsed(ms) { game.autosaveMs = Math.max(0, Number(ms) || 0); },
-      /** Override the weather for tests (null = back to the forecast). */
-      setWeather(id) { game.forcedWeather = id; }, audio, camera: renderer.camera, scene: renderer.scene, env: renderer.env, pickGround: renderer.pickGround,
-      life, lifeView: renderer.lifeView, letters: secretsLogic, clues, secrets: renderer.secrets,
-      projects: projectsLogic, syncProjects: () => { syncProjects(); ui.refreshOpenPanels(); },
-      /** Fish up a letter now (by id, or the next unfound one of the water): plays the bottle reveal, then opens it. */
-      forceLetter(id, location = "lake") {
-        const letter = secretsLogic.LETTER_BY_ID.get(id) ?? secretsLogic.pickLetter(rng, location, state.letters)
-          ?? secretsLogic.LETTERS.find(l => !state.letters.includes(l.id));
-        if (!letter) return null;
-        if (!state.letters.includes(letter.id)) state.letters.push(letter.id);
-        if (letter.kind === "note") { showNote(letter); return letter.id; } // notes are read in place, no bottle rising
-        const p = state.player, x = p.x + Math.sin(p.facing) * 3, z = p.z + Math.cos(p.facing) * 3;
-        startReveal({ letter, kind: letter.kind, location: letter.location, x, z, y: terrain.heightAt(x, z) });
-        return letter.id;
-      },
-      renderInfo: () => ({ ...renderer.renderer.info.render, geometries: renderer.renderer.info.memory.geometries }),
-      setTime(ms) { state.timeMs = ms; },
-      teleport(x, z, area = "land") { Object.assign(state.player, { x, z, area }); },
-      /** Test hook: marks the Old Mine restored (the restoration project is another module's) and returns the spot outside the door. */
-      openMine() { state.projects = { ...(state.projects ?? {}), oldMine: { paid: 6000, handed: ["highland", "highland", "big"], stage: 3, done: true } }; syncProjects(); return { x: MINE_DOOR.x, z: MINE_DOOR.z + 1.5 }; },
-      terrain: { heightAt: terrain.heightAt, waterAt: terrain.waterAt, regionAt: terrain.regionAt, surfaceAt: terrain.surfaceAt, slopeAt: terrain.slopeAt, standHeight: terrain.standHeight },
-      walkable(x, z, area = "land") { return isWalkable(x, z, area); },
-    };
-  }
+  if (params.has("debug")) installDebug({ game, ui, audio, renderer, life, saveNow, getGameId: () => gameId, syncProjects, startReveal, showNote });
 }
 boot();

@@ -33,6 +33,7 @@ const PRECACHE = [
   "vendor/three/three.module.js",
   "vendor/three/three.core.js",
   "js/main.js",
+  "js/app/debug.js",
   "js/app/discoveries.js",
   "js/app/tours.js",
   "js/app/huntSession.js",
