@@ -749,7 +749,8 @@ function mapViewData() {
     return pose ? [{ kind, x: pose.x, z: pose.z, facing: pose.facing }] : [];
   });
   return { player: { x: p.x, z: p.z, facing: p.facing }, vehicles, waypoint: state.waypoint, permits: permitsFor(state), secretsFound: state.secretsFound, rumour: rumours.pinnedSpecies(state),
-    mine: mineOpen(state) ? { x: MINE_DOOR.x, z: MINE_DOOR.z } : null }; // the Old Mine's door, marked once the project opens it
+    mine: mineOpen(state) ? { x: MINE_DOOR.x, z: MINE_DOOR.z } : null, // the Old Mine's door, marked once the project opens it
+    decks: projectsLogic.projectDecks(state) }; // the built (or half-built) project piers, drawn as jetties
 }
 document.getElementById("hotbar").addEventListener("click", () => tourEvent("hotbar")); // any quick slot counts for the tour
 function openMap() { input.releaseAll(); mapView.render(mapViewData()); mapView.open(); tourEvent("map"); }
