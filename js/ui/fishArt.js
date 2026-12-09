@@ -641,7 +641,7 @@ const CREATURES = {
     const box = !!a.boxHead, short = !!a.tusk;
     const hx = short ? 180 : 198, tx = short ? 52 : 40;
     const body = box
-      ? `M${tx} 58 C70 50 96 34 132 30 L186 28 C196 28 ${hx} 36 ${hx} 50 L${hx} 70 C${hx} 80 190 86 176 86 L120 88 C92 88 64 76 ${tx} 64 Z`
+      ? `M${tx} 58 C70 50 96 36 132 31 C158 27 184 25 195 33 C203 40 205 56 200 68 C196 80 188 88 168 88 L120 88 C92 88 64 76 ${tx} 64 Z` // blunt, bulbous head with a soft forehead and a curved jaw
       : `M${tx} 58 C70 50 100 28 140 30 C170 31 ${hx} 42 ${hx} 58 C${hx} 72 184 86 160 88 L120 88 C92 88 64 76 ${tx} 64 Z`;
     const behind = [`M${tx + 4} 60 C${tx - 10} 52 ${tx - 22} 38 ${tx - 34} 34 C${tx - 26} 46 ${tx - 24} 56 ${tx - 18} 61 C${tx - 24} 66 ${tx - 26} 76 ${tx - 34} 86 C${tx - 22} 82 ${tx - 10} 70 ${tx + 4} 63 Z`];
     const tall = a.dorsal === "tall";
@@ -649,8 +649,8 @@ const CREATURES = {
     const front = [];
     const flip = a.flippers ? 58 : 26;
     front.push(`M146 76 C140 ${80 + flip * 0.4} ${130 - flip * 0.5} ${86 + flip * 0.55} ${122 - flip * 0.8} ${86 + flip * 0.5} C${126 - flip * 0.4} ${82 + flip * 0.3} 132 80 138 74 Z`);
-    const lines = [], out = { behind, limbs: [], body: [body], front, lines, lineWidth: 1.4, eyes: [[box ? 152 : 170, box ? 62 : 58, a.eyeR ?? 3.4]], extras: "", silExtras: "", marks: "", grad: "vertical" };
-    out.mouth = box ? `<path d="M${hx - 4} 78 L142 81" stroke="OUTLINE" stroke-width="1.5" fill="none" stroke-linecap="round"/>`
+    const lines = [], out = { behind, limbs: [], body: [body], front, lines, lineWidth: 1.4, eyes: [[box ? 152 : 170, box ? 62 : 58, a.eyeR ?? (box ? 2.7 : 3.4)]], extras: "", silExtras: "", marks: "", grad: "vertical" };
+    out.mouth = box ? `<path d="M${hx - 6} 74 C182 84 160 85 142 80" stroke="OUTLINE" stroke-width="1.5" fill="none" stroke-linecap="round"/>`
       : `<path d="M${hx - 2} 66 q-14 8 -36 7" stroke="OUTLINE" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
     if (a.grooves) for (let i = 0; i < 5; i++) out.front.push(`M${184 - i * 2} ${76 + i * 2.2} Q150 ${84 + i * 1.6} 118 ${84 + i * 1.2} L118 ${84.8 + i * 1.2} Q150 ${85 + i * 1.6} ${184 - i * 2} ${77 + i * 2.2} Z`);
     if (a.tusk) {

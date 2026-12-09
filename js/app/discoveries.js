@@ -3,7 +3,7 @@
 import * as secretsLogic from "../game/letters.js";
 import * as clues from "../game/clues.js";
 import * as fishing from "../game/fishing.js";
-import { talkTurn } from "../game/talk.js";
+import { talkTurn, hintDue } from "../game/talk.js";
 import { state, rng } from "../game/runtime.js";
 
 export function createDiscoveries({ game, ui, audio, input, renderer, afterChange, progressChanged, weatherNow }) {
@@ -88,7 +88,10 @@ export function createDiscoveries({ game, ui, audio, input, renderer, afterChang
     });
   }
 
-  /** The keeper's chat when the counter opens: small talk, plus the next clue when one is due (one every day or two, talk.js). */
+  /** Whether the keeper has a new hint today (the dot on the shop's Clue badge). */
+  const keeperHintDue = shopId => hintDue(state, shopId, { clues: clues.KEEPER_CLUES[shopId] });
+
+  /** The keeper's chat, only when the player taps the badge in the shop: small talk, plus the next clue when one is due (one every day or two, talk.js). */
   function keeperLine(shopId) {
     const turn = talkTurn(state, shopId, weatherNow(), { clues: clues.KEEPER_CLUES[shopId] });
     if (!turn.line) return null;
@@ -104,5 +107,5 @@ export function createDiscoveries({ game, ui, audio, input, renderer, afterChang
     setTimeout(() => { if (!game.menu && !ui.anyDialogOpen()) readLetter(note, { fresh: true }); }, 900);
   }
 
-  return { queueToast, flushQueuedToasts, clearQueuedToasts, learnClue, readLetter, rollLetterCatch, startReveal, endReveal, openSecret, keeperLine, showNote };
+  return { queueToast, flushQueuedToasts, clearQueuedToasts, learnClue, readLetter, rollLetterCatch, startReveal, endReveal, openSecret, keeperLine, keeperHintDue, showNote };
 }

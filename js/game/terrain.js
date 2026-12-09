@@ -761,6 +761,13 @@ export function rocks() { ensureHeights(); return (rockList ??= scatterRocks());
 // --- Walk grid -----------------------------------------------------------------------------------------
 /** Solid scenery that is not part of MAP: the notice board and the plaza lamps (see world.js). */
 const extraSolids = { rects: [], circles: [] };
+/** Solid circles that only exist at runtime (the Falls entrance once the Old Mine is open): [{ x, z, r }]. */
+let dynamicCircles = [];
+export function setDynamicSolids(circles) {
+  if (JSON.stringify(circles) === JSON.stringify(dynamicCircles)) return; // unchanged: keep the walk grid
+  dynamicCircles = circles;
+  walk = null;
+}
 export function setSolids(rects, circles) { extraSolids.rects = rects; extraSolids.circles = circles; walk = null; }
 
 function buildWalk() {
@@ -800,6 +807,7 @@ function buildWalk() {
   const setCircle = (cx, cz, r, flag) => eachCell(cx - r, cz - r, cx + r, cz + r, (ix, iz, x, z) => { if (Math.hypot(x - cx, z - cz) <= r) walk[iz * WX + ix] |= flag; });
   for (const r of extraSolids.rects) setRect({ x: r.x, z: r.z, ry: r.ry ?? 0 }, r.w / 2 + 0.25, r.d / 2 + 0.25, BLOCK.prop);
   for (const c of extraSolids.circles) setCircle(c.x, c.z, c.r, BLOCK.prop);
+  for (const c of dynamicCircles) setCircle(c.x, c.z, c.r, BLOCK.prop);
   // Building walls, their decor and the plaza furniture, all from decor.js (the same data the models are drawn from).
   // The walk grid only tests a cell centre, so objects get a small margin.
   for (const r of decorSolids()) setRect(r, r.w / 2 + (r.wall ? 0.25 : 0.2), r.d / 2 + (r.wall ? 0.25 : 0.2), r.wall ? BLOCK.building : BLOCK.prop);

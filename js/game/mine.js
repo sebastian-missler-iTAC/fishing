@@ -20,6 +20,16 @@ export const MINE_DOOR = { x: -54.55, z: -220.89, reach: 2.2 }; // in front of t
  * while the mine is open (mineOpen); the overworld secret `secret_falls_cave` keeps its own spot and wins E while it has something to give.
  */
 export const FALLS_DOOR = { x: 103.4, z: -233.8, reach: 1.7 };
+/**
+ * Collision circles of the Falls entrance mound (js/render/projects.js fallsRoot), in world coordinates. The mound is drawn only
+ * while the mine is open, so these only count then (`fallsSolids(state)`, fed to terrain.setDynamicSolids by main.js syncProjects).
+ * Local frame: +z is the front (toward the camera); the opening is walled off by two circles until you press E at FALLS_DOOR.
+ */
+const FALLS_LOCAL = [[-1.2, 0.1, 0.45], [1.2, 0.1, 0.45], [-0.5, -0.1, 0.5], [0.5, -0.1, 0.5], [-2.6, -0.6, 0.8], [2.6, -0.6, 0.8],
+  [-2.8, -1.5, 1.0], [-1.4, -1.5, 1.0], [0, -1.5, 1.0], [1.4, -1.5, 1.0], [2.8, -1.5, 1.0], [-2.4, -2.7, 1.1], [0, -2.7, 1.2], [2.4, -2.7, 1.1], [-1.8, -0.2, 0.5], [1.8, -0.2, 0.5], [-1.5, -3.8, 1.0], [0, -3.8, 1.0], [1.5, -3.8, 1.0]];
+const FALLS_YAW = Math.atan2(9, 22); // = SECRET_YAW in letters.js (everything faces the camera)
+export const fallsSolids = state => (!mineOpen(state) ? [] : FALLS_LOCAL.map(([lx, lz, r]) => ({
+  x: FALLS_DOOR.x + lx * Math.cos(FALLS_YAW) + lz * Math.sin(FALLS_YAW), z: FALLS_DOOR.z - lx * Math.sin(FALLS_YAW) + lz * Math.cos(FALLS_YAW), r })));
 export const FALLS_ARRIVE = { x: 104.5, z: -232.2, facing: 0 };
 export const FALLS_INSIDE = { x: 52, z: -23.6, reach: 1.7, enterX: 52, enterZ: -21.3, facing: 0 };
 /** The mine opens when the other branch's restoration project is done (state.projects is optional here). */

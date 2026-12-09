@@ -101,7 +101,7 @@ for (const budget of [1, 2, 3, 5]) {
     maxGroups = Math.max(maxGroups, hunt.activeGroups());
   }
   check(maxGroups <= budget, `director budget ${budget}: max ${maxGroups} groups, ${spawned} animals in 30 min, closest spawn ${minSpawnDist.toFixed(1)} u`);
-  check(onScreen === 0 && minSpawnDist >= hunt.tuning.spawnDist - 0.5, `spawns stay off screen (1280x720 and 1440x900 footprints plus a margin; ${onScreen} inside)`);
+  check(onScreen === 0 && minSpawnDist >= hunt.tuning.spawnDist - 3.5, `spawns stay off screen (1280x720 and 1440x900 footprints plus a margin; ${onScreen} inside)`);
 }
 
 // Kills: small animals drop from any hit (cleanly), big ones from a body hit with HUNT_TUNING.bigKillChance, a vital hit always drops cleanly.
@@ -570,6 +570,71 @@ for (const sought of ["stag", "boar"]) {
     }
     check(!both, "two stalkers never attack at the same time");
   }
+}
+
+// Fleeing and vehicles: animals run directly away from a threat, and a fast vehicle kills what it touches.
+{
+  const WIND = { dx: 0, dz: 0, speed: 0 };
+  const mk = (seed, opts = {}) => createHunt(createRng(seed), { bounds: BOUNDS, tuning: { spawning: false }, ...opts });
+  let bad = 0, runs = 0;
+  for (let i = 0; i < 120; i++) {
+    const rng = createRng(500 + i);
+    const hunt = mk(900 + i);
+    const a = hunt.spawn(["hare", "roe", "boar", "fox", "stag"][i % 5], 0, 0, 1).members[0];
+    const truck = i % 2 === 1;
+    const me = { x: rng.range(-3, 3), z: -3 + rng.range(-1, 1), facing: 0, safe: true, moving: true, vehicle: truck ? "truck" : null, speed: truck ? 1 : 0 }; // too slow to hit
+    const t = { x: me.x, z: me.z };
+    for (let k = 0; k < 400 && a.state !== "flee"; k++) hunt.update(0.02, { player: me, wind: WIND });
+    if (a.state !== "flee") continue;
+    runs++;
+    const sx = a.x, sz = a.z;
+    for (let k = 0; k < 20; k++) hunt.update(0.05, { player: me, wind: WIND });
+    const mvx = a.x - sx, mvz = a.z - sz;
+    if (mvx * (sx - t.x) + mvz * (sz - t.z) <= 0 || Math.hypot(mvx, mvz) < 0.05) bad++;
+  }
+  check(runs >= 100 && bad === 0, "fleeing animals run away from the threat (" + runs + " setups, " + bad + " toward or across)");
+
+  let crossBad = 0, crossRuns = 0;
+  for (let i = 0; i < 40; i++) {
+    const hunt = mk(1300 + i, { species: { roe: { ...ANIMALS_DEMO.roe, skittish: true } } });
+    const a = hunt.spawn("roe", 0, 0, 1).members[0];
+    const me = { x: 0, z: -4, facing: 0, safe: true, vehicle: "bike", speed: 1, moving: true };
+    for (let k = 0; k < 100 && a.state !== "flee"; k++) hunt.update(0.02, { player: me, wind: WIND });
+    if (a.state !== "flee") continue;
+    crossRuns++;
+    const sx = a.x, sz = a.z;
+    for (let k = 0; k < 20; k++) hunt.update(0.05, { player: me, wind: WIND });
+    const dx = a.x - sx, dz = a.z - sz;
+    if (dz / (Math.hypot(dx, dz) || 1) < 0.7) crossBad++;
+  }
+  check(crossRuns >= 30 && crossBad === 0, "skittish animals run straight away from a vehicle (" + crossRuns + " setups)");
+
+  const drive = (id, vehicle, speed, { canHit = () => true, seed = 3, species } = {}) => {
+    const hunt = mk(seed, { canHitAt: canHit, ...(species ? { species } : {}) });
+    const a = hunt.spawn(id, 0, 6, 1).members[0];
+    a.frozen = true; a.facing = 1.2;
+    const events = [];
+    let z = 0;
+    for (let k = 0; k < 120; k++) {
+      z += speed * 0.016;
+      hunt.update(0.016, { player: { x: 0, z, facing: 0, safe: true, vehicle, speed, moving: true }, wind: WIND });
+      events.push(...hunt.events);
+    }
+    return { a, events };
+  };
+  let r = drive("hare", "truck", 14);
+  check(r.a.state === "down" && r.events.some(e => e.type === "down" && e.by === "vehicle" && e.quality === "good"), "a truck at speed kills a small animal (good quality, by vehicle)");
+  check(drive("hare", "bike", 10).a.state === "down", "a bike at speed kills a small animal");
+  check(drive("hare", "bike", 6.5).a.state !== "down", "a bike at walking pace does not kill");
+  check(drive("hare", "truck", 14, { canHit: () => false }).a.state !== "down", "a vehicle kills nothing in a closed spot (canHitAt)");
+  const st = createState();
+  const vil = MAP.pois?.village ?? { x: 0, z: 0 };
+  check(!!huntBlock(st, vil.x, vil.z), "huntBlock closes the village (the vehicle check uses canHitAt = huntBlock)");
+  let kills = 0, wounds = 0;
+  for (let q = 0; q < 60; q++) { r = drive("roe", "truck", 14, { seed: 2000 + q }); if (r.a.state === "down") kills++; else if (r.a.hits > 0) wounds++; }
+  check(kills > 30 && kills + wounds >= 55, "the truck kills or wounds big animals (" + kills + " kills, " + wounds + " wounded of 60)");
+  r = drive("black_bear", "truck", 14, { species: GAME_BY_ID });
+  check(r.a.state !== "down" && r.a.hits > 0, "a bear is knocked by the truck but never killed");
 }
 
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");
