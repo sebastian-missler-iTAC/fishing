@@ -1,8 +1,9 @@
 // The Projects tab of Nell's notice board (the `O` panel): one card per village restoration project with its stage pips, a coin
-// bar with pay buttons, and requirement slots that open a picker of matching bag items. Reads state; calls handlers
-// (payProject, handInProject) wired in main.js. Rules live in js/game/projects.js.
+// bar with pay buttons, and requirement slots that open a picker of matching catches from the cellar, the truck cooler (only with the
+// truck parked near) and the bag, each tagged with where it sits, plus a fill-from-storage button. Reads state; calls handlers
+// (payProject, handInProject, fillProject, projectSources) wired in main.js. Rules live in js/game/projects.js.
 import { PROJECTS, LOCATION_LABELS, GROUND_NAMES, FISH_BY_ID, GAME_BY_ID } from "../game/content.js";
-import { progressOf, matchingItems } from "../game/projects.js";
+import { progressOf, candidates, coolerMatches } from "../game/projects.js";
 import { fishSvg } from "./fishArt.js";
 import { gameSvg } from "./gameArt.js";
 import { ICONS } from "./icons.js";
@@ -18,6 +19,7 @@ function reqLabel(req) {
   return { icon: "star", text: "A legendary fish or animal" };
 }
 
+const SOURCE = { cellar: { icon: "cellar", label: "Cellar" }, cooler: { icon: "crate", label: "Truck cooler" }, bag: { icon: "bag", label: "Bag" } };
 const itemName = item => (item.kind === "game" ? GAME_BY_ID[item.speciesId] : FISH_BY_ID[item.speciesId])?.name ?? "Catch";
 const itemArt = item => (item.kind === "game" ? gameSvg(GAME_BY_ID[item.speciesId], { size: 56 }) : fishSvg(FISH_BY_ID[item.speciesId], { size: 56 }));
 
@@ -46,14 +48,21 @@ export function createProjectsTab({ root, getState, handlers }) {
     if (!picker || picker.id !== p.project.id) return "";
     const req = p.reqs.find(r => r.id === picker.reqId);
     if (!req || req.have >= req.count) return "";
-    const items = matchingItems(state, req);
-    if (!items.length) return `<div class="proj-picker empty">${ICONS.bag} Nothing in your bag fits yet. ${reqLabel(req).text} is needed.</div>`;
-    const chosen = items.find(i => i.uid === picker.uid);
+    const sources = handlers.projectSources?.() ?? { cooler: false };
+    const list = candidates(state, req, sources);
+    const hidden = sources.cooler ? 0 : coolerMatches(state, req); // fitting catches in a truck that is too far away
+    const far = hidden ? `<span class="meta proj-far">${ICONS.truck} ${hidden} more in the truck cooler: park the truck near the notice board.</span>` : "";
+    if (!list.length) return `<div class="proj-picker empty">${ICONS.bag} Nothing in your bag${state.cellar.tier ? ", the cellar" : ""}${sources.cooler ? " or the truck cooler" : ""} fits yet. ${reqLabel(req).text} is needed.${far}</div>`;
+    const chosen = list.find(c => c.item.uid === picker.uid);
+    const need = req.count - req.have, fill = Math.min(need, list.length);
     return `<div class="proj-picker" role="group" aria-label="Choose a catch to hand in">
-      <div class="proj-picker-grid">${items.map(item => `<button type="button" class="ui-slot proj-item" data-item="${item.uid}" aria-pressed="${item.uid === picker.uid}" title="${itemName(item)}" aria-label="${itemName(item)}, worth ${item.value} coins">
-        ${itemArt(item)}<span class="proj-item-value">${coin(item.value)}</span></button>`).join("")}</div>
-      <button type="button" class="primary small proj-give" data-give ${chosen ? "" : "disabled"}>${ICONS.hammer} ${chosen ? `Hand over ${itemName(chosen)}` : "Pick a catch"}</button>
-      <span class="meta">The catch is used up. Cheapest first.</span></div>`;
+      <div class="proj-picker-grid">${list.map(({ item, source }) => `<button type="button" class="ui-slot proj-item" data-item="${item.uid}" aria-pressed="${item.uid === picker.uid}" title="${itemName(item)} · from the ${SOURCE[source].label.toLowerCase()}" aria-label="${itemName(item)}, worth ${item.value} coins, from the ${SOURCE[source].label.toLowerCase()}">
+        ${itemArt(item)}<span class="proj-item-src" aria-hidden="true">${ICONS[SOURCE[source].icon]}</span><span class="proj-item-value">${coin(item.value)}</span></button>`).join("")}</div>
+      <div class="proj-picker-actions">
+        <button type="button" class="primary small proj-give" data-give ${chosen ? "" : "disabled"}>${ICONS.hammer} ${chosen ? `Hand over ${itemName(chosen.item)}` : "Pick a catch"}</button>
+        <button type="button" class="secondary small proj-fill" data-fill title="Takes from the cellar first, then the truck cooler, then the bag">${ICONS.cellar} Fill ${fill > 1 ? `${fill} slots` : "slot"} from storage</button>
+      </div>
+      <span class="meta">${chosen ? `From the ${SOURCE[chosen.source].label.toLowerCase()}. ` : ""}The catch is used up. Cellar first, then cooler, then bag; cheapest first.</span>${far}</div>`;
   }
 
   function payHtml(state, p) {
@@ -113,6 +122,13 @@ export function createProjectsTab({ root, getState, handlers }) {
       picker.uid = Number(item.dataset.item);
       render();
       root.querySelector(`[data-item="${picker.uid}"]`)?.focus({ preventScroll: true });
+      return;
+    }
+    if (e.target.closest("[data-fill]") && picker) {
+      const { id, reqId } = picker;
+      picker = null;
+      handlers.fillProject(id, reqId);
+      render();
       return;
     }
     if (e.target.closest("[data-give]") && picker?.uid != null) {

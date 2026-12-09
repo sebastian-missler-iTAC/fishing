@@ -716,6 +716,13 @@ export function createRenderer(canvas) {
     });
   }
 
+  /** The cellar hatch at home: nailed shut at tier 0, open (lid up, ladder, glow) once the cellar is dug. */
+  function setCellar(tier) {
+    home.hatchClosed.visible = !tier;
+    home.hatchOpen.visible = tier > 0;
+  }
+  setCellar(0);
+
   // Collection milestone rewards: pennants at home, a weathervane on the roof, golden bobber and hat band.
   const gold = new THREE.MeshStandardMaterial({ color: "#f2c24a", roughness: 0.3, metalness: 0.6, flatShading: true });
   const pennants = new THREE.Group();
@@ -1349,5 +1356,5 @@ export function createRenderer(canvas) {
   }
 
   resize();
-  return { hunt: huntView, render, resize, plop, pickGround, screenAxes, setProjects: state => projectsView.set(state), setWallboard, setTrophies, setMilestones, setOwned, setKeepsakes, setHuntExhibit, secrets, renderer, camera, scene, env, lifeView };
+  return { hunt: huntView, render, resize, plop, pickGround, screenAxes, setProjects: state => projectsView.set(state), setWallboard, setTrophies, setCellar, setMilestones, setOwned, setKeepsakes, setHuntExhibit, secrets, renderer, camera, scene, env, lifeView };
 }

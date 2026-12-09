@@ -516,6 +516,27 @@ body.touch .bag-actions .small { min-height: 44px; }
 .cooler-sale { padding: 8px 10px; background: var(--paper-2); border-radius: 12px; }
 .cooler-sale button { flex: none; }
 #cooler-body section:first-child .section-title { margin-top: 0; }
+#cellar-dialog { --panel-width: 860px; }
+#cellar-body { container-type: inline-size; }
+.cellar-cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 18px; align-items: start; }
+.cellar-col .section-title { margin-top: 0; }
+.cellar-bag .bag-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.cellar-cellar .bag-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cellar-col .bag-cell[data-cellar-item]:not(:disabled) { cursor: pointer; }
+.cellar-col .bag-cell:disabled { opacity: 0.55; }
+.cellar-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.cellar-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--ui-border); cursor: pointer; }
+.cellar-chip .ico { width: 15px; height: 15px; }
+.cellar-chip:disabled { opacity: 0.55; cursor: default; }
+.cellar-note { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; font-size: 13px; color: var(--ink-soft); }
+.cellar-note .ico { width: 18px; height: 18px; flex: none; }
+.cellar-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cellar-foot .meta { display: inline-flex; align-items: center; gap: 6px; }
+.cellar-foot .ico { width: 16px; height: 16px; }
+@container (max-width: 560px) {
+  .cellar-cols { grid-template-columns: minmax(0, 1fr); }
+  .cellar-bag .bag-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
 .catch-note.warn { color: var(--danger); }
 .catch-extra .ico { width: 18px; height: 18px; vertical-align: -3px; }
 @media (max-width: 640px) { .fish-row > svg { width: 48px; } }
@@ -758,6 +779,15 @@ body.touch .finder { left: auto; right: 16px; bottom: 120px; transform: none; }
 .proj-item-value { font-size: 12px; }
 .proj-give { justify-self: start; display: inline-flex; align-items: center; gap: 6px; }
 .proj-give .ico { width: 16px; height: 16px; }
+.proj-item { position: relative; }
+.proj-item-src { position: absolute; top: 3px; left: 3px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--paper-2); box-shadow: 0 0 0 1px var(--ui-border); }
+.proj-item-src .ico { width: 15px; height: 15px; }
+.proj-picker-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.proj-fill { display: inline-flex; align-items: center; gap: 6px; }
+.proj-fill .ico { width: 16px; height: 16px; }
+.proj-picker.empty { flex-wrap: wrap; }
+.proj-far { display: flex; align-items: center; gap: 6px; flex-basis: 100%; }
+.proj-far .ico { width: 16px; height: 16px; flex: none; }
 @media (max-width: 640px) { .proj-card { grid-template-columns: 44px 1fr; } .proj-icon { width: 40px; height: 40px; } .proj-icon .ico { width: 26px; height: 26px; } }
 
 /* Bed: pick the time of day to wake up at. */

@@ -11,6 +11,7 @@ import * as baits from "../game/bait.js";
 import * as rumours from "../game/rumours.js";
 import * as economy from "../game/economy.js";
 import * as orders from "../game/orders.js";
+import * as cellar from "../game/cellar.js";
 import * as clues from "../game/clues.js";
 import * as huntLogic from "../game/hunt.js";
 import { claimable } from "../game/collection.js";
@@ -36,6 +37,33 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
     audio.play("buy");
     renderer.setOwned(state);
     afterChange();
+  }
+
+  function buyCellarTier() {
+    if (!cellar.buyCellar(state)) { audio.play("denied"); return; }
+    const tier = content.CELLAR[state.cellar.tier];
+    ui.toast(state.cellar.tier === 1 ? `The hatch is open: a ${tier.name} with ${tier.slots} slots.` : `The ${tier.name} now holds ${tier.slots} catches.`);
+    audio.play("buy");
+    renderer.setCellar(state.cellar.tier);
+    afterChange();
+    setTimeout(() => ui.openCellar(state), 0); // after the purchase dialog has closed
+  }
+
+  /** The upgrade offer for the next cellar tier (the first one digs the cellar out under the nailed-shut hatch). */
+  function offerCellar() {
+    const next = cellar.nextCellarTier(state);
+    if (!next) return;
+    ui.openPurchase(state, {
+      title: next.name, art: "cellar", price: next.price, confirmLabel: next.tier === 1 ? "Dig the cellar" : "Deepen the cellar", onConfirm: buyCellarTier,
+      text: next.tier === 1
+        ? `Pull up the nailed boards and dig a cold cellar under the house: ${next.slots} slots for fish and animals. Catches keep down there, count for village projects and never get sold by accident.`
+        : `Dig the cellar deeper: room for ${next.slots} catches instead of ${content.CELLAR[next.tier - 1].slots}.`,
+    });
+  }
+
+  function openCellar() {
+    if (cellar.cellarOwned(state)) ui.openCellar(state);
+    else offerCellar();
   }
 
   function startHarpoonPractice() {
@@ -258,6 +286,7 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
         break;
       case "board": ui.openBoard(it.section); break;
       case "trophies": ui.openTrophies(); break;
+      case "cellar": openCellar(); break;
       case "bed": ui.openSleep(state); break;
       case "quests": openOrders(); tourEvent("orders"); break;
       case "guide": talkToGuide(); break;
@@ -314,11 +343,12 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
     if (it.type === "trawler" && !state.trawlerOwned) return { label: `${state.trawlerSurveyed ? "View trawler repair jobs" : "Survey the trawler wreck"}${state.boatOwned ? "" : " · needs the small boat"}`, locked: !state.boatOwned };
     if (it.type === "harpoon" && state.trawlerOwned && !state.harpoonOwned) return { label: "Harpoon rack · buy or practice", locked: false };
     if (it.type === "harpoon") return { label: "Harpoon practice", locked: !economy.canPracticeHarpoon(state) };
+    if (it.type === "cellar" && !cellar.cellarOwned(state)) return { label: `Cellar hatch, nailed shut · dig it out for ${content.CELLAR[1].price} coins`, locked: state.coins < content.CELLAR[1].price };
     if ((it.type === "board" || it.type === "enter") && claimable(state).length) return { label: `${it.label} · rewards to claim`, locked: false };
     if (it.type === "fish" && !fishing.locationOpen(state, it.location)) return { label: `${it.label} — needs ${fishing.missingGear(state, it.location).map(g => g.item.name).join(", ")}`, locked: true };
     if (it.type === "fish" && !state.harpoonOwned) return { label: `${it.label} — needs the ${content.HARPOON.name}`, locked: true };
     return { label: it.label, locked: false };
   }
 
-  return { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, actionLabelFor, goToSleep, buyPermit };
+  return { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, actionLabelFor, goToSleep, buyPermit, offerCellar };
 }
