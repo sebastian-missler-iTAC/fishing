@@ -14,6 +14,7 @@ import * as economy from "./game/economy.js";
 import * as skills from "./game/skills.js";
 import * as orders from "./game/orders.js";
 import * as projectsLogic from "./game/projects.js";
+import * as cellarLogic from "./game/cellar.js";
 import * as weather from "./game/weather.js";
 import * as tutorial from "./game/tutorial.js";
 import { createLife } from "./game/life.js";
@@ -178,15 +179,37 @@ const ui = createUI({
     projectEvents(res.events);
     afterChange();
   },
+  /** Where project hand-ins may draw from: the cellar always, the truck cooler only while the truck is parked near. */
+  projectSources: () => ({ cooler: truckCanSell() }),
   handInProject(id, reqId, uid) {
-    const res = projectsLogic.handIn(state, id, reqId, uid);
+    const res = projectsLogic.handIn(state, id, reqId, uid, { cooler: truckCanSell() });
     if (!res) { audio.play("denied"); return; }
     const item = res.item, name = (item.kind === "game" ? content.GAME_BY_ID : content.FISH_BY_ID)[item.speciesId]?.name ?? "catch";
-    ui.toast(`${content.PROJECT_BY_ID[id].name}: ${name} handed in`);
+    ui.toast(`${content.PROJECT_BY_ID[id].name}: ${name} handed in from the ${HAND_SOURCE[res.source]}`);
     audio.play("pickup");
     projectEvents(res.events);
     afterChange();
   },
+  fillProject(id, reqId) {
+    const res = projectsLogic.autoHandIn(state, id, reqId, { cooler: truckCanSell() });
+    if (!res) { audio.play("denied"); return; }
+    const from = [...new Set(res.items.map(x => HAND_SOURCE[x.source]))].join(", ");
+    ui.toast(`${content.PROJECT_BY_ID[id].name}: ${res.items.length} handed in (${from})`);
+    audio.play("pickup");
+    projectEvents(res.events);
+    afterChange();
+  },
+  moveCellar(uid, toCellar) {
+    if (!(toCellar ? cellarLogic.deposit(state, uid) : cellarLogic.withdraw(state, uid))) { audio.play("denied"); return; }
+    audio.play("ui");
+    afterChange();
+  },
+  moveCellarGroup(group, toCellar) {
+    if (!cellarLogic.moveGroup(state, group, toCellar)) { audio.play("denied"); return; }
+    audio.play("ui");
+    afterChange();
+  },
+  upgradeCellar() { ui.closeCellar(); offerCellar(); },
   toggleRumour(id) {
     const changed = state.rumour?.speciesId === id ? rumours.unpinRumour(state) : rumours.pinRumour(state, id);
     if (changed) { audio.play("ui"); progressChanged(); }
@@ -249,6 +272,7 @@ function checkMilestones() {
 }
 
 /** Stage-ups and the finish of a village project (js/game/projects.js): a toast and a sound each. */
+const HAND_SOURCE = { cellar: "cellar", cooler: "truck cooler", bag: "bag" };
 function projectEvents(events) {
   for (const ev of events) {
     const project = content.PROJECT_BY_ID[ev.id];
@@ -270,6 +294,7 @@ function afterChange() {
   ui.refreshOpenPanels();
   renderer.setWallboard(state.discovered);
   renderer.setTrophies(state.trophies);
+  renderer.setCellar(state.cellar.tier);
   renderer.setHuntExhibit(state.huntLog);
   progressChanged();
 }
@@ -486,7 +511,7 @@ function announceWeather(wx) { ui.toast(WEATHER_NEWS[wx]); }
 
 const { TOUCH, inMine, huntWind, armedWeapon, cycleTool, selectTool, updateBow, aimView, stepHunt, bundleNear, pickUpBundle, allBundles, bundleLabel, KNOCK_S } = createHuntSession({ game, ui, audio, input, renderer, afterChange, progressChanged, announceLevelUp, weatherNow, huntTourEvent, readLetter, showNote });
 
-const { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, actionLabelFor, goToSleep, buyPermit } = createInteractions({
+const { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, actionLabelFor, goToSleep, buyPermit, offerCellar } = createInteractions({
   game, ui, audio, input, renderer, life, gameMenu, mapView, flashlightButton, afterChange, progressChanged,
   tourEvent, talkToGuide, learnClue, keeperLine, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow,
 });

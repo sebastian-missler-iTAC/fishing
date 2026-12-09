@@ -1,5 +1,5 @@
 // Plain-data game state, plus (de)serialization with defensive validation for saves.
-import { STARTING_COINS, DAY_LENGTH_MS, FISH_BY_ID, GEAR, GEAR_SLOTS, RARITIES, FISH, PERMITS, BAGS, STREAK, MILESTONES, VEHICLES, PROJECT_BY_ID } from "./content.js";
+import { STARTING_COINS, DAY_LENGTH_MS, FISH_BY_ID, GEAR, GEAR_SLOTS, RARITIES, FISH, PERMITS, BAGS, STREAK, MILESTONES, VEHICLES, PROJECT_BY_ID, CELLAR } from "./content.js";
 import { sanitizeProjects, missingConditions } from "./projects.js";
 import { WORLD, isWalkable, TRAVEL } from "./world.js";
 import { mineOpen } from "./mine.js";
@@ -11,6 +11,7 @@ import { sanitizeTutorial } from "./tutorial.js";
 import { sanitizeHuntTour } from "./huntTour.js";
 import { MAP } from "./map.js";
 import { sanitizeBait } from "./bait.js";
+import { emptyCellar, MAX_CELLAR_TIER } from "./cellar.js";
 import { defaultParking, isVehicleWalkable } from "./vehicles.js";
 import { sanitizeLetters, sanitizeSecrets, SECRETS } from "./letters.js";
 import { sanitizeClues } from "./clues.js";
@@ -46,6 +47,7 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     parked: { bike: null, truck: null },
     riding: null,
     cooler: [], // truck cargo, same fish data as inventory
+    cellar: emptyCellar(), // home cold storage: { tier: 0..2, items } (js/game/cellar.js); hand-ins may use it, selling may not
     bait: { equipped: "worm", stock: {} }, // consumable bait: worms are unlimited, the rest is bought in packs (js/game/bait.js)
     discovered: [], // species ids
     // Longest specimen per species, with rarity breaking size ties.
@@ -102,6 +104,7 @@ export function serialize(state, rng) {
     },
     riding: state.riding,
     cooler: state.cooler.map(f => ({ ...f })),
+    cellar: { tier: state.cellar.tier, items: state.cellar.items.map(f => ({ ...f })) },
     bait: { equipped: state.bait.equipped, stock: { ...state.bait.stock } },
     discovered: [...state.discovered],
     records: structuredClone(state.records),
@@ -207,6 +210,20 @@ export function deserialize(data) {
       s.cooler.push(fish);
       seen.add(fish.uid);
       if (s.cooler.length === VEHICLES.truck.coolerSlots) break;
+    }
+  }
+  // The cellar (added to v13 later): a known tier, items validated like the bag's, capped at the tier's slots. Older saves have none.
+  if (data.cellar && typeof data.cellar === "object") {
+    const tier = Number.isInteger(data.cellar.tier) ? Math.min(MAX_CELLAR_TIER, Math.max(0, data.cellar.tier)) : 0;
+    s.cellar.tier = tier;
+    if (tier > 0 && Array.isArray(data.cellar.items)) {
+      for (const item of data.cellar.items) {
+        if (s.cellar.items.length >= CELLAR[tier].slots) break;
+        const fish = cleanItem(item, legacyHunting);
+        if (!fish || seen.has(fish.uid)) continue;
+        s.cellar.items.push(fish);
+        seen.add(fish.uid);
+      }
     }
   }
   if (Array.isArray(data.dropped)) { // older v12 saves lack it

@@ -379,6 +379,14 @@ export const BAGS = [
   { id: "bag_creel", name: "Big Creel", price: 5000, slots: 20 },
 ];
 
+// Home cellar (cold storage under the house): tier 0 = no cellar yet. Cheap on purpose, well below a rod tier and the bags;
+// items inside are safe, count for restoration hand-ins and are never sold from there (js/game/cellar.js).
+export const CELLAR = [
+  { tier: 0, name: "Cellar hatch", price: 0, slots: 0 },
+  { tier: 1, name: "Cold Cellar", price: 400, slots: 24 },
+  { tier: 2, name: "Deep Cellar", price: 1500, slots: 48 },
+];
+
 // Weather: rolled per time-of-day slot (deterministic per save, see weather.js). It shifts the fishing odds
 // and brings out weather-only species (FISH entries with a `weather` list).
 export const WEATHER_TYPES = ["clear", "rain", "fog", "storm"];

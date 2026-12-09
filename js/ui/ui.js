@@ -26,6 +26,7 @@ import { MAP } from "../game/map.js";
 import { isHard, isGameSpecies, foundSpecies } from "../game/clues.js";
 import { clueRowsHtml, clueToastNode } from "./clueCard.js";
 import { createProjectsTab } from "./projects.js";
+import { createCellarDialog } from "./cellar.js";
 
 const pct = v => `${Math.round(v * 100)}%`;
 const mult = v => `${+v.toFixed(2)}×`;
@@ -101,6 +102,7 @@ export function createUI(handlers) {
     bag: $("bag-dialog"), bagBody: $("bag-body"),
     garage: $("garage-dialog"), garageBody: $("garage-body"), garageCoins: $("garage-coins"),
     cooler: $("cooler-dialog"), coolerBody: $("cooler-body"),
+    cellar: $("cellar-dialog"), cellarBody: $("cellar-body"),
     board: $("board-dialog"), boardBody: $("board-body"), boardTabs: $("board-tabs"),
     unlock: $("unlock-dialog"), unlockTitle: $("unlock-title"), unlockText: $("unlock-text"), unlockPrice: $("unlock-price"), unlockHave: $("unlock-have"), unlockPay: $("unlock-pay"),
     unlockJobs: $("unlock-jobs"), unlockCost: $("unlock-cost"), unlockExtra: $("unlock-extra"),
@@ -148,7 +150,7 @@ export function createUI(handlers) {
   }
 
   // --- Dialog wiring ------------------------------------------------------
-  const dialogs = [el.unlock, el.shop, el.bag, el.cooler, el.garage, el.board, el.settings, el.skills, el.trophy, el.orders, el.sleep, el.permit, $("speech-dialog"), $("reward-dialog")];
+  const dialogs = [el.unlock, el.shop, el.bag, el.cooler, el.cellar, el.garage, el.board, el.settings, el.skills, el.trophy, el.orders, el.sleep, el.permit, $("speech-dialog"), $("reward-dialog")];
   document.querySelectorAll("[data-panel-icon]").forEach(node => { node.innerHTML = ICONS[node.dataset.panelIcon]; });
   document.querySelectorAll(".panel-head .close").forEach(button => { button.innerHTML = ICONS.close; });
   for (const d of dialogs) {
@@ -287,6 +289,7 @@ export function createUI(handlers) {
   document.querySelectorAll("#fishing [data-icon]").forEach(n => { n.innerHTML = ICONS[n.dataset.icon]; });
   el.laneFish.innerHTML = laneFishHtml("fish");
   $("btn-bag").addEventListener("click", () => openBag());
+  const cellarDialog = createCellarDialog({ dialog: el.cellar, body: el.cellarBody, getState: () => state, handlers, cell: bagCell });
   const projectsTab = createProjectsTab({ root: $("projects-body"), getState: () => state, handlers });
   el.ordersBody.addEventListener("click", e => { const b = e.target.closest("[data-hand-in]"); if (b && !b.disabled) handlers.handIn(b.dataset.handIn); });
   el.orders.querySelectorAll("[data-notice]").forEach(button => button.addEventListener("click", () => selectNotice(button.dataset.notice)));
@@ -493,14 +496,15 @@ export function createUI(handlers) {
     return (item.kind === "game" ? GAME_BY_ID : FISH_BY_ID)[item.speciesId];
   }
 
-  function bagCell(item) {
+  /** A bag slot; the cellar dialog reuses it with its own data attribute (`attr`), a `hint` and a `disabled` flag. */
+  function bagCell(item, { attr = item ? `data-bag-item="${item.uid}"` : "", hint = "", disabled = false } = {}) {
     if (!item) return '<li class="ui-slot bag-cell empty" aria-hidden="true"></li>';
     const species = bagItemSpecies(item);
     const game = item.kind === "game";
     const art = game ? gameSvg(species, { size: 72 }) : fishSvg(species, { size: 72 });
     const badge = item.rarity === "common" ? "" : `<span class="bag-rarity">${rarityHtml(item.rarity, 16)}</span>`;
-    return `<li><button type="button" class="ui-slot bag-cell" data-bag-item="${item.uid}"
-      aria-label="${species.name}" aria-pressed="false"><span class="bag-art" aria-hidden="true">${art}${badge}</span></button></li>`;
+    return `<li><button type="button" class="ui-slot bag-cell" ${attr} ${disabled ? "disabled" : ""}
+      aria-label="${species.name}${hint ? `, ${hint}` : ""}" ${hint ? `title="${species.name} · ${hint}"` : ""} aria-pressed="false"><span class="bag-art" aria-hidden="true">${art}${badge}</span></button></li>`;
   }
 
   function inspectBagItem(uid) {
@@ -597,12 +601,13 @@ export function createUI(handlers) {
     const trophy = state.trophies.find(matches);
     const bag = state.inventory.find(matches);
     const cooler = state.cooler.find(matches);
+    const cellar = state.cellar.items.find(matches);
     const dropped = state.dropped.find(drop => matches(drop.item))?.item;
-    const specimen = trophy ?? bag ?? cooler ?? dropped ?? { ...record, speciesId };
+    const specimen = trophy ?? bag ?? cooler ?? cellar ?? dropped ?? { ...record, speciesId };
     const price = sold ? record.soldFor ?? record.value
       : specimen.value != null ? priceOf(state, specimen) : null;
     const location = record.released ? "Released" : trophy ? "On the trophy wall"
-      : bag ? "In your bag" : cooler ? "In the truck cooler" : dropped ? "Dropped outdoors" : "";
+      : bag ? "In your bag" : cooler ? "In the truck cooler" : cellar ? "In the cellar" : dropped ? "Dropped outdoors" : "";
     return `<dl class="exhibit-stats">${exhibitStat(measureLabel, specimenMeasure(record))}
       ${rarity ? exhibitStat("Rarity", `${rarityHtml(record.rarity, 20)} ${rarity}`) : ""}
       ${price != null ? exhibitStat(sold ? "Sold for" : "Value", coinHtml(price)) : ""}
@@ -861,6 +866,7 @@ export function createUI(handlers) {
     if (el.bag.open) renderBag();
     if (el.garage.open) renderGarage();
     if (el.cooler.open) renderCooler();
+    if (el.cellar.open) cellarDialog.render();
     if (el.board.open) renderBoard();
     if (el.skills.open) renderSkills();
     if (el.trophy.open) renderTrophies();
@@ -1095,6 +1101,7 @@ export function createUI(handlers) {
   function openBag() { bagSelection = null; renderBag(); showModal(el.bag); }
   function openGarage(s) { state = s; setHeadPortrait($("garage-dialog").querySelector(".panel-icon"), "rosa", ICONS.truck); renderGarage(); showModal(el.garage); }
   function openCooler(s) { state = s; renderCooler(); showModal(el.cooler); }
+  function openCellar(s) { state = s; cellarDialog.render(); showModal(el.cellar); }
   function openBoard(section = "fish") {
     boardTab = section;
     exhibit = null;
@@ -1183,6 +1190,7 @@ export function createUI(handlers) {
     bind(s) { state = s; },
     /** Which key-toggled panel (bag, skills, orders, cooler) is open, for the I/K/O/C/Tab keys that also close it. */
     keyPanelOpen: () => ["bag", "skills", "orders", "cooler"].find(name => el[name].open) ?? null,
+    closeCellar() { if (el.cellar.open) el.cellar.close(); },
     closeKeyPanel() { for (const name of ["bag", "skills", "orders", "cooler"]) if (el[name].open) el[name].close(); },
     anyDialogOpen: () => dialogs.some(dialog => dialog.open) || guide.dialogOpen() || letterDialog.open,
     guide,
@@ -1190,7 +1198,7 @@ export function createUI(handlers) {
     openLetter(letter, onClose) { handlers.onDialogOpened?.(); return showLetter(letter, { onClose: () => { handlers.onDialogClosed?.(); onClose?.(); } }); },
     /** A toast with the creature's silhouette: a clue was learned. */
     toastClue(species, text, facts) { toastNode(clueToastNode(species, text, facts), 4700); },
-    openSpeech, openReward, openShop, openBag, openGarage, openCooler, openBoard, openSkills, openTrophies, openOrders, openPurchase, openSettings, openSleep, openPermits, toast, dangerPulse, refreshOpenPanels,
+    openSpeech, openReward, openShop, openBag, openGarage, openCooler, openCellar, openBoard, openSkills, openTrophies, openOrders, openPurchase, openSettings, openSleep, openPermits, toast, dangerPulse, refreshOpenPanels,
     /** The permit just bought gets its "Approved" stamp animation. */
     permitStamped(id) { permitFresh = id; if (el.permit.open) renderPermits(); },
 

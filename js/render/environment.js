@@ -568,6 +568,48 @@ export function buildHome(M) {
   k.pop();
   root.add(batch.build({ noShadow: [M.plank, M.plankDark] }));
 
+  // The cellar hatch in the floor east of the runner: nailed shut under crossed boards until the cellar is dug, then open with a
+  // propped lid, a ladder and a warm glow from below. Two small static batches (a few merged meshes), toggled by setCellar.
+  const iron = std("#3b3633"), pit = std("#120c08");
+  const glow = new THREE.MeshStandardMaterial({ color: "#7a4a1c", emissive: "#ffa040", emissiveIntensity: 0.85, roughness: 1 });
+  const glowCore = new THREE.MeshStandardMaterial({ color: "#a86a28", emissive: "#ffc060", emissiveIntensity: 1.1, roughness: 1 });
+  const hatchBatch = build => {
+    const hb = new Batch(), hk = new Kit(hb);
+    hk.push(h.cx + 3.3, 0.06, h.cz - 0.4);
+    build(hk);
+    hk.pop();
+    return hb.build({ castShadow: false });
+  };
+  const hatchClosed = hatchBatch(hk => {
+    hk.part(G.box(1.46, 0.05, 1.46), M.woodDark, [0, 0.02, 0]); // frame
+    for (const [i, x] of [-0.42, 0, 0.42].entries()) hk.part(G.box(0.4, 0.06, 1.28), i % 2 ? M.woodLight : M.wood, [x, 0.06, 0]);
+    for (const z of [-0.36, 0.36]) hk.part(G.box(1.28, 0.025, 0.1), iron, [0, 0.1, z]);
+    hk.part(G.cyl(0.08, 0.08, 0.03, 8), iron, [0, 0.1, 0.62]); // ring plate
+    hk.part(G.torus(0.14, 0.025, 5, 14), brass, [0, 0.13, 0.62], [Math.PI / 2 - 0.25, 0, 0]);
+    for (const sign of [-1, 1]) { // two boards nailed crosswise
+      hk.push(0, 0.13, -0.08, sign * 0.62);
+      hk.part(G.box(2.05, 0.05, 0.22), sign > 0 ? M.woodDark : M.trunk, [0, 0, 0]);
+      for (const x of [-0.82, -0.3, 0.3, 0.82]) hk.part(G.cyl(0.034, 0.034, 0.03, 6), brass, [x, 0.04, 0]);
+      hk.pop();
+    }
+  });
+  const hatchOpen = hatchBatch(hk => {
+    hk.part(G.box(1.46, 0.05, 1.46), M.woodDark, [0, 0.02, 0]); // frame
+    hk.part(G.box(1.12, 0.06, 1.12), pit, [0, 0.05, 0]);
+    hk.part(G.box(0.96, 0.02, 0.96), glow, [0, 0.085, 0]);
+    hk.part(G.box(0.6, 0.02, 0.6), glowCore, [0, 0.1, 0]);
+    for (const x of [-0.24, 0.24]) hk.part(G.box(0.07, 1.0, 0.07), M.wood, [x, 0.38, 0.42], [0.1, 0, 0]); // ladder rails reaching out of the hole
+    for (const y of [0.12, 0.34, 0.56]) hk.part(G.box(0.5, 0.05, 0.05), M.woodLight, [0, y, 0.42 - y * 0.1]);
+    hk.push(0, 0.1, -0.66, 0, 1, -1.78); // the lid, hinged at the back and leaning open
+    for (const [i, x] of [-0.42, 0, 0.42].entries()) hk.part(G.box(0.4, 0.06, 1.28), i % 2 ? M.woodLight : M.wood, [x, 0.03, 0.64]);
+    for (const z of [0.3, 0.98]) hk.part(G.box(1.28, 0.025, 0.1), iron, [0, 0.075, z]);
+    hk.part(G.torus(0.14, 0.025, 5, 14), brass, [0, 0.1, 0.64], [Math.PI / 2 - 0.25, 0, 0]);
+    hk.pop();
+    hk.part(G.box(0.34, 0.025, 0.1), iron, [-0.4, 0.07, -0.68]); // hinges
+    hk.part(G.box(0.34, 0.025, 0.1), iron, [0.4, 0.07, -0.68]);
+  });
+  root.add(hatchClosed, hatchOpen);
+
   function label(text, x, y, z, turn = 0) {
     const map = createSignTexture([[text, 70]], { width: 640, height: 128, bg: "#35534d", fg: "#fff1d2", border: "#a7814e" });
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 0.47), new THREE.MeshStandardMaterial({ map, transparent: true }));
@@ -583,7 +625,7 @@ export function buildHome(M) {
   fireLight.position.set(h.cx - W / 2 + 1.3, 1.1, h.cz - 0.4);
   root.add(fireLight);
   return {
-    root, fireLight, fire,
+    root, fireLight, fire, hatchClosed, hatchOpen,
     boardPos: new THREE.Vector3(h.cx - 2.6, 1.95, h.minZ + 0.153),
     trophySlots: [0, 1, 2].map(i => new THREE.Vector3(h.cx + 1.8 + i * 1.4, 2.04, h.minZ + 0.32)),
   };
