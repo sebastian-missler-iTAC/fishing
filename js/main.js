@@ -36,6 +36,7 @@ import { createRenderer } from "./render/scene.js";
 import { exportSaveFile, downloadTextFile, parseSaveFile, IMPORT_MAX_BYTES } from "./persistence/saveFile.js";
 import { loadGames, writeSave, createGame, renameGame, deleteGame, NAME_MAX } from "./persistence/save.js";
 import { createAudio } from "./audio/audio.js";
+import { createSaves } from "./app/saves.js";
 import { createDiscoveries } from "./app/discoveries.js";
 import { createTours } from "./app/tours.js";
 import { createHuntSession } from "./app/huntSession.js";
@@ -64,41 +65,6 @@ const game = {
   pendingNote: null, // a sighting note waiting for the legend card to close
   bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false },
 };
-
-// --- Persistence -----------------------------------------------------------
-const AUTOSAVE_MS = 10 * 60 * 1000;
-let games = new Map(); // game number -> { save, name }
-let gameId = 1; // the game being played
-let saveWrites = Promise.resolve();
-let revision = 0, savedRevision = 0;
-let unsavedMs = 0; // active play since the last successful write
-const LEAVE_SAVE_MS = 30 * 1000;
-const progressChanged = () => { revision++; };
-const gameEntry = id => games.get(id) ?? { save: null, name: "" };
-const gameName = id => games.get(id)?.name || `Game ${id}`;
-
-function saveNow() {
-  const id = gameId;
-  const snapshot = serialize(state, rng);
-  const snapshotRevision = revision;
-  const write = saveWrites.then(async () => {
-    await writeSave(snapshot, id);
-    games.set(id, { ...gameEntry(id), save: snapshot });
-    savedRevision = snapshotRevision;
-    unsavedMs = 0;
-  });
-  saveWrites = write.catch(() => {}); // A failed write must not stop the next save.
-  return write;
-}
-
-/** Safety net when the tab or app goes away (phones kill background apps without warning). It saves only after
- * real progress, so peeking into a game doesn't change its save. */
-function saveOnLeave() {
-  if (game.menu || (revision === savedRevision && unsavedMs < LEAVE_SAVE_MS)) return Promise.resolve();
-  return saveNow().catch(err => console.warn("Save on leave failed:", err));
-}
-// Desktop shell: the window's X button / Alt+F4 waits for this save before the app exits.
-window.desktop?.onBeforeClose?.(() => saveOnLeave());
 
 // --- Audio: starts on the first user gesture (browser autoplay rules) ----------
 const audio = createAudio();
@@ -322,7 +288,6 @@ const input = createInput({
 });
 const renderer = createRenderer(canvas);
 const life = createLife(); // villager rounds and wildlife behaviour (drawn by render/life.js)
-const { queueToast, flushQueuedToasts, clearQueuedToasts, learnClue, readLetter, rollLetterCatch, startReveal, endReveal, openSecret, keeperLine, showNote } = createDiscoveries({ game, ui, audio, input, renderer, afterChange, progressChanged });
 addEventListener("resize", () => renderer.resize());
 
 const markTouch = () => document.body.classList.add("touch");
@@ -342,20 +307,24 @@ addEventListener("touchstart", markTouch, { once: true, passive: true });
 
 // --- Main and pause menus --------------------------------------------------
 const gameMenu = createGameMenu({
-  onNewGame: newGame,
-  onRequestLoad: showLoad,
-  onLoad: loadGame,
-  onExport: exportGameFile,
-  onImport: importGameFile,
-  onRename: editGameName,
-  onDelete: removeGame,
+  onNewGame: (...args) => newGame(...args),
+  onRequestLoad: (...args) => showLoad(...args),
+  onLoad: (...args) => loadGame(...args),
+  onExport: (...args) => exportGameFile(...args),
+  onImport: (...args) => importGameFile(...args),
+  onRename: (...args) => editGameName(...args),
+  onDelete: (...args) => removeGame(...args),
   onSettings: () => ui.openSettings(),
-  onPause: pauseGame,
+  onPause: (...args) => pauseGame(...args),
   onResume: () => input.releaseAll(),
-  onSave: saveManually,
-  onMainMenu: returnToTitle,
-  onQuit: quitGame,
+  onSave: (...args) => saveManually(...args),
+  onMainMenu: (...args) => returnToTitle(...args),
+  onQuit: (...args) => quitGame(...args),
 });
+
+const { AUTOSAVE_MS, progressChanged, saveNow, saveOnLeave, addPlayMs, setGameState, newGame, showLoad, loadGame, exportGameFile, importGameFile, editGameName, removeGame, pauseGame, saveManually, quitGame, returnToTitle,
+  loadSavedGames, hasSaves, latestGame, getGameId } = createSaves({ game, ui, audio, input, renderer, gameMenu, syncProjects, clearQueuedToasts: () => clearQueuedToasts() });
+const { queueToast, flushQueuedToasts, clearQueuedToasts, learnClue, readLetter, rollLetterCatch, startReveal, endReveal, openSecret, keeperLine, showNote } = createDiscoveries({ game, ui, audio, input, renderer, afterChange, progressChanged });
 
 const { tourEvent, talkToGuide, askSkipTour, tourTip, gameCount, soldGame, huntTourEvent, showHuntIntro, huntTourTip, nearestAnimal, observeHuntTour } = createTours({ game, ui, audio, gameMenu, progressChanged, saveNow, queueToast });
 
@@ -422,236 +391,6 @@ function checkWaypoint() {
   state.waypoint = null;
   progressChanged();
   audio.play("chime");
-}
-
-function setGameState(data) {
-  const next = data ? deserialize(data) : createState();
-  setRun(next, createRng(next.rngSeed));
-  revision = savedRevision = unsavedMs = 0;
-  Object.assign(game, {
-    session: null, sessionResult: null, moveTarget: null, walking: false, travelling: false, charge: null,
-    ride: { speed: 0, steer: 0 }, autosaveMs: 0, ordersSeen: false, milestoneKey: undefined, weather: null, tourLost: false,
-    pendingLetter: null, closeCatchWhenReady: false, reveal: null, secretBusy: false,
-    hunt: null, landHunt: null, mineHunt: null, huntRng: null, pendingNote: null, stalkTip: false, rebuffTip: false, knock: 0, bow: { aiming: false, aimTime: 0, reload: 0, x: 0, z: 0, mouse: false, blocked: false }, speedMult: 1, flashlight: false, woundTip: false, scareTips: { n: 0, last: -Infinity, cause: null, since: -Infinity },
-  });
-  document.getElementById("btn-flashlight")?.setAttribute("aria-pressed", "false");
-  clearQueuedToasts();
-  ui.bind(state);
-  ui.hideCatchResult();
-  renderer.setWallboard(state.discovered);
-  renderer.setTrophies(state.trophies);
-  renderer.setHuntExhibit(state.huntLog);
-  renderer.setOwned(state);
-  syncProjects();
-  renderer.setMilestones(milestoneEffects(state));
-  renderer.setKeepsakes(secretsLogic.keepsakes(state));
-  input.releaseAll();
-}
-
-function startGame(data) {
-  setGameState(data);
-  game.menu = false;
-  gameMenu.closeLoad();
-  gameMenu.hideTitle();
-  audio.play("open");
-}
-
-async function newGame() {
-  if (!game.menu || game.menuBusy) return;
-  game.menuBusy = true;
-  gameMenu.setBusy(true);
-  try {
-    await saveWrites;
-    // Written right away under its own number, so Load Game finds it before the first autosave.
-    const fresh = createState();
-    fresh.tutorial = tutorial.startTutorial(); // only a New Game gets Wren's tour
-    const snapshot = serialize(fresh, null);
-    let saved = true;
-    try {
-      gameId = await createGame(snapshot);
-      games.set(gameId, { save: snapshot, name: "" });
-    } catch (err) {
-      console.warn("Could not save the new game:", err);
-      gameId = Date.now(); // a number no existing game uses, should storage start working again
-      saved = false;
-    }
-    startGame(snapshot);
-    if (!saved) ui.toast("Saving is not working right now.");
-  } finally {
-    game.menuBusy = false;
-    gameMenu.setBusy(false);
-  }
-}
-
-/** Every saved game, the most recently saved first. */
-function savedGames() {
-  return [...games].map(([id, { save }]) => ({ id, save, savedAt: Number(save.savedAt) || 0, old: !isCurrentSave(save) }))
-    .sort((a, b) => b.savedAt - a.savedAt);
-}
-
-/** Saves from before the open world are listed but cannot be loaded (they stay in storage untouched). */
-function loadMenuGames() {
-  return savedGames().map(({ id, save, savedAt, old }) => {
-    if (old) return { id, name: gameName(id), savedAt, old: true };
-    const preview = deserialize(save);
-    return { id, name: gameName(id), savedAt, level: skills.levelOf(preview.xp), location: regionName(preview.player) };
-  });
-}
-
-function showLoad() {
-  if (game.menu && !game.menuBusy) gameMenu.openLoad(loadMenuGames());
-}
-
-function loadGame(id) {
-  const data = games.get(id)?.save;
-  if (!game.menu || game.menuBusy || !data || !isCurrentSave(data)) return;
-  gameId = id;
-  startGame(data);
-}
-
-/** Download the stored (last saved) data of a game; the title screen is the only place it is reachable. */
-function exportGameFile(id) {
-  const save = games.get(id)?.save;
-  if (!game.menu || game.menuBusy || !save) return;
-  try {
-    const { filename, text } = exportSaveFile({ id, save, name: games.get(id).name });
-    downloadTextFile(filename, text);
-    gameMenu.setLoadStatus(`Exported ${gameName(id)} as a file.`);
-  } catch (err) {
-    console.warn("Could not export the game:", err);
-    gameMenu.setLoadStatus("Could not export the game. Try again.", true);
-  }
-}
-
-/** Always adds a new game (never overwrites one) from a picked save file. */
-async function importGameFile(file) {
-  if (!game.menu || game.menuBusy) return;
-  game.menuBusy = true;
-  gameMenu.setBusy(true);
-  try {
-    const parsed = file.size > IMPORT_MAX_BYTES ? { ok: false, error: "That file is too big to be a save (5 MB at most)." } : parseSaveFile(await file.text());
-    if (!parsed.ok) { gameMenu.setLoadStatus(parsed.error, true); return; }
-    const save = Number.isFinite(parsed.save.savedAt) ? parsed.save : { ...parsed.save, savedAt: Date.now() };
-    await saveWrites;
-    const id = await createGame(save);
-    const name = parsed.name ? await renameGame(id, parsed.name) : "";
-    games.set(id, { save, name });
-    gameMenu.setHasSaves(true);
-    gameMenu.setBusy(false);
-    gameMenu.openLoad(loadMenuGames(), id, "load-game");
-    gameMenu.setLoadStatus(`Imported ${gameName(id)}.`);
-  } catch (err) {
-    console.warn("Could not import the game:", err);
-    gameMenu.setLoadStatus("Could not import that file. Try again.", true);
-  } finally {
-    game.menuBusy = false;
-    gameMenu.setBusy(false);
-  }
-}
-
-async function editGameName(id) {
-  if (!game.menu || game.menuBusy || !games.has(id)) return;
-  game.menuBusy = true;
-  try {
-    const name = await gameMenu.askName({ value: gameName(id), placeholder: `Game ${id}`, maxLength: NAME_MAX });
-    if (name === null) return;
-    gameMenu.setBusy(true);
-    await saveWrites;
-    // The prefilled default is not a custom name.
-    const stored = await renameGame(id, name.trim() === `Game ${id}` ? "" : name);
-    games.set(id, { ...gameEntry(id), name: stored });
-    gameMenu.setBusy(false);
-    gameMenu.openLoad(loadMenuGames(), id);
-  } catch (err) {
-    console.warn("Could not rename the game:", err);
-    gameMenu.setLoadStatus("Could not rename the game. Try again.", true);
-  } finally {
-    game.menuBusy = false;
-    gameMenu.setBusy(false);
-  }
-}
-
-async function removeGame(id) {
-  if (!game.menu || game.menuBusy || !games.has(id)) return;
-  game.menuBusy = true;
-  try {
-    const confirmed = await gameMenu.confirm({
-      title: `Delete ${gameName(id)}?`,
-      message: "Its save is removed for good. Other games are kept.",
-      confirmLabel: "Delete",
-    });
-    if (!confirmed) return;
-    gameMenu.setBusy(true);
-    await saveWrites;
-    await deleteGame(id);
-    games.delete(id);
-    gameMenu.setBusy(false);
-    gameMenu.setHasSaves(games.size > 0);
-    gameMenu.openLoad(loadMenuGames()); // stays open when empty: Import is still there
-  } catch (err) {
-    console.warn("Could not delete the game:", err);
-    gameMenu.setLoadStatus("Could not delete the game. Try again.", true);
-  } finally {
-    game.menuBusy = false;
-    gameMenu.setBusy(false);
-  }
-}
-
-function pauseGame() {
-  if (game.menu || game.menuBusy || game.travelling || ui.anyDialogOpen() || gameMenu.anyDialogOpen()) return;
-  input.releaseAll();
-  gameMenu.setSaveStatus("");
-  gameMenu.openPause();
-  audio.play("open");
-}
-
-async function saveManually() {
-  if (game.menu || game.menuBusy || !gameMenu.pauseOpen()) return;
-  game.menuBusy = true;
-  gameMenu.setBusy(true);
-  gameMenu.setSaveStatus("Saving…");
-  try {
-    await saveNow();
-    gameMenu.setSaveStatus("Game saved.");
-    audio.play("record");
-    return true;
-  } catch (err) {
-    console.warn("Manual save failed:", err);
-    gameMenu.setSaveStatus("Could not save the game. Try again.", true);
-    return false;
-  } finally {
-    game.menuBusy = false;
-    gameMenu.setBusy(false);
-  }
-}
-
-/** Desktop shell only: from the pause menu save first, from the title screen just quit. */
-async function quitGame() {
-  if (!window.desktop || game.menuBusy) return;
-  if (gameMenu.pauseOpen() && !(await saveManually())) return;
-  window.desktop.quit();
-}
-
-async function returnToTitle() {
-  if (game.menu || game.menuBusy || !gameMenu.pauseOpen()) return;
-  game.menuBusy = true;
-  try {
-    await saveWrites;
-    if (revision !== savedRevision) {
-      const confirmed = await gameMenu.confirm({
-        title: "Return to the main menu?",
-        message: "Progress since your last save will be lost.",
-        confirmLabel: "Return to Main Menu",
-      });
-      if (!confirmed) return;
-    }
-    game.menu = true;
-    gameMenu.closePause();
-    setGameState();
-    gameMenu.showTitle({ hasSaves: games.size > 0 });
-  } finally {
-    game.menuBusy = false;
-  }
 }
 
 addEventListener("keydown", e => {
@@ -1012,7 +751,7 @@ function frame(now) {
   const dialogOpen = ui.anyDialogOpen() || gameMenu.anyDialogOpen() || mapView.isOpen() || !active;
   if (active) {
     advanceTime(state, dt * 1000);
-    if (wasActive) { game.autosaveMs += elapsedMs; unsavedMs += elapsedMs; }
+    if (wasActive) { game.autosaveMs += elapsedMs; addPlayMs(elapsedMs); }
     if (orders.ensureOrders(state)) ui.refreshOpenPanels();
     // A new day puts up new orders and rumours: one gentle toast per day (Nell's marker stays until the board is opened).
     if (game.ordersSeen && state.ordersSeenDay < state.day && game.ordersToastDay !== state.day) {
@@ -1195,25 +934,18 @@ function frame(now) {
 async function boot() {
   terrain.buildTerrain(); // height grid, trees and walk grid up front (about 150 ms), not in the first frame
   if (game.menu) gameMenu.showTitle({ loading: true });
-  let error = null;
-  try {
-    games = await loadGames();
-  } catch (err) {
-    console.warn("Could not read saves:", err);
-    error = "Could not read your saves.";
-  }
+  const error = await loadSavedGames();
   if (game.menu) {
     setGameState();
-    gameMenu.showTitle({ hasSaves: games.size > 0 });
+    gameMenu.showTitle({ hasSaves: hasSaves() });
     if (error) gameMenu.setTitleStatus(error, true);
   } else {
-    const latest = savedGames().find(g => !g.old); // debug boot: continue the most recently saved game
-    if (latest) gameId = latest.id;
+    const latest = latestGame(); // debug boot: continue the most recently saved game
     setGameState(latest?.save);
   }
   requestAnimationFrame(frame);
 
   // Test/debug hook, only with ?debug in the URL.
-  if (params.has("debug")) installDebug({ game, ui, audio, renderer, life, saveNow, getGameId: () => gameId, syncProjects, startReveal, showNote });
+  if (params.has("debug")) installDebug({ game, ui, audio, renderer, life, saveNow, getGameId, syncProjects, startReveal, showNote });
 }
 boot();
