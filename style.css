@@ -1639,13 +1639,13 @@ body.touch .cast-meter { right: max(12px, env(safe-area-inset-right)); bottom: c
 .clue-row.unknown b { font-weight: 800; font-size: 13px; }
 .clue-row.unknown small { font-size: 11px; font-weight: 600; color: var(--wood-dark); }
 .clue-q { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #d7c39a; color: var(--ui-cell); font-weight: 900; font-size: 15px; }
-.toast.toast-clue { display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 8px; border-radius: 22px; text-align: left; max-width: min(440px, 92vw); animation-duration: 4.6s; }
-.toast-clue-art { display: grid; place-items: center; flex: none; width: 58px; height: 42px; border-radius: 10px; background: radial-gradient(ellipse, var(--ui-cell), var(--paper-2)); }
-.toast-clue-art svg { width: 54px; height: auto; }
-.toast-clue-text { display: grid; gap: 1px; font-size: 13px; line-height: 1.25; }
-.toast-clue-text b { display: flex; align-items: center; gap: 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: #bfe3a0; }
-.toast-clue-text b svg { width: 16px; height: 16px; }
-.toast-clue-text small { color: var(--paper-2); font-size: 12px; }
+.toast.toast-clue { display: flex; align-items: center; gap: 10px; padding: 12px 24px 12px 12px; border-radius: 28px; text-align: left; max-width: min(620px, 94vw); animation-duration: 4.6s; }
+.toast-clue-art { display: grid; place-items: center; flex: none; width: 84px; height: 60px; border-radius: 12px; background: radial-gradient(ellipse, var(--ui-cell), var(--paper-2)); }
+.toast-clue-art svg { width: 78px; height: auto; }
+.toast-clue-text { display: grid; gap: 2px; font-size: 18px; line-height: 1.3; }
+.toast-clue-text b { display: flex; align-items: center; gap: 5px; font-size: 15px; text-transform: uppercase; letter-spacing: 0.06em; color: #bfe3a0; }
+.toast-clue-text b svg { width: 20px; height: 20px; }
+.toast-clue-text small { color: var(--paper-2); font-size: 15px; }
 .shop-bubble {
   flex: none; max-height: min(120px, 24dvh); overflow-y: auto; position: relative;
   margin: 10px 14px 0; padding: 6px 12px; background: var(--ui-cell); border: 1px solid var(--ui-border); border-radius: 12px;
