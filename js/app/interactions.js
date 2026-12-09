@@ -16,7 +16,7 @@ import * as huntLogic from "../game/hunt.js";
 import { claimable } from "../game/collection.js";
 
 export function createInteractions({ game, ui, audio, input, renderer, life, gameMenu, mapView, flashlightButton, afterChange, progressChanged,
-  tourEvent, talkToGuide, learnClue, keeperLine, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow }) {
+  tourEvent, talkToGuide, learnClue, keeperLine, keeperHintDue, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow }) {
   function buyBoat() {
     if (!economy.buyBoat(state)) return;
     ui.toast("The boat is yours! Sail offshore or survey the wreck at the old pier.");
@@ -252,7 +252,7 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
           audio.play("ui");
           break;
         }
-        ui.openShop(state, { shop: it.shop, coolerNearby: truckCanSell(), line: keeperLine(it.shop) });
+        ui.openShop(state, { shop: it.shop, coolerNearby: truckCanSell(), talk: { ready: keeperHintDue(it.shop), get: () => keeperLine(it.shop) } });
         if (it.shop.endsWith("Kiosk")) tourEvent("kiosk");
         if (!state.inventory.length && it.shop === "store") tourEvent("shop"); // nothing to sell: seeing the shop is enough
         break;
