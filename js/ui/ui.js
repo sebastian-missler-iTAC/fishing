@@ -26,6 +26,7 @@ import { MAP } from "../game/map.js";
 import { isHard, isGameSpecies, foundSpecies } from "../game/clues.js";
 import { clueRowsHtml, clueToastNode } from "./clueCard.js";
 import { createProjectsTab } from "./projects.js";
+import { pinnedGoals, stockFor } from "../game/projectPins.js";
 import { createCellarDialog } from "./cellar.js";
 
 const pct = v => `${Math.round(v * 100)}%`;
@@ -113,7 +114,7 @@ export function createUI(handlers) {
     skillsPoints: $("skills-points"), skillsDetail: $("skills-detail"),
     trophy: $("trophy-dialog"), trophyBody: $("trophy-body"),
     orders: $("orders-dialog"), ordersBody: $("orders-body"), ordersDay: $("orders-day"),
-    ordersHint: $("orders-hint"), rumoursBody: $("rumours-body"), rumourList: $("rumour-list"), pinnedRumour: $("pinned-rumour"), hudRumour: $("hud-rumour"),
+    ordersHint: $("orders-hint"), rumoursBody: $("rumours-body"), rumourList: $("rumour-list"), pinnedRumour: $("pinned-rumour"), hudRumour: $("hud-rumour"), hudGoals: $("hud-goals"),
     legendBanner: $("legend-banner"), mgBoss: $("mg-boss"),
     hpGame: $("harpoon-game"), hpTarget: $("hp-target"), hpAim: $("hp-aim"), hpMark: $("hp-mark"), hpHits: $("hp-hits"), hpLeft: $("hp-left"),
     hpResult: $("hp-result"), hpName: $("hp-name"), hpTitle: $("hp-title"), hpExit: $("hp-exit"),
@@ -300,6 +301,12 @@ export function createUI(handlers) {
     handlers.toggleRumour(pinRumour);
     renderRumours();
     el.rumourList.querySelector(`[data-pin-rumour="${pinRumour}"]`)?.focus({ preventScroll: true });
+  });
+  el.hudGoals.addEventListener("click", e => {
+    if (!e.target.closest("[data-goals-toggle]")) return;
+    last.goalsCollapsed = !last.goalsCollapsed;
+    last.goalsKey = null;
+    updateGoals();
   });
   el.trophyBody.addEventListener("click", e => {
     const b = e.target.closest("button");
@@ -1209,7 +1216,32 @@ export function createUI(handlers) {
 
   const setText = (node, key, value) => { if (last[key] !== value) { last[key] = value; node.textContent = value; } };
 
+  /** HUD tracker of pinned project goals: icon, progress and where to hand in; collapsible, hidden while the hotbar is. */
+  function updateGoals() {
+    const goals = el.hotbar.hidden || !state ? [] : pinnedGoals(state);
+    const collapsed = !!last.goalsCollapsed;
+    const rows = goals.map(g => ({ g, stock: g.req ? stockFor(state, g.req) : null }));
+    const key = `${collapsed}|${rows.map(({ g, stock }) => `${g.key}:${g.have}:${stock ? `${stock.cellar},${stock.cooler},${stock.bag}` : state.coins >= 1}`).join(";")}`;
+    if (last.goalsKey === key) return;
+    last.goalsKey = key;
+    el.hudGoals.hidden = !goals.length;
+    if (!goals.length) { el.hudGoals.innerHTML = ""; return; }
+    const STORES = [["cellar", "cellar", "Cellar"], ["cooler", "crate", "Truck cooler"], ["bag", "bag", "Bag"]];
+    const where = stock => {
+      if (!stock) return "Pay at Nell's board";
+      const have = STORES.filter(([id]) => stock[id] > 0);
+      return have.length ? `${have.map(([id, ico, label]) => `<span class="goal-have" title="${stock[id]} in the ${label.toLowerCase()}">${ICONS[ico]}${stock[id]}</span>`).join("")} ready, hand in at Nell's board` : "Hand in at Nell's board";
+    };
+    const body = collapsed ? "" : rows.map(({ g, stock }) => `<div class="goal-row"><span class="goal-ico" aria-hidden="true">${ICONS[g.icon]}</span>
+      <div class="goal-main"><strong>${g.text}</strong>
+        <div class="ui-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${g.need}" aria-valuenow="${g.have}" aria-label="${g.text}"><span style="width:${Math.min(100, g.have / g.need * 100)}%"></span></div>
+        <span class="goal-where">${where(stock)}</span></div>
+      <span class="goal-count">${g.req ? `${g.have}/${g.need}` : `${Math.round(g.have / g.need * 100)}%`}</span></div>`).join("");
+    el.hudGoals.innerHTML = `<button type="button" class="goals-toggle" data-goals-toggle aria-expanded="${!collapsed}" title="${collapsed ? "Show" : "Hide"} pinned goals">${ICONS.flag}<b>Pinned goals</b><span class="goals-n">${goals.length}</span><span class="goals-chev" aria-hidden="true">${collapsed ? "&#9656;" : "&#9662;"}</span></button>${body}`;
+  }
+
   return {
+    updateGoals,
     bind(s) { state = s; },
     /** Which key-toggled panel (bag, skills, orders, cooler) is open, for the I/K/O/C/Tab keys that also close it. */
     keyPanelOpen: () => ["bag", "skills", "orders", "cooler"].find(name => el[name].open) ?? null,

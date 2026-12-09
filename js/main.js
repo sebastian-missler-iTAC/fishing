@@ -14,6 +14,7 @@ import * as economy from "./game/economy.js";
 import * as skills from "./game/skills.js";
 import * as orders from "./game/orders.js";
 import * as projectsLogic from "./game/projects.js";
+import * as projectPins from "./game/projectPins.js";
 import * as cellarLogic from "./game/cellar.js";
 import * as weather from "./game/weather.js";
 import * as tutorial from "./game/tutorial.js";
@@ -199,6 +200,14 @@ const ui = createUI({
     projectEvents(res.events);
     afterChange();
   },
+  togglePin(key) {
+    const res = projectPins.togglePin(state, key);
+    if (!res) { audio.play("denied"); return; }
+    if (res === "full") { ui.toast(`Only ${projectPins.MAX_PINS} goals can be pinned. Unpin one first.`); audio.play("denied"); return; }
+    audio.play("ui");
+    progressChanged();
+    ui.refreshOpenPanels();
+  },
   moveCellar(uid, toCellar) {
     if (!(toCellar ? cellarLogic.deposit(state, uid) : cellarLogic.withdraw(state, uid))) { audio.play("denied"); return; }
     audio.play("ui");
@@ -291,6 +300,7 @@ function syncProjects() {
 }
 
 function afterChange() {
+  projectPins.prunePins(state); // a goal that is met drops off the tracker
   syncProjects();
   ui.refreshOpenPanels();
   renderer.setWallboard(state.discovered);
@@ -397,6 +407,7 @@ function mapViewData() {
   });
   return { player: { x: p.x, z: p.z, facing: p.facing }, vehicles, waypoint: state.waypoint, permits: permitsFor(state), secretsFound: state.secretsFound, rumour: rumours.pinnedSpecies(state),
     mine: mineOpen(state) ? { x: MINE_DOOR.x, z: MINE_DOOR.z } : null, // the Old Mine's door, marked once the project opens it
+    pins: projectPins.pinSpots(state), // pinned project goals: the waters, grounds and sites to mark
     decks: projectsLogic.projectDecks(state) }; // the built (or half-built) project piers, drawn as jetties
 }
 document.getElementById("hotbar").addEventListener("click", () => tourEvent("hotbar")); // any quick slot counts for the tour
@@ -907,6 +918,7 @@ function frame(now) {
   ui.updateHud(state, bucket, regionName(state.player));
   ui.setWeather(wx, weather.nextWeather(state));
   ui.updateRumour(wx);
+  ui.updateGoals();
   ui.updateFishing(game.session);
   const result = ui.catchVisible() && game.session ? (game.session.outcome === "caught" ? "caught" : "lost") : null;
   const questReady = (!state.lakeOrder.done && state.lakeOrder.progress >= content.LAKE_ORDER.count)

@@ -4,20 +4,13 @@
 // (payProject, handInProject, fillProject, projectSources) wired in main.js. Rules live in js/game/projects.js.
 import { PROJECTS, LOCATION_LABELS, GROUND_NAMES, FISH_BY_ID, GAME_BY_ID } from "../game/content.js";
 import { progressOf, candidates, coolerMatches } from "../game/projects.js";
+import { reqText as reqLabel, pinKey, isPinned, MAX_PINS } from "../game/projectPins.js";
 import { fishSvg } from "./fishArt.js";
 import { gameSvg } from "./gameArt.js";
 import { ICONS } from "./icons.js";
 
 const coin = n => `<span class="value"><span class="coin-icon" aria-hidden="true"></span>${n.toLocaleString("en-US")}</span>`;
 const PAY_STEPS = [100, 1000];
-
-/** What one requirement slot asks for, as { icon, text }. */
-function reqLabel(req) {
-  if (req.kind === "fish") return { icon: "fish", text: `Fish from ${LOCATION_LABELS[req.location]}` };
-  if (req.kind === "game") return { icon: "paw", text: `Animals from ${GROUND_NAMES[req.ground]}` };
-  if (req.kind === "bigGame") return { icon: "paw", text: "A big animal, any ground" };
-  return { icon: "star", text: "A legendary fish or animal" };
-}
 
 const SOURCE = { cellar: { icon: "cellar", label: "Cellar" }, cooler: { icon: "crate", label: "Truck cooler" }, bag: { icon: "bag", label: "Bag" } };
 const itemName = item => (item.kind === "game" ? GAME_BY_ID[item.speciesId] : FISH_BY_ID[item.speciesId])?.name ?? "Catch";
@@ -32,6 +25,12 @@ export function createProjectsTab({ root, getState, handlers }) {
       Array.from({ length: n }, (_, i) => `<i class="${i <= p.stage ? "on" : ""}${i === n - 1 ? " last" : ""}"></i>`).join("")}</div>`;
   }
 
+  /** The pin toggle of one goal (a requirement id or "coins"). */
+  function pinBtn(state, projectId, goalId, text) {
+    const key = pinKey(projectId, goalId), on = isPinned(state, key);
+    return `<button type="button" class="ui-icon-btn proj-pin ${on ? "on" : ""}" data-pin="${key}" aria-pressed="${on}" aria-label="${on ? "Unpin" : "Pin"} goal: ${text}" title="${on ? "Unpin from the HUD and map" : `Pin to the HUD and mark it on the map (up to ${MAX_PINS})`}">${ICONS.flag}</button>`;
+  }
+
   function slotsHtml(state, p) {
     return p.reqs.map(req => {
       const { icon, text } = reqLabel(req);
@@ -40,7 +39,7 @@ export function createProjectsTab({ root, getState, handlers }) {
         const isOpen = picker && picker.id === p.project.id && picker.reqId === req.id && i === req.have;
         return `<button type="button" class="ui-slot proj-slot ${filled ? "filled" : ""}" data-slot="${p.project.id}:${req.id}" aria-label="${text}${filled ? ", handed in" : ""}" aria-pressed="${!!isOpen}" ${filled ? "disabled" : ""}>${filled ? ICONS.check : ICONS[icon]}</button>`;
       }).join("");
-      return `<div class="proj-req"><span class="proj-req-text">${ICONS[icon]} ${text}</span><span class="proj-slots">${slots}</span><span class="meta">${req.have} / ${req.count}</span></div>`;
+      return `<div class="proj-req"><span class="proj-req-text">${ICONS[icon]} ${text}</span><span class="proj-slots">${slots}</span><span class="meta">${req.have} / ${req.count}</span>${req.have < req.count && p.status === "open" ? pinBtn(state, p.project.id, req.id, text) : ""}</div>`;
     }).join("");
   }
 
@@ -85,7 +84,7 @@ export function createProjectsTab({ root, getState, handlers }) {
       body = `<div class="proj-locked">${ICONS.lock} <span class="meta">Coming in a later update</span></div>`;
     } else {
       const bar = `<div class="proj-coins"><div class="ui-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${project.coins}" aria-valuenow="${p.paid}" aria-label="Coins paid"><span style="width:${Math.min(100, (p.paid / project.coins) * 100)}%"></span></div>
-        <span class="meta">${coin(p.paid)} / ${coin(project.coins)}</span></div>`;
+        <span class="meta">${coin(p.paid)} / ${coin(project.coins)}</span>${status === "open" && p.remaining >= 1 ? pinBtn(state, project.id, "coins", `Coins for ${project.name}`) : ""}</div>`;
       body = `${pips(p)}${bar}${slotsHtml(state, p)}${status === "done" ? "" : payHtml(state, p)}${pickerHtml(state, p)}`;
     }
     return `<article class="proj-card ${status}" data-project="${project.id}">
@@ -103,6 +102,14 @@ export function createProjectsTab({ root, getState, handlers }) {
 
   root.addEventListener("click", e => {
     const state = getState(), card = e.target.closest("[data-project]");
+    const pin = e.target.closest("[data-pin]");
+    if (pin) {
+      const key = pin.dataset.pin;
+      handlers.togglePin(key);
+      render();
+      root.querySelector(`[data-pin="${key}"]`)?.focus({ preventScroll: true });
+      return;
+    }
     const pay = e.target.closest("[data-pay]");
     if (pay && !pay.disabled) {
       const [id, amount] = pay.dataset.pay.split(":");

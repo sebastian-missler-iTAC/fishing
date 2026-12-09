@@ -4,6 +4,7 @@ const svg = uiSvg;
 const ink = `fill="none" stroke="currentColor"`;
 
 export const ICONS = {
+  flag: svg(`<path d="M6 21V3.500" fill="none" stroke="#754733"/><path d="M6 4.500c3.500-2 5.500 2 12 0v8c-6.500 2-8.500-2-12 0Z" fill="#dc7d62" stroke="#8c4a36"/>`),
   flashlight: svg(`<path d="M8 3.5h8l1 4-2 2v7l-2 4h-2l-2-4v-7l-2-2Z" fill="#f2d89e" stroke="#755232"/><path d="M8 7.5h8M10 10h4" stroke="#755232"/><path d="m10 17 2 2 2-2" fill="none" stroke="#d49a44"/>`),
   pencil: svg(`<path d="M4 20l1-4.5L16 4.5a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.500 19ZM14 6.500l3.500 3.500" fill="none" stroke="currentColor"/>`),
   download: svg(`<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" ${ink}/>`),

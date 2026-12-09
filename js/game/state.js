@@ -5,6 +5,7 @@ import { STARTING_COINS, DAY_LENGTH_MS, FISH_BY_ID, GEAR, GEAR_SLOTS, RARITIES, 
 const COOLER_BONUS_MAX = SKILLS_BY_ID.cooler_master.max * SKILLS_BY_ID.cooler_master.per;
 const CELLAR_BONUS_MAX = SKILLS_BY_ID.cellar_keeper.max * SKILLS_BY_ID.cellar_keeper.per;
 import { sanitizeProjects, missingConditions } from "./projects.js";
+import { sanitizePins } from "./projectPins.js";
 import { WORLD, isWalkable, TRAVEL } from "./world.js";
 import { mineOpen } from "./mine.js";
 import { sanitizeSkills } from "./skills.js";
@@ -81,6 +82,7 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     huntTour: null, // { weapon, done: [step ids] } while Hugo's hunting tour runs (js/game/huntTour.js)
     waypoint: null, // { x, z } map pin that drives the ground arrow and beacon, or null
     projects: {}, // village restoration projects: { [id]: { paid, handed: [requirement ids], stage, done } } (js/game/projects.js)
+    projectPins: [], // pinned project goals, "projectId:coins" | "projectId:reqId" (js/game/projectPins.js)
     tutorial: null, // { done: [step ids] } while Wren's new-game tour runs (see tutorial.js); a New Game starts it
     rngSeed: seed >>> 0,
     weatherSeed: Math.imul(seed ^ 0x3c6ef372, 0x2545f491) >>> 0, // fixed per save: weather is derived from it
@@ -127,6 +129,7 @@ export function serialize(state, rng) {
     milestonesClaimed: [...state.milestonesClaimed],
     tutorial: state.tutorial ? { done: [...state.tutorial.done] } : null,
     projects: Object.fromEntries(Object.entries(state.projects).map(([id, e]) => [id, { paid: e.paid, handed: [...e.handed], stage: e.stage, done: e.done }])),
+    projectPins: [...(state.projectPins ?? [])],
     letters: [...state.letters],
     secretsFound: [...state.secretsFound],
     clues: Object.fromEntries(Object.entries(state.clues).map(([id, keys]) => [id, [...keys]])),
@@ -268,6 +271,7 @@ export function deserialize(data) {
   // Projects (older v13 saves lack them): an entry only stays while the project could really be funded (permit chain and level hold).
   s.projects = sanitizeProjects(data.projects);
   for (const id of Object.keys(s.projects)) if (PROJECT_BY_ID[id].later || missingConditions(s, PROJECT_BY_ID[id]).length) delete s.projects[id];
+  s.projectPins = sanitizePins(data.projectPins, s); // goals of open projects only; met goals drop
   // The area check above trusted the raw save; if the mine project did not survive validation, step back out at its door.
   if (s.player.area === "mine" && !mineOpen(s)) s.player = { x: TRAVEL.fromMine.x, z: TRAVEL.fromMine.z, facing: 0, area: "land" };
   s.waypoint = sanitizeWaypoint(data.waypoint);
