@@ -197,8 +197,8 @@ export function createHuntSession({ game, ui, audio, input, renderer, afterChang
       else if (e.type === "blocked") audio.play("thud");
       else if (e.type === "hit") {
         audio.play("thud");
-        if (e.quality === "wounded" && !game.woundTip && !content.GAME_BY_ID[e.speciesId]?.danger) { game.woundTip = true; ui.toast("Wounded! It limps off slower. A second hit drops it."); }
-      } else if (e.type === "down") { huntTourEvent("down"); ui.toast(`${e.quality === "clean" ? "Clean shot! " : ""}The ${animalName(e.speciesId)} is down. Pick it up.`); }
+        if (e.quality === "wounded" && e.weapon !== "vehicle" && !game.woundTip && !content.GAME_BY_ID[e.speciesId]?.danger) { game.woundTip = true; ui.toast("Wounded! It limps off slower. A second hit drops it."); }
+      } else if (e.type === "down") { huntTourEvent("down"); ui.toast(e.by === "vehicle" ? `The ${animalName(e.speciesId)} did not get out of the way. Pick it up.` : `${e.quality === "clean" ? "Clean shot! " : ""}The ${animalName(e.speciesId)} is down. Pick it up.`); }
       else if (e.type === "despawn" && e.reason === "down") {
         state.bundles.push({ id: e.id, x: e.x, z: e.z, speciesId: e.speciesId, quality: e.quality, left: huntLogic.BUNDLE_S });
       } else if (e.type === "charge") { // a bear rears up: the warning, then it runs at you
@@ -277,7 +277,7 @@ export function createHuntSession({ game, ui, audio, input, renderer, afterChang
     syncSought(hunt);
     const flashlightActive = game.flashlight && !state.riding && (area === "mine" || ["dusk", "night"].includes(timeBucket(state.timeMs)));
     const safe = !!state.riding || (area === "mine" ? mineSafeAt(state.player.x, state.player.z) : huntLogic.attackSafe(state.player.x, state.player.z));
-    hunt.update(dt, { player: { x: state.player.x, z: state.player.z, facing: state.player.facing, moving: game.walking, safe, sneak: !!armedWeapon() && actions.sneak, flashlight: flashlightActive }, wind: area === "mine" ? { dx: 0, dz: 0, speed: 0 } : huntWind(wx, lifeFrame) });
+    hunt.update(dt, { player: { x: state.player.x, z: state.player.z, facing: state.player.facing, moving: game.walking || (!!state.riding && game.ride.speed > 0.5), vehicle: state.riding || null, speed: state.riding ? game.ride.speed : 0, safe, sneak: !!armedWeapon() && actions.sneak, flashlight: flashlightActive }, wind: area === "mine" ? { dx: 0, dz: 0, speed: 0 } : huntWind(wx, lifeFrame) });
     if (dt > 0) handleHuntEvents(hunt.events);
     return dt > 0 ? hunt.events : [];
   }
