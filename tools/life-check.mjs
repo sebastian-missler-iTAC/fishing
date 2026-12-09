@@ -1,6 +1,7 @@
 // Villager day plans: determinism, variety, walkable ground, roads for cyclists, homes at night, weather.
 // Usage: node tools/life-check.mjs [days]   (default 60)
-import { makeCast } from "../js/game/life.js";
+import { applySite, makeCast } from "../js/game/life.js";
+import { siteBucketOf } from "../js/game/lifeSites.js";
 import { BUCKET_S, DAY_S, LIGHTS_OUT, NIGHTFALL, dayWeathers, planActor, scheduledPose } from "../js/game/lifePlan.js";
 import { MAP } from "../js/game/map.js";
 import { isLandWalkable, roadEdgeAt } from "../js/game/terrain.js";
@@ -112,6 +113,58 @@ for (const seed of SEEDS) {
     planActor(fresh[i], target, seed, dayWeathers(seed, target), fresh);
     if (hashOf(sampleDay(actor)) !== hashOf(sampleDay(fresh[i]))) fail(`${actor.id}: reload differs on day ${target}`);
   }
+}
+
+// --- Restoration sites: nobody stands on a deck that is not built yet, on the islet before its bridge, or on the skerry ---------
+{
+  const { PROJECTS, PROJECT_BY_ID } = await import("../js/game/content.js");
+  const { archRects, pierRects, projectDecks, stageOf } = await import("../js/game/projects.js");
+  const { deckAt, islandAt, setExtraDecks } = await import("../js/game/terrain.js");
+  const { onSkerry } = await import("../js/game/lighthouse.js");
+  const fullDecks = PROJECTS.filter(p => p.deck).flatMap(p => (p.deck.kind === "arch" ? archRects : pierRects)(p.deck));
+  const onRect = (r, x, z) => {
+    const dx = x - r.x, dz = z - r.z, c = Math.cos(r.ry), s = Math.sin(r.ry);
+    return Math.abs(dx * c - dz * s) < r.w / 2 && Math.abs(dx * s + dz * c) < r.d / 2;
+  };
+  // A state for each visible stage (0 = untouched, 2 = half the deck, last = finished) of a project.
+  const stateAt = (id, wanted) => {
+    const p = PROJECT_BY_ID[id], last = p.stages.length + 1, done = wanted >= last;
+    return { paid: done || wanted >= 2 ? p.coins : 0, handed: done ? p.reqs.flatMap(r => Array(r.count).fill(r.id)) : [], stage: 0, done };
+  };
+  let posed = 0, onBank = 0;
+  for (const stage of [0, 2, 3]) {
+    const state = { projects: { forestPier: stateAt("forestPier", stage), islandBridge: stateAt("islandBridge", stage), lighthouse: stateAt("lighthouse", stage + 1), oldMine: stateAt("oldMine", stage) } };
+    for (const id of ["forestPier", "islandBridge"]) if (stageOf(state, id) !== stage) fail(`site test: ${id} should be at stage ${stage}, got ${stageOf(state, id)}`);
+    const bridgeDone = stage === 3;
+    setExtraDecks(projectDecks(state));
+    for (const seed of SEEDS) {
+      const actors = makeCast(seed);
+      for (const day of [1, 2, 3, 4, 5, 6]) {
+        const weathers = dayWeathers(seed, day);
+        for (const actor of actors) {
+          // life.js applies the site spot of the project's stage before planning; do the same here.
+          applySite(actor, siteBucketOf(state, actor.id));
+          planActor(actor, day, seed, weathers, actors);
+          for (let t = 0; t < DAY_S; t += STEP) {
+            if (!scheduledPose(actor, t, pose)) continue;
+            posed++;
+            const where = `${actor.id} stage ${stage} day ${day} t=${t} at ${pose.x.toFixed(1)},${pose.z.toFixed(1)}`;
+            if (!solid(pose.x, pose.z)) fail(`${where}: off walkable land`);
+            if (!pose.moving && !deckAt(pose.x, pose.z, -0.3) && fullDecks.some(r => onRect(r, pose.x, pose.z))) fail(`${where}: on an unbuilt deck`);
+            if (!bridgeDone && islandAt(pose.x, pose.z)) fail(`${where}: on Tern Isle before its bridge`);
+            if (onSkerry(pose.x, pose.z)) fail(`${where}: on the lighthouse skerry`);
+            if (actor.id === "edda" && actor.plan.segs.length) {
+              const deck = deckAt(pose.x, pose.z, -0.3)?.id ?? "";
+              if (stage === 0 && deck.startsWith("lakePier")) fail(`${where}: Edda on the pier before it exists`);
+              if (stage > 0 && pose.activity === "fish") { onBank += deck.startsWith("lakePier") ? 1 : 0; if (!deck.startsWith("lakePier") && stage === 3) fail(`${where}: Edda should fish from the finished pier`); }
+            }
+          }
+        }
+      }
+    }
+  }
+  setExtraDecks([]);
+  console.log(`site check: ${posed} poses over 3 stages x ${SEEDS.length} seeds, none on an unbuilt deck, Tern Isle or the skerry (Edda on the built deck: ${onBank} samples)`);
 }
 
 // --- Summary -------------------------------------------------------------------------------------------------

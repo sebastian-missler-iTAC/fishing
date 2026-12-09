@@ -247,7 +247,7 @@ export function planActor(actor, day, seed, weathers, actors, early = 0) {
   // A short walk away from `base` and back, to look around: wandering a few metres off the road.
   const stroll = (base, rMin, rMax) => {
     const p = wanderPoint(rng, base, rMin, rMax);
-    if (!p || !landLine(at, p)) return;
+    if (!p || actor.keepOut?.(p) || !landLine(at, p)) return;
     walkTo(p);
     stay(rng.range(2, 8), "idle", lookAround());
     walkTo(base);
@@ -308,19 +308,19 @@ export function planActor(actor, day, seed, weathers, actors, early = 0) {
     if (dur >= 6) standAt(dur, poi, spot, key);
   }
 
-  const stops = actor.stops;
+  const stops = actor.stops, workFacing = actor.workFacing ?? role.facing; // site villagers face their own spot (lifeSites.js)
   let stopIndex = 0, stopDir = 1;
   function workBlock(dur) {
     const end = t + dur;
     const reach = (role.radius ?? 3) + 1.5;
     last = "work";
-    if (!stops.length && distance(at, actor.work) > reach && !walkTo(actor.work, "work")) { stay(Math.min(dur, 20), role.activity ?? "idle", role.facing ?? lookAround()); return; }
+    if (!stops.length && distance(at, actor.work) > reach && !walkTo(actor.work, "work")) { stay(Math.min(dur, 20), role.activity ?? "idle", workFacing ?? lookAround()); return; }
     const rest = role.rest ? [role.rest * 0.6, role.rest * 2.2] : role.pause ?? [14, 46];
     const activity = role.activity ?? "idle";
     while (t < end - 3) {
       const piece = Math.min(end - t, rng.range(...rest));
-      if (activity === "idle" || rng.next() < 0.2) stay(piece, "idle", role.facing ?? lookAround());
-      else stay(piece, activity, role.facing ?? lookAround());
+      if (activity === "idle" || rng.next() < 0.2) stay(piece, "idle", workFacing ?? lookAround());
+      else stay(piece, activity, workFacing ?? lookAround());
       if (t >= end - 6) break;
       if (stops.length) {
         if (role.backtrack) {
@@ -334,7 +334,7 @@ export function planActor(actor, day, seed, weathers, actors, early = 0) {
         if (!walkTo(stops[stopIndex], "work")) stay(5);
       } else if (distance(at, actor.work) < 0.5) {
         const p = wanderPoint(rng, actor.work, 1, role.radius ?? 3);
-        if (p) walkTo(p, "work"); else stay(4);
+        if (p && !actor.keepOut?.(p)) walkTo(p, "work"); else stay(4);
       } else {
         walkTo(actor.work, "work");
       }
@@ -391,7 +391,7 @@ export function planActor(actor, day, seed, weathers, actors, early = 0) {
       const bucketEnd = Math.min(NIGHTFALL, (bucket + 1) * BUCKET_S);
       if (away()) { last = "away"; at = actor.work; stay(bucketEnd - t, "idle", 0, true); continue; }
       const dur = Math.min(rng.range(60, 200), bucketEnd - t);
-      if (dur < 6) { stay(dur, role.activity ?? "idle", role.facing ?? 0); continue; }
+      if (dur < 6) { stay(dur, role.activity ?? "idle", workFacing ?? 0); continue; }
       workBlock(dur);
       if (rng.next() < 0.18 && t < bucketEnd - 25) { last = "stroll"; stroll(actor.work, 4, 9); }
     }
