@@ -29,6 +29,8 @@ export function createGameMenu(handlers) {
   const rename = byId("rename-dialog");
   const renameInput = byId("rename-input");
   const renameCancel = byId("rename-cancel");
+  const heroDialog = byId("hero-dialog");
+  const heroCards = [...heroDialog.querySelectorAll("[data-hero]")];
   const pauseStatus = byId("pause-save-status");
   const titleStatus = byId("title-menu-status");
   const loadStatus = byId("load-menu-status");
@@ -72,11 +74,11 @@ export function createGameMenu(handlers) {
     if (file && !busy) handlers.onImport(file);
   });
   renameCancel.addEventListener("click", () => rename.close());
-  for (const dialog of [pause, load]) dialog.addEventListener("cancel", e => { if (busy) e.preventDefault(); });
+  for (const dialog of [pause, load, heroDialog]) dialog.addEventListener("cancel", e => { if (busy) e.preventDefault(); });
 
   const defaultTitleButton = () => hasSaves ? titleLoad : newGame;
   const firstSave = () => loadEntries.querySelector("button.save-entry");
-  const anyDialogOpen = () => pause.open || load.open || confirmation.open || rename.open;
+  const anyDialogOpen = () => pause.open || load.open || confirmation.open || rename.open || heroDialog.open;
 
   function updateControls() {
     for (const button of [newGame, titleSettings, menuButton, resume, save, pauseSettings, mainMenu, ...quitButtons, loadClose, importButton, ...loadEntries.querySelectorAll("button")]) {
@@ -176,6 +178,38 @@ export function createGameMenu(handlers) {
     });
   }
 
+  const pickedHero = () => heroCards.find(card => card.getAttribute("aria-checked") === "true")?.dataset.hero ?? "girl";
+  function pickHero(card) {
+    for (const c of heroCards) { c.setAttribute("aria-checked", String(c === card)); c.tabIndex = c === card ? 0 : -1; }
+  }
+  for (const card of heroCards) {
+    card.addEventListener("click", () => { pickHero(card); card.focus(); });
+    card.addEventListener("keydown", e => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      const next = heroCards[(heroCards.indexOf(card) + 1) % heroCards.length];
+      pickHero(next);
+      next.focus();
+    });
+  }
+  byId("hero-cancel").addEventListener("click", () => heroDialog.close());
+
+  /** The New Game hero choice: resolves "girl" or "guy", or null when the player goes back. Portraits come from the 3D models. */
+  function chooseHero() {
+    if (heroDialog.open) return Promise.resolve(null);
+    for (const card of heroCards) {
+      const src = handlers.npcPortrait?.(card.dataset.hero === "guy" ? "heroGuy" : "heroGirl");
+      card.querySelector(".hero-art").innerHTML = src ? `<img src="${src}" alt="" draggable="false">` : "";
+    }
+    pickHero(heroCards[0]);
+    heroDialog.returnValue = "";
+    return new Promise(resolve => {
+      heroDialog.addEventListener("close", () => resolve(heroDialog.returnValue === "start" ? pickedHero() : null), { once: true });
+      heroDialog.showModal();
+      heroCards[0].focus();
+    });
+  }
+
   function confirm({ title: name, message, confirmLabel }) {
     if (confirmation.open) return Promise.resolve(false);
     byId("game-confirm-title").textContent = name;
@@ -206,6 +240,7 @@ export function createGameMenu(handlers) {
     },
     activateDialog() {
       if (rename.open) focusAction(rename, renameCancel);
+      else if (heroDialog.open) heroDialog.querySelector("button[type=submit]").click();
       else if (confirmation.open) focusAction(confirmation, confirmCancel);
       else if (load.open) focusAction(load, firstSave() ?? loadClose);
       else if (pause.open) focusAction(pause, resume);
@@ -224,6 +259,7 @@ export function createGameMenu(handlers) {
     anyDialogOpen,
     confirm,
     askName,
+    chooseHero,
     setHasSaves,
     setBusy,
     setSaveStatus: (message, isError = false) => setStatus(pauseStatus, message, isError),
