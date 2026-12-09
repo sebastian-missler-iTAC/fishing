@@ -14,6 +14,7 @@ import { sanitizeBait } from "./bait.js";
 import { defaultParking, isVehicleWalkable } from "./vehicles.js";
 import { sanitizeLetters, sanitizeSecrets, SECRETS } from "./letters.js";
 import { sanitizeClues } from "./clues.js";
+import { sanitizeTalk } from "./talk.js";
 import { cleanGame, sanitizeHuntLog, sanitizeLegendSeen, sanitizeBundles, sanitizeTool, sanitizeWeapons, hunterOpen, DROP_LIMIT } from "./hunt.js";
 
 // v2: construction-barrier unlocks + per-species best-catch records. v3: bag tier. v4: xp + skills; hook & tackle removed.
@@ -64,6 +65,7 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     letters: [], // ids of the bottle and ancient letters found (js/game/letters.js)
     secretsFound: [], // ids of the secret spots already searched
     clues: {}, // { speciesId: [fact keys] } learned about hard-to-find creatures (js/game/clues.js)
+    villagerTalk: {}, // { speakerId: { days, count, given, lastHint, lastLine } } what villagers and keepers said (js/game/talk.js)
     weapons: [], // hunting weapons bought from Hugo (js/game/hunt.js)
     tool: "rod", // in hand: "rod" or a weapon id (Q switches)
     bundles: [], // downed animals waiting to be picked up: [{ id, x, z, speciesId, quality, left }], left = seconds of play (hunt.js BUNDLE_S)
@@ -121,6 +123,7 @@ export function serialize(state, rng) {
     letters: [...state.letters],
     secretsFound: [...state.secretsFound],
     clues: Object.fromEntries(Object.entries(state.clues).map(([id, keys]) => [id, [...keys]])),
+    villagerTalk: sanitizeTalk(state.villagerTalk, state.day),
     weapons: [...state.weapons],
     tool: state.tool,
     bundles: state.bundles.map(b => ({ x: b.x, z: b.z, speciesId: b.speciesId, quality: b.quality, left: b.left })),
@@ -251,6 +254,7 @@ export function deserialize(data) {
   s.secretsFound = sanitizeSecrets(data.secretsFound);
   s.letters = sanitizeLetters([...(Array.isArray(data.letters) ? data.letters : []), ...SECRETS.filter(x => s.secretsFound.includes(x.id) && x.reward.letterId).map(x => x.reward.letterId)]);
   s.clues = sanitizeClues(data.clues);
+  s.villagerTalk = sanitizeTalk(data.villagerTalk, s.day); // older v12/v13 saves lack it
   // Hunting fields: older v12 saves simply lack them.
   s.weapons = hunterOpen(s) ? sanitizeWeapons(data.weapons) : []; // Hugo only sells to Forest Lake permit holders
   s.tool = sanitizeTool(data.tool, s.weapons);
