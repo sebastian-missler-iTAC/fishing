@@ -26,6 +26,9 @@ const playerIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 6
 const waypointIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-3-4-7-8-7-12a7 7 0 0 1 14 0c0 4-4 8-7 12z"
   fill="${waypointInk}" stroke="#fff4d8" stroke-width="1.3"/><circle cx="12" cy="10" r="2.4" fill="#fff4d8"/></svg>`;
 
+const goalInk = "#b8523b";
+const goalIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V3" stroke="#6b4a33" stroke-width="1.8" stroke-linecap="round" fill="none"/><path d="M6 4c3.500-2 5.500 2 12 0v8c-6.500 2-8.500-2-12 0Z" fill="${goalInk}" stroke="#fff4d8" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
+
 function mapMarkup() {
   return `<div class="map-sheet">
     <aside class="map-aside">
@@ -37,6 +40,7 @@ function mapMarkup() {
       <ul class="map-legend" aria-label="Map symbols">
         <li><span class="map-legend-glyph">${playerIcon}</span>You</li>
         <li><span class="map-legend-glyph">${waypointIcon}</span>Waypoint</li>
+        <li><span class="map-legend-glyph">${goalIcon}</span>Pinned goal</li>
         <li><span class="map-legend-glyph">${ICONS.lock}</span>Permit required</li>
       </ul>
       <div class="map-shortcuts"><span>Close</span> <kbd class="key">M</kbd> <kbd class="key">Esc</kbd> <kbd class="key">E</kbd></div>
@@ -190,6 +194,83 @@ function vehicleMarker(ctx, x, y, kind, small = false) {
   ctx.restore();
 }
 
+/** A pinned goal's flag: a pole with a red pennant, its foot at (x, y). */
+function goalFlag(ctx, x, y, scale = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.strokeStyle = paperWhite;
+  ctx.lineWidth = 4.2;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -17); ctx.stroke();
+  markerPath(ctx, [[0, -17], [11, -13.5], [0, -9.5]]);
+  ctx.stroke();
+  ctx.strokeStyle = "#6b4a33";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -17); ctx.stroke();
+  markerPath(ctx, [[0, -17], [11, -13.5], [0, -9.5]]);
+  ctx.fillStyle = goalInk;
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  disk(ctx, 0, 0, 2.2, "#6b4a33", paperWhite);
+  ctx.restore();
+}
+
+/** The soft marked areas of the pinned goals (a lake or sea polygon, a river stretch, a hunting ground), drawn under the icons. */
+function drawGoalAreas(ctx, view, project) {
+  const k = project(1, 0).x - project(0, 0).x;
+  ctx.save();
+  ctx.lineJoin = ctx.lineCap = "round";
+  for (const pin of view.pins ?? []) for (const area of pin.areas) {
+    ctx.beginPath();
+    if (area.poly) {
+      area.poly.forEach(([x, z], i) => { const p = project(x, z); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
+      ctx.closePath();
+      ctx.fillStyle = "rgba(226, 120, 88, 0.2)";
+      ctx.fill();
+      ctx.setLineDash([7, 5]);
+      ctx.strokeStyle = "rgba(184, 82, 59, 0.85)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      area.path.forEach(([x, z], i) => { const p = project(x, z); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
+      ctx.strokeStyle = "rgba(226, 120, 88, 0.3)";
+      ctx.lineWidth = Math.max(8, (area.width ?? 6) * k + 8);
+      ctx.stroke();
+      ctx.setLineDash([7, 5]);
+      ctx.strokeStyle = "rgba(184, 82, 59, 0.85)";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+  ctx.restore();
+}
+
+/** Flags of the pinned goals (their spot, plus the project's own site), with the goal named beside the spot. */
+function drawGoalFlags(ctx, view, project, label = true) {
+  for (const pin of view.pins ?? []) {
+    if (pin.site) { const s = project(...pin.site); disk(ctx, s.x, s.y, 5.5, "rgba(226, 120, 88, 0.35)", goalInk); goalFlag(ctx, s.x, s.y, 0.8); }
+    if (!pin.point) continue;
+    const spot = project(...pin.point);
+    goalFlag(ctx, spot.x, spot.y);
+    if (!label) continue;
+    ctx.save();
+    ctx.font = "italic 600 12px " + MAP_ART_SERIF;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.strokeStyle = MAP_ART_PAPER;
+    ctx.lineWidth = 3;
+    ctx.strokeText(pin.label, spot.x + 15, spot.y - 13);
+    ctx.fillStyle = "#8c3a28";
+    ctx.fillText(pin.label, spot.x + 15, spot.y - 13);
+    ctx.restore();
+  }
+}
+
 function drawVehicles(ctx, view, project, small = false) {
   for (const vehicle of view.vehicles ?? []) {
     if (!onMap(vehicle)) continue;
@@ -278,7 +359,9 @@ export function createMapView(container, { onSetWaypoint, onClearWaypoint } = {}
     ctx.beginPath();
     ctx.rect(nw.x, nw.y, se.x - nw.x, se.y - nw.y);
     ctx.clip();
+    drawGoalAreas(ctx, view, project);
     drawMapDetails(ctx, view, project, zoom);
+    drawGoalFlags(ctx, view, project);
     drawVehicles(ctx, view, project);
     if (onMap(view.waypoint)) {
       const { x, y } = project(view.waypoint.x, view.waypoint.z);
@@ -453,7 +536,7 @@ export function createMinimap(container) {
     const radius = diameter / 2;
     const scale = diameter / localSpan;
     const { player } = view;
-    const signature = [player.x, player.z, player.facing, view.waypoint?.x, view.waypoint?.z, view.rumour?.id,
+    const signature = [player.x, player.z, player.facing, view.waypoint?.x, view.waypoint?.z, view.rumour?.id, (view.pins ?? []).map(p => p.key).join(","),
       ...(view.vehicles ?? []).flatMap(v => [v.kind, v.x, v.z])].join("|");
     if (previous === signature) return;
     previous = signature;
@@ -490,6 +573,14 @@ export function createMinimap(container) {
       const distance = Math.hypot(dx, dy), rim = radius - 10;
       const factor = distance > rim ? rim / distance : 1;
       paintMapIcon(ctx, "rumour", center.x + dx * factor, center.y + dy * factor, 1.65);
+    }
+    drawGoalAreas(ctx, view, project);
+    for (const pin of view.pins ?? []) { // pinned goals: a small flag, pinned to the rim when off the circle
+      const spot = pin.point ?? pin.site;
+      if (!spot) continue;
+      const point = project(...spot), dx = point.x - center.x, dy = point.y - center.y, distance = Math.hypot(dx, dy), rim = radius - 9;
+      const f = distance > rim ? rim / distance : 1;
+      goalFlag(ctx, center.x + dx * f, center.y + dy * f + 4, 0.6);
     }
     drawVehicles(ctx, view, project, true);
     if (hasPosition(view.waypoint)) {

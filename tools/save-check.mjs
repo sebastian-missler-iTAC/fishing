@@ -13,6 +13,7 @@ import { LETTERS, SECRETS } from "../js/game/letters.js";
 import { addGame, makeGameItem } from "../js/game/hunt.js";
 import { priceOf, sellOne } from "../js/game/economy.js";
 import { stageOf as projectStage } from "../js/game/projects.js";
+import { goalOf, MAX_PINS } from "../js/game/projectPins.js";
 import { isWalkable } from "../js/game/world.js";
 
 const RUNS = Number(process.argv[2]) || 4000;
@@ -53,6 +54,7 @@ function richSave() {
   s.villagerTalk = { oldAbe: { days: [1, 2], count: 2, given: ["legend_old_whiskers:time+gear"], lastHint: 2, lastLine: 3 }, beachKiosk: { days: [2], count: 1, given: [], lastHint: -1, lastLine: 0 } };
   s.nextFishUid = uid;
   s.projects = { forestPier: { paid: 1500, handed: Array(5).fill("forestLake"), stage: 3, done: true }, oldMine: { paid: 2000, handed: ["highland", "big"], stage: 1, done: false }, islandBridge: { paid: 25000, handed: ["legend"], stage: 3, done: true }, lighthouse: { paid: 12000, handed: ["sea", "sea", "sea", "offshore"], stage: 4, done: true } };
+  s.projectPins = ["oldMine:coins", "oldMine:highland"]; // oldMine is open and unfinished here
   s.streak = 4; s.waypoint = { x: 10, z: -20 };
   return serialize(s, null);
 }
@@ -83,6 +85,7 @@ function rules(s) {
     else if (e.done && (e.paid < pr.coins || pr.reqs.some(r => e.handed.filter(h => h === r.id).length < r.count))) out.push(`project ${id} done but unpaid`);
     else if (e.stage !== projectStage(s, id)) out.push(`project ${id} stage ${e.stage}`);
   }
+  if (!Array.isArray(s.projectPins) || s.projectPins.length > MAX_PINS || new Set(s.projectPins).size !== s.projectPins.length || s.projectPins.some(k => !goalOf(s, k))) out.push(`bad project pins ${JSON.stringify(s.projectPins)}`);
   if (s.trophies.length !== TROPHY_SLOTS) out.push(`trophy slots ${s.trophies.length}`);
   for (const f of [...s.inventory, ...s.cooler, ...s.cellar.items, ...s.trophies.filter(Boolean), ...s.dropped.map(d => d.item)]) {
     if (f.kind === "game") {
@@ -144,6 +147,16 @@ check("rich save", rich);
   if (JSON.stringify(s.dropped.map(d => [d.x, d.z, d.item])) !== JSON.stringify(rich.dropped.map(d => [d.x, d.z, d.item]))) fail("rich save lost the items a bear knocked out of the bag");
 }
 
+// Pinned project goals: invalid, duplicate, met, locked and surplus pins drop; valid ones survive a round trip.
+{
+  const base = JSON.parse(JSON.stringify(rich));
+  const pins = ["oldMine:coins", "oldMine:highland", "oldMine:big", "oldMine:coins", "forestPier:forestLake", "lighthouse:sea", "nope:coins", 42, null, "oldMine:zzz"];
+  const kept = deserialize({ ...base, projectPins: pins }).projectPins;
+  if (JSON.stringify(kept) !== JSON.stringify(["oldMine:coins", "oldMine:highland"])) fail(`pins kept ${JSON.stringify(kept)}`);
+  if (deserialize({ ...base, projectPins: "x" }).projectPins.length || deserialize({ ...base, projectPins: undefined }).projectPins.length) fail("pins default not empty");
+  const four = deserialize({ ...base, projects: {}, permits: base.permits, projectPins: ["forestPier:coins", "forestPier:forestLake", "oldMine:coins", "oldMine:big"] }).projectPins;
+  if (four.length > MAX_PINS) fail("pin cap broken");
+}
 // The Old Mine: a player inside is restored only when the mine is open (projects.oldMine.done), else put back at its door; mine bundles survive.
 // (The open case carries the permit chain and level the project needs, or project validation rightly closes the mine.)
 {
