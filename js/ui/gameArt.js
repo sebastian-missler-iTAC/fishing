@@ -432,6 +432,24 @@ function birdPuffin(sil) {
   });
 }
 
+// The Crested Tern of Tern Isle: white, a shaggy black cap, a slim orange bill, grey wings with dark tips and a forked tail.
+function birdTern(sil) {
+  const white = sil ? "#888" : "#f4f5f1", ink = "#4d5a63";
+  const behind = `<path d="M28 52L3 58L14 62L32 57Z" fill="${white}" stroke="${ink}" stroke-width="0.9"/><path d="M26 54L6 70L16 69L33 59Z" fill="${white}" stroke="${ink}" stroke-width="0.9"/>`;
+  const front = `<path d="M30 50L9 53L24 57Z" fill="${sil ? "#888" : "#56626b"}" stroke="#2b343a" stroke-width="0.8"/>`
+    + `<path d="M82 21C88 17 98 19 100 26C95 25 90 26.4 86 30C84 28 82 24.5 82 21Z" fill="#1b1e22"/><path d="M83 22L70 28L83 28.6Z" fill="#1b1e22"/>`
+    + `<path d="M98 29L123 33L98 35.4Z" fill="${sil ? "#888" : "#e8982a"}" stroke="#8a561c" stroke-width="0.9"/><path d="M99 31.2L120 33" stroke="#fff" stroke-width="0.6" fill="none" opacity="0.5"/>`
+    + fishEye(92.4, 28.4, 1.8, "#f8f8f4", "#1b1b1b");
+  const legs = seg([[62, 62], [61, 72], [60, 80]], 2, "#d88a26") + birdFoot([[60, 80]], "#d88a26") + seg([[54, 62], [54, 72], [55, 80]], 2.2, "#bd7420") + birdFoot([[55, 80]], "#bd7420");
+  return birdPortrait(sil, {
+    tones: ["#b6c0c4", "#eaeded", "#fbfbf8"],
+    body: "M22 54C30 44 46 40 60 39C68 38 74 34 79 28C82 23 90 21 96 25C100 28 100 34 96 38C94 44 90 52 82 58C70 64 50 64 36 60C28 58 20 57 22 54Z",
+    box: [20, 20, 102, 66], sheen: [58, 42, 16, 2], behind, front, legs,
+    wing: { d: "M30 50C42 42 62 42 76 48C70 56 54 60 40 58C32 57 28 53 30 50Z", c: "#a5b2b9", box: [28, 42, 78, 60], lines: "M36 52Q54 47 72 50M38 56Q52 53 64 55" },
+    shadow: ["ground", 60, 80.8, 26],
+  });
+}
+
 const birdArt = {
   pheasant: sil => birdPheasant(sil, { body: "#aa6841", wing: "#765035", head: "#38675b", wattle: "#b7423a", collar: "#f0e2c7", tail: "#947352" }),
   game_golden_pheasant: sil => birdPheasant(sil, { body: "#b84434", wing: "#df892f", head: "#edb73f", wattle: "#efbd58", collar: "#cf742e", tail: "#876744", crest: "#f1c44d", legend: true }),
@@ -448,6 +466,7 @@ const birdArt = {
   crag_eagle: sil => birdEagle(sil, true),
   heron: birdHeron,
   puffin: birdPuffin,
+  crested_tern: birdTern,
 };
 // --- end bird portraits ---
 
@@ -708,9 +727,9 @@ function badgerArt(sil) {
 
 // Bears: black = near-black coat, straight face, tan muzzle, big round ears and a plain back; brown = bigger, with the high
 // shoulder hump, a dished face, small ears and lighter tips in the coat.
-function bearArt(sil, brown = false) {
-  const back = brown ? "#3b2417" : "#1f1a18", mid = brown ? "#70492a" : "#372d2a", belly = brown ? "#9b7249" : "#54453d";
-  const muzzle = brown ? "#b88d5c" : "#bd9a6c", ink = brown ? "#1c120c" : "#100d0c";
+function bearArt(sil, brown = false, cave = false) {
+  const back = cave ? "#3d3733" : brown ? "#3b2417" : "#1f1a18", mid = cave ? "#807669" : brown ? "#70492a" : "#372d2a", belly = cave ? "#b2a591" : brown ? "#9b7249" : "#54453d";
+  const muzzle = cave ? "#cdbb9a" : brown ? "#b88d5c" : "#bd9a6c", ink = brown ? "#1c120c" : "#100d0c";
   const body = brown
     ? "M9 56C8 44 17 36 29 32C40 29 50 24 58 17C63 12 71 12 76 17C80 21 84 25 90 26C95 26 99 28 102 31C104 33 105 35 108 36C111 37 113 40 112 44C112 47 109 49 106 49.5C103 50 100 51 97 52C95 58 90 63 85 64C81 67 75 68 69 68C54 69 36 69 23 67C14 65 9 62 9 56Z"
     : "M13 55C12 45 20 38 31 35C42 32 54 31 66 31C72 29 78 27 84 27C90 26 96 28 100 32C103 35 106 39 110 43C113 45 113 48 110 50C107 51 104 51 100 52C97 58 91 62 86 63C82 66 77 67 71 67C57 68 40 68 28 66C19 64 13 61 13 55Z";
@@ -724,10 +743,11 @@ function bearArt(sil, brown = false) {
     body, legs,
     between: () => ear(earFar, shade(mid, -0.12)),
     shades: brown ? [[66, 52, 12, 14, 0.3], [28, 52, 12, 11, 0.26]] : [[62, 50, 12, 11, 0.3], [28, 52, 10, 10, 0.26]],
-    marks: (brown ? `<ellipse cx="62" cy="20" rx="14" ry="6" fill="#e0b274" opacity="0.12"/>` : "")
+    marks: (brown ? `<ellipse cx="62" cy="20" rx="14" ry="6" fill="${cave ? "#d9d2c4" : "#e0b274"}" opacity="0.12"/>` : "")
+      + (cave ? `<path d="M52 30l9 16M56 29l9 17M60 28l8 15M30 46l8 10M34 45l8 10" stroke="#d8ccb6" stroke-width="0.9" fill="none" opacity="0.55"/>` : "")
       + `<path d="${brown ? "M97 41C102 39 107 40 110 41C113 42 113 46 111 48C108 50 104 50.5 100 51.5C97 52 95 48 97 41Z" : "M98 40C103 38 108 40 111 43C114 45.5 113 49 110 50.4C106 51.4 102 51.4 98 51Z"}" fill="${muzzle}" opacity="0.92"/>`,
     fur: brown
-      ? [[[10, 34, 98, 66], 44, shade(back, -0.2), 2.8, 0.34], [[40, 14, 84, 40], 34, "#d6aa6c", 2.8, 0.55], [[10, 32, 70, 50], 20, "#c79458", 2.6, 0.4]]
+      ? [[[10, 34, 98, 66], 44, shade(back, -0.2), 2.8, 0.34], [[40, 14, 84, 40], 34, cave ? "#cfc6b4" : "#d6aa6c", 2.8, 0.55], [[10, 32, 70, 50], 20, cave ? "#a89c88" : "#c79458", 2.6, 0.4]]
       : [[[14, 32, 100, 66], 40, "#050404", 2.8, 0.38], [[24, 31, 80, 50], 20, "#7b6a60", 2.4, 0.3]],
     hl: brown ? [[62, 17.6, 14, 2, 0.12]] : [[52, 32.4, 28, 2.4, 0.2]],
     front: ({ sil, P, E }) => ear(earNear, shade(mid, -0.04))
@@ -735,7 +755,7 @@ function bearArt(sil, brown = false) {
         + `<ellipse cx="${brown ? 111.4 : 112.4}" cy="${brown ? 40.8 : 44.2}" rx="2.5" ry="2.1" fill="${ink}"/><ellipse cx="${brown ? 110.8 : 111.8}" cy="${brown ? 40 : 43.4}" rx="0.8" ry="0.6" fill="#6a5a52" opacity="0.8"/>`
         + `<path d="${brown ? "M108.4 47.6Q103 49.8 97.6 49" : "M109.6 49.6Q104 51 98 50"}" stroke="${shade(back, -0.4)}" stroke-width="0.9" fill="none"/>`
         + (brown ? `<path d="M83 77.6l1.2-3.4M85.6 77.8l.4-3.6M88 77l-.6-3.2" stroke="#e8d8bc" stroke-width="0.9" fill="none"/>` : "")
-        + fishEye(brown ? 98 : 96.5, brown ? 33.4 : 36.4, brown ? 1.9 : 2, back, brown ? "#9a6a2c" : "#8a5a2c")),
+        + fishEye(brown ? 98 : 96.5, brown ? 33.4 : 36.4, brown ? 1.9 : 2, back, cave ? "#b8a05c" : brown ? "#9a6a2c" : "#8a5a2c")),
   });
 }
 
@@ -842,6 +862,76 @@ function silverhornArt(sil) {
   });
 }
 
+// --- The Old Mine: cave bat, cave salamander, mountain lion, the Pale Queen ---------------------------
+// Cave bat: wings spread, seen from the front; fingers of the wing in a darker tone.
+function caveBatArt(sil) {
+  const memb = "#54404f", bone = "#2f2330", fur = "#6c5560";
+  const wing = `<path d="M54 40C46 30 30 24 8 30C14 34 15 38 12 45C18 42 23 44 25 50C31 46 36 48 41 55C45 51 50 51 55 53Z" fill="${sil ? "#888" : memb}" stroke="${sil ? "none" : bone}" stroke-width="1"/>`
+    + (sil ? "" : `<path d="M54 40L8 30M54 41L12 45M54 42L25 50M54 44L41 55" stroke="${bone}" stroke-width="1.1" fill="none"/><path d="M30 33C24 36 20 40 16 40M34 41C30 44 28 46 28 48" stroke="#7d6376" stroke-width="0.7" fill="none" opacity="0.7"/>`);
+  const P = (d, f, st = "none", w = 0.9) => mamP(sil, d, f, st, w);
+  return (sil ? "" : `<ellipse cx="60" cy="74" rx="22" ry="3.4" fill="#2a1d14" opacity="0.2"/>`)
+    + `<g stroke-linejoin="round" stroke-linecap="round">${wing}<g transform="translate(120 0) scale(-1 1)">${wing}</g>`
+    + P("M52 29L49 15L58 23Z", fur, bone) + P("M68 29L71 15L62 23Z", fur, bone)
+    + (sil ? "" : P("M52.4 26.6L50.8 19L56 23.2Z", "#c99aa4") + P("M67.6 26.6L69.2 19L64 23.2Z", "#c99aa4"))
+    + P("M60 24C53 24 50 30 51 35C52 40 56 42 60 42C64 42 68 40 69 35C70 30 67 24 60 24Z", fur, bone, 1)
+    + P("M60 40C52 42 50 52 53 61C55 67 58 70 60 70C62 70 65 67 67 61C70 52 68 42 60 40Z", shade(fur, -0.1), bone, 1)
+    + (sil ? "" : P("M56 46C56 54 58 62 60 66C62 62 64 54 64 46C62 48 58 48 56 46Z", "#a58a93")
+      + P("M56.4 33.4C57.4 32.6 58.8 33 59.4 34.4L57.4 35.4Z", "#2a1c25") + P("M63.6 33.4C62.6 32.6 61.2 33 60.6 34.4L62.6 35.4Z", "#2a1c25")
+      + dot(57.6, 33.6, 1.6, "#e08a58") + dot(62.4, 33.6, 1.6, "#e08a58") + dot(57.8, 33.7, 0.8, "#1d1418") + dot(62.2, 33.7, 0.8, "#1d1418") + dot(58.2, 33.1, 0.35, "#fff") + dot(62.6, 33.1, 0.35, "#fff")
+      + P("M58.4 38.2Q60 37 61.6 38.2L60 40Z", "#3a2630") + `<path d="M58 40.6l0.6 2.2l1 -1.8l1 1.8l0.6 -2.2" stroke="#f4ecdc" stroke-width="0.7" fill="none"/>`
+      + P("M52 61L48 70L54 66Z", "#2f2330") + P("M68 61L72 70L66 66Z", "#2f2330")) + `</g>`;
+}
+
+// Cave salamander: a pale, translucent body on a wet stone, red gill frills behind the head.
+function caveSalamanderArt(sil) {
+  const back = "#cdb6b0", mid = "#efdcd2", belly = "#faf0e4";
+  return mamDraw(sil, {
+    back, mid, belly, gy: [48, 74], ground: [56, 76.5, 50], legFar: shade(back, -0.1), legNear: shade(mid, -0.08), hoof: back,
+    behind: ({ sil, E }) => E("M10 76C12 69 26 66 44 67C62 66 82 67 98 71C104 73 104 77 98 78L16 78C10 78 8 77 10 76Z", "#8f918d", 1),
+    body: "M5 68C8 62 16 61 25 62C33 56 46 52 60 52C72 51 82 52 90 53C96 52 102 54 105 58C108 61 108 65 104 67C100 69 94 69 88 69C79 72 62 72 50 70C40 72 28 74 18 73C10 73 4 72 5 68Z",
+    legs: [[[[84, 67], [92, 72], [99, 73.6]], [5, 3.2], false, "paw"], [[[40, 69], [34, 74], [28, 75.2]], [5.4, 3.4], false, "paw"],
+      [[[90, 68], [96, 72.6], [103, 74]], [5.6, 3.4], true, "paw"], [[[48, 70], [44, 75], [38, 76]], [5.8, 3.6], true, "paw"]],
+    shades: [[60, 58, 30, 6, 0.3]],
+    marks: `<path d="M10 66C24 66 40 62 58 61C76 60 90 60 102 62" stroke="#e7c0be" stroke-width="3" fill="none" opacity="0.55"/><ellipse cx="44" cy="60" rx="9" ry="2.4" fill="#e9bcbc" opacity="0.5"/><ellipse cx="72" cy="59" rx="8" ry="2.2" fill="#e9bcbc" opacity="0.45"/>`,
+    fur: [[[8, 54, 104, 70], 20, shade(back, -0.2), 1.6, 0.25]],
+    hl: [[60, 53, 30, 1.6, 0.4]],
+    front: ({ sil, P, E }) => `<g stroke="${sil ? "#888" : "#c6454c"}" stroke-width="2" fill="none" stroke-linecap="round"><path d="M88 54C84 48 81 44 77 42M90 55C88 48 87 43 85 39M92 55C92 49 94 44 97 41"/></g>`
+      + `<g fill="${sil ? "#888" : "#e46a6a"}">${[[77, 42], [85, 39], [97, 41]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.4"/>`).join("")}</g>`
+      + (sil ? "" : `<path d="M106 60Q102 63 96 62.4" stroke="${shade(back, -0.4)}" stroke-width="0.8" fill="none"/><circle cx="106.4" cy="57.4" r="0.7" fill="#7a5a5a"/>`
+      + fishEye(98.4, 56.4, 2, back, "#3a2d33")),
+  });
+}
+
+// Mountain lion; `queen` turns it into the Pale Queen (white coat, slate points, icy glow and eyes).
+function lionArt(sil, queen = false) {
+  const back = queen ? "#cfcfc8" : "#a0733f", mid = queen ? "#efede4" : "#d2a468", belly = queen ? "#fffdf6" : "#f1dcb4";
+  const tip = queen ? "#5d6674" : "#3a2a20";
+  const body = "M25 46C24 40 31 36 41 36C51 37 61 38 71 37C77 35 83 34 88 35C91 32 96 30 101 30C106 30 110 33 111 37C112 40 111 43 109 45C106 47 102 48 98 48C95 53 90 58 85 59C72 61 52 61 40 60C32 59 26 54 25 46Z";
+  const tail = "M27 46C14 48 7 56 9 66C10 72 16 74 20 69";
+  return mamDraw(sil, {
+    back, mid, belly, gy: [30, 62], ground: [56, 77.6, 48], legFar: shade(back, -0.14), legNear: shade(mid, -0.06), hoof: shade(back, -0.4),
+    glow: queen ? { color: "#e6f4ff", edge: "#b4d4ec", sparks: [[16, 20, 2.6], [112, 64, 2.2], [8, 52, 1.7], [64, 8, 1.9]] } : undefined,
+    behind: () => `<path d="${tail}" stroke="${sil ? "#888" : shade(back, -0.45)}" stroke-width="7.4" fill="none"/><path d="${tail}" stroke="${sil ? "#888" : mid}" stroke-width="5.4" fill="none"/>`
+      + (sil ? "" : `<path d="M10.4 68C12 72 16 73.6 20 69" stroke="${tip}" stroke-width="5.4" fill="none"/>`),
+    body,
+    legs: [[[[79, 56], [82, 67], [80, 77]], [6.4, 4.4], false, "paw"], [[[88, 55], [91, 66], [90, 77]], [6.8, 4.6], true, "paw"],
+      [[[40, 54], [43, 66], [41, 77]], [6.6, 4.4], false, "paw"], [[[35, 54], [40, 65], [34, 70], [35, 77]], [10, 6, 4.6], true, "paw"]],
+    between: ({ E }) => E("M92 33L91 24L98 30Z", shade(back, -0.1), 0.8),
+    shades: [[60, 54, 14, 7, 0.3], [34, 50, 9, 9, 0.2]],
+    marks: `<path d="M96 41C100 39 106 40 111 42C110 46 105 49 99 49C96 49 94 46 96 41Z" fill="${belly}" opacity="0.95"/><path d="M70 50C76 56 82 58 86 58C88 52 84 48 78 46Z" fill="${belly}" opacity="0.7"/>`,
+    fur: [[[26, 36, 100, 58], 34, shade(back, -0.2), 2.4, 0.3], [[40, 46, 88, 60], 14, belly, 2.2, 0.3]],
+    hl: [[56, 36.6, 24, 2, 0.2]],
+    front: ({ sil, P, E }) => E("M98 31L99.4 22.6L104.6 30.4Z", back, 0.8)
+      + (sil ? "" : P("M99.4 25.4L100.2 29.2L102.8 29Z", tip) + P("M98.6 31.6L99 26.4L103 30Z", queen ? "#e8cfd0" : "#e6b98e", "none")
+        + `<path d="M104 45l7-1.6M103.4 47l8 0.6" stroke="#fff" stroke-width="0.5" opacity="0.7"/>`
+        + `<path d="M110.6 38.4Q113 38.6 112.8 40.6Q111 42 109.4 40.4Z" fill="${queen ? "#d89aa2" : "#7a4a3a"}"/>`
+        + `<path d="M109 43.4Q104 46.4 99 45.4" stroke="${shade(back, -0.4)}" stroke-width="0.9" fill="none"/>`
+        + `<path d="M96.6 36.2Q100 34.4 104 36.6" stroke="${tip}" stroke-width="1.5" fill="none"/>`
+        + `<path d="M103.4 37.4l-1 6M106.6 37.6l0.4 4" stroke="${tip}" stroke-width="0.8" fill="none" opacity="0.5"/>`
+        + fishEye(101, 38.6, 2.2, back, queen ? "#a8e0f4" : "#8fc15a")),
+  });
+}
+
 const mammalArt = {
   hare: hareArt,
   mountain_hare: sil => hareArt(sil, true),
@@ -859,6 +949,11 @@ const mammalArt = {
   badger: badgerArt,
   black_bear: s => bearArt(s),
   brown_bear: s => bearArt(s, true),
+  cave_bear: s => bearArt(s, true, true),
+  cave_bat: caveBatArt,
+  cave_salamander: caveSalamanderArt,
+  mountain_lion: s => lionArt(s),
+  game_pale_queen: s => lionArt(s, true),
   marmot: marmotArt,
   hoary_marmot: sil => marmotArt(sil, true),
   otter: otterArt,

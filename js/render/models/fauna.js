@@ -569,6 +569,25 @@ export function makePuffin() {
   });
 }
 
+// The Crested Tern of Tern Isle: white with a shaggy black cap, a slim orange dagger bill, grey wing tips and two long tail streamers.
+export function makeTern() {
+  return bird({
+    paints: ["snow", "russet", "slate"], hull: boot, skull: boot, breast: [0.17, 0.072, 0.07, 0.155], tilt: -0.12,
+    headAt: [0.262, 0.118], face: [0.05, 0.054, 0.058], eyes: [0.03, 0.014, 0.046, 0.012],
+    bill: [-0.012, 0.118, 0.017, 0.125, 0.017], needle: true,
+    tail: [0.05, 0.02, 0.13], wing: [0.27, 0.02, 0.085], shin: 0.07, stance: 0.026, foot: 0.016,
+    pace: 2.0, flap: 1.55, states: WATER_BIRD,
+  }, ({ head, tail, wing, dark }) => {
+    const cap = finish("soot");
+    feature(head, cap, small, [0, 0.024, -0.012], [0.054, 0.04, 0.062]);
+    feature(head, cap, detail, [0, 0.026, -0.066], [0.022, 0.018, 0.05]).rotation.x = -0.3; // the shaggy crest
+    for (const side of [-1, 1]) {
+      feature(tail, finish("snow"), detail, [side * 0.026, 0, -0.14], [0.013, 0.012, 0.12], side * 0.16); // forked streamers
+    }
+    wing.forEach((tip, i) => feature(tip, dark, detail, [(i ? 1 : -1) * 0.2, 0.01, -0.01], [0.09, 0.016, 0.07]));
+  });
+}
+
 function waterFlock(factory, spacing, count) {
   const group = new THREE.Group();
   const birds = Array.from({ length: count }, (_, i) => {
@@ -903,4 +922,5 @@ export const AMBIENT = [
   { name: "Crab", make: makeCrab, states: MAMMAL, budget: 600 },
   { name: "Seal", make: makeSeal, states: [...MAMMAL, "swim", "flop"], budget: 1000 },
   { name: "Puffin", make: makePuffin, states: WATER_BIRD, budget: 600 },
+  { name: "Crested tern", make: makeTern, states: WATER_BIRD, budget: 700 },
 ];

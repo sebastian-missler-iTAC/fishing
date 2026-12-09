@@ -49,8 +49,9 @@ function richSave() {
   s.letters = LETTERS.slice(0, 10).map(l => l.id);
   s.secretsFound = [...SECRETS.slice(0, 3), ...SECRETS.filter(x => x.area === "mine")].map(x => x.id); // plus both Old Mine treasures (the journal also hands out its letter)
   s.clues = { [C.GAME_LEGENDS[0].id]: ["ground", "time"] };
+  s.villagerTalk = { oldAbe: { days: [1, 2], count: 2, given: ["legend_old_whiskers:time+gear"], lastHint: 2, lastLine: 3 }, beachKiosk: { days: [2], count: 1, given: [], lastHint: -1, lastLine: 0 } };
   s.nextFishUid = uid;
-  s.projects = { forestPier: { paid: 1500, handed: Array(5).fill("forestLake"), stage: 3, done: true }, oldMine: { paid: 2000, handed: ["highland", "big"], stage: 1, done: false } };
+  s.projects = { forestPier: { paid: 1500, handed: Array(5).fill("forestLake"), stage: 3, done: true }, oldMine: { paid: 2000, handed: ["highland", "big"], stage: 1, done: false }, islandBridge: { paid: 25000, handed: ["legend"], stage: 3, done: true }, lighthouse: { paid: 12000, handed: ["sea", "sea", "sea", "offshore"], stage: 4, done: true } };
   s.streak = 4; s.waypoint = { x: 10, z: -20 };
   return serialize(s, null);
 }
@@ -147,6 +148,12 @@ check("rich save", rich);
   const open = deserialize({ ...inside, permits: ["forestLake", "river", "forestRiver", "mountainLake"], xp: 30000, projects: { oldMine: { paid: 6000, handed: ["highland", "highland", "big"], done: true } } });
   if (open.player.area !== "mine" || open.player.x !== 6000) fail("a player in an open mine must stay in the mine", JSON.stringify(open.player));
   if (open.bundles.length !== 1) fail("a bundle in the mine must be kept");
+  const inFalls = { x: 6052, z: -21.3, facing: 0, area: "mine" }; // the Seep Chamber behind the falls
+  const gate = { permits: ["forestLake", "river", "forestRiver", "mountainLake"], xp: 30000 }, mineDone = { oldMine: { paid: 6000, handed: ["highland", "highland", "big"], done: true } };
+  const seep = deserialize({ ...inside, ...gate, player: inFalls, projects: mineDone });
+  if (seep.player.area !== "mine" || seep.player.x !== 6052 || seep.player.z !== -21.3) fail("a player saved in the Seep Chamber must stay there when the mine is open", JSON.stringify(seep.player));
+  const seepShut = deserialize({ ...inside, player: inFalls });
+  if (seepShut.player.area !== "land" || !isWalkable(seepShut.player.x, seepShut.player.z, "land")) fail("a player saved in the Seep Chamber of a closed mine must be put back at the door", JSON.stringify(seepShut.player));
   const shut = deserialize(inside);
   if (shut.player.area !== "land" || !isWalkable(shut.player.x, shut.player.z, "land")) fail("a player in a closed mine must be put back on land at the door", JSON.stringify(shut.player));
   const bad = deserialize({ ...inside, player: { x: 1e9, z: -1e9, area: "mine" }, projects: { oldMine: { done: true } } });

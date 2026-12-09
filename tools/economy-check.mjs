@@ -3,9 +3,15 @@
 // Usage: node tools/economy-check.mjs
 import { createState } from "../js/game/state.js";
 import { PERMITS, KIOSK_RATE, SHOP_BY_ID, SHOPS, itemRate, BAGS, VEHICLES, LOCATIONS, FREE_WATER, PROJECT_BY_ID, FISH, GAME_SPECIES } from "../js/game/content.js";
-import { pay, handIn, handedOf, projectDone, projectStatus, projectDecks } from "../js/game/projects.js";
+import { pay, handIn, handedOf, projectDone, projectStatus, projectDecks, pierStand, castSite, archRects, stageOf, progressOf } from "../js/game/projects.js";
+import { setExtraDecks, deckAt, standHeight, islandAt, waterAt, heightAt, isLandWalkable } from "../js/game/terrain.js";
+import { fishTable } from "../js/game/fishing.js";
+import { aimAt } from "../js/game/casting.js";
+import { LIGHTHOUSE, onSkerry, inLitRing } from "../js/game/lighthouse.js";
+import { regularAt } from "../js/game/content.js";
 import { priceOf, priceAt, sellOne, sellAll, sellCooler, buyPermit, buyBag, bagCapacity, moveCoolerFish, waterOpen } from "../js/game/economy.js";
 import { reachableLocations } from "../js/game/orders.js";
+import { MAP } from "../js/game/map.js";
 
 let failures = 0, checks = 0;
 const check = (what, ok, detail) => { checks++; if (!ok) { failures++; console.log(`FAIL  ${what}${detail !== undefined ? `: ${detail}` : ""}`); } };
@@ -125,7 +131,8 @@ eq("truck cooler capacity", VEHICLES.truck.coolerSlots, 20);
   eq("Old Mine costs 6,000", P.oldMine.coins, 6000);
   eq("Lighthouse costs 12,000", P.lighthouse.coins, 12000);
   eq("Island Bridge costs 25,000", P.islandBridge.coins, 25000);
-  check("lighthouse and bridge are visible but not fundable yet", P.lighthouse.later && P.islandBridge.later);
+  check("no project is a later project any more", !P.lighthouse.later && !P.islandBridge.later);
+  eq("lighthouse has one stage name more than it has stages", P.lighthouse.stageNames.length, P.lighthouse.stages.length + 2);
   const s = fresh();
   eq("fresh game: pier locked", projectStatus(s, "forestPier"), "locked");
   eq("pay refused while locked", pay(s, "forestPier", 100), null);
@@ -172,11 +179,125 @@ eq("truck cooler capacity", VEHICLES.truck.coolerSlots, 20);
   check("any big animal fits the big slot", !!handIn(m, "oldMine", "big", 3));
   m.coins = 6000; pay(m, "oldMine", 6000);
   check("mine done once coins and catches are in", m.projects.oldMine.done === true && projectDone(m, "oldMine"));
-  eq("lighthouse can not be paid", pay(m, "lighthouse", 100), null);
+  eq("lighthouse is locked without the boat", projectStatus(m, "lighthouse"), "locked");
+  eq("lighthouse can not be paid without the boat", pay(m, "lighthouse", 100), null);
+  // The lighthouse: opens with the boat, 3 sea fish + 1 offshore fish + coins, five stages, and lit water at night with its own species.
+  {
+    const l = fresh();
+    l.permits = PERMITS.map(p => p.id);
+    eq("lighthouse opens with the boat", (l.boatOwned = true, projectStatus(l, "lighthouse")), "open");
+    eq("lighthouse asks 3 sea fish and 1 offshore fish", P.lighthouse.reqs.map(r => `${r.location}:${r.count}`).join(), "sea:3,offshore:1");
+    const sea = FISH.find(x => x.location === "sea" && !x.pier), off = FISH.find(x => x.location === "offshore"), lake = FISH.find(x => x.location === "lake");
+    const fi = (uid, sp) => ({ uid, speciesId: sp.id, rarity: "common", sizeCm: 30, value: 90 });
+    l.inventory = [fi(1, lake), fi(2, sea), fi(3, sea), fi(4, sea), fi(5, sea), fi(6, off), fi(7, off)];
+    eq("a lake fish fits neither slot", handIn(l, "lighthouse", "sea", 1), null);
+    eq("an offshore fish does not fit the sea slot", handIn(l, "lighthouse", "sea", 6), null);
+    check("three sea fish fit", [2, 3, 4].every(uid => !!handIn(l, "lighthouse", "sea", uid)));
+    eq("a fourth sea fish is refused", handIn(l, "lighthouse", "sea", 5), null);
+    eq("stage 0 before any coins (the stump)", stageOf(fresh(), "lighthouse"), 0);
+    l.coins = 20000;
+    pay(l, "lighthouse", 6000);
+    check("half the coins and 3 of 4 catches show the tower rising or further", stageOf(l, "lighthouse") >= 2, stageOf(l, "lighthouse"));
+    check("not done yet", !projectDone(l, "lighthouse") && castSite(l, LIGHTHOUSE.x + 9, LIGHTHOUSE.z, "sea") === null);
+    check("an offshore fish completes the catches", !!handIn(l, "lighthouse", "offshore", 6));
+    pay(l, "lighthouse", 99999);
+    check("coins and catches finish the lighthouse", projectDone(l, "lighthouse"));
+    eq("final stage is the fifth look", progressOf(l, "lighthouse").stage, 4);
+    eq("coins spent: exactly the price", 20000 - l.coins, 12000);
+    // Lit water: a ring from the skerry's edge out to litR, on the sea only, only once finished.
+    const ring = (r, a = 0) => [LIGHTHOUSE.x + Math.sin(a) * r, LIGHTHOUSE.z + Math.cos(a) * r];
+    check("the skerry is rock, the ring starts at its edge", onSkerry(...ring(LIGHTHOUSE.rockR - 0.1)) && !onSkerry(...ring(LIGHTHOUSE.rockR + 0.1)) && inLitRing(...ring(LIGHTHOUSE.rockR + 0.1)));
+    check("the lit water ends at litR", inLitRing(...ring(LIGHTHOUSE.litR - 0.1)) && !inLitRing(...ring(LIGHTHOUSE.litR + 0.1)));
+    eq("finished: a cast into the ring belongs to the lighthouse", castSite(l, ...ring(10), "sea"), "lighthouse");
+    eq("outside the ring: no site", castSite(l, ...ring(20), "sea"), null);
+    eq("other water: no site", castSite(l, ...ring(10), "offshore"), null);
+    eq("unfinished lighthouse: no site", castSite(fresh(), ...ring(10), "sea"), null);
+    const lit = FISH.filter(x => x.pier === "lighthouse");
+    eq("three lighthouse species", lit.length, 3);
+    check("all three live in the Sea Shore", lit.every(x => x.location === "sea" && x.times.every(t => t === "dusk" || t === "night")));
+    const ids = (bucket, site) => fishTable("sea", bucket, "clear", { rod: 4, reel: 4, line: 4 }, "rod", null, site).filter(x => x.pier === "lighthouse").length;
+    eq("night with the site: all three can bite", ids("night", "lighthouse"), 3);
+    eq("night without the site: none", ids("night", null), 0);
+    eq("the pier does not open them", ids("night", "forestPier"), 0);
+    eq("by day even the lit water has none", ids("day", "lighthouse"), 0);
+    check("regular-fish lists skip them (orders, milestones)", regularAt("sea").every(x => !x.pier));
+    check("the lit-water fish pay near the Sea Shore's own odds", lit.every(x => x.baseValue <= 480));
+    // Casting: landing on the skerry is a cast onto rock; the ring on the sea water counts as the site.
+    const caster = fresh();
+    caster.permits = PERMITS.map(p => p.id); caster.projects = l.projects;
+    Object.assign(caster.player, { x: LIGHTHOUSE.x, z: 94, area: "land" });
+    const cast = (charge, pj = l) => {
+      const c = fresh();
+      c.permits = PERMITS.map(q => q.id); c.projects = pj.projects; c.gear.rod = 4;
+      Object.assign(c.player, { x: LIGHTHOUSE.x, z: 94.5, area: "land" });
+      return aimAt(c, 0, charge); // straight south from the beach toward the skerry
+    };
+    const toRock = cast(0.8), toRing = cast(0.115);
+    eq("a cast onto the skerry lands on rock", toRock.kind, "land");
+    eq("a short cast into the ring is water", toRing.kind, "water");
+    eq("...that belongs to the finished lighthouse", toRing.pier, "lighthouse");
+    eq("...but not before it is finished", cast(0.115, fresh()).pier, null);
+  }
   // The cooler and trophies are never taken: only bag items are handed in.
   const t = fresh(); t.permits = ["forestLake"]; t.cooler = [f(9, "forestLake")]; t.vehicles.truck = true;
   eq("a cooler fish is not a hand-in", handIn(t, "forestPier", "forestLake", 9), null);
 }
+
+
+// --- The Island Bridge: unlock, hand-in, the arched deck, Tern Isle and the island fish --------------------------
+{
+  const P = PROJECT_BY_ID.islandBridge;
+  const s = fresh();
+  eq("bridge locked without the trawler", projectStatus(s, "islandBridge"), "locked");
+  s.trawlerOwned = true;
+  eq("the trawler opens the bridge", projectStatus(s, "islandBridge"), "open");
+  eq("no deck before it is started", projectDecks(s).filter(d => d.id.startsWith("islandSpan")).length, 0);
+  s.coins = 30000;
+  pay(s, "islandBridge", 25000);
+  eq("paid in full", s.projects.islandBridge.paid, 25000);
+  check("coins alone do not finish it", !projectDone(s, "islandBridge"));
+  s.inventory = [{ uid: 1, speciesId: "bluegill", rarity: "common", sizeCm: 20, value: 50 }, { uid: 2, speciesId: "legend_coral_queen", rarity: "legendary", sizeCm: 60, value: 1600 }];
+  eq("a common catch is not a legend", handIn(s, "islandBridge", "legend", 1), null);
+  const last = handIn(s, "islandBridge", "legend", 2);
+  check("a legendary catch completes the bridge", projectDone(s, "islandBridge") && last.events.some(e => e.type === "done"));
+  eq("final stage", s.projects.islandBridge.stage, P.stages.length + 1);
+  const rects = archRects(P.deck);
+  eq("the finished bridge is one ramp per span", projectDecks(s).filter(d => d.id.startsWith("islandSpan")).length, P.deck.spans);
+  eq("the half-built bridge is half the spans", archRects(P.deck, { fraction: 0.5 }).length, P.deck.spans / 2);
+  check("ramps meet end to end (heights match where spans overlap)", rects.every((r, i) => !i || Math.abs(r.y0 - rects[i - 1].y1) < 0.2), rects.map(r => `${r.y0.toFixed(2)}-${r.y1.toFixed(2)}`).join(" "));
+  check("the arch rises above its ends", Math.max(...rects.map(r => Math.max(r.y0, r.y1))) > P.deck.y0 + P.deck.rise * 0.8);
+
+  // The world: deck heights, the islet and who may cast for the island fish.
+  setExtraDecks(projectDecks(s));
+  const [x0, z0] = P.deck.from, [x1, z1] = P.deck.to, mid = [(x0 + x1) / 2, (z0 + z1) / 2];
+  check("the beach end is a deck", !!deckAt(x0, z0 + 0.5) && Math.abs(deckAt(x0, z0 + 0.5).y - P.deck.y0) < 0.4);
+  check("the middle is higher than the ends", standHeight(...mid) > standHeight(x0, z0 + 0.5) + 0.6, standHeight(...mid));
+  check("the island end is a deck", !!deckAt(x1, z1 - 0.5));
+  check("the deck is walkable out over the sea", isLandWalkable(...mid) && !!waterAt(...mid), `walkable ${isLandWalkable(...mid)}`);
+  const isle = MAP_ISLE();
+  check("Tern Isle is dry land (no water at its crown)", islandAt(isle.x, isle.z) === isle && !waterAt(isle.x, isle.z) && heightAt(isle.x, isle.z) > 1);
+  check("the sea starts beyond its shore", islandAt(isle.x, isle.z + isle.r * 1.5) === null && waterAt(isle.x, isle.z + isle.r * 1.5)?.location === "sea");
+  check("the isle is walkable", isLandWalkable(isle.x - 1, isle.z + 3));
+  const stand = (x, z, extra = {}) => { s.player = { x, z, area: "land", ...extra }; return pierStand(s); };
+  eq("standing on the bridge gives the island fish", stand(...mid), "islandBridge");
+  eq("standing on Tern Isle gives the island fish", stand(isle.x, isle.z + 3), "islandBridge");
+  eq("the beach is not the island", stand(x0, z0 - 6), null);
+  eq("riding gives nothing", (s.riding = true, stand(...mid)), null);
+  s.riding = false;
+  const half = fresh(); half.trawlerOwned = true; half.coins = 30000; pay(half, "islandBridge", 25000);
+  half.player = { x: isle.x, z: isle.z + 3, area: "land" };
+  eq("the islet is not the island before the bridge is done", pierStand(half), null);
+  setExtraDecks([]);
+
+  const sea = loc => fishTable("sea", "day", "clear", s.gear, "rod", null, loc).map(f => f.id);
+  const island = ["sea_bluefin_trevally", "sea_rainbow_parrotfish", "sea_lionfish"];
+  check("the three island species carry pier: islandBridge", island.every(id => FISH.find(f => f.id === id)?.pier === "islandBridge"));
+  for (const id of island) check(`${id} bites when casting from the isle`, ["dawn", "day", "dusk", "night"].some(b => fishTable("sea", b, "clear", s.gear, "rod", null, "islandBridge").some(f => f.id === id)));
+  check("they are never in the table from the shore", !island.some(id => sea(null).includes(id)));
+  check("the Forest Lake pier does not unlock them", !island.some(id => sea("forestPier").includes(id)));
+  check("they never count as regular fish", !island.some(id => regularAt("sea").some(f => f.id === id)));
+}
+function MAP_ISLE() { return MAP.islands.find(i => i.id === "ternIsle"); }
 
 console.log(failures ? `${failures} of ${checks} economy checks FAILED` : `OK  ${checks} economy checks passed (${SHOPS.length} shops, ${PERMITS.length} permits)`);
 process.exit(failures ? 1 : 0);

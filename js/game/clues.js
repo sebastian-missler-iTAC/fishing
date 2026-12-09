@@ -44,7 +44,7 @@ function build(f) {
   if (isGameSpecies(f)) return buildGame(f);
   const h = f.hunt, legend = !!f.legendary, hard = isHard(f), out = [];
   out.push({ key: "water", free: true, location: f.location, label: LOCATION_LABELS[f.location] });
-  if (f.pier) out.push({ key: "spot", free: true, spot: "pier", label: `${LOCATION_LABELS[f.location]} Pier` }); // always known: where to stand
+  if (f.pier) out.push(f.pier === "islandBridge" ? { key: "spot", free: true, spot: "island", label: "Island waters" } : f.pier === "lighthouse" ? { key: "spot", free: true, spot: "lighthouse", label: "Lighthouse waters" } : { key: "spot", free: true, spot: "pier", label: `${LOCATION_LABELS[f.location]} Pier` }); // always known: where to stand or cast
   if (f.location === "river" && f.special) out.push({ key: "spot", free: !hard, spot: "bend", label: "Fast Bend" });
   const times = h ? [h.bucket] : f.times;
   const when = h?.window ? windowWord(h.window) : "";
@@ -173,8 +173,3 @@ export const KEEPER_CLUES = {
     { speciesId: "brown_bear", facts: ["weapon"], text: "Brown bears sleep on the Highland Slopes and fish the Mountain River in the half-light. Don't wound one. Bring a Hunting Rifle." },
   ],
 };
-
-/** The next keeper line that teaches something new, or null. */
-export function keeperClue(state, shopId) {
-  return (KEEPER_CLUES[shopId] ?? []).find(c => unknownKeys(state, c.speciesId, c.facts).length) ?? null;
-}

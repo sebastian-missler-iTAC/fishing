@@ -3,9 +3,10 @@
 import * as secretsLogic from "../game/letters.js";
 import * as clues from "../game/clues.js";
 import * as fishing from "../game/fishing.js";
+import { talkTurn } from "../game/talk.js";
 import { state, rng } from "../game/runtime.js";
 
-export function createDiscoveries({ game, ui, audio, input, renderer, afterChange, progressChanged }) {
+export function createDiscoveries({ game, ui, audio, input, renderer, afterChange, progressChanged, weatherNow }) {
   // Toasts that arrive while a dialog is open wait until it closes (the dialog would cover them).
   const queuedToasts = [];
   const clearQueuedToasts = () => { queuedToasts.length = 0; };
@@ -87,13 +88,14 @@ export function createDiscoveries({ game, ui, audio, input, renderer, afterChang
     });
   }
 
-  /** The kiosk keeper's gossip when the counter opens: the first line that still teaches something. */
+  /** The keeper's chat when the counter opens: small talk, plus the next clue when one is due (one every day or two, talk.js). */
   function keeperLine(shopId) {
-    const clue = clues.keeperClue(state, shopId);
-    if (!clue) return null;
-    const fish = clues.speciesById(clue.speciesId);
-    const fresh = learnClue(fish, clue.facts, { queue: true });
-    return { text: clue.text, clue: clues.describeFacts(fish.id, fresh.length ? fresh : clue.facts) };
+    const turn = talkTurn(state, shopId, weatherNow(), { clues: clues.KEEPER_CLUES[shopId] });
+    if (!turn.line) return null;
+    if (!turn.clue) return { text: turn.line, clue: null };
+    const fish = clues.speciesById(turn.clue.speciesId);
+    const fresh = learnClue(fish, turn.clue.facts, { queue: true });
+    return { text: turn.line, clue: clues.describeFacts(fish.id, fresh.length ? fresh : turn.clue.facts) };
   }
 
 

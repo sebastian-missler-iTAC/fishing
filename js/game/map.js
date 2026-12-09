@@ -58,6 +58,21 @@ export const MAP = {
     ],
   },
 
+  // Small islets in the sea (terrain.js raises them out of the sea floor; waterAt treats their dry land as land). `r` is the mean
+  // waterline radius (the outline wobbles a little, see islandR in terrain.js), `top` the height of the flat crown, `grass` the
+  // share of the radius that is green (the rest is sand). `props`: standing scenery [kind, x, z, scale, yaw, collision radius]
+  // drawn by js/render/models/islandBridge.js. The Island Bridge project (PROJECTS.islandBridge) reaches Tern Isle from the beach.
+  islands: [
+    { id: "ternIsle", name: "Tern Isle", x: 66, z: 124, r: 10.5, top: 1.7, grass: 0.62,
+      props: [
+        ["cairn", 67.4, 123.2, 1, 0.4, 0.9], ["hut", 61.6, 121.4, 1, 0.55, 1.7],
+        ["palm", 70.8, 121.2, 1.1, 0.3, 0.45], ["palm", 60.4, 126.8, 1.0, 2.1, 0.45], ["palm", 69.4, 127.8, 0.95, 1.2, 0.45], ["palm", 64.2, 129.6, 0.8, 4.0, 0.4],
+        ["windPine", 72.4, 124.6, 0.9, 0.8, 0.45],
+        ["boulder", 59.4, 130.0, 1.2, 0.3, 1.2], ["boulder", 73.0, 128.6, 0.8, 1.0, 0.9], ["boulder", 66.4, 134.0, 1.0, 0.0, 1.0],
+        ["driftwood", 63.0, 131.4, 1, 0.9, 0], ["driftwood", 71.0, 130.6, 0.8, 2.4, 0],
+      ] },
+  ],
+
   water: [
     // Village Pond (old "lake"): free to fish, ~15 across.
     { id: "villagePond", location: "lake", kind: "pond", surfaceY: -0.3,
@@ -161,6 +176,7 @@ export const MAP = {
     { id: "path_dock", kind: "path", width: 1.8, points: [[-2, 80], [-2, 93]] },
     { id: "path_old_pier", kind: "path", width: 1.8, points: [[-70, 77], [-70, 92]] },
     { id: "path_boathouse", kind: "path", width: 1.8, points: [[8, 79], [12, 84]] },
+    { id: "path_island_bridge", kind: "path", width: 1.8, points: [[66, 78], [66, 91]] }, // from the coast road to the foot of the Island Bridge
   ],
 
   bridges: [
@@ -307,6 +323,9 @@ export const MAP = {
 
   // First match wins (checked in this order), so smaller/special regions come first. Overlaps are fine.
   regions: [
+    // The islet and its shallows (before the ocean so it wins): hunting habitat of the Crested Tern, covered by the Sea Shore permit.
+    { id: "ternIsle", name: "Tern Isle", biome: "beach",
+      poly: [[79.2, 124.0], [78.6, 128.1], [76.7, 131.8], [73.8, 134.7], [70.1, 136.6], [66.0, 137.2], [61.9, 136.6], [58.2, 134.7], [55.3, 131.8], [53.4, 128.1], [52.8, 124.0], [53.4, 119.9], [55.3, 116.2], [58.2, 113.3], [61.9, 111.4], [66.0, 110.8], [70.1, 111.4], [73.8, 113.3], [76.7, 116.2], [78.6, 119.9]] },
     { id: "ocean", name: "Driftwood Sea", biome: "sea",
       poly: [[-160, 96], [-130, 93], [-100, 97], [-70, 94], [-40, 97], [-10, 95], [20, 97], [50, 95], [80, 97],
         [110, 96], [130, 94], [160, 92], [160, 140], [-160, 140]] },

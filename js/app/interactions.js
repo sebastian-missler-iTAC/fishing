@@ -4,7 +4,7 @@ import * as content from "../game/content.js";
 import { state, rng } from "../game/runtime.js";
 import { advanceTime, timeBucket, sleepUntil } from "../game/time.js";
 import { TRAVEL } from "../game/world.js";
-import { MINE_DOOR, mineOpen } from "../game/mine.js";
+import { MINE_DOOR, FALLS_DOOR, mineOpen } from "../game/mine.js";
 import { findDismount } from "../game/vehicles.js";
 import * as fishing from "../game/fishing.js";
 import * as baits from "../game/bait.js";
@@ -223,13 +223,14 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
   function travel(to) {
     if (state.riding) { ui.toast("Get off first"); return; }
     game.travelling = true;
+    const fromMine = state.player.area === "mine"; // the welcome toast is for coming in from outside
     audio.play(["home", "mine"].includes(to.area) || ["home", "mine"].includes(state.player.area) ? "door" : "boat");
     ui.fade(true);
     setTimeout(() => {
       state.player.x = to.x; state.player.z = to.z; state.player.area = to.area;
       state.player.facing = to.facing ?? (to.area === "offshore" ? 0 : Math.PI);
       if (to.area === "trench") ui.toast("The Deep Trench. Hold on tight: the sea is rough out here.");
-      if (to.area === "mine") ui.toast("The Old Mine. It is dark and still down here. A flashlight helps (F).");
+      if (to.area === "mine" && !fromMine) ui.toast("The Old Mine. It is dark and still down here. A flashlight helps (F).");
       game.moveTarget = null;
       progressChanged();
       setTimeout(() => { ui.fade(false); game.travelling = false; }, 250);
@@ -289,6 +290,8 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
         else { ui.toast("The old mine door is boarded up. Maybe the village can restore it. Ask Nell at the notice board."); audio.play("denied"); }
         break;
       case "exitMine": travel(TRAVEL.fromMine); break;
+      case "enterFalls": travel(TRAVEL.toFalls); break;
+      case "exitFalls": travel(TRAVEL.fromFalls); break;
     }
   }
 
@@ -297,6 +300,13 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
     const p = state.player;
     if (p.area !== "land" || state.riding || Math.hypot(p.x - MINE_DOOR.x, p.z - MINE_DOOR.z) > MINE_DOOR.reach) return null;
     return { id: "enter_mine", type: "enterMine", area: "land", x: MINE_DOOR.x, z: MINE_DOOR.z, r: MINE_DOOR.reach, label: mineOpen(state) ? "Enter the Old Mine" : "Boarded-up mine door" };
+  }
+
+  /** The opening behind Skyfall Falls: only exists once the Old Mine is open (a dynamic interaction on land; the way back is `exit_falls` in world.js). */
+  function fallsDoorInteraction() {
+    const p = state.player;
+    if (p.area !== "land" || !mineOpen(state) || Math.hypot(p.x - FALLS_DOOR.x, p.z - FALLS_DOOR.z) > FALLS_DOOR.reach) return null;
+    return { id: "enter_falls", type: "enterFalls", area: "land", x: FALLS_DOOR.x, z: FALLS_DOOR.z, r: FALLS_DOOR.reach, label: "Climb into the old workings" };
   }
 
   function actionLabelFor(it) {
@@ -310,5 +320,5 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
     return { label: it.label, locked: false };
   }
 
-  return { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, actionLabelFor, goToSleep, buyPermit };
+  return { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, actionLabelFor, goToSleep, buyPermit };
 }

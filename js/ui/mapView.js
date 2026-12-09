@@ -1,6 +1,7 @@
 import { MAP } from "../game/map.js";
 import { HUNT_GROUNDS } from "../game/content.js";
 import { ICONS } from "./icons.js";
+import { islandOutline } from "../game/terrain.js";
 
 const { minX, maxX, minZ, maxZ } = MAP.bounds;
 const worldWidth = maxX - minX;
@@ -638,6 +639,21 @@ function paintMapRegions(ctx) {
   }
 }
 
+// Islets (MAP.islands): a sandy ring with a green crown, in the same hand-drawn style as the beach.
+function paintMapIslands(ctx) {
+  for (const isl of MAP.islands ?? []) {
+    const ring = mapArtPath(islandOutline(isl, 28), { closed: true, rounded: true });
+    ctx.fillStyle = "#ead7a6";
+    ctx.fill(ring);
+    mapArtStroke(ctx, ring, "#f1e4be", 2.6);
+    mapArtStroke(ctx, ring, "#8b988b", 0.8);
+    const crown = mapArtPath(islandOutline({ ...isl, r: isl.r * isl.grass * 0.95 }, 20), { closed: true, rounded: true });
+    ctx.fillStyle = "#b5c283";
+    ctx.fill(crown);
+    mapArtStroke(ctx, crown, "rgb(125 145 87 / 0.5)", 0.5);
+  }
+}
+
 function paintMapPeak(ctx, x, z, halfWidth, height, tint) {
   const ridge = [
     [x - halfWidth, z], [x - halfWidth * 0.64, z - height * 0.38],
@@ -965,6 +981,7 @@ function getMapLayer() {
   paintMapTerrain(ctx);
   paintMapForests(ctx);
   paintMapWater(ctx, bounds);
+  paintMapIslands(ctx);
   paintMapRoads(ctx);
   paintMapPlaces(ctx);
   ctx.strokeStyle = "rgb(109 75 44 / 0.31)";
@@ -1030,6 +1047,31 @@ function paintMapMine(ctx, x, y) {
   ctx.restore();
 }
 
+/** A project pier ({ x, z, w, d, ry } in world units, like projectDecks) as a small plank jetty with posts and a shadow on the water. */
+function paintMapDeck(ctx, deck, project) {
+  const spot = project(deck.x, deck.z);
+  const k = project(1, 0).x - project(0, 0).x;
+  const w = Math.max(deck.w * k, 2.4), d = deck.d * k;
+  ctx.save();
+  ctx.translate(spot.x, spot.y);
+  ctx.rotate(-deck.ry);
+  ctx.fillStyle = "rgba(60, 90, 100, 0.28)";
+  ctx.fillRect(-w / 2 + 1, -d / 2 + 1.4, w, d);
+  ctx.fillStyle = "#b8946a";
+  ctx.fillRect(-w / 2, -d / 2, w, d);
+  ctx.strokeStyle = "#f0dcae";
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  for (let y = -d / 2 + 2.2; y < d / 2 - 1; y += 2.2) { ctx.moveTo(-w / 2, y); ctx.lineTo(w / 2, y); }
+  ctx.stroke();
+  ctx.strokeStyle = "#7a5634";
+  ctx.lineWidth = 0.9;
+  ctx.strokeRect(-w / 2, -d / 2, w, d);
+  ctx.fillStyle = "#5e4128";
+  for (const sx of [-w / 2, w / 2]) for (const sy of [-d / 2, d / 2]) ctx.fillRect(sx - 0.7, sy - 0.7, 1.4, 1.4);
+  ctx.restore();
+}
+
 const rumourMarkers = new Map();
 function rumourLocation(species) {
   if (!species) return null;
@@ -1068,6 +1110,7 @@ function drawMapDetails(ctx, view, project, zoom) {
     const spot = project(...point);
     paintMapLock(ctx, spot.x, spot.y);
   }
+  for (const deck of view.decks || []) paintMapDeck(ctx, deck, project); // project piers: half-built is shorter, finished adds the end platform
   if (view.mine) { // the reopened Old Mine: a dark archway in a timber frame, named like the found secrets
     const spot = project(view.mine.x, view.mine.z);
     paintMapMine(ctx, spot.x, spot.y);

@@ -270,6 +270,9 @@ export function createMaterials() {
 /** Flag a geometry as shared between many meshes: renderers that drop a model must not dispose it (scene.js disposeUnshared). */
 export const markShared = g => { g.userData.shared = true; return g; };
 
+/** Free the GPU buffers of geometry only this subtree owns (not `markShared` ones, not materials); call it when a model is dropped. */
+export const disposeOwnGeometry = root => root.traverse(o => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });
+
 // Geometry cache so identical primitives are shared.
 const geoCache = new Map();
 function cached(key, make) {

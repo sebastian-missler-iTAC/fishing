@@ -6,7 +6,7 @@ import { createRng } from "../game/rng.js";
 import { state, rng } from "../game/runtime.js";
 import { timeBucket } from "../game/time.js";
 import { WORLD, isWalkable } from "../game/world.js";
-import { MINE, ROOST, mineSolid, mineSightClear, minePillars, mineSpawnPoints, minePlaces, mineZoneAt } from "../game/mine.js";
+import { MINE, ROOST, mineSolid, mineSightClear, minePillars, mineSpawnPoints, minePlaces, mineSafeAt } from "../game/mine.js";
 import * as rumours from "../game/rumours.js";
 import * as economy from "../game/economy.js";
 import * as skills from "../game/skills.js";
@@ -39,7 +39,7 @@ export function createHuntSession({ game, ui, audio, input, renderer, afterChang
     const places = minePlaces();
     game.huntRng ??= createRng((state.rngSeed ^ 0x6a09e667) >>> 0);
     const hunt = createHunt(game.huntRng, {
-      bounds: WORLD.mine, isWalkable: places.landOk, groundAt: huntLogic.groundAt, placeAt: places.placeAt, swimOk: places.swimOk, wetAt: places.wetAt, shoreOf: places.shoreOf,
+      bounds: WORLD.mine, isWalkable: places.landOk, groundAt: huntLogic.groundAt, placeAt: places.placeAt, hotspots: huntLogic.HUNT_HOTSPOTS, swimOk: places.swimOk, wetAt: places.wetAt, shoreOf: places.shoreOf,
       groundTuning: Object.fromEntries(content.HUNT_GROUNDS.filter(g => g.tuning).map(g => [g.id, g.tuning])),
       species: content.GAME_BY_ID, tuning: { ...content.HUNT_TUNING, roost: { x: MINE.cx + ROOST.x, z: MINE.cz + ROOST.z } }, obstacles: minePillars(), bucket: timeBucket(state.timeMs),
       spawnOk: huntLogic.spawnOk, canHitAt: () => true, solidAt: mineSolid, sightClear: mineSightClear, spawnPoints: mineSpawnPoints(),
@@ -276,7 +276,7 @@ export function createHuntSession({ game, ui, audio, input, renderer, afterChang
     hunt.effects.vital = fx.vitalMult; // Clean Shot
     syncSought(hunt);
     const flashlightActive = game.flashlight && !state.riding && (area === "mine" || ["dusk", "night"].includes(timeBucket(state.timeMs)));
-    const safe = !!state.riding || (area === "mine" ? mineZoneAt(state.player.x, state.player.z) === "entrance" : huntLogic.attackSafe(state.player.x, state.player.z));
+    const safe = !!state.riding || (area === "mine" ? mineSafeAt(state.player.x, state.player.z) : huntLogic.attackSafe(state.player.x, state.player.z));
     hunt.update(dt, { player: { x: state.player.x, z: state.player.z, facing: state.player.facing, moving: game.walking, safe, sneak: !!armedWeapon() && actions.sneak, flashlight: flashlightActive }, wind: area === "mine" ? { dx: 0, dz: 0, speed: 0 } : huntWind(wx, lifeFrame) });
     if (dt > 0) handleHuntEvents(hunt.events);
     return dt > 0 ? hunt.events : [];

@@ -1,7 +1,7 @@
 // Hunting view: game animals, flying arrows, the aim reticle and line, puffs, stuck arrows and bundles to pick up.
 // Reads the hunt (js/game/hunting.js) and the aim the main loop computes; owns no game rules.
 import * as THREE from "three";
-import { G, bakeMeshes, bakeCycle, showCycle } from "./kit.js";
+import { G, disposeOwnGeometry, bakeMeshes, bakeCycle, showCycle } from "./kit.js";
 import { GAME, makeArrow, makeFurBundle, makeFeatherBundle } from "./models/game.js";
 import { WILD_BY_ID, makeWild } from "./models/wild.js";
 import { standHeight, waterAt } from "../game/terrain.js";
@@ -109,7 +109,7 @@ export function createHuntView(scene) {
     }
     if (views.size === hunt.animals.length) return;
     const alive = new Set(hunt.animals.map(a => a.id));
-    for (const [id, v] of views) if (!alive.has(id)) { root.remove(v.wrap); views.delete(id); }
+    for (const [id, v] of views) if (!alive.has(id)) { root.remove(v.wrap); disposeOwnGeometry(v.model); views.delete(id); } // the far flipbook copy shares the template's geometry, so only the articulated model is freed
   }
 
   // --- Puffs: leaves, feathers and dust ------------------------------------------------------------------------
@@ -174,10 +174,10 @@ export function createHuntView(scene) {
       if (dx * dx + dy * dy + dz * dz > 1e-8) m.lookAt(p.x + dx, y + dy, p.z + dz);
       lastProj.set(p.id, { x: p.x, y, z: p.z });
     }
-    for (const [id, m] of projViews) if (!seen.has(id)) { root.remove(m); projViews.delete(id); lastProj.delete(id); }
+    for (const [id, m] of projViews) if (!seen.has(id)) { root.remove(m); disposeOwnGeometry(m); projViews.delete(id); lastProj.delete(id); }
     for (let i = stuck.length - 1; i >= 0; i--) {
       stuck[i].life -= dt;
-      if (stuck[i].life <= 0) { root.remove(stuck[i].mesh); stuck.splice(i, 1); }
+      if (stuck[i].life <= 0) { root.remove(stuck[i].mesh); disposeOwnGeometry(stuck[i].mesh); stuck.splice(i, 1); }
     }
   }
   function stickArrow(x, z, y, lookX, lookZ, pitch = null) {
@@ -187,7 +187,7 @@ export function createHuntView(scene) {
     else mesh.rotation.set(pitch, Math.random() * 6.28, 0);
     root.add(mesh);
     stuck.push({ mesh, life: 6 });
-    if (stuck.length > 8) root.remove(stuck.shift().mesh);
+    if (stuck.length > 8) { const old = stuck.shift().mesh; root.remove(old); disposeOwnGeometry(old); }
   }
 
   /** Visual reactions to the hunt's events (sounds and texts are the main loop's). */
@@ -223,7 +223,7 @@ export function createHuntView(scene) {
     }
     if (bundleViews.size === bundles.length) return;
     const keep = new Set(bundles.map(b => b.id));
-    for (const [id, m] of bundleViews) if (!keep.has(id)) { root.remove(m); bundleViews.delete(id); }
+    for (const [id, m] of bundleViews) if (!keep.has(id)) { root.remove(m); disposeOwnGeometry(m); bundleViews.delete(id); }
   }
 
   // --- Reticle and aim line -----------------------------------------------------------------------------------

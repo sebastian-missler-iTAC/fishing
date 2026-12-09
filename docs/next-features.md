@@ -1,6 +1,6 @@
-# Next features: restoration projects, the Old Mine, derbies, friendship
+# Next features: restoration projects and the Old Mine
 
-Plan written 2026-12-06. Nothing here is built yet. Numbers are first guesses: check them with `balance-sim`,
+Plan written 2026-12-06. All four projects (Forest Lake Pier, Old Mine, Lighthouse, Island Bridge) and the Old Mine are built (2026-12-09). Numbers are first guesses: check them with `balance-sim`,
 `progression-sim` and `hunt-sim` before shipping.
 
 Today's progression for reference (`progression-sim`):
@@ -18,8 +18,9 @@ After that, coins have little left to buy, and the village never changes.
 
 1. **Restoration projects**, with **"Reopen the Old Mine"** as one of the projects. This builds the framework and the
    new hunting area in one go.
-2. **Fishing derbies.** The smallest of the four, and it reuses the core loop.
-3. **Friendship and villager stories.** The largest, mostly content and writing, so a good fit for Codex.
+
+Decided 2026-12-09: fishing derbies and the friendship/hearts system are dropped. Villagers instead get more variety in
+what they say, and clue lines unlock over several days instead of all at the first talk.
 
 ---
 
@@ -34,7 +35,7 @@ stages. Each finished project visibly changes the map and unlocks something to p
 |---|---|---|---|
 | Forest Lake Pier | 1,500 coins, 5 Forest Lake fish | a long pier into the Forest Lake with a new casting spot in deeper water; casting from the finished pier adds 3 fish that bite nowhere else (`pier` field on the species) | Forest Lake permit |
 | **Reopen the Old Mine** | 6,000 coins, 2 highland animals, 1 hide or trophy item | the **Old Mine** hunting area (section 2) | Mountain Lake permit, level 10 |
-| Relight the Lighthouse | 12,000 coins, 3 sea fish, 1 offshore fish | night fishing at sea: lit water near the lighthouse with its own night species weights, a safe boat route at night | boat |
+| Relight the Lighthouse | 12,000 coins, 3 sea fish, 1 offshore fish | night fishing at sea: lit water near the lighthouse with its own night species weights, (the safe night boat route was dropped: boats have no night restriction) | boat |
 | The Island Bridge | 25,000 coins, 1 legendary catch of any kind | a small island off the beach with new fish and a rare game bird | trawler |
 
 **How it plays:**
@@ -126,76 +127,11 @@ hunting-only. They use the normal casting rules with `location: "mine"`.
 
 ---
 
-## 3. Fishing derbies
-
-**Idea:** every few in-game days, a derby is held at one water. It lasts one in-game hour (6 real minutes). You compete
-against named rival anglers for the biggest single fish.
-
-**How it plays:**
-- **Schedule:** Nell's board and `O` show the next derby: place, day, time and prize. It rotates through the waters
-  you have permits for.
-- **Entry:** sign up at the board for a small entry fee. When it starts, rival anglers stand at the shore and visibly
-  fish. They are the hiker and angler villagers, so this connects to the new day plans.
-- **Leaderboard:** a small HUD board shows the top 3 lengths and updates when anyone lands a fish. Rivals' catches are
-  seeded per derby, so a reload doesn't change the result.
-- **Prizes:**
-  - coins;
-  - a ribbon on the trophy shelf;
-  - first win per water: a cosmetic float colour or rod wrap;
-  - win all waters: a golden rod cosmetic.
-
-**Rules:**
-- Rivals scale with your gear tier, so derbies stay a challenge.
-- Only one derby a day, never during storms.
-- No new counters beyond won and entered, which the ribbons show anyway.
-
-**Code:**
-- **Rules:** `js/game/derby.js` (schedule from the save seed and day, rival catches, scoring); data in `content.js`.
-- **Save:** `state.derby = { signedUp, best, results: {} }`.
-- **UI and villagers:** HUD leaderboard in `js/ui/`. Rival placement comes from `lifePlan.js`, which reserves the
-  derby's anglers that day.
-- **Tests:** a small `derby-check` (determinism; rivals beatable with the expected gear).
-
----
-
-## 4. Friendship and villager stories
-
-**Idea:** villagers have hearts (0 to 5). You raise them by talking once a day and by giving gifts from the bag. Each
-villager has likes and dislikes, mostly fish and game: Fern loves trout, the baker hates eels. Hearts unlock:
-
-- **1 heart:** a personal greeting and a small fact about them.
-- **2 hearts:** their clue lines (some clues move here from always-on).
-- **3 hearts:** a short story of 2–3 steps. Examples:
-  - Fern wants the fish from her late father's recipe.
-  - Tess wants to see a legendary fish with her own eyes, so you have to bring one while it's fresh.
-- **4 hearts:** a letter in the mailbox, and a small discount if they run a shop.
-- **5 hearts:** they join you fishing or hunting for a while and comment, with a tiny bonus such as a faster nibble
-  or spotting animals.
-
-**Scope for the first version:** 6 villagers with full stories, and hearts plus likes for everyone else.
-
-**Code:**
-- **Rules and data:** `js/game/friends.js` (hearts, gift rules, daily limits); likes and stories as data in
-  `js/game/villagers.js`. That file is mostly writing, which suits Codex.
-- **Talking:** `talk` in `life.js` already exists. Gifts get a "Give" button in the talk dialog that opens the bag.
-- **Save:** `state.friends = { [id]: { hearts, points, talkedDay, giftDay, story } }`.
-- **UI:** a "Village" tab on the collection board with portraits and hearts.
-- **Tests:** `clues-check` must still find every clue (some now behind hearts), plus a `friends-check` (every story
-  completable, no gift needs something unobtainable).
-
-**Open decisions:**
-- Should clues move behind hearts? It gives friendship a purpose, but makes legends slower to find. My suggestion: only
-  the second clue of a legend, never the first.
-
----
-
 ## Split between Claude and Codex
 
 - **Claude:**
   - the restoration framework and the mine area;
-  - the stalker rule (rules-heavy, touches `hunting.js`);
-  - the derby rules.
+  - the stalker rule (rules-heavy, touches `hunting.js`).
 - **Codex** (content and art, in parallel once the framework exists):
   - the mine's cave art and animal models;
-  - the projects' stage models;
-  - the villager stories and likes.
+  - the projects' stage models.
