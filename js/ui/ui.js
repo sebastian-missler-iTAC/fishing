@@ -6,7 +6,7 @@ import {
   SHOP_BY_ID, KIOSK_RATE, shopRate, itemRate, WEAPONS, GAME_BY_ID, GAME_QUALITY, GAME_SPECIES, HUNT_GROUNDS, speciesPlaces,
 } from "../game/content.js";
 import { hunterOpen, ownedTools, weaponBlock } from "../game/hunt.js";
-import { priceOf, priceAt, inventoryWorth, bagCapacity, bagFull, streakBonus, permitStatus, coolerWorth, waterOpen } from "../game/economy.js";
+import { priceOf, priceAt, inventoryWorth, bagCapacity, coolerCapacity, bagFull, streakBonus, permitStatus, coolerWorth, waterOpen } from "../game/economy.js";
 import { BAITS, BAITS_BY_ID, DEFAULT_BAIT, MAX_BAIT_STOCK, baitsSoldAt, ownedBaits, baitCount } from "../game/bait.js";
 import { baitIcon, baitStackBadge } from "./baitIcons.js";
 import { activeOrders, orderText, canHandIn, orderReward } from "../game/orders.js";
@@ -403,7 +403,7 @@ export function createUI(handlers) {
 
   function renderCooler() {
     const bag = { label: "Bag", icon: "bag", fish: state.inventory, limit: bagCapacity(state), id: "bag" };
-    const cooler = { label: "Cooler", icon: "crate", fish: state.cooler, limit: VEHICLES.truck.coolerSlots, id: "cooler" };
+    const cooler = { label: "Cooler", icon: "crate", fish: state.cooler, limit: coolerCapacity(state), id: "cooler" };
     function section({ label, icon, fish, limit, id }, destination, actionLabel) {
       const full = destination.fish.length >= destination.limit;
       return `<section>
@@ -1023,8 +1023,10 @@ export function createUI(handlers) {
     el.skillsBody.innerHTML = SKILL_BRANCHES.map(b => {
       const tiers = TIER_POINTS.map((need, tier) => {
         const open = tierOpen(state, b.id, tier);
-        const nodes = SKILLS.filter(s => s.branch === b.id && s.tier === tier).map(s => skillNode(s, open)).join("");
-        const label = open ? `<span class="tier-label">${["Tier I", "Tier II", "Capstone"][tier]}</span>`
+        const list = SKILLS.filter(s => s.branch === b.id && s.tier === tier);
+        if (!list.length) return ""; // not every branch has a capstone row
+        const nodes = list.map(s => skillNode(s, open)).join("");
+        const label = open ? `<span class="tier-label">${["Tier I", "Tier II", "Tier III", "Capstone"][tier]}</span>`
           : !branchOpen(state, b.id) ? (tier === 0 ? `<span class="tier-label lock">${ICONS.lock} Buy a bow from Hugo</span>` : "")
             : `<span class="tier-label lock">${ICONS.lock} ${need} points in ${b.name}</span>`;
         return `<div class="skill-tier ${open ? "open" : "locked"}">${label}<div class="skill-nodes">${nodes}</div></div>`;
@@ -1349,7 +1351,7 @@ export function createUI(handlers) {
       setText(el.bagCount, "bag", `${s.inventory.length}/${cap}`);
       el.bagCount.classList.toggle("full", s.inventory.length >= cap);
       el.streak.hidden = s.streak < 1;
-      setText(el.streakText, "streak", `×${s.streak} · +${Math.round(streakBonus(s.streak) * 100)}%`);
+      setText(el.streakText, "streak", `×${s.streak} · +${Math.round(streakBonus(s.streak, skillEffects(s).streakMult) * 100)}%`);
       el.streak.classList.toggle("max", s.streak >= STREAK.maxFish);
       const info = levelInfo(s.xp), free = pointsFree(s);
       setText(el.level, "level", `Lv ${info.level}`);

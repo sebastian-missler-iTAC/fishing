@@ -603,7 +603,7 @@ body.touch .bag-actions .small { min-height: 44px; }
 body.touch .finder { left: auto; right: 16px; bottom: 120px; transform: none; }
 
 /* Skill tree ----------------------------------------------------------------- */
-#skills-dialog { --panel-width: 1180px; }
+#skills-dialog { --panel-width: 1180px; max-height: min(760px, (100dvh - 24px) / var(--ui-scale)); } /* the 4-tier tree is taller than other panels */
 .skills-level { padding: 4px 12px; border-radius: 999px; background: var(--wood); color: #fff; font-weight: 900; font-size: 15px; }
 .skills-summary { display: flex; align-items: center; gap: 16px; padding: 10px 18px 0; font-weight: 700; }
 .skills-xp { flex: 1; display: flex; align-items: center; gap: 10px; white-space: nowrap; font-size: 14px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
@@ -678,9 +678,10 @@ body.touch .finder { left: auto; right: 16px; bottom: 120px; transform: none; }
 }
 @media (max-height: 760px) and (min-width: 641px) {
   .skills-grid { gap: 10px; padding-top: 8px; }
-  .skill-branch { gap: 5px; }
-  .skill-node { padding: 5px 4px 4px; }
-  .node-ico { width: 30px; height: 30px; }
+  .skill-branch { gap: 4px; padding-bottom: 8px; }
+  .skill-node { padding: 4px 4px 3px; gap: 2px; }
+  .node-ico { width: 28px; height: 28px; }
+  .node-name { min-height: 2.1em; }
 }
 
 /* Trophy shelf ------------------------------------------------------------------ */

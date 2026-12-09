@@ -609,10 +609,11 @@ function awardCatchXp(s) {
 
 function announceLevelUp(levels) {
   const level = skills.levelOf(state.xp);
+  const points = skills.pointsAtLevel(level) - skills.pointsAtLevel(level - levels); // a bonus point comes on every fifth level
   const run = state;
   setTimeout(() => {
     if (state !== run || game.menu) return;
-    ui.toast(`Level ${level}! +${levels} skill point${levels > 1 ? "s" : ""} (press K)`);
+    ui.toast(`Level ${level}! +${points} skill point${points > 1 ? "s" : ""} (press K)`);
     ui.levelUp();
     audio.play("levelup");
   }, 650);
@@ -694,9 +695,10 @@ function updateSession(actions, dtMs) {
   }
 }
 
-/** A real bite uses up one bait. A worm never runs out; an empty stack drops back to worms with a toast. */
+/** A real bite uses up one bait (Thrifty Angler sometimes saves it). A worm never runs out; an empty stack drops back to worms with a toast. */
 function spendBait(s) {
   if (s.mode !== "rod" || s.practice || s.bait === baits.DEFAULT_BAIT) return;
+  if (rng.next() < skills.skillEffects(state).baitSaveChance) return; // Thrifty Angler: this bite costs no bait
   state.bait.stock = baits.consumeOnBite(state.bait.stock, s.bait);
   if ((state.bait.stock[s.bait] ?? 0) > 0) return;
   if (state.bait.equipped === s.bait) state.bait.equipped = baits.DEFAULT_BAIT;

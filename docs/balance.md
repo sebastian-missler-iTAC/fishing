@@ -121,11 +121,11 @@ Village orders are about the two best reachable places, so their rewards grow wi
 
 - **XP per catch:** `LOCATION_XP` (pond 5, Forest Lake 6, river 8, Forest River 10, Mountain Lake 12, sea 14, offshore 19, trench 26) × rarity × `KIND_XP` (odd ×3, giant ×5, legend ×12, myth ×20) × up to +50% for size.
 - **Bonuses:** a first catch adds 40, a perfect hook 3.
-- **Level curve:** `xpToNext(L) = 150 + 80(L−1) + 6(L−1)²`, cap 25. In the simulation that gives level 5 at the Mountain Lake permit, level 6 at the sea permit, level 10 at about 1.5 h, and level ~19 when everything is bought; levels 21–25 come from the collection.
+- **Level curve:** `xpToNext(L) = 150 + 80(L−1) + 6(L−1)²`, cap 35 (the curve is the same polynomial, so levels 1-25 cost what they always did). In the simulation that gives level 5 at the Mountain Lake permit, level 6 at the sea permit, level 10 at about 1.5 h, and level ~19 when everything is bought; levels 21–25 come from the collection.
 
 ## Skills
 
-There are 15 skills: 5 per branch, 1–3 ranks each, and 29 ranks in total for 24 points, so the player has to choose. Tiers open at 0 / 3 / 6 points in a branch.
+Four branches (Angler, Naturalist, Merchant, Hunter) with 52 ranks in 28 skills. Points: one per level plus a bonus point on every fifth level (`SKILL_BONUS_EVERY`), so 23 points at level 20 (the end of the purchase plan, about 4 h), 29 at 25 and 41 at the cap of 35. Before, it was 24 points at level 25 for 36 ranks, i.e. at the end of the purchase plan 19 points for 36 ranks (53%); now 23 for 52 (44%), and the cap still cannot take everything (41 of 52). Tiers open at 0 / 3 / 6 / 10 points in a branch; the fourth row only exists in Angler and Hunter.
 
 The money skills are strong on purpose:
 
@@ -133,15 +133,16 @@ The money skills are strong on purpose:
 - **Trophy Hunter:** Rare +35%, Legendary +75%.
 - **Good Neighbour:** village orders +25% per rank.
 
+Added with the bigger game (none of them touch the fight numbers; Angler fight skills are unchanged, see *Difficulty at max gear*):
+
+- **Angler:** Harpoon Hand (+1 spare harpoon per rank at the trawler's bow), Hot Streak (capstone, catch streak bonus x1.5 / x2).
+- **Naturalist:** Thrifty Angler (12% per rank that a bite costs no bait).
+- **Merchant:** Big Cooler (+5 truck cooler slots per rank), Cold Storage (+6 cellar slots per rank).
+- **Hunter** (now 14 ranks): Quick Nock (reload -12%), Wind Reader (scent reach -20%), Shaded Lantern (the flashlight alerts animals half as much), Deadeye (capstone, +10 points of body-hit kill chance on big animals), Cave Calm (capstone, stalkers wait 40% longer).
+
 Removed as too small or too fiddly: Float Touch, Perfect Strike (merged into Quick Reflexes), Fishing Journal, Tire Them Out, Fish Whisperer and Tall Tales.
 
-New:
-
-- **Strong Arm:** reeling progress.
-- **Legend Seeker:** hunts bite twice as often.
-- **Good Neighbour:** village orders pay more.
-
-Saves from before v9 get every skill point refunded.
+Saves from before v9 get every skill point refunded. Points are derived from XP (`pointsFree` = points at the level minus ranks held), so a skill id that no longer exists is simply dropped in `sanitizeSkills` and its points are free again; nothing is ever lost. Items above a raised capacity (cooler, cellar) are kept after a respec, like the bag.
 
 ## Open-world fish
 
@@ -246,3 +247,7 @@ What changed:
 Effect on pacing (`node tools/progression-sim.mjs`): the sea permit at 1 h 01 (was 57 min), the boat 1 h 40 (1 h 31, +10%), the truck 1 h 52 (1 h 42), the trawler 2 h 40 (2 h 21, +13%), the harpoon 3 h 10 (2 h 46) and the last tier-4 part 4 h 07 (3 h 33, +16%), driven by the longer fights and lower win rates at the sea, offshore and the trench. Prices, XP and income per catch are unchanged. The tail is at the edge of the 10-15% budget; the cheapest lever if it feels slow is `progressGain` of the far waters.
 
 Reproduce: `node tools/fight-sim.mjs 400` (table above), `--behaviors` (per fight rule at top gear) and `--legends`. `node tools/balance-sim.mjs` still prints the old bot (the best case: it plays like a machine).
+
+## Hunting value pass (after the fight rebalance)
+
+The fight rebalance lowered fishing income, so five hunting rows rose above 1.3x of fishing. Only species that live on one ground were cut, so the woods rows and the shared species (boar, pheasant, hare) did not move: heath (Red Stag 340 to 270, Red Fox 135 to 115, Turkey 185 to 158), marsh (Mallard 330 to 260, Goose 540 to 420, Grouse 410 to 320, Woodcock 75 to 60), highlands (about -10%: Chamois 3,600, Goat 3,850, Ptarmigan 1,240, Mountain Hare 1,040, Hoary Marmot 1,360, Crag Eagle 2,350) and the Old Mine (Cave Bat 58, Cave Salamander 130, Mountain Lion 410, Cave Bear 510). `node tools/hunt-sim.mjs` now has every intended row at 1.00-1.26x of fishing.

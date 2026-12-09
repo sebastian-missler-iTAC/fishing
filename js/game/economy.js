@@ -6,9 +6,11 @@ import { mineOpen } from "./mine.js";
 import { BAITS_BY_ID, DEFAULT_BAIT, MAX_BAIT_STOCK, addBaitPack, baitsSoldAt, equipBait } from "./bait.js";
 
 export const bagCapacity = state => BAGS[state.bag].slots + skillEffects(state).bagBonus;
+/** Fish the truck cooler holds (Big Cooler adds slots). */
+export const coolerCapacity = state => VEHICLES.truck.coolerSlots + skillEffects(state).coolerBonus;
 export const bagFull = state => state.inventory.length >= bagCapacity(state);
 
-export const streakBonus = streak => Math.min(streak, STREAK.maxFish) * STREAK.perFish;
+export const streakBonus = (streak, mult = 1) => Math.min(streak, STREAK.maxFish) * STREAK.perFish * mult; // mult: Hot Streak
 
 /**
  * Catch streak bookkeeping for a finished session. A landed fish extends the streak and carries its bonus;
@@ -17,7 +19,7 @@ export const streakBonus = streak => Math.min(streak, STREAK.maxFish) * STREAK.p
 export function updateStreak(state, outcome, encounter) {
   if (outcome === "caught") {
     state.streak += 1;
-    encounter.streakBonus = streakBonus(state.streak);
+    encounter.streakBonus = streakBonus(state.streak, skillEffects(state).streakMult);
     return 0;
   }
   if (outcome === "broke" || outcome === "escaped" || outcome === "missed" || outcome === "spooked") {
@@ -126,7 +128,7 @@ export function moveCoolerFish(state, uid, toCooler) {
   if (!state.vehicles.truck) return false;
   const from = toCooler ? state.inventory : state.cooler;
   const to = toCooler ? state.cooler : state.inventory;
-  const capacity = toCooler ? VEHICLES.truck.coolerSlots : bagCapacity(state);
+  const capacity = toCooler ? coolerCapacity(state) : bagCapacity(state);
   const index = from.findIndex(f => f.uid === uid);
   if (index < 0 || to.length >= capacity) return false;
   const [fish] = from.splice(index, 1);
