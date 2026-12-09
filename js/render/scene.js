@@ -616,6 +616,7 @@ export function createRenderer(canvas) {
   let areaNow = "land", vaneOn = false, camInit = false, shownFacing = Math.PI, walkPhase = 0, heldSpecies = null, footstep = false;
   const pose = { legL: 0, legR: 0, armLx: 0, armLz: 0, armRx: 0, armRz: 0, foreL: 0, foreR: 0, torsoX: 0, headX: 0, headY: 0, bodyY: 0 };
 
+  let shadowRange = 34; // chunks this close to the player cast shadows (set from the view size in resize)
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
@@ -624,6 +625,14 @@ export function createRenderer(canvas) {
     const viewHeight = Math.max(19, 15 / aspect);
     Object.assign(camera, { left: (-viewHeight * aspect) / 2, right: (viewHeight * aspect) / 2, top: viewHeight / 2, bottom: -viewHeight / 2 });
     camera.updateProjectionMatrix();
+    // The sun's shadow map and the chunk shadow range follow the screen: the ground footprint of the view (its corner distance from the
+    // player) plus a margin for slopes and for casters just off screen whose shadows fall in. A fixed +-28 box clipped the top corners
+    // of wide windows, so shadows appeared late at the edge. Stepped in 4s so the box (and its texel snapping) only changes with the window.
+    const footprint = Math.hypot((viewHeight * aspect) / 2, viewHeight / 2 / Math.sin(Math.atan2(CAMERA_OFFSET.y, Math.hypot(CAMERA_OFFSET.x, CAMERA_OFFSET.z))));
+    const half = Math.min(48, Math.max(28, Math.ceil((footprint + 12) / 4) * 4));
+    Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half });
+    sun.shadow.camera.updateProjectionMatrix();
+    shadowRange = Math.max(34, Math.ceil(footprint + 20));
   }
 
   function applyLighting(f) {
@@ -1327,7 +1336,7 @@ export function createRenderer(canvas) {
     }
     if (!inTrench) trench.beacon.intensity = trench.floodlight.intensity = 0; // lights stay in the scene: no shader recompiles
     projectsView.update({ elapsed, lamps, area: p.area });
-    env.update({ p, area: p.area, dt, elapsed, daylight: 1 - lamps, wind: (1 + wx.storm * 2.5 + wx.rain * 0.6) * (0.7 + 0.9 * (life?.wind ?? 0.3)) });
+    env.update({ p, area: p.area, dt, elapsed, shadowRange, daylight: 1 - lamps, wind: (1 + wx.storm * 2.5 + wx.rain * 0.6) * (0.7 + 0.9 * (life?.wind ?? 0.3)) });
     camera.updateMatrixWorld();
     updateHover(active || aim ? null : hover, dt, elapsed);
     env.farSea.visible = !inTrench && (p.area === "offshore" || (p.area === "land" && p.z > 88));
