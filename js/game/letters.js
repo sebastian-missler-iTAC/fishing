@@ -446,7 +446,7 @@ export const SECRETS = [
   { id: "secret_treasure_dig", type: "dig", needs: { letterId: "robin_dune_chart" }, reward: { cosmetic: { id: "ship_in_bottle", name: "Ship in a Bottle" }, text: "A little blue ship sits at anchor inside a bottle, snug in Robin's wooden box." } },
   { id: "secret_smugglers_cove", type: "wreck", reward: { coins: 180, cosmetic: { id: "cedar_crate", name: "Seafarer's Cedar Crate" }, text: "The crate still smells of cedar. A stack of coins is wrapped in one of Ada's spare socks." } },
   { id: "secret_stone_circle", type: "rock", reward: { cosmetic: { id: "moon_pebble", name: "Moon Pebble" }, text: "A white pebble sits in a shallow carving shaped like a full moon." } },
-  { id: "secret_old_mine", type: "mine", glint: { x: 2.3, y: 0.75, z: 1.6 }, reward: { cosmetic: { id: "fossil_fish", name: "Fossil Fish" }, text: "A fish with tiny ribs is pressed into a loose slab beside the boarded door." } },
+  { id: "secret_old_mine", type: "mine", at: { x: 2.3, z: 1.6 }, glint: { x: 2.3, y: 0.75, z: 1.6 }, reward: { cosmetic: { id: "fossil_fish", name: "Fossil Fish" }, text: "A fish with tiny ribs is pressed into a loose slab beside the boarded door." } },
   { id: "secret_sunken_boat", type: "wreck", reward: { cosmetic: { id: "old_compass", name: "Old Compass" }, text: "The old needle quivers in your palm. Two small perch stay behind to mind the boat." } },
   { id: "secret_tidepools", type: "tidepool", reward: { letterId: "hermit_cove_note", text: "A bottle lies between two tide pools. A crab picks its way off the cork." } },
   { id: "secret_fairy_ring", type: "mushroom", reward: { cosmetic: { id: "glowcap_lantern", name: "Glowcap Lantern" }, text: "Someone left a little lantern by the ring. A wooden mushroom is carved into its handle." } },
@@ -504,7 +504,7 @@ export const SPARKLE_RADIUS = 9; // the glint shows from this far away
 /** What E says at each kind of hiding place. */
 export const SECRET_LABELS = {
   waterfall: "Step behind the falls", stump: "Reach into the stump", bridge: "Look under the bridge", dig: "Dig here",
-  wreck: "Search the wreck", rock: "Look at the stones", mine: "Peer into the mine", tidepool: "Search the tide pools",
+  wreck: "Search the wreck", rock: "Look at the stones", mine: "Look at the stone slab", tidepool: "Search the tide pools",
   mushroom: "Look at the mushroom ring", tree: "Peek into the hollow",
   cache: "Open the prospector's cache", journal: "Read the miner's journal",
 };
@@ -522,6 +522,16 @@ const secretSpots = [
   ...MAP.pois.filter(poi => poi.kind === "secret" && SECRET_BY_ID.has(poi.id)),
   ...SECRETS.filter(secret => secret.area === "mine").map(secret => ({ id: secret.id, ...MINE_SPOTS[secret.id] })),
 ];
+/**
+ * Where E reaches a secret: the prop's centre, or `secret.at` (a point in the prop's own frame, +z toward the camera) when the thing to
+ * take is not at the centre. The mine portal's fossil slab sits beside the door, outside the walled-off opening, so a reachable standing
+ * spot exists (the centre is behind the timber and rock colliders).
+ */
+const secretPoint = (secret, spot) => {
+  if (!secret.at) return spot;
+  const cos = Math.cos(SECRET_YAW), sin = Math.sin(SECRET_YAW);
+  return { x: spot.x + secret.at.x * cos + secret.at.z * sin, z: spot.z - secret.at.x * sin + secret.at.z * cos };
+};
 export const secretSpot = id => secretSpots.find(spot => spot.id === id) ?? null;
 
 /**
@@ -543,7 +553,10 @@ const SECRET_COLLIDERS = {
   wreck: [[-0.6, 0, 0.55], [0, 0, 0.55], [0.6, 0, 0.55], [-1.1, 0.5, 0.45], [1.2, -0.6, 0.4]],
   rock: [[0, 0, 0.6], ...Array.from({ length: 5 }, (_, i) => [Math.cos(i * 1.257) * 1.15, Math.sin(i * 1.257) * 1.15, 0.4])],
   // The portal (js/render/projects.js): two posts, a wall of colliders across the 2.4-wide opening (the tunnel is closed until the mine project is done), rock shoulders and the fossil slab.
-  mine: [[-1.6, 0, 0.55], [1.6, 0, 0.55], [-0.9, 0, 0.45], [-0.3, 0, 0.45], [0.3, 0, 0.45], [0.9, 0, 0.45], [-2.7, 0.2, 0.8], [2.8, 0.2, 0.75], [2.3, 1.5, 0.35]],
+  // plus the rock mound behind and around the opening (the model's boulders reach about x +-5.5, z -4.5), so you cannot walk through the mountain
+  mine: [[-1.6, 0, 0.55], [1.6, 0, 0.55], [-0.9, 0, 0.45], [-0.3, 0, 0.45], [0.3, 0, 0.45], [0.9, 0, 0.45], [-2.7, 0.2, 0.8], [2.8, 0.2, 0.75], [2.3, 1.5, 0.35],
+    [-4.2, -0.6, 1.1], [4.3, -0.6, 1.1], [-5.3, -1.6, 1.0], [5.4, -1.6, 1.0], [-3.2, -1.7, 1.2], [3.3, -1.7, 1.2], [-1.6, -1.7, 1.2], [0, -1.7, 1.2], [1.6, -1.7, 1.2],
+    [-4.4, -3.0, 1.3], [-2.2, -3.2, 1.4], [0, -3.2, 1.4], [2.2, -3.2, 1.4], [4.4, -3.0, 1.3]],
   tidepool: [[-0.4, 0, 0.7], [0.55, 0.3, 0.55], [-0.9, -0.5, 0.55], [0.3, -0.5, 0.45], [1.1, 0.2, 0.4], [-0.2, 0.7, 0.38]],
   mushroom: Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * 0.95, Math.sin(i * Math.PI / 4) * 0.95, 0.38]),
   tree: [[0, 0, 0.85]],
@@ -560,10 +573,12 @@ export function secretsNear(state, x, z, radius = SECRET_RADIUS) {
   const area = state?.player?.area ?? "land";
   return secretSpots
     .filter(spot => secretArea(SECRET_BY_ID.get(spot.id)) === area)
-    .map(spot => ({ spot, secret: SECRET_BY_ID.get(spot.id), d: Math.hypot(spot.x - x, spot.z - z) }))
+    .map(spot => ({ spot, secret: SECRET_BY_ID.get(spot.id) }))
+    .map(({ spot, secret }) => ({ spot, secret, at: secretPoint(secret, spot) }))
+    .map(({ spot, secret, at }) => ({ spot, secret, at, d: Math.hypot(at.x - x, at.z - z) }))
     .filter(({ d, secret }) => d <= radius && !hasId(state?.secretsFound, secret.id))
     .sort((a, b) => a.d - b.d)
-    .map(({ spot, secret, d }) => ({ secret, spot, distance: d, status: secretStatus(secret, state) }));
+    .map(({ spot, secret, at, d }) => ({ secret, spot, at, distance: d, status: secretStatus(secret, state) }));
 }
 
 /** The interaction (same shape as world.js interactions) for the secret under the player's feet, or null. */
@@ -573,7 +588,7 @@ export function secretInteraction(state) {
   const hit = secretsNear(state, p.x, p.z)[0];
   if (!hit) return null;
   return {
-    id: hit.secret.id, type: "secret", area: p.area, x: hit.spot.x, z: hit.spot.z, r: SECRET_RADIUS,
+    id: hit.secret.id, type: "secret", area: p.area, x: hit.at.x, z: hit.at.z, r: SECRET_RADIUS,
     status: hit.status, label: hit.status === "blocked" ? "Disturbed ground" : SECRET_LABELS[hit.secret.type] ?? "Search here",
   };
 }

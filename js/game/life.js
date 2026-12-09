@@ -8,6 +8,7 @@ import { frontStep, landLine, nearbyLand } from "./lifeRoutes.js";
 import { dayWeathers, planActor, scheduledPose } from "./lifePlan.js";
 import { nearestInteraction, PLAYER_RADIUS, WORLD } from "./world.js";
 import { talkTurn } from "./talk.js";
+import { siteBucketOf, siteKeepOut, siteWork } from "./lifeSites.js";
 
 const RANGE = 80;
 const TAU = Math.PI * 2;
@@ -145,6 +146,16 @@ const VILLAGERS = MAP.npcs.filter(npc => Object.hasOwn(VILLAGER_ROLES, npc.id));
 const talkDistance = 1.95;
 const villagerRadius = PLAYER_RADIUS + 0.38;
 
+/** Put a site villager (lifeSites.js) on the spot that fits how far its restoration project is: work, facing, bucket. */
+export function applySite(actor, bucket) {
+  actor.siteBucket = bucket;
+  actor.keepOut = siteKeepOut(actor.id, bucket);
+  const spot = siteWork(actor.id, bucket);
+  if (!spot) return;
+  actor.work = nearbyLand({ x: spot.x, z: spot.z });
+  actor.workFacing = spot.facing;
+}
+
 /** A resident or visitor: static facts plus the current day plan (see lifePlan.js). */
 function makeActor(npc, index, rng) {
   const role = VILLAGER_ROLES[npc.id];
@@ -152,10 +163,12 @@ function makeActor(npc, index, rng) {
   const speed = role.speed ?? rng.range(1.16, 1.46);
   const stops = npc.route ? [work, ...npc.route.map(coords => nearbyLand(point(coords)))] : [];
   const home = npc.home ? frontStep(point(npc.home)) : null;
-  return {
+  const actor = {
     id: npc.id, name: npc.name, outfit: role.outfit, speed, role, work, home, homed: Boolean(home), stops, index,
     plan: null, nextPlan: null, clock: null, hold: 0, avoidance: 0, pose: { r: 0.52, vehicle: role.vehicle },
   };
+  applySite(actor, 0);
+  return actor;
 }
 
 /** The cast of a save with no plans yet (the game builds them per day; tools/life-check.mjs calls this too). */
@@ -415,6 +428,8 @@ export function createLife() {
       let budget = plansBuilt ? 4 : Infinity;
       plansBuilt = true;
       for (const actor of villagers) {
+        const site = siteBucketOf(state, actor.id);
+        if (site !== actor.siteBucket) { applySite(actor, site); actor.plan = actor.nextPlan = null; actor.clock = null; } // a deck was built: replan from the new spot
         if (!(actor.plan?.day === state.day && actor.plan.key === weatherKey)) {
           if (budget-- <= 0) { actor.clock = null; continue; }
           ensurePlan(actor, state.day, seed);

@@ -173,10 +173,15 @@
     <header class="panel-head">
       <span class="panel-icon" data-panel-icon="bag" aria-hidden="true"></span>
       <h2 id="shop-title">Shop</h2>
-      <span class="clue-chip ui-chip" id="shop-clue" hidden></span>
+      <button type="button" class="clue-chip ui-chip" id="shop-clue" aria-expanded="false" aria-controls="shop-bubble" hidden></button>
       <span class="coins"><span class="coin-icon" aria-hidden="true"></span><span id="shop-coins">0</span></span>
       <button type="button" class="close" data-close aria-label="Close">✕</button>
     </header>
+    <div id="shop-bubble" class="shop-bubble" role="status" hidden>
+      <span id="shop-keeper-face" class="shop-keeper-face" aria-hidden="true"></span>
+      <div class="shop-line-text"><blockquote id="shop-line" class="speech-line"></blockquote>
+      <p class="shop-fact" id="shop-fact" hidden></p></div>
+    </div>
     <div class="tabs" role="tablist">
       <button type="button" role="tab" id="tab-market" aria-selected="true" data-tab="market"><span class="tab-label">Sell</span></button>
       <button type="button" role="tab" id="tab-gear" aria-selected="false" data-tab="gear"><span class="tab-label" id="tab-gear-label">Tackle</span></button>
@@ -185,11 +190,6 @@
     <div id="shop-market" class="panel-body" role="tabpanel" aria-labelledby="tab-market"></div>
     <div id="shop-gear" class="panel-body" role="tabpanel" aria-labelledby="tab-gear" hidden></div>
     <div id="shop-bait" class="panel-body" role="tabpanel" aria-labelledby="tab-bait" hidden></div>
-    <div id="shop-keeper-note" class="shop-line" hidden>
-      <span id="shop-keeper-face" class="shop-keeper-face" aria-hidden="true"></span>
-      <div class="shop-line-text"><blockquote id="shop-line" class="speech-line"></blockquote>
-      <p class="shop-fact" id="shop-fact" hidden></p></div>
-    </div>
   </dialog>
 
   <dialog id="bag-dialog" class="panel" aria-labelledby="bag-title">

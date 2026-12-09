@@ -1041,6 +1041,34 @@ export function createUI(handlers) {
       <span class="node-ico">${ICONS[s.icon]}</span><span class="node-name">${s.name}</span><span class="node-pips" aria-hidden="true">${pips}</span></button>`;
   }
 
+  /** The keeper's line is opt-in: the header badge toggles a small bubble above the tabs (never over the goods). */
+  let shopTalk = null, shopLineCache = null;
+  function setShopBubble(open) {
+    const chip = $("shop-clue"), bubble = $("shop-bubble");
+    if (open) {
+      shopLineCache ??= shopTalk?.get() ?? { text: "Nothing new today.", clue: null };
+      el.shopLine.textContent = shopLineCache.text ? `\u201c${shopLineCache.text}\u201d` : "";
+      const fact = $("shop-fact");
+      fact.hidden = !shopLineCache.clue;
+      fact.textContent = shopLineCache.clue ?? "";
+      chip.querySelector(".clue-dot")?.remove();
+    }
+    bubble.hidden = !open;
+    chip.setAttribute("aria-expanded", String(open));
+    chip.setAttribute("aria-pressed", String(open));
+  }
+  function setShopTalk(talk) {
+    shopTalk = talk ?? null;
+    shopLineCache = null;
+    const chip = $("shop-clue"), ready = !!shopTalk?.ready;
+    chip.hidden = !shopTalk;
+    chip.innerHTML = shopTalk ? `${ready ? ICONS.eye : ICONS.chat}<span>${ready ? "Clue" : "Chat"}</span>${ready ? '<i class="clue-dot" aria-hidden="true"></i>' : ""}` : "";
+    chip.setAttribute("aria-label", shopTalk ? `Talk to ${shop.keeper}${ready ? ", something new to tell" : ""}` : "");
+    $("shop-keeper-face").innerHTML = portraitHtml(SHOP_OUTFITS[shop.id]);
+    setShopBubble(false);
+  }
+  $("shop-clue").addEventListener("click", () => setShopBubble($("shop-bubble").hidden));
+
   function openShop(s, options = {}) {
     state = s;
     shop = SHOP_BY_ID[options.shop] ?? SHOP_BY_ID.store;
@@ -1048,14 +1076,7 @@ export function createUI(handlers) {
     el.shopCoins.textContent = s.coins;
     el.shopTitle.innerHTML = `${shop.name}<span class="shop-keeper">${shop.keeper}</span>`;
     setHeadPortrait(el.shop.querySelector(".panel-icon"), SHOP_OUTFITS[shop.id], ICONS.bag);
-    const line = options.line;
-    $("shop-keeper-note").hidden = !line;
-    $("shop-keeper-face").innerHTML = portraitHtml(SHOP_OUTFITS[shop.id]);
-    el.shopLine.textContent = line ? `“${line.text}”` : "";
-    const clue = $("shop-clue"), fact = $("shop-fact");
-    clue.hidden = fact.hidden = !line?.clue;
-    clue.innerHTML = line?.clue ? `${ICONS.eye}<span>Clue</span>` : "";
-    fact.textContent = line?.clue ?? "";
+    setShopTalk(options.talk);
     const tabs = { market: shop.stock.includes("fish") || shop.stock.includes("game"), gear: shop.stock.some(x => ["gear", "bags", "refund", "weapons"].includes(x)), bait: shop.stock.includes("bait") };
     shopTabs.forEach(t => { t.hidden = !tabs[t.dataset.tab]; });
     const tackle = shop.stock.includes("gear"), weapons = shop.stock.includes("weapons");
