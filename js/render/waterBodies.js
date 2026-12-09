@@ -309,8 +309,8 @@ export function buildWater(M) {
   // Surf round each islet: a wide soft wash on the water side of the shoreline and a thin line at the waterline.
   for (const isl of MAP.islands ?? []) {
     const ring = islandOutline(isl, 48); // clockwise, so the left normal points inland
-    root.add(foamStrip(ring, true, 0.15, -1.4, SEA_Y + 0.05, M.surfFoam, 0.9));
-    root.add(foamStrip(ring, true, 0.05, -0.5, SEA_Y + 0.06, M.shoreFoam, 0.7));
+    root.add(foamStrip(ring, true, 0.15, -1.4, SEA_Y + 0.1, M.isletSurfFoam, 0.9));
+    root.add(foamStrip(ring, true, 0.05, -0.5, SEA_Y + 0.11, M.isletShoreFoam, 0.7));
   }
   const falls = fallsMeshes(M);
   root.add(falls.group);

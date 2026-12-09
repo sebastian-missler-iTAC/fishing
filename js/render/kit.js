@@ -84,6 +84,28 @@ export function waveHeight(x, z, t, w = SEA_WAVES) {
   return (Math.sin(x * f + t * 1.2) * 0.5 + Math.sin(z * f * 0.8 - t * 0.9) * 0.35 + Math.sin((x + z) * f * 1.7 + t * 1.9) * 0.15) * amp;
 }
 
+/**
+ * Make a flat decal (foam ring, glow disc) ride the sea swell: the vertices get the same displacement as the sea shader, so the decal
+ * is never swallowed by a crest (that made skerry and islet foam blink on and off). Works for any group scale (the offshore twin).
+ */
+export function rideSea(mat, key) {
+  const f = SEA_WAVES.freq, n = v => v.toFixed(3), prevKey = mat.customProgramCacheKey?.bind(mat), prev = mat.onBeforeCompile;
+  mat.customProgramCacheKey = () => `${prevKey ? prevKey() : "ride"}:${key}`;
+  mat.onBeforeCompile = (shader, renderer) => {
+    prev?.call(mat, shader, renderer);
+    shader.uniforms.uTime = TIME;
+    shader.uniforms.uRideGain = WAVE_GAIN;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uRideGain;")
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+        vec4 rwp = modelMatrix * vec4(position, 1.0);
+        float ramp = mix(${n(SEA_WAVES.near)}, ${n(SEA_WAVES.far)}, smoothstep(${n(SEA_WAVES.z0)}, ${n(SEA_WAVES.z1)}, rwp.z)) * uRideGain;
+        float rw = sin(rwp.x * ${n(f)} + uTime * 1.2) * 0.5 + sin(rwp.z * ${n(f * 0.8)} - uTime * 0.9) * 0.35 + sin((rwp.x + rwp.z) * ${n(f * 1.7)} + uTime * 1.9) * 0.15;
+        transformed.y += rw * ramp / length(modelMatrix[1].xyz);`);
+  };
+  return mat;
+}
+
 /** Low-poly animated water: layered swells, faceted shading (flatShading) and white crests on the peaks. */
 function water(color, { freq, near, far = near, z0 = 0, z1 = 1, crest = 0, gain = null, deep = 0 }) {
   const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.25, metalness: 0.05, flatShading: true, transparent: true, opacity: 0.94 });
@@ -171,7 +193,7 @@ function fallsWater() {
  * Soft foam along a shore (vertex colour alpha already carries the fade; uv.x = 0 at the waterline .. 1 outwards).
  * `surf` > 0 adds bands rolling in from the sea; `surf` 0 is a quiet lapping ring.
  */
-function shoreFoam(surf) {
+function shoreFoam(surf, rides = false) {
   const mat = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   mat.customProgramCacheKey = () => `shoreFoam:${surf}`;
   mat.onBeforeCompile = shader => {
@@ -190,7 +212,7 @@ function shoreFoam(surf) {
         float lace = 0.6 + 0.4 * sin(vFoamW.x * 2.3 + vFoamW.z * 1.7 + uTime * 0.8) * sin(vFoamW.z * 3.1 - vFoamW.x * 1.1);
         diffuseColor.a *= lap * lace;`);
   };
-  return mat;
+  return rides ? rideSea(mat, `shoreFoam:${surf}`) : mat;
 }
 
 /** Spray at the foot of the waterfall: soft white discs (round sprite texture). */
@@ -244,12 +266,13 @@ export function createMaterials() {
     lampGlass: new THREE.MeshStandardMaterial({ color: "#fff1c9", emissive: "#ffcf7a", emissiveIntensity: 0.2, roughness: 0.4 }),
     boatHull: std("#e9e1cf"), boatTrim: std("#3f6e8c"), sail: std("#f5ecd8", { side: THREE.DoubleSide }),
     lake: water("#5aa7b3", { freq: 0.9, near: 0.035 }), lakeDeep: water("#428ea0", { freq: 0.9, near: 0.03 }),
-    river: flowWater("#62afbc"), falls: fallsWater(), shoreFoam: shoreFoam(0), surfFoam: shoreFoam(1), sea: water("#4a9ab4", { ...SEA_WAVES, crest: 0.85 }),
+    river: flowWater("#62afbc"), falls: fallsWater(), shoreFoam: shoreFoam(0), surfFoam: shoreFoam(1), isletShoreFoam: shoreFoam(0, true), isletSurfFoam: shoreFoam(1, true), sea: water("#4a9ab4", { ...SEA_WAVES, crest: 0.85 }),
     trenchSea: water("#1b3a50", { ...TRENCH_WAVES, crest: 1, deep: 1 }),
     trenchRock: std("#34383f"), trenchRockLight: std("#4c525a"), trenchRockWet: std("#262a30", { roughness: 0.5 }),
     steel: std("#8a3a30", { roughness: 0.6, metalness: 0.2 }), steelDark: std("#2a2c30", { roughness: 0.6, metalness: 0.3 }), steelLight: std("#d8d2c4", { roughness: 0.7 }),
     rust: std("#9a5a34"), tyre: std("#1e1e20"), deckSteel: std("#5c6268", { roughness: 0.8, metalness: 0.2 }),
     foam: new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.5, depthWrite: false }),
+    skerryFoam: rideSea(new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.5, depthWrite: false }), "skerryFoam"),
     spot: new THREE.MeshBasicMaterial({ color: "#fff4d6", transparent: true, opacity: 0.45, depthWrite: false }),
     barrier: std("#ffffff", { map: stripeTexture("#f4efe4", "#d4463a") }),
     cone: std("#ec7a2c"),

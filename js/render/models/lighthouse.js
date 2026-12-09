@@ -9,7 +9,7 @@
 //   stage 3  painted tower, lantern room fitted but dark, the last scaffolding on one side
 //   stage 4  finished: no scaffolding, lit windows, flag, flowers, a dinghy at the landing, lantern lit at night (the live parts)
 import * as THREE from "three";
-import { G, markShared } from "../kit.js";
+import { G, markShared, rideSea } from "../kit.js";
 import { LIGHTHOUSE } from "../../game/lighthouse.js";
 
 const { PI, sin, cos } = Math;
@@ -54,8 +54,8 @@ function skerry(k, M, stage) {
   k.part(G.cyl(6.0, 7.0, 3.8, 9), M.trenchRockWet, [0, -1.5, 0], [0, 0.2, 0]);               // wet base under the surface
   k.part(G.cyl(5.7, 6.2, 1.4, 9), M.stoneDark, [0, 0.55, 0], [0, 0.55, 0]);                    // dark rock at the waterline
   k.part(G.cyl(5.35, 5.75, 0.85, 10), M.stone, [0, 1.35, 0], [0, 0.1, 0]);                     // upper rock
-  k.part(G.cyl(5.0, 5.35, 0.3, 10), M.stoneLight, [0, 1.95, 0], [0, 0.3, 0]);                  // the lip of the platform
-  k.part(G.cyl(4.55, 4.75, 0.14, 10), M.grassDark, [0, T - 0.07, 0], [0, 0.3, 0]);             // grass on top
+  k.part(G.cyl(5.0, 5.35, 0.34, 10), M.stoneLight, [0, T - 0.17, 0], [0, 0.3, 0]);                  // the lip of the platform
+  k.part(G.cyl(4.55, 4.75, 0.14, 10), M.grassDark, [0, T - 0.04, 0], [0, 0.3, 0]);             // grass on top
   // Boulders round the rim, layered by size (none where the steps go down at the south-west).
   const rim = [[0.2, 5.5, 1.2, 0.9], [0.9, 5.7, 1.5, 0.8], [1.6, 5.4, 1.1, 0.9], [2.3, 5.6, 1.6, 0.85], [3.0, 5.5, 1.2, 0.9], [3.7, 5.5, 1.0, 0.9], [4.2, 5.6, 1.4, 0.85], [5.0, 5.7, 1.7, 0.8], [5.6, 5.5, 1.2, 0.9], [6.1, 5.6, 1.0, 0.9]];
   rim.forEach(([a, r, s, sy], i) => {
@@ -65,8 +65,8 @@ function skerry(k, M, stage) {
   for (const [a, r, s] of [[0.5, 6.4, 0.55], [2.7, 6.2, 0.5], [4.9, 6.4, 0.6], [1.9, 6.6, 0.4]]) rock(k, sin(a) * r, 0.0, cos(a) * r, s, 0.7, M.trenchRockWet, a);
   for (const [a, r, s] of [[1.2, 5.9, 0.8], [4.6, 5.8, 0.7]]) rock(k, sin(a) * r, 0.9, cos(a) * r, s, 0.5, M.moss, a * 2); // moss on the shoulders
   // A quiet foam line where the swell meets the rock.
-  k.part(G.torus(6.0, 0.16, 4, 20), M.foam, [0, 0.12, 0], [PI / 2, 0, 0]);
-  k.part(G.torus(6.9, 0.1, 4, 22), M.foam, [0, 0.12, 0], [PI / 2, 0.1, 0]);
+  k.part(G.torus(6.0, 0.16, 4, 20), M.skerryFoam, [0, 0.14, 0], [PI / 2, 0, 0]);
+  k.part(G.torus(6.9, 0.1, 4, 22), M.skerryFoam, [0, 0.14, 0], [PI / 2, 0.1, 0]);
   // Tufts and wild flowers: sea thrift once the keepers are back.
   for (const [a, r] of [[0.6, 4.2], [1.4, 4.0], [2.1, 4.3], [2.8, 3.8], [4.4, 4.2], [5.3, 4.1], [5.9, 3.8]]) {
     k.part(G.cone(0.2, 0.34, 5), M.beachGrass, [sin(a) * r, T + 0.15, cos(a) * r], [0.1, a, 0.1]);
@@ -386,8 +386,8 @@ export function makeLitWaterGlow() {
     glowTexture.colorSpace = THREE.SRGBColorSpace;
   }
   const m = new THREE.Mesh(markShared(new THREE.CircleGeometry(LIGHTHOUSE.litR, 40).rotateX(-PI / 2)),
-    new THREE.MeshBasicMaterial({ map: glowTexture, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-  m.position.y = 0.34;
+    rideSea(new THREE.MeshBasicMaterial({ map: glowTexture, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), "litGlow"));
+  m.position.y = 0.34; // rides the swell like the foam, so a crest never swallows it
   m.renderOrder = 3;
   return m;
 }
