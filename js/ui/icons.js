@@ -4,6 +4,7 @@ const svg = uiSvg;
 const ink = `fill="none" stroke="currentColor"`;
 
 export const ICONS = {
+  flag: svg(`<path d="M6 21V3.500" fill="none" stroke="#754733"/><path d="M6 4.500c3.500-2 5.500 2 12 0v8c-6.500 2-8.500-2-12 0Z" fill="#dc7d62" stroke="#8c4a36"/>`),
   flashlight: svg(`<path d="M8 3.5h8l1 4-2 2v7l-2 4h-2l-2-4v-7l-2-2Z" fill="#f2d89e" stroke="#755232"/><path d="M8 7.5h8M10 10h4" stroke="#755232"/><path d="m10 17 2 2 2-2" fill="none" stroke="#d49a44"/>`),
   pencil: svg(`<path d="M4 20l1-4.5L16 4.5a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.500 19ZM14 6.500l3.500 3.500" fill="none" stroke="currentColor"/>`),
   download: svg(`<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" ${ink}/>`),
@@ -78,6 +79,7 @@ export const ICONS = {
   letter: svg(`<path d="M3.500 6.500h17v11h-17Z" fill="#f8deb4" stroke="#8a5a3a"/><path d="M3.800 7l8.200 6.200L20.200 7" fill="none" stroke="#8a5a3a"/><circle cx="12" cy="13" r="1.700" fill="#a34739"/>`),
   whisper: svg(`<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-6 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" fill="#eed79d" stroke="#795333"/><path d="M7 9h10m-10 4h6" stroke="#795333"/>`),
   ruler: svg(`<rect x="2.5" y="8" width="19" height="8" rx="1.5" ${ink}/><path d="M6.5 8v3M10.5 8v4.5M14.5 8v3M18.5 8v4.5" ${ink}/>`),
+  cellar: svg(`<path d="M3.500 18.500 6.500 7h11l3 11.500Z" fill="#a9794a" stroke="#5f3f26"/><path d="M8.200 10.800h7.600M7 14.600h10" stroke="#5f3f26"/><circle cx="12" cy="12.700" r="1.800" fill="none" stroke="#e1bd63" stroke-width="1.700"/><path d="M3.500 18.500h17" stroke="#5f3f26"/>`),
   crate: svg(`<rect x="3.5" y="7" width="17" height="13" rx="2" fill="#afcbc6" stroke="#4c6257"/><path d="M3.5 12h17M9 7V4.5h6V7" fill="none" stroke="#4c6257"/><rect x="10" y="10.5" width="4" height="3" rx=".7" fill="#f0dfb8" stroke="#4c6257"/>`),
   trophy: svg(`<path d="M8 4h8v5a4 4 0 0 1-8 0Z" ${ink}/><path d="M8 6H5c0 3 1.5 4.5 3.5 4.5M16 6h3c0 3-1.5 4.5-3.5 4.5M12 13v4M8.5 20h7M10 17h4" ${ink}/>`),
   ink: svg(`<path d="M12 3c2 4 5 6.5 5 10a5 5 0 0 1-10 0c0-3.5 3-6 5-10Z" ${ink}/><path d="M9.5 13.5a2.5 2.5 0 0 0 2.5 2.5" ${ink}/>`),

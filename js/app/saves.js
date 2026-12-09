@@ -63,6 +63,7 @@ export function createSaves({ game, ui, audio, input, renderer, gameMenu, intro,
     ui.hideCatchResult();
     renderer.setWallboard(state.discovered);
     renderer.setTrophies(state.trophies);
+    renderer.setCellar(state.cellar.tier);
     renderer.setHuntExhibit(state.huntLog);
     renderer.setOwned(state);
     syncProjects();

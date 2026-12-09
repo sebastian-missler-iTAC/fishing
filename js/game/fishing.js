@@ -43,6 +43,7 @@ export function getStats(state, bucket, weather = "clear") {
     weather,
     secondWind: fx.secondWind,
     xpMult: fx.xpMult,
+    harpoonSpare: fx.harpoonSpare,
     gear: { ...state.gear },
   };
 }
@@ -153,6 +154,7 @@ export function startCast(rng, location, bucket, stats, hunt = null, mode = "rod
   return {
     phase: "cast",
     mode, // "rod" | "harpoon" (the trawler's bow: giants only)
+    harpoonSpare: harpooning ? stats.harpoonSpare ?? 0 : 0, // Harpoon Hand: extra harpoons for a giant
     location,
     bucket,
     spotVariant: options.spot,
@@ -208,7 +210,7 @@ function createHarpoon(session, rng) {
   return {
     need: h.hits,
     hits: 0,
-    left: h.hits + HARPOON_GAME.spare + (perfect ? 1 : 0), // a perfect sighting earns one spare harpoon
+    left: h.hits + HARPOON_GAME.spare + (perfect ? 1 : 0) + (session.practice ? 0 : session.harpoonSpare ?? 0), // a perfect sighting earns one spare harpoon
     width: h.width + (session.practice ? 0 : HARPOON_GAME.widthBonus),
     speed: h.speed * (session.practice ? 1 : HARPOON_GAME.speedMult),
     pos: rng.range(0.25, 0.75),
@@ -305,7 +307,9 @@ function createFight(session, rng, stats, spareHarpoons = 0) {
   const perfect = session.hookQuality === "perfect" && !session.harpoon; // a harpoon round already used the good sighting
   const species = FISH_BY_ID[session.encounter.speciesId];
   const place = fightAt(session.location, session.spotVariant);
-  const loc = species.legendary ? { fishSpeed: place.fishSpeed } : place; // bosses keep their own tuning besides speed
+  // Bosses keep their own tuning; only the place's fish speed carries over, softened (BOSS_FIGHT.placeSpeedShare), so the
+  // legends of the far waters are hard fights but not a wall (the ordinary fish there are wild enough).
+  const loc = species.legendary ? { fishSpeed: 1 + (place.fishSpeed - 1) * BOSS_FIGHT.placeSpeedShare } : place;
   const bonus = (perfect ? stats.perfectProgressBonus : 0) + spareHarpoons * HARPOON_GAME.spareBonus;
   const fight = {
     behavior: species.behavior,
@@ -361,9 +365,10 @@ function enterPhase(fight, phase, rng) {
   fight.retargetIn = 0;
   if (phase === "burst") {
     const mechs = activeMechs(fight);
-    if (mechs.includes("ink")) { fight.inkLeft = MECHANICS.ink.time; fight.event = "ink"; }
+    const mm = fight.loc?.mechMult ?? 1; // deeper water: the special creatures' tricks last longer and hit harder
+    if (mechs.includes("ink")) { fight.inkLeft = MECHANICS.ink.time * mm; fight.event = "ink"; }
     if (mechs.includes("tentacle")) {
-      fight.grabLeft = MECHANICS.tentacle.time;
+      fight.grabLeft = MECHANICS.tentacle.time * mm;
       fight.grabDir = fight.zonePos >= fight.fishPos ? 1 : -1; // drag the zone away from the creature
       fight.event = "grab";
     }
@@ -380,7 +385,8 @@ function updateMechs(f, dt, held, rng) {
     const M = MECHANICS.sting;
     if (f.pulseLeft > 0) {
       f.pulseLeft -= dt;
-      if (f.inside) f.tension += M.tension * dt;
+      // The sting scales with the line (a tougher line is no shelter from it) and with the water.
+      if (f.inside) f.tension += M.tension * (f.tensionLimit / 100) * (f.loc?.mechMult ?? 1) * dt;
       if (f.pulseLeft <= 0) f.pulseIn = rng.range(...M.every);
     } else if ((f.pulseIn -= dt) <= 0) { f.pulseLeft = M.glow; event = "glow"; }
   }
@@ -391,7 +397,7 @@ function updateMechs(f, dt, held, rng) {
       if (f.jolt === "charge") { f.jolt = "zap"; f.joltLeft = M.zap; f.zapped = false; }
       else { f.jolt = null; f.joltIn = rng.range(...M.every); }
     }
-    if (f.jolt === "zap" && held && !f.zapped) { f.zapped = true; f.tension += f.tensionLimit * M.tension; event = "jolt"; }
+    if (f.jolt === "zap" && held && !f.zapped) { f.zapped = true; f.tension += f.tensionLimit * M.tension * (f.loc?.mechMult ?? 1); event = "jolt"; }
   }
   return event;
 }

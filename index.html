@@ -82,6 +82,7 @@
     <div id="hud-lake-goal" class="hud-row" hidden><span data-hud-icon="permit"></span><span id="hud-lake-text"></span></div>
     <div id="hud-wind" class="hud-row" role="img" aria-label="Wind" hidden><span class="wind-arrow" aria-hidden="true"></span><span class="wind-speed" aria-hidden="true"></span></div>
     <div id="hud-rumour" class="hud-row" hidden></div>
+    <div id="hud-goals" class="hud-goals" hidden></div>
   </header>
 
   <nav class="hotbar ui-frame" id="hotbar" aria-label="Quick slots" hidden>
@@ -232,6 +233,16 @@
       <button type="button" class="close" data-close aria-label="Close">✕</button>
     </header>
     <div id="cooler-body" class="panel-body"></div>
+  </dialog>
+
+  <dialog id="cellar-dialog" class="panel wide" aria-labelledby="cellar-title">
+    <header class="panel-head">
+      <span class="panel-icon" data-panel-icon="cellar" aria-hidden="true"></span>
+      <h2 id="cellar-title">Cold cellar</h2>
+      <button type="button" class="close" data-close aria-label="Close">✕</button>
+    </header>
+    <div id="cellar-body" class="panel-body"></div>
+    <footer class="panel-footer cellar-foot"></footer>
   </dialog>
 
   <dialog id="board-dialog" class="panel wide" aria-labelledby="board-title">

@@ -3,7 +3,7 @@
 // Usage: node tools/economy-check.mjs
 import { createState } from "../js/game/state.js";
 import { PERMITS, KIOSK_RATE, SHOP_BY_ID, SHOPS, itemRate, BAGS, VEHICLES, LOCATIONS, FREE_WATER, PROJECT_BY_ID, FISH, GAME_SPECIES } from "../js/game/content.js";
-import { pay, handIn, handedOf, projectDone, projectStatus, projectDecks, pierStand, castSite, archRects, stageOf, progressOf } from "../js/game/projects.js";
+import { pay, handIn, autoHandIn, candidates, handedOf, projectDone, projectStatus, projectDecks, pierStand, castSite, archRects, stageOf, progressOf } from "../js/game/projects.js";
 import { setExtraDecks, deckAt, standHeight, islandAt, waterAt, heightAt, isLandWalkable } from "../js/game/terrain.js";
 import { fishTable } from "../js/game/fishing.js";
 import { aimAt } from "../js/game/casting.js";
@@ -12,6 +12,8 @@ import { regularAt } from "../js/game/content.js";
 import { priceOf, priceAt, sellOne, sellAll, sellCooler, buyPermit, buyBag, bagCapacity, moveCoolerFish, waterOpen } from "../js/game/economy.js";
 import { reachableLocations } from "../js/game/orders.js";
 import { MAP } from "../js/game/map.js";
+import { CELLAR, GEAR } from "../js/game/content.js";
+import { buyCellar, deposit, withdraw, moveGroup, groupOf, cellarCapacity, cellarOwned, nextCellarTier } from "../js/game/cellar.js";
 
 let failures = 0, checks = 0;
 const check = (what, ok, detail) => { checks++; if (!ok) { failures++; console.log(`FAIL  ${what}${detail !== undefined ? `: ${detail}` : ""}`); } };
@@ -298,6 +300,102 @@ eq("truck cooler capacity", VEHICLES.truck.coolerSlots, 20);
   check("they never count as regular fish", !island.some(id => regularAt("sea").some(f => f.id === id)));
 }
 function MAP_ISLE() { return MAP.islands.find(i => i.id === "ternIsle"); }
+
+// --- The home cellar: tiers, capacity, deposit / withdraw, never sold, and hand-ins from cellar, cooler and bag ----
+{
+  const s = fresh();
+  eq("a new game has no cellar", s.cellar.tier, 0);
+  check("tier 0 holds nothing", !cellarOwned(s) && cellarCapacity(s) === 0);
+  s.inventory = [fish(50)];
+  eq("depositing without a cellar is refused", deposit(s, s.inventory[0].uid), false);
+  check("the cellar is cheap: well below the master rod and the big bag", CELLAR[2].price < GEAR.rod[3].price && CELLAR[2].price < BAGS[2].price && CELLAR[1].price < BAGS[1].price);
+  eq("tier 1 price", nextCellarTier(s).price, 400);
+  s.coins = 399;
+  eq("399 coins do not dig it", buyCellar(s), false);
+  s.coins = 2000;
+  check("tier 1 is bought", buyCellar(s) && s.cellar.tier === 1 && s.coins === 1600);
+  eq("tier 1 slots", cellarCapacity(s), 24);
+  s.coins = 1499;
+  eq("1,499 coins do not deepen it", buyCellar(s), false);
+  s.coins = 1500;
+  check("tier 2 is bought", buyCellar(s) && s.cellar.tier === 2 && s.coins === 0);
+  eq("tier 2 slots", cellarCapacity(s), 48);
+  eq("no tier 3", nextCellarTier(s), null);
+  s.coins = 99999;
+  eq("no purchase past the last tier", buyCellar(s), false);
+
+  // Deposit / withdraw round trip, capacity on both sides.
+  const c = fresh(); c.cellar.tier = 1; c.bag = 0;
+  const a = fish(70), b = game(90);
+  c.inventory = [a, b];
+  check("deposit fish and animal", deposit(c, a.uid) && deposit(c, b.uid) && c.cellar.items.length === 2 && c.inventory.length === 0);
+  eq("an unknown uid is refused", deposit(c, 12345), false);
+  check("withdraw brings them back to the bag", withdraw(c, a.uid) && c.inventory.length === 1 && c.cellar.items.length === 1);
+  c.inventory = Array.from({ length: bagCapacity(c) }, () => fish(10));
+  eq("a full bag blocks withdrawal", withdraw(c, b.uid), false);
+  eq("...and nothing was lost", c.cellar.items.length, 1);
+  c.inventory = []; c.cellar.items = Array.from({ length: 24 }, () => fish(10));
+  const extra = fish(10); c.inventory = [extra];
+  eq("a full cellar blocks deposits", deposit(c, extra.uid), false);
+  eq("...and the fish stays in the bag", c.inventory.length, 1);
+  // Group moves respect room and group.
+  const m = fresh(); m.cellar.tier = 1; m.bag = 2;
+  const lake = FISH.find(x => x.location === "forestLake").id, sea = FISH.find(x => x.location === "sea").id;
+  m.inventory = [{ ...fish(10), speciesId: lake }, { ...fish(10), speciesId: lake }, { ...fish(10), speciesId: sea }, game(10)];
+  eq("group key by water", groupOf(m.inventory[0]), "fish:forestLake");
+  eq("moving one water moves only that water", moveGroup(m, "fish:forestLake", true), 2);
+  eq("the rest stays in the bag", m.inventory.length, 2);
+  eq("moving everything", moveGroup(m, null, true), 2);
+  eq("take everything back", moveGroup(m, null, false), 4);
+
+  // Selling never touches the cellar.
+  const v = fresh(); v.cellar.tier = 1; v.cellar.items = [fish(500), fish(600)];
+  eq("selling everything sells nothing from the cellar", sellAll(v, 1), 0);
+  eq("selling one by uid ignores the cellar", sellOne(v, v.cellar.items[0].uid, 1), 0);
+  eq("the cellar still holds both", v.cellar.items.length, 2);
+  eq("coins unchanged", v.coins, fresh().coins);
+
+  // Hand-ins: cellar first, then the cooler (only when the truck is near), then the bag; never trophies.
+  const lakeFish = (uidn, value) => ({ uid: uidn, speciesId: lake, rarity: "common", sizeCm: 20, value });
+  const mk = () => {
+    const t = fresh(); t.permits = ["forestLake"]; t.cellar.tier = 1; t.vehicles.truck = true; t.coins = 5000;
+    t.cellar.items = [lakeFish(101, 90), lakeFish(102, 40)];
+    t.cooler = [lakeFish(201, 30), { ...lakeFish(202, 5), speciesId: sea }];
+    t.inventory = [lakeFish(301, 20), lakeFish(302, 70)];
+    t.trophies = [lakeFish(401, 10), null, null];
+    return t;
+  };
+  let t = mk();
+  const req = PROJECT_BY_ID.forestPier.reqs[0];
+  eq("candidates without the truck skip the cooler", candidates(t, req, { cooler: false }).filter(c => c.source === "cooler").length, 0);
+  eq("candidates with the truck include the cooler fish that fit", candidates(t, req, { cooler: true }).filter(c => c.source === "cooler").length, 1);
+  check("candidates lead with the cellar, cheapest first", candidates(t, req, { cooler: true }).map(c => c.item.uid).join() === "102,101,201,301,302");
+  eq("a cellar fish can be handed in anywhere", handIn(t, "forestPier", "forestLake", 101).source, "cellar");
+  eq("a cooler fish needs the truck near", handIn(t, "forestPier", "forestLake", 201), null);
+  eq("...and works with it", handIn(t, "forestPier", "forestLake", 201, { cooler: true }).source, "cooler");
+  eq("a bag fish still works", handIn(t, "forestPier", "forestLake", 302).source, "bag");
+  eq("handed items leave their source", t.cellar.items.length + t.cooler.length + t.inventory.length, 3);
+  eq("a trophy is never handed in", handIn(t, "forestPier", "forestLake", 401, { cooler: true }), null);
+  t = mk();
+  const auto = autoHandIn(t, "forestPier", "forestLake", { cooler: true });
+  eq("auto-fill hands in up to the requirement", auto.items.length, 5);
+  eq("...cellar first", auto.items.slice(0, 2).map(x => x.source).join(), "cellar,cellar");
+  eq("...then the cooler", auto.items[2].source, "cooler");
+  eq("...then the bag", auto.items.slice(3).map(x => x.source).join(), "bag,bag");
+  check("the requirement is met", handedOf(t, "forestPier", "forestLake") === 5);
+  check("the wrong-water cooler fish and the trophy stay", t.cooler.length === 1 && t.cooler[0].uid === 202 && t.trophies[0]?.uid === 401);
+  t = mk();
+  const noTruck = autoHandIn(t, "forestPier", "forestLake", { cooler: false });
+  eq("without the truck the cooler stays untouched", t.cooler.length, 2);
+  eq("auto-fill then reaches the bag", noTruck.items.map(x => x.source).join(), "cellar,cellar,bag,bag");
+  eq("auto-fill with nothing fitting does nothing", autoHandIn(fresh(), "forestPier", "forestLake"), null);
+  // The projects still complete properly through mixed sources (the pier needs 5 lake fish and 1500 coins).
+  t = mk(); pay(t, "forestPier", 5000);
+  autoHandIn(t, "forestPier", "forestLake", { cooler: true });
+  check("coins plus mixed-source hand-ins finish the project", projectDone(t, "forestPier"));
+  t = mk(); t.vehicles.truck = false; t.cooler = [];
+  check("no truck means no cooler candidates", candidates(t, req, { cooler: true }).every(c => c.source !== "cooler"));
+}
 
 console.log(failures ? `${failures} of ${checks} economy checks FAILED` : `OK  ${checks} economy checks passed (${SHOPS.length} shops, ${PERMITS.length} permits)`);
 process.exit(failures ? 1 : 0);

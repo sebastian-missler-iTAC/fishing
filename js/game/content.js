@@ -20,13 +20,13 @@ export const LOCATION_FIGHT = {
   lake: { fishSpeed: 0.85, progressGain: 1.1, burstMult: 1, tensionGrowthMult: 1, zoneWidthMult: 1, hookMult: 1, nibbles: [0, 1] },
   forestLake: { fishSpeed: 0.93, progressGain: 1.075, burstMult: 1.025, tensionGrowthMult: 1.03, zoneWidthMult: 0.975, hookMult: 0.95, nibbles: [0, 1] },
   river: { fishSpeed: 1.0, progressGain: 1.05, burstMult: 1.05, tensionGrowthMult: 1.06, zoneWidthMult: 0.95, hookMult: 0.9, nibbles: [0, 2] },
-  forestRiver: { fishSpeed: 1.14, progressGain: 1, burstMult: 1.09, tensionGrowthMult: 1.08, zoneWidthMult: 0.94, hookMult: 0.875, nibbles: [0, 2] },
-  mountainLake: { fishSpeed: 1.28, progressGain: 0.95, burstMult: 1.14, tensionGrowthMult: 1.1, zoneWidthMult: 0.92, hookMult: 0.85, nibbles: [1, 2] },
-  sea: { fishSpeed: 1.42, progressGain: 0.9, burstMult: 1.18, tensionGrowthMult: 1.12, zoneWidthMult: 0.9, hookMult: 0.82, nibbles: [1, 2], swell: { every: [6, 9], time: 0.7, push: 0.18 } },
-  offshore: { fishSpeed: 1.58, progressGain: 0.85, burstMult: 1.26, tensionGrowthMult: 1.18, zoneWidthMult: 0.86, hookMult: 0.75, nibbles: [1, 3], swell: { every: [4, 7], time: 0.8, push: 0.24 } },
-  trench: { fishSpeed: 1.72, progressGain: 0.8, burstMult: 1.34, tensionGrowthMult: 1.24, zoneWidthMult: 0.82, hookMult: 0.68, nibbles: [1, 3], swell: { every: [3, 5], time: 0.9, push: 0.3 } },
+  forestRiver: { fishSpeed: 1.5, progressGain: 0.86, burstMult: 1.2, tensionGrowthMult: 1.17, zoneWidthMult: 0.86, hookMult: 0.875, nibbles: [0, 2] },
+  mountainLake: { fishSpeed: 2.4, progressGain: 0.95, burstMult: 1.4, tensionGrowthMult: 1.27, zoneWidthMult: 0.76, hookMult: 0.85, nibbles: [1, 2] },
+  sea: { fishSpeed: 2.45, progressGain: 0.95, burstMult: 1.45, tensionGrowthMult: 1.32, zoneWidthMult: 0.74, hookMult: 0.82, nibbles: [1, 2], swell: { every: [6, 9], time: 0.7, push: 0.34 } },
+  offshore: { fishSpeed: 2.6, progressGain: 0.92, burstMult: 1.5, tensionGrowthMult: 1.35, zoneWidthMult: 0.72, hookMult: 0.75, nibbles: [1, 3], swell: { every: [4, 7], time: 0.8, push: 0.38 } },
+  trench: { fishSpeed: 2.5, progressGain: 0.88, burstMult: 1.46, tensionGrowthMult: 1.33, zoneWidthMult: 0.74, hookMult: 0.68, nibbles: [1, 3], swell: { every: [3, 5], time: 0.9, push: 0.4 }, mechMult: 1.25 },
   // The Underground Lake: still black water in a side cave, as hard as the Mountain Lake (a bonus water, not a stage).
-  mine: { fishSpeed: 1.28, progressGain: 0.95, burstMult: 1.14, tensionGrowthMult: 1.1, zoneWidthMult: 0.92, hookMult: 0.85, nibbles: [1, 2] },
+  mine: { fishSpeed: 2.4, progressGain: 0.95, burstMult: 1.4, tensionGrowthMult: 1.27, zoneWidthMult: 0.76, hookMult: 0.85, nibbles: [1, 2] },
 };
 export const RIVER_SPOTS = {
   eddy: { oddWeightMult: 0.65, fight: { fishSpeed: 0.9, hookMult: 0.95, nibbles: [0, 1] } },
@@ -198,7 +198,7 @@ export const GAME_SPECIES = [
   { id: "pheasant", name: "Pheasant", kind: "bird", size: "small", model: "pheasant", grounds: ["woods", "heath"], value: 90, xp: 24, weightKg: [0.9, 1.6],
     weights: { dawn: 3, day: 2, dusk: 2, night: 0 }, walk: 1.0, flee: 9, alertRadius: 6, alertTime: 0.9, groupSize: [1, 2], bodyHits: 1, wander: 3,
     body: { rx: 0.24, rz: 0.34, cz: 0 }, vital: { rx: 0.1, rz: 0.11, cz: 0.15 }, height: 0.58 },
-  { id: "woodcock", name: "Woodcock", kind: "bird", size: "small", model: "woodcock", grounds: ["marsh"], value: 75, xp: 28, weightKg: [0.25, 0.45],
+  { id: "woodcock", name: "Woodcock", kind: "bird", size: "small", model: "woodcock", grounds: ["marsh"], value: 60, xp: 28, weightKg: [0.25, 0.45],
     weights: { dawn: 2.5, day: 0.6, dusk: 2.5, night: 0.4 }, walk: 0.9, flee: 9.5, alertRadius: 5.5, alertTime: 0.8, groupSize: [1, 1], bodyHits: 1, wander: 3,
     body: { rx: 0.223, rz: 0.31, cz: 0.02 }, vital: { rx: 0.129, rz: 0.105, cz: 0.087 }, height: 0.53 },
   { id: "roe", name: "Roe Deer", kind: "mammal", size: "big", model: "roe-deer", grounds: ["woods"], value: 160, xp: 42, weightKg: [15, 30],
@@ -207,46 +207,46 @@ export const GAME_SPECIES = [
   { id: "boar", name: "Wild Boar", kind: "mammal", size: "big", model: "wild-boar", grounds: ["woods", "heath"], value: 220, xp: 50, weightKg: [50, 110],
     weights: { dawn: 1, day: 1, dusk: 2, night: 3 }, walk: 1.3, flee: 6.5, alertRadius: 8, alertTime: 3, groupSize: [1, 3], bodyHits: 3, wander: 5,
     body: { rx: 0.52, rz: 0.96, cz: -0.02 }, vital: { rx: 0.2, rz: 0.22, cz: 0.45 }, height: 1.35 },
-  { id: "fox", name: "Red Fox", kind: "mammal", size: "big", model: "fox", grounds: ["heath"], value: 135, xp: 48, weightKg: [5, 9],
+  { id: "fox", name: "Red Fox", kind: "mammal", size: "big", model: "fox", grounds: ["heath"], value: 115, xp: 48, weightKg: [5, 9],
     weights: { dawn: 1.2, day: 0.4, dusk: 3, night: 3 }, walk: 1.6, flee: 9, alertRadius: 9, alertTime: 1.3, groupSize: [1, 1], bodyHits: 1, wander: 7, lookBack: true,
     body: { rx: 0.27, rz: 0.55, cz: 0 }, vital: { rx: 0.12, rz: 0.13, cz: 0.28 }, height: 0.88 },
   // Far Bank Heath
-  { id: "stag", name: "Red Stag", kind: "mammal", size: "big", model: "red-stag", grounds: ["heath"], value: 340, xp: 95, weightKg: [90, 190],
+  { id: "stag", name: "Red Stag", kind: "mammal", size: "big", model: "red-stag", grounds: ["heath"], value: 270, xp: 95, weightKg: [90, 190],
     weights: { dawn: 3, day: 0.8, dusk: 3, night: 0.6 }, walk: 1.5, flee: 8.5, alertRadius: 12, alertTime: 2.2, groupSize: [1, 2], bodyHits: 3, wander: 7,
     body: { rx: 0.44, rz: 0.95, cz: 0 }, vital: { rx: 0.19, rz: 0.2, cz: 0.5 }, height: 2.3 },
-  { id: "turkey", name: "Wild Turkey", kind: "bird", size: "small", model: "wild-turkey", grounds: ["heath"], value: 185, xp: 54, weightKg: [4, 10],
+  { id: "turkey", name: "Wild Turkey", kind: "bird", size: "small", model: "wild-turkey", grounds: ["heath"], value: 158, xp: 54, weightKg: [4, 10],
     weights: { dawn: 3, day: 2.5, dusk: 1.5, night: 0 }, walk: 1.1, flee: 7.5, alertRadius: 8, alertTime: 1.4, groupSize: [1, 3], bodyHits: 2, wander: 4,
     body: { rx: 0.3, rz: 0.42, cz: 0 }, vital: { rx: 0.13, rz: 0.13, cz: 0.18 }, height: 0.95 },
   // Westmoor Marsh
-  { id: "mallard", name: "Mallard", kind: "bird", size: "small", model: "mallard", grounds: ["marsh"], habitats: ["lake"], habitatMult: 0.3, swims: true, value: 330, xp: 72, weightKg: [0.8, 1.5],
+  { id: "mallard", name: "Mallard", kind: "bird", size: "small", model: "mallard", grounds: ["marsh"], habitats: ["lake"], habitatMult: 0.3, swims: true, value: 260, xp: 72, weightKg: [0.8, 1.5],
     weights: { dawn: 3, day: 2, dusk: 3, night: 0.3 }, walk: 0.9, flee: 9.5, alertRadius: 7, alertTime: 0.9, groupSize: [1, 3], bodyHits: 1, wander: 3,
     body: { rx: 0.2, rz: 0.3, cz: 0 }, vital: { rx: 0.09, rz: 0.1, cz: 0.12 }, height: 0.5 },
-  { id: "goose", name: "Greylag Goose", kind: "bird", size: "small", model: "greylag-goose", grounds: ["marsh"], habitats: ["mountainLake"], habitatMult: 0.5, swims: true, value: 540, xp: 99, weightKg: [2.5, 4.5],
+  { id: "goose", name: "Greylag Goose", kind: "bird", size: "small", model: "greylag-goose", grounds: ["marsh"], habitats: ["mountainLake"], habitatMult: 0.5, swims: true, value: 420, xp: 99, weightKg: [2.5, 4.5],
     weights: { dawn: 3, day: 1.5, dusk: 2.5, night: 0.3 }, walk: 1.0, flee: 9, alertRadius: 9, alertTime: 1.1, groupSize: [2, 3], bodyHits: 1, wander: 4,
     body: { rx: 0.26, rz: 0.42, cz: 0 }, vital: { rx: 0.11, rz: 0.12, cz: 0.17 }, height: 0.75 },
-  { id: "grouse", name: "Grouse", kind: "bird", size: "small", model: "grouse", grounds: ["marsh"], value: 410, xp: 81, weightKg: [0.5, 0.9],
+  { id: "grouse", name: "Grouse", kind: "bird", size: "small", model: "grouse", grounds: ["marsh"], value: 320, xp: 81, weightKg: [0.5, 0.9],
     weights: { dawn: 3, day: 2, dusk: 2, night: 0 }, walk: 0.9, flee: 9.5, alertRadius: 5.5, alertTime: 0.7, groupSize: [1, 2], bodyHits: 1, wander: 3,
     body: { rx: 0.29, rz: 0.29, cz: 0 }, vital: { rx: 0.1, rz: 0.1, cz: 0.12 }, height: 0.5 },
   // Highland Slopes: skittish (they bolt the moment they notice you, no alert stare) and they notice a sneaking hunter
   // beyond a longbow's reach (alert radius x 0.7 > 18): rifle country (they also bolt at the twang of a quiet bow inside their alert radius). A walker is noticed even earlier, but they run across the view.
-  { id: "chamois", name: "Chamois", kind: "mammal", size: "big", model: "chamois", grounds: ["highlands"], value: 3980, xp: 275, weightKg: [25, 45],
+  { id: "chamois", name: "Chamois", kind: "mammal", size: "big", model: "chamois", grounds: ["highlands"], value: 3600, xp: 275, weightKg: [25, 45],
     weights: { dawn: 3, day: 2, dusk: 2.5, night: 0.4 }, walk: 1.4, flee: 9, alertRadius: 26, skittish: true, alertTime: 0.9, groupSize: [1, 3], bodyHits: 2, wander: 6,
     body: { rx: 0.32, rz: 0.66, cz: 0 }, vital: { rx: 0.15, rz: 0.16, cz: 0.35 }, height: 1.5 },
-  { id: "goat", name: "Mountain Goat", kind: "mammal", size: "big", model: "mountain-goat", grounds: ["highlands"], value: 4260, xp: 285, weightKg: [45, 110],
+  { id: "goat", name: "Mountain Goat", kind: "mammal", size: "big", model: "mountain-goat", grounds: ["highlands"], value: 3850, xp: 285, weightKg: [45, 110],
     weights: { dawn: 2, day: 3, dusk: 2, night: 0.4 }, walk: 1.2, flee: 7, alertRadius: 26, skittish: true, alertTime: 1.0, groupSize: [1, 2], bodyHits: 3, wander: 5,
     body: { rx: 0.4, rz: 0.75, cz: 0 }, vital: { rx: 0.18, rz: 0.19, cz: 0.4 }, height: 1.6 },
-  { id: "ptarmigan", name: "Ptarmigan", kind: "bird", size: "small", model: "ptarmigan", grounds: ["highlands"], value: 1370, xp: 125, weightKg: [0.4, 0.7],
+  { id: "ptarmigan", name: "Ptarmigan", kind: "bird", size: "small", model: "ptarmigan", grounds: ["highlands"], value: 1240, xp: 125, weightKg: [0.4, 0.7],
     weights: { dawn: 2.5, day: 2.5, dusk: 2, night: 0 }, walk: 0.9, flee: 9.5, alertRadius: 24, skittish: true, alertTime: 0.7, groupSize: [1, 3], bodyHits: 1, wander: 3,
     body: { rx: 0.29, rz: 0.29, cz: 0 }, vital: { rx: 0.09, rz: 0.1, cz: 0.1 }, height: 0.45 },
   // More slope variety on the models the mountain rocks already use. They are skittish like the rest (radius x 0.7 > a
   // longbow's reach), so only the rifle really gets them; their values sit below the big game so the mix keeps the rifle's pay.
-  { id: "mountain_hare", name: "Mountain Hare", kind: "mammal", size: "small", model: "hare", grounds: ["highlands"], value: 1150, xp: 110, weightKg: [2.5, 4.5],
+  { id: "mountain_hare", name: "Mountain Hare", kind: "mammal", size: "small", model: "hare", grounds: ["highlands"], value: 1040, xp: 110, weightKg: [2.5, 4.5],
     weights: { dawn: 2.5, day: 2, dusk: 2.5, night: 0.5 }, walk: 1.4, flee: 9, alertRadius: 26, skittish: true, alertTime: 0.8, groupSize: [1, 2], bodyHits: 1, wander: 5,
     body: { rx: 0.25, rz: 0.44, cz: 0.04 }, vital: { rx: 0.11, rz: 0.12, cz: 0.2 }, height: 0.59 },
-  { id: "hoary_marmot", name: "Hoary Marmot", kind: "mammal", size: "small", model: "marmot", grounds: ["highlands"], value: 1500, xp: 130, weightKg: [4, 7],
+  { id: "hoary_marmot", name: "Hoary Marmot", kind: "mammal", size: "small", model: "marmot", grounds: ["highlands"], value: 1360, xp: 130, weightKg: [4, 7],
     weights: { dawn: 1.5, day: 3, dusk: 1.5, night: 0 }, walk: 1.1, flee: 7, alertRadius: 26, skittish: true, alertTime: 0.9, groupSize: [1, 2], bodyHits: 1, wander: 4,
     body: { rx: 0.19, rz: 0.38, cz: -0.02 }, vital: { rx: 0.1, rz: 0.11, cz: 0.19 }, height: 0.49 },
-  { id: "crag_eagle", name: "Crag Eagle", kind: "bird", size: "small", model: "eagle", grounds: ["highlands"], value: 2600, xp: 190, weightKg: [4, 7],
+  { id: "crag_eagle", name: "Crag Eagle", kind: "bird", size: "small", model: "eagle", grounds: ["highlands"], value: 2350, xp: 190, weightKg: [4, 7],
     weights: { dawn: 0.8, day: 1.5, dusk: 0.8, night: 0 }, walk: 0.7, flee: 9.5, alertRadius: 28, skittish: true, alertTime: 0.8, groupSize: [1, 1], bodyHits: 1, wander: 3,
     body: { rx: 0.36, rz: 0.41, cz: -0.06 }, vital: { rx: 0.18, rz: 0.12, cz: 0.17 }, height: 0.68 },
   // Small game and wildlife (once ambient and unshootable): they live at forest edges, on lakes and rivers, on the banks, on
@@ -311,20 +311,20 @@ export const GAME_SPECIES = [
   // The Old Mine (js/game/mine.js): bow country. `zones` = the chambers a species lives in (gallery, den, lake, tunnel); `flier`
   // flutters through the air instead of walking; `sleeps` lies still until you come too close (then it charges like a bear);
   // `danger.stalk` makes a predator follow you silently and pounce when your back stays turned (hunting.js, stalk state).
-  { id: "cave_bat", name: "Cave Bat", kind: "mammal", size: "small", flier: true, model: "cave-bat", grounds: ["mine"], zones: ["gallery"], value: 70, xp: 12, weightKg: [0.02, 0.05],
+  { id: "cave_bat", name: "Cave Bat", kind: "mammal", size: "small", flier: true, model: "cave-bat", grounds: ["mine"], zones: ["gallery"], value: 58, xp: 12, weightKg: [0.02, 0.05],
     weights: { dawn: 3, day: 3, dusk: 3, night: 3 }, walk: 2.2, flee: 7.5, alertRadius: 5.5, alertTime: 0.5, groupSize: [2, 4], bodyHits: 1, wander: 6,
     body: { rx: 0.28, rz: 0.26, cz: 0 }, vital: { rx: 0.14, rz: 0.13, cz: 0.06 }, height: 2,
     flavor: "Hangs by its feet in the dark and goes off like a thrown handful of rags." },
-  { id: "cave_salamander", name: "Cave Salamander", kind: "mammal", size: "small", model: "cave-salamander", grounds: ["mine"], zones: ["lake"], value: 160, xp: 24, weightKg: [0.1, 0.3],
+  { id: "cave_salamander", name: "Cave Salamander", kind: "mammal", size: "small", model: "cave-salamander", grounds: ["mine"], zones: ["lake"], value: 130, xp: 24, weightKg: [0.1, 0.3],
     weights: { dawn: 2, day: 2, dusk: 2, night: 2 }, walk: 0.5, flee: 2.6, alertRadius: 3.5, alertTime: 0.9, groupSize: [1, 2], bodyHits: 1, wander: 2.5,
     body: { rx: 0.17, rz: 0.4, cz: -0.02 }, vital: { rx: 0.1, rz: 0.12, cz: 0.2 }, height: 0.25,
     flavor: "Pale as a candle and about as quick to move. It likes the wet rocks at the lake." },
-  { id: "mountain_lion", name: "Mountain Lion", kind: "mammal", size: "big", model: "mountain-lion", grounds: ["mine"], zones: ["gallery", "tunnel", "den", "lake"], value: 500, xp: 80, weightKg: [45, 90],
+  { id: "mountain_lion", name: "Mountain Lion", kind: "mammal", size: "big", model: "mountain-lion", grounds: ["mine"], zones: ["gallery", "tunnel", "den", "lake"], value: 410, xp: 80, weightKg: [45, 90],
     weights: { dawn: 0.6, day: 0.6, dusk: 0.6, night: 0.6 }, walk: 1.5, flee: 9, alertRadius: 8, alertTime: 2, groupSize: [1, 1], bodyHits: 4, bigKillChance: 0.35, wander: 8, weapon: "bow",
     danger: { charge: 11, warn: 0.35, surprise: 3.2, reach: 1.7, giveUp: 5, stalk: { dist: 8.5, speed: 4.4, patience: 6, backCos: -0.15, beamCos: 0.9, beamRange: 13, light: 1.2, backoff: 3.5, rebuffs: 3, pounceDist: 10, maxTime: 70, lose: 26 } },
     body: { rx: 0.34, rz: 0.88, cz: 0 }, vital: { rx: 0.16, rz: 0.18, cz: 0.44 }, height: 1.2,
     flavor: "It never makes a sound. You only notice the two green coins that follow your light." },
-  { id: "cave_bear", name: "Cave Bear", kind: "mammal", size: "big", model: "cave-bear", grounds: ["mine"], zones: ["den"], sleeps: true, value: 620, xp: 95, weightKg: [220, 420],
+  { id: "cave_bear", name: "Cave Bear", kind: "mammal", size: "big", model: "cave-bear", grounds: ["mine"], zones: ["den"], sleeps: true, value: 510, xp: 95, weightKg: [220, 420],
     weights: { dawn: 0.45, day: 0.45, dusk: 0.45, night: 0.45 }, walk: 1.1, flee: 7, alertRadius: 7, alertTime: 2.5, groupSize: [1, 1], bodyHits: 5, bigKillChance: 0.25, wander: 3, weapon: "longbow",
     danger: { charge: 9, warn: 1, surprise: 5.5, reach: 1.9, giveUp: 6 },
     body: { rx: 0.7, rz: 1.25, cz: 0.15 }, vital: { rx: 0.3, rz: 0.32, cz: 0.58 }, height: 2,
@@ -377,6 +377,14 @@ export const BAGS = [
   { id: "bag_pouch", name: "Canvas Pouch", price: 0, slots: 8 },
   { id: "bag_basket", name: "Fishing Basket", price: 900, slots: 14 },
   { id: "bag_creel", name: "Big Creel", price: 5000, slots: 20 },
+];
+
+// Home cellar (cold storage under the house): tier 0 = no cellar yet. Cheap on purpose, well below a rod tier and the bags;
+// items inside are safe, count for restoration hand-ins and are never sold from there (js/game/cellar.js).
+export const CELLAR = [
+  { tier: 0, name: "Cellar hatch", price: 0, slots: 0 },
+  { tier: 1, name: "Cold Cellar", price: 400, slots: 24 },
+  { tier: 2, name: "Deep Cellar", price: 1500, slots: 48 },
 ];
 
 // Weather: rolled per time-of-day slot (deterministic per save, see weather.js). It shifts the fishing odds
@@ -708,7 +716,7 @@ export const MECHANICS = {
 // Odd catches fight a little longer than regular fish, and their rarity roll (and the giants') tops out at Rare.
 export const SPECIAL_MAX_RARITY = "rare";
 export const SPECIAL_FIGHT = { progressGain: 0.8 };
-export const BOSS_FIGHT = { startProgress: 0.15, progressGain: 0.6, rageAt: [0.33, 0.66], rageTime: 2.6, rageSpeed: 1.35, rageTension: 1.3 };
+export const BOSS_FIGHT = { startProgress: 0.15, progressGain: 0.6, rageAt: [0.33, 0.66], rageTime: 2.6, rageSpeed: 1.35, rageTension: 1.3, placeSpeedShare: 0.6 };
 
 export const EXHAUSTED = { speedMult: 0.55, progressGainMult: 1.2, tensionGrowthMult: 0.8, time: [1.6, 2.4] };
 
@@ -732,23 +740,23 @@ export const MINIGAME = {
 export const GEAR = {
   rod: [
     { id: "rod_starter", name: "Starter Rod", price: 0, zoneWidth: 0.14 },
-    { id: "rod_fiberglass", name: "Fiberglass Rod", price: 160, zoneWidth: 0.165 },
-    { id: "rod_carbon", name: "Carbon Rod", price: 1000, zoneWidth: 0.19 },
-    { id: "rod_master", name: "Master Rod", price: 6000, zoneWidth: 0.215 },
+    { id: "rod_fiberglass", name: "Fiberglass Rod", price: 160, zoneWidth: 0.2 },
+    { id: "rod_carbon", name: "Carbon Rod", price: 1000, zoneWidth: 0.228 },
+    { id: "rod_master", name: "Master Rod", price: 6000, zoneWidth: 0.236 },
     { id: "rod_leviathan", name: "Leviathan Rod", price: 54000, zoneWidth: 0.24 },
   ],
   reel: [
     { id: "reel_starter", name: "Starter Reel", price: 0, speed: 1.0, recovery: 1.0 },
-    { id: "reel_smooth", name: "Smooth Reel", price: 145, speed: 1.12, recovery: 1.10 },
-    { id: "reel_quick", name: "Quick Reel", price: 900, speed: 1.25, recovery: 1.20 },
-    { id: "reel_pro", name: "Pro Reel", price: 5500, speed: 1.4, recovery: 1.32 },
+    { id: "reel_smooth", name: "Smooth Reel", price: 145, speed: 1.36, recovery: 1.26 },
+    { id: "reel_quick", name: "Quick Reel", price: 900, speed: 1.5, recovery: 1.39 },
+    { id: "reel_pro", name: "Pro Reel", price: 5500, speed: 1.54, recovery: 1.43 },
     { id: "reel_abyss", name: "Abyss Reel", price: 52000, speed: 1.56, recovery: 1.45 },
   ],
   line: [
     { id: "line_starter", name: "Starter Line", price: 0, tensionLimit: 100 },
-    { id: "line_strong", name: "Strong Line", price: 145, tensionLimit: 115 },
-    { id: "line_braided", name: "Braided Line", price: 900, tensionLimit: 132 },
-    { id: "line_heavy", name: "Heavy Line", price: 5500, tensionLimit: 150 },
+    { id: "line_strong", name: "Strong Line", price: 145, tensionLimit: 140 },
+    { id: "line_braided", name: "Braided Line", price: 900, tensionLimit: 160 },
+    { id: "line_heavy", name: "Heavy Line", price: 5500, tensionLimit: 167 },
     { id: "line_titan", name: "Titan Line", price: 50000, tensionLimit: 170 },
   ],
 };
@@ -758,8 +766,11 @@ export const GEAR_LABELS = { rod: "Rod", reel: "Reel", line: "Line" };
 
 // Leveling: XP from catches, orders and first finds. XP needed from level L to L+1 grows with the level
 // (see skills.xpToNext), so levels come quickly at the lake and slow down to one every hour or so at the end.
-// One skill point per level gained. XP per catch depends on the place, not the price, so it grows gently.
-export const LEVEL_CAP = 25;
+// One skill point per level gained plus a bonus point on every fifth level (SKILL_BONUS_EVERY), so the bigger tree (four
+// branches) is not out of reach: 23 points at level 20 (the end of the purchase plan), 29 at 25 and 41 at the cap.
+// The XP curve is unchanged up to level 25, so progression pacing is the same. XP per catch depends on the place, not the price.
+export const LEVEL_CAP = 35;
+export const SKILL_BONUS_EVERY = 5;
 export const LEVEL_XP = { base: 150, perLevel: 80, perLevelSq: 6 };
 export const LOCATION_XP = { lake: 5, forestLake: 6, river: 8, forestRiver: 10, mountainLake: 12, sea: 14, offshore: 19, trench: 26, mine: 12 };
 export const RARITY_XP = { common: 1, rare: 2.5, legendary: 6 };
@@ -769,38 +780,48 @@ export const XP_FIRST_CATCH = 40;
 export const XP_PERFECT_HOOK = 3;
 export const RESPEC_FEE_PER_LEVEL = 150;
 
-// Skill tree: 3 branches x 3 tiers. A tier opens once enough points are spent in its branch.
-export const TIER_POINTS = [0, 3, 6];
+// Skill tree: 4 branches x up to 4 tiers (the fourth, a capstone row, only exists in branches that have one). A tier opens once enough points are spent in its branch.
+export const TIER_POINTS = [0, 3, 6, 10];
 export const SKILL_BRANCHES = [
   { id: "angler", name: "Angler", icon: "rod", color: "#b8683a", about: "The fight" },
   { id: "naturalist", name: "Naturalist", icon: "leaf", color: "#5f8f4e", about: "Finding fish" },
   { id: "merchant", name: "Merchant", icon: "coin", color: "#c9962a", about: "Money" },
-  // Opens once the player owns a weapon from Hugo (skills.branchOpen). Deliberately small: hunting is a side career.
+  // Opens once the player owns a weapon from Hugo (skills.branchOpen). About as wide as the others: hunting is a career of its own.
   { id: "hunter", name: "Hunter", icon: "bow", color: "#7a5a3a", about: "The hunt", needsWeapon: true },
 ];
 
 // per: effect value per rank; text(rank) describes the total effect at that rank. skills.skillEffects applies them.
 export const SKILLS = [
-  { id: "steady_hands", branch: "angler", tier: 0, name: "Steady Hands", icon: "width", max: 3, per: 0.015, text: r => `+${+(r * 1.5).toFixed(1)}% catch zone width` },
-  { id: "iron_grip", branch: "angler", tier: 0, name: "Iron Grip", icon: "tension", max: 3, per: 0.1, text: r => `−${r * 10}% tension build-up, +${r * 10}% tension recovery` },
+  { id: "steady_hands", branch: "angler", tier: 0, name: "Steady Hands", icon: "width", max: 3, per: 0.01, text: r => `+${+(r * 1).toFixed(1)}% catch zone width` },
+  { id: "iron_grip", branch: "angler", tier: 0, name: "Iron Grip", icon: "tension", max: 3, per: 0.07, text: r => `−${r * 7}% tension build-up, +${r * 7}% tension recovery` },
   { id: "quick_reflexes", branch: "angler", tier: 1, name: "Quick Reflexes", icon: "timer", max: 2, per: 150, text: r => `+${r * 150} ms to hook a bite (+${r * 60} ms for a perfect hook)` },
-  { id: "strong_arm", branch: "angler", tier: 1, name: "Strong Arm", icon: "speed", max: 3, per: 0.08, text: r => `+${r * 8}% reeling progress` },
+  { id: "strong_arm", branch: "angler", tier: 1, name: "Strong Arm", icon: "speed", max: 3, per: 0.05, text: r => `+${r * 5}% reeling progress` },
   { id: "second_wind", branch: "angler", tier: 2, name: "Second Wind", icon: "recovery", max: 1, per: 1, text: r => (r ? "Once per fight, a snapping line drops to 50% tension instead" : "No second chance when the line would snap") },
+  { id: "harpoon_hand", branch: "angler", tier: 2, name: "Harpoon Hand", icon: "harpoon", max: 2, per: 1, text: r => `+${r} spare harpoon${r === 1 ? "" : "s"} for every giant at the trawler's bow` },
+  { id: "hot_streak", branch: "angler", tier: 3, name: "Hot Streak", icon: "flame", max: 2, per: 0.5, text: r => `Catch streaks add ${100 + r * 50}% of their usual value bonus (up to +${Math.round(STREAK.maxFish * STREAK.perFish * (1 + r * 0.5) * 100)}%)` },
 
   { id: "fish_finder", branch: "naturalist", tier: 0, name: "Fish Finder", icon: "eye", max: 1, per: 1, text: r => (r ? "See which fish can bite at a spot right now" : "Fishing spots keep their secrets") },
   { id: "patience", branch: "naturalist", tier: 0, name: "Patience", icon: "wait", max: 2, per: 0.2, text: r => `−${r * 20}% time waiting for a bite` },
   { id: "keen_eye", branch: "naturalist", tier: 1, name: "Keen Eye", icon: "gem", max: 3, per: 0.15, text: r => `+${r * 15}% chance of rare & legendary fish` },
   { id: "twilight_angler", branch: "naturalist", tier: 1, name: "Twilight Angler", icon: "moon", max: 1, per: 1, text: r => (r ? "At Dawn and Night: +30% rare chance and +30% XP" : "Dawn and Night are like any other time") },
+  { id: "bait_saver", branch: "naturalist", tier: 1, name: "Thrifty Angler", icon: "bobber", max: 3, per: 0.12, text: r => `${r * 12}% of bites do not use up your bait` },
   { id: "legend_seeker", branch: "naturalist", tier: 2, name: "Legend Seeker", icon: "star", max: 1, per: 1, text: r => (r ? "Legends and myths bite twice as often in their hunt window" : "Legends keep to themselves") },
 
   { id: "haggler", branch: "merchant", tier: 0, name: "Haggler", icon: "coin", max: 3, per: 0.12, text: r => `+${r * 12}% sell price` },
   { id: "extra_pockets", branch: "merchant", tier: 0, name: "Extra Pockets", icon: "bag", max: 2, per: 3, text: r => `+${r * 3} bag slots` },
+  { id: "cooler_master", branch: "merchant", tier: 1, name: "Big Cooler", icon: "truck", max: 2, per: 5, text: r => `+${r * 5} truck cooler slots` },
   { id: "fish_courier", branch: "merchant", tier: 1, name: "Fish Courier", icon: "crate", max: 1, per: 1, text: r => (r ? "Sell fish from your bag anywhere" : "Fish are sold at the shop only") },
   { id: "good_neighbour", branch: "merchant", tier: 1, name: "Good Neighbour", icon: "gift", max: 2, per: 0.25, text: r => `Village orders pay +${r * 25}% coins and XP` },
+  { id: "cellar_keeper", branch: "merchant", tier: 2, name: "Cold Storage", icon: "cellar", max: 2, per: 6, text: r => `+${r * 6} cellar slots (once you have dug one)` },
   { id: "steady_aim", branch: "hunter", tier: 0, name: "Steady Aim", icon: "target", max: 2, per: 0.2, text: r => `The aiming circle tightens ${r * 20}% faster` },
   { id: "light_step", branch: "hunter", tier: 0, name: "Light Step", icon: "paw", max: 2, per: 0.12, text: r => `Animals notice you ${r * 12}% later` },
   { id: "clean_shot", branch: "hunter", tier: 1, name: "Clean Shot", icon: "bow", max: 2, per: 0.15, text: r => `+${r * 15}% vital zone (clean kills)` },
+  { id: "quick_nock", branch: "hunter", tier: 1, name: "Quick Nock", icon: "longbow", max: 2, per: 0.12, text: r => `Reload ${r * 12}% faster` },
+  { id: "wind_reader", branch: "hunter", tier: 1, name: "Wind Reader", icon: "feather", max: 2, per: 0.2, text: r => `Your scent carries ${r * 20}% less far` },
+  { id: "lamp_bearer", branch: "hunter", tier: 2, name: "Shaded Lantern", icon: "flashlight", max: 1, per: 0.5, text: r => (r ? "The flashlight alerts animals half as much" : "The flashlight alerts animals sooner") },
   { id: "game_dealer", branch: "hunter", tier: 2, name: "Animal Trader", icon: "coin", max: 1, per: 0.15, text: r => (r ? "Animals sell for +15%" : "Animals sell at their plain price") },
+  { id: "deadeye", branch: "hunter", tier: 3, name: "Deadeye", icon: "rifle", max: 1, per: 0.1, text: r => (r ? "A body hit on a big animal drops it 10 points more often" : "Body hits on big animals may only wound") },
+  { id: "cave_calm", branch: "hunter", tier: 3, name: "Cave Calm", icon: "pickaxe", max: 1, per: 0.4, text: r => (r ? "Stalking cats wait 40% longer before they pounce" : "Stalking cats pounce on a turned back") },
   { id: "trophy_hunter", branch: "merchant", tier: 2, name: "Trophy Hunter", icon: "trophy", max: 1, per: 1, text: r => (r ? "Rare fish sell for +35%, legendary fish for +75%" : "Every fish sells at its plain price") },
 ];
 export const SKILLS_BY_ID = Object.fromEntries(SKILLS.map(s => [s.id, s]));

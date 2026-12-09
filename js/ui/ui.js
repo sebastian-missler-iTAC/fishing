@@ -6,7 +6,7 @@ import {
   SHOP_BY_ID, KIOSK_RATE, shopRate, itemRate, WEAPONS, GAME_BY_ID, GAME_QUALITY, GAME_SPECIES, HUNT_GROUNDS, speciesPlaces,
 } from "../game/content.js";
 import { hunterOpen, ownedTools, weaponBlock } from "../game/hunt.js";
-import { priceOf, priceAt, inventoryWorth, bagCapacity, bagFull, streakBonus, permitStatus, coolerWorth, waterOpen } from "../game/economy.js";
+import { priceOf, priceAt, inventoryWorth, bagCapacity, coolerCapacity, bagFull, streakBonus, permitStatus, coolerWorth, waterOpen } from "../game/economy.js";
 import { BAITS, BAITS_BY_ID, DEFAULT_BAIT, MAX_BAIT_STOCK, baitsSoldAt, ownedBaits, baitCount } from "../game/bait.js";
 import { baitIcon, baitStackBadge } from "./baitIcons.js";
 import { activeOrders, orderText, canHandIn, orderReward } from "../game/orders.js";
@@ -26,6 +26,8 @@ import { MAP } from "../game/map.js";
 import { isHard, isGameSpecies, foundSpecies } from "../game/clues.js";
 import { clueRowsHtml, clueToastNode } from "./clueCard.js";
 import { createProjectsTab } from "./projects.js";
+import { pinnedGoals, stockFor } from "../game/projectPins.js";
+import { createCellarDialog } from "./cellar.js";
 
 const pct = v => `${Math.round(v * 100)}%`;
 const mult = v => `${+v.toFixed(2)}×`;
@@ -101,6 +103,7 @@ export function createUI(handlers) {
     bag: $("bag-dialog"), bagBody: $("bag-body"),
     garage: $("garage-dialog"), garageBody: $("garage-body"), garageCoins: $("garage-coins"),
     cooler: $("cooler-dialog"), coolerBody: $("cooler-body"),
+    cellar: $("cellar-dialog"), cellarBody: $("cellar-body"),
     board: $("board-dialog"), boardBody: $("board-body"), boardTabs: $("board-tabs"),
     unlock: $("unlock-dialog"), unlockTitle: $("unlock-title"), unlockText: $("unlock-text"), unlockPrice: $("unlock-price"), unlockHave: $("unlock-have"), unlockPay: $("unlock-pay"),
     unlockJobs: $("unlock-jobs"), unlockCost: $("unlock-cost"), unlockExtra: $("unlock-extra"),
@@ -111,7 +114,7 @@ export function createUI(handlers) {
     skillsPoints: $("skills-points"), skillsDetail: $("skills-detail"),
     trophy: $("trophy-dialog"), trophyBody: $("trophy-body"),
     orders: $("orders-dialog"), ordersBody: $("orders-body"), ordersDay: $("orders-day"),
-    ordersHint: $("orders-hint"), rumoursBody: $("rumours-body"), rumourList: $("rumour-list"), pinnedRumour: $("pinned-rumour"), hudRumour: $("hud-rumour"),
+    ordersHint: $("orders-hint"), rumoursBody: $("rumours-body"), rumourList: $("rumour-list"), pinnedRumour: $("pinned-rumour"), hudRumour: $("hud-rumour"), hudGoals: $("hud-goals"),
     legendBanner: $("legend-banner"), mgBoss: $("mg-boss"),
     hpGame: $("harpoon-game"), hpTarget: $("hp-target"), hpAim: $("hp-aim"), hpMark: $("hp-mark"), hpHits: $("hp-hits"), hpLeft: $("hp-left"),
     hpResult: $("hp-result"), hpName: $("hp-name"), hpTitle: $("hp-title"), hpExit: $("hp-exit"),
@@ -148,7 +151,7 @@ export function createUI(handlers) {
   }
 
   // --- Dialog wiring ------------------------------------------------------
-  const dialogs = [el.unlock, el.shop, el.bag, el.cooler, el.garage, el.board, el.settings, el.skills, el.trophy, el.orders, el.sleep, el.permit, $("speech-dialog"), $("reward-dialog")];
+  const dialogs = [el.unlock, el.shop, el.bag, el.cooler, el.cellar, el.garage, el.board, el.settings, el.skills, el.trophy, el.orders, el.sleep, el.permit, $("speech-dialog"), $("reward-dialog")];
   document.querySelectorAll("[data-panel-icon]").forEach(node => { node.innerHTML = ICONS[node.dataset.panelIcon]; });
   document.querySelectorAll(".panel-head .close").forEach(button => { button.innerHTML = ICONS.close; });
   for (const d of dialogs) {
@@ -287,6 +290,7 @@ export function createUI(handlers) {
   document.querySelectorAll("#fishing [data-icon]").forEach(n => { n.innerHTML = ICONS[n.dataset.icon]; });
   el.laneFish.innerHTML = laneFishHtml("fish");
   $("btn-bag").addEventListener("click", () => openBag());
+  const cellarDialog = createCellarDialog({ dialog: el.cellar, body: el.cellarBody, getState: () => state, handlers, cell: bagCell });
   const projectsTab = createProjectsTab({ root: $("projects-body"), getState: () => state, handlers });
   el.ordersBody.addEventListener("click", e => { const b = e.target.closest("[data-hand-in]"); if (b && !b.disabled) handlers.handIn(b.dataset.handIn); });
   el.orders.querySelectorAll("[data-notice]").forEach(button => button.addEventListener("click", () => selectNotice(button.dataset.notice)));
@@ -297,6 +301,12 @@ export function createUI(handlers) {
     handlers.toggleRumour(pinRumour);
     renderRumours();
     el.rumourList.querySelector(`[data-pin-rumour="${pinRumour}"]`)?.focus({ preventScroll: true });
+  });
+  el.hudGoals.addEventListener("click", e => {
+    if (!e.target.closest("[data-goals-toggle]")) return;
+    last.goalsCollapsed = !last.goalsCollapsed;
+    last.goalsKey = null;
+    updateGoals();
   });
   el.trophyBody.addEventListener("click", e => {
     const b = e.target.closest("button");
@@ -400,7 +410,7 @@ export function createUI(handlers) {
 
   function renderCooler() {
     const bag = { label: "Bag", icon: "bag", fish: state.inventory, limit: bagCapacity(state), id: "bag" };
-    const cooler = { label: "Cooler", icon: "crate", fish: state.cooler, limit: VEHICLES.truck.coolerSlots, id: "cooler" };
+    const cooler = { label: "Cooler", icon: "crate", fish: state.cooler, limit: coolerCapacity(state), id: "cooler" };
     function section({ label, icon, fish, limit, id }, destination, actionLabel) {
       const full = destination.fish.length >= destination.limit;
       return `<section>
@@ -493,14 +503,15 @@ export function createUI(handlers) {
     return (item.kind === "game" ? GAME_BY_ID : FISH_BY_ID)[item.speciesId];
   }
 
-  function bagCell(item) {
+  /** A bag slot; the cellar dialog reuses it with its own data attribute (`attr`), a `hint` and a `disabled` flag. */
+  function bagCell(item, { attr = item ? `data-bag-item="${item.uid}"` : "", hint = "", disabled = false } = {}) {
     if (!item) return '<li class="ui-slot bag-cell empty" aria-hidden="true"></li>';
     const species = bagItemSpecies(item);
     const game = item.kind === "game";
     const art = game ? gameSvg(species, { size: 72 }) : fishSvg(species, { size: 72 });
     const badge = item.rarity === "common" ? "" : `<span class="bag-rarity">${rarityHtml(item.rarity, 16)}</span>`;
-    return `<li><button type="button" class="ui-slot bag-cell" data-bag-item="${item.uid}"
-      aria-label="${species.name}" aria-pressed="false"><span class="bag-art" aria-hidden="true">${art}${badge}</span></button></li>`;
+    return `<li><button type="button" class="ui-slot bag-cell" ${attr} ${disabled ? "disabled" : ""}
+      aria-label="${species.name}${hint ? `, ${hint}` : ""}" ${hint ? `title="${species.name} · ${hint}"` : ""} aria-pressed="false"><span class="bag-art" aria-hidden="true">${art}${badge}</span></button></li>`;
   }
 
   function inspectBagItem(uid) {
@@ -597,12 +608,13 @@ export function createUI(handlers) {
     const trophy = state.trophies.find(matches);
     const bag = state.inventory.find(matches);
     const cooler = state.cooler.find(matches);
+    const cellar = state.cellar.items.find(matches);
     const dropped = state.dropped.find(drop => matches(drop.item))?.item;
-    const specimen = trophy ?? bag ?? cooler ?? dropped ?? { ...record, speciesId };
+    const specimen = trophy ?? bag ?? cooler ?? cellar ?? dropped ?? { ...record, speciesId };
     const price = sold ? record.soldFor ?? record.value
       : specimen.value != null ? priceOf(state, specimen) : null;
     const location = record.released ? "Released" : trophy ? "On the trophy wall"
-      : bag ? "In your bag" : cooler ? "In the truck cooler" : dropped ? "Dropped outdoors" : "";
+      : bag ? "In your bag" : cooler ? "In the truck cooler" : cellar ? "In the cellar" : dropped ? "Dropped outdoors" : "";
     return `<dl class="exhibit-stats">${exhibitStat(measureLabel, specimenMeasure(record))}
       ${rarity ? exhibitStat("Rarity", `${rarityHtml(record.rarity, 20)} ${rarity}`) : ""}
       ${price != null ? exhibitStat(sold ? "Sold for" : "Value", coinHtml(price)) : ""}
@@ -861,6 +873,7 @@ export function createUI(handlers) {
     if (el.bag.open) renderBag();
     if (el.garage.open) renderGarage();
     if (el.cooler.open) renderCooler();
+    if (el.cellar.open) cellarDialog.render();
     if (el.board.open) renderBoard();
     if (el.skills.open) renderSkills();
     if (el.trophy.open) renderTrophies();
@@ -1017,8 +1030,10 @@ export function createUI(handlers) {
     el.skillsBody.innerHTML = SKILL_BRANCHES.map(b => {
       const tiers = TIER_POINTS.map((need, tier) => {
         const open = tierOpen(state, b.id, tier);
-        const nodes = SKILLS.filter(s => s.branch === b.id && s.tier === tier).map(s => skillNode(s, open)).join("");
-        const label = open ? `<span class="tier-label">${["Tier I", "Tier II", "Capstone"][tier]}</span>`
+        const list = SKILLS.filter(s => s.branch === b.id && s.tier === tier);
+        if (!list.length) return ""; // not every branch has a capstone row
+        const nodes = list.map(s => skillNode(s, open)).join("");
+        const label = open ? `<span class="tier-label">${["Tier I", "Tier II", "Tier III", "Capstone"][tier]}</span>`
           : !branchOpen(state, b.id) ? (tier === 0 ? `<span class="tier-label lock">${ICONS.lock} Buy a bow from Hugo</span>` : "")
             : `<span class="tier-label lock">${ICONS.lock} ${need} points in ${b.name}</span>`;
         return `<div class="skill-tier ${open ? "open" : "locked"}">${label}<div class="skill-nodes">${nodes}</div></div>`;
@@ -1116,6 +1131,7 @@ export function createUI(handlers) {
   function openBag() { bagSelection = null; renderBag(); showModal(el.bag); }
   function openGarage(s) { state = s; setHeadPortrait($("garage-dialog").querySelector(".panel-icon"), "rosa", ICONS.truck); renderGarage(); showModal(el.garage); }
   function openCooler(s) { state = s; renderCooler(); showModal(el.cooler); }
+  function openCellar(s) { state = s; cellarDialog.render(); showModal(el.cellar); }
   function openBoard(section = "fish") {
     boardTab = section;
     exhibit = null;
@@ -1200,10 +1216,36 @@ export function createUI(handlers) {
 
   const setText = (node, key, value) => { if (last[key] !== value) { last[key] = value; node.textContent = value; } };
 
+  /** HUD tracker of pinned project goals: icon, progress and where to hand in; collapsible, hidden while the hotbar is. */
+  function updateGoals() {
+    const goals = el.hotbar.hidden || !state ? [] : pinnedGoals(state);
+    const collapsed = !!last.goalsCollapsed;
+    const rows = goals.map(g => ({ g, stock: g.req ? stockFor(state, g.req) : null }));
+    const key = `${collapsed}|${rows.map(({ g, stock }) => `${g.key}:${g.have}:${stock ? `${stock.cellar},${stock.cooler},${stock.bag}` : state.coins >= 1}`).join(";")}`;
+    if (last.goalsKey === key) return;
+    last.goalsKey = key;
+    el.hudGoals.hidden = !goals.length;
+    if (!goals.length) { el.hudGoals.innerHTML = ""; return; }
+    const STORES = [["cellar", "cellar", "Cellar"], ["cooler", "crate", "Truck cooler"], ["bag", "bag", "Bag"]];
+    const where = stock => {
+      if (!stock) return "Pay at Nell's board";
+      const have = STORES.filter(([id]) => stock[id] > 0);
+      return have.length ? `${have.map(([id, ico, label]) => `<span class="goal-have" title="${stock[id]} in the ${label.toLowerCase()}">${ICONS[ico]}${stock[id]}</span>`).join("")} ready, hand in at Nell's board` : "Hand in at Nell's board";
+    };
+    const body = collapsed ? "" : rows.map(({ g, stock }) => `<div class="goal-row"><span class="goal-ico" aria-hidden="true">${ICONS[g.icon]}</span>
+      <div class="goal-main"><strong>${g.text}</strong>
+        <div class="ui-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${g.need}" aria-valuenow="${g.have}" aria-label="${g.text}"><span style="width:${Math.min(100, g.have / g.need * 100)}%"></span></div>
+        <span class="goal-where">${where(stock)}</span></div>
+      <span class="goal-count">${g.req ? `${g.have}/${g.need}` : `${Math.round(g.have / g.need * 100)}%`}</span></div>`).join("");
+    el.hudGoals.innerHTML = `<button type="button" class="goals-toggle" data-goals-toggle aria-expanded="${!collapsed}" title="${collapsed ? "Show" : "Hide"} pinned goals">${ICONS.flag}<b>Pinned goals</b><span class="goals-n">${goals.length}</span><span class="goals-chev" aria-hidden="true">${collapsed ? "&#9656;" : "&#9662;"}</span></button>${body}`;
+  }
+
   return {
+    updateGoals,
     bind(s) { state = s; },
     /** Which key-toggled panel (bag, skills, orders, cooler) is open, for the I/K/O/C/Tab keys that also close it. */
     keyPanelOpen: () => ["bag", "skills", "orders", "cooler"].find(name => el[name].open) ?? null,
+    closeCellar() { if (el.cellar.open) el.cellar.close(); },
     closeKeyPanel() { for (const name of ["bag", "skills", "orders", "cooler"]) if (el[name].open) el[name].close(); },
     anyDialogOpen: () => dialogs.some(dialog => dialog.open) || guide.dialogOpen() || letterDialog.open,
     guide,
@@ -1211,7 +1253,7 @@ export function createUI(handlers) {
     openLetter(letter, onClose) { handlers.onDialogOpened?.(); return showLetter(letter, { onClose: () => { handlers.onDialogClosed?.(); onClose?.(); } }); },
     /** A toast with the creature's silhouette: a clue was learned. */
     toastClue(species, text, facts) { toastNode(clueToastNode(species, text, facts), 4700); },
-    openSpeech, openReward, openShop, openBag, openGarage, openCooler, openBoard, openSkills, openTrophies, openOrders, openPurchase, openSettings, openSleep, openPermits, toast, dangerPulse, refreshOpenPanels,
+    openSpeech, openReward, openShop, openBag, openGarage, openCooler, openCellar, openBoard, openSkills, openTrophies, openOrders, openPurchase, openSettings, openSleep, openPermits, toast, dangerPulse, refreshOpenPanels,
     /** The permit just bought gets its "Approved" stamp animation. */
     permitStamped(id) { permitFresh = id; if (el.permit.open) renderPermits(); },
 
@@ -1341,7 +1383,7 @@ export function createUI(handlers) {
       setText(el.bagCount, "bag", `${s.inventory.length}/${cap}`);
       el.bagCount.classList.toggle("full", s.inventory.length >= cap);
       el.streak.hidden = s.streak < 1;
-      setText(el.streakText, "streak", `×${s.streak} · +${Math.round(streakBonus(s.streak) * 100)}%`);
+      setText(el.streakText, "streak", `×${s.streak} · +${Math.round(streakBonus(s.streak, skillEffects(s).streakMult) * 100)}%`);
       el.streak.classList.toggle("max", s.streak >= STREAK.maxFish);
       const info = levelInfo(s.xp), free = pointsFree(s);
       setText(el.level, "level", `Lv ${info.level}`);

@@ -1,4 +1,4 @@
-// Village restoration projects: pay coins in parts, hand in catches from the bag, watch the stages go up. Pure rules on plain
+// Village restoration projects: pay coins in parts, hand in catches from the cellar, the truck cooler or the bag, watch the stages go up. Pure rules on plain
 // state, no DOM. Data: PROJECTS in content.js.
 //
 // state.projects = { [id]: { paid, handed, stage, done } }
@@ -70,7 +70,7 @@ export function progressOf(state, id) {
   };
 }
 
-/** Does a bag item fit a requirement? Only the bag is used: trophies and the cooler are never touched. */
+/** Does a stored item fit a requirement? Hand-ins draw from the cellar, the truck cooler and the bag; trophies are never touched. */
 export function itemFits(req, item) {
   if (!item) return false;
   if (req.kind === "fish") return item.kind !== "game" && FISH_BY_ID[item.speciesId]?.location === req.location;
@@ -80,8 +80,22 @@ export function itemFits(req, item) {
   return false;
 }
 
-/** Bag items that would fit a requirement, cheapest first (the picker leads with what you will not miss). */
-export const matchingItems = (state, req) => state.inventory.filter(item => itemFits(req, item)).sort((a, b) => a.value - b.value);
+/**
+ * Where hand-ins may take items from, in the order auto-fill uses: the cellar first (always, once dug), then the truck cooler
+ * (only with `{ cooler: true }`: the caller says the truck is parked near), then the bag.
+ */
+export const SOURCES = ["cellar", "cooler", "bag"];
+const listOf = (state, source) => (source === "cellar" ? state.cellar?.items : source === "cooler" ? (state.vehicles.truck ? state.cooler : null) : state.inventory) ?? [];
+const allowed = (source, { cooler = false } = {}) => source !== "cooler" || cooler;
+
+/** Items that would fit a requirement as { item, source } in SOURCES order, cheapest first within a source. */
+export function candidates(state, req, opts = {}) {
+  return SOURCES.filter(src => allowed(src, opts)).flatMap(source =>
+    listOf(state, source).filter(item => itemFits(req, item)).sort((a, b) => a.value - b.value).map(item => ({ item, source })));
+}
+
+/** How many matching items sit in the truck cooler (shown as a hint when the truck is not near). */
+export const coolerMatches = (state, req) => listOf(state, "cooler").filter(item => itemFits(req, item)).length;
 
 function settle(state, id, events) {
   const project = PROJECT_BY_ID[id], e = state.projects[id];
@@ -108,18 +122,46 @@ export function pay(state, id, amount) {
   return { paid: sum, events };
 }
 
-/** Hand a bag item in for one requirement. The item leaves the bag. Returns { item, events } or null. */
-export function handIn(state, id, reqId, uid) {
+/** Find an item by uid in the allowed sources: { source, list, at } or null. */
+function locate(state, uid, opts) {
+  for (const source of SOURCES) {
+    if (!allowed(source, opts)) continue;
+    const list = listOf(state, source), at = list.findIndex(item => item.uid === uid);
+    if (at >= 0) return { source, list, at };
+  }
+  return null;
+}
+
+/** Hand one item in for one requirement. It leaves the cellar, cooler (when `opts.cooler`) or bag it was in. Returns
+ * { item, source, events } or null. */
+export function handIn(state, id, reqId, uid, opts = {}) {
   const project = PROJECT_BY_ID[id];
   const req = project?.reqs.find(r => r.id === reqId);
   if (!req || !available(state, id) || handedOf(state, id, reqId) >= req.count) return null;
-  const at = state.inventory.findIndex(item => item.uid === uid);
-  if (at < 0 || !itemFits(req, state.inventory[at])) return null;
-  const [item] = state.inventory.splice(at, 1);
+  const found = locate(state, uid, opts);
+  if (!found || !itemFits(req, found.list[found.at])) return null;
+  const [item] = found.list.splice(found.at, 1);
   touch(state, id).handed.push(reqId);
-  const events = [{ type: "handIn", id, reqId, speciesId: item.speciesId }];
+  const events = [{ type: "handIn", id, reqId, speciesId: item.speciesId, source: found.source }];
   settle(state, id, events);
-  return { item, events };
+  return { item, source: found.source, events };
+}
+
+/** Fill a requirement from storage in SOURCES order (cellar, cooler, bag), cheapest first, until it is met or nothing fits.
+ * Returns { items: [{ item, source }], events } or null when nothing was handed in. */
+export function autoHandIn(state, id, reqId, opts = {}) {
+  const project = PROJECT_BY_ID[id], req = project?.reqs.find(r => r.id === reqId);
+  if (!req) return null;
+  const items = [], events = [];
+  while (handedOf(state, id, reqId) < req.count) {
+    const next = candidates(state, req, opts)[0];
+    if (!next) break;
+    const res = handIn(state, id, reqId, next.item.uid, opts);
+    if (!res) break;
+    items.push({ item: res.item, source: res.source });
+    events.push(...res.events);
+  }
+  return items.length ? { items, events } : null;
 }
 
 /**

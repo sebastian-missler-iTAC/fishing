@@ -121,11 +121,11 @@ Village orders are about the two best reachable places, so their rewards grow wi
 
 - **XP per catch:** `LOCATION_XP` (pond 5, Forest Lake 6, river 8, Forest River 10, Mountain Lake 12, sea 14, offshore 19, trench 26) × rarity × `KIND_XP` (odd ×3, giant ×5, legend ×12, myth ×20) × up to +50% for size.
 - **Bonuses:** a first catch adds 40, a perfect hook 3.
-- **Level curve:** `xpToNext(L) = 150 + 80(L−1) + 6(L−1)²`, cap 25. In the simulation that gives level 5 at the Mountain Lake permit, level 6 at the sea permit, level 10 at about 1.5 h, and level ~19 when everything is bought; levels 21–25 come from the collection.
+- **Level curve:** `xpToNext(L) = 150 + 80(L−1) + 6(L−1)²`, cap 35 (the curve is the same polynomial, so levels 1-25 cost what they always did). In the simulation that gives level 5 at the Mountain Lake permit, level 6 at the sea permit, level 10 at about 1.5 h, and level ~19 when everything is bought; levels 21–25 come from the collection.
 
 ## Skills
 
-There are 15 skills: 5 per branch, 1–3 ranks each, and 29 ranks in total for 24 points, so the player has to choose. Tiers open at 0 / 3 / 6 points in a branch.
+Four branches (Angler, Naturalist, Merchant, Hunter) with 52 ranks in 28 skills. Points: one per level plus a bonus point on every fifth level (`SKILL_BONUS_EVERY`), so 23 points at level 20 (the end of the purchase plan, about 4 h), 29 at 25 and 41 at the cap of 35. Before, it was 24 points at level 25 for 36 ranks, i.e. at the end of the purchase plan 19 points for 36 ranks (53%); now 23 for 52 (44%), and the cap still cannot take everything (41 of 52). Tiers open at 0 / 3 / 6 / 10 points in a branch; the fourth row only exists in Angler and Hunter.
 
 The money skills are strong on purpose:
 
@@ -133,15 +133,16 @@ The money skills are strong on purpose:
 - **Trophy Hunter:** Rare +35%, Legendary +75%.
 - **Good Neighbour:** village orders +25% per rank.
 
+Added with the bigger game (none of them touch the fight numbers; Angler fight skills are unchanged, see *Difficulty at max gear*):
+
+- **Angler:** Harpoon Hand (+1 spare harpoon per rank at the trawler's bow), Hot Streak (capstone, catch streak bonus x1.5 / x2).
+- **Naturalist:** Thrifty Angler (12% per rank that a bite costs no bait).
+- **Merchant:** Big Cooler (+5 truck cooler slots per rank), Cold Storage (+6 cellar slots per rank).
+- **Hunter** (now 14 ranks): Quick Nock (reload -12%), Wind Reader (scent reach -20%), Shaded Lantern (the flashlight alerts animals half as much), Deadeye (capstone, +10 points of body-hit kill chance on big animals), Cave Calm (capstone, stalkers wait 40% longer).
+
 Removed as too small or too fiddly: Float Touch, Perfect Strike (merged into Quick Reflexes), Fishing Journal, Tire Them Out, Fish Whisperer and Tall Tales.
 
-New:
-
-- **Strong Arm:** reeling progress.
-- **Legend Seeker:** hunts bite twice as often.
-- **Good Neighbour:** village orders pay more.
-
-Saves from before v9 get every skill point refunded.
+Saves from before v9 get every skill point refunded. Points are derived from XP (`pointsFree` = points at the level minus ranks held), so a skill id that no longer exists is simply dropped in `sanitizeSkills` and its points are free again; nothing is ever lost. Items above a raised capacity (cooler, cellar) are kept after a respec, like the bag.
 
 ## Open-world fish
 
@@ -216,3 +217,37 @@ Hunting grounds (`GAME_SPECIES[].grounds`; a species may live on several grounds
 | Highland Slopes | 3 / 1 | **3** / 1 | chamois, mountain goat, ptarmigan | 3,254 → 3,254 | 289 → 289 |
 
 The woods lost the fox (now on the heath) and gained nothing; the woodcock moved to the marsh, the hare left the heath for the marsh, and the boar and pheasant now also live on the heath. No game value or XP had to change: every intended setup stays inside 0.7-1.3x of fishing (`node tools/hunt-sim.mjs`: woods bow 0.80, heath bow 1.15, marsh bow 0.95, heath longbow 0.97, marsh longbow 0.79, highlands rifle 0.87). The highlands stay at three species on purpose: any cheap shared animal (hare, fox, stag) there either lets a bow hunter farm the slopes or dilutes the rifle income (0.41-0.54x of fishing in the sim), and a highland animal already pays about 25 times what a woods animal does. Making them richer would need ground-specific animal variants in `hunting.js`.
+
+## Difficulty at max gear (2026-12-09)
+
+Bug report: with level 25, 500,000 coins, top gear and all permits (no skills) the far waters were still trivial. `node tools/fight-sim.mjs` (new) plays hook, nibbles and the fight with a human model (reaction 220-480 ms, tracking noise, attention lapses, each drawn per fight) instead of balance-sim's 220 ms bot. Diagnosis (before): top gear no skills landed 99-100% in every water and 93% in the trench; per behaviour everything was 100% except the trench ink (72%), jolt (71%) and tentacle (84%). Cause: gear gives about 1.7x the catch zone times reeling speed of the starter set and the water factors only moved the fish about 1.7x, so tier 4 sat far above the cliff; the sting did a flat 34 tension a second, nothing a Titan Line (170) noticed; legends (Moby Dick and the like) were 86-97%.
+
+Targets and result (fight win rate of ordinary fish, human model, `node tools/fight-sim.mjs 400`). "Stage" = the gear the player has when settling in (Forest River T1, Mountain Lake T1, sea and offshore T2, trench T3):
+
+| Water | Target top, no skills | Before | Now | Stage now (no skills) | Top + Angler skills |
+|---|---|---|---|---|---|
+| Village Pond | ~99 | 100 | 100 | 98 | 100 |
+| Forest Lake | ~97 | 100 | 100 | 95 | 100 |
+| Mountain River | 93-95 | 100 | 100 | 83 (T0) | 100 |
+| Forest River | 93-95 | 100 | 100 | 96 | 100 |
+| Mountain Lake | 85-90 | 100 | 97 | 65 | 100 |
+| Sea Shore | 80-85 | 99 | 91 | 82 | 100 |
+| Offshore | 70-80 | 100 | 78 | 68 | 100 |
+| Deep Trench | 55-70 | 93 | 67 | 61 | 97 |
+
+Honest limits: the five freshwater places stay near 100% at top gear. Their stage gear is the starter or tier-1 set, and any harder fight there sinks the player who just arrived (the win rate is a cliff: each notch that costs top gear 10 points costs the stage gear 40). Their casts still fail through the hook window and fake nibbles (full-cast rate 96-99%). Sea and the Mountain Lake are at the easy end of the target. Legends and myths now top out at 55-70% in the far waters (Mountain Lake 68, Sea 70, Offshore 60, Trench 55, giants without the harpoon round), they were 86-97%.
+
+What changed:
+- Gear curve flattened at the top (tier 0 and tier 4 unchanged, prices unchanged): rod zone .14 / .20 / .228 / .236 / .24 (was .14 / .165 / .19 / .215 / .24), reel speed 1 / 1.36 / 1.5 / 1.54 / 1.56 (was 1 / 1.12 / 1.25 / 1.4 / 1.56), reel recovery 1 / 1.26 / 1.39 / 1.43 / 1.45, line 100 / 140 / 160 / 167 / 170 (was 100 / 115 / 132 / 150 / 170). The cheap middle tiers carry more of the way, so the water factors could rise without sinking the player who has just arrived; the top tiers are comfort and prestige.
+- `LOCATION_FIGHT` from the Forest River on (fish speed, progress, bursts, tension, zone; every knob still rises from water to water): fishSpeed 1.5 / 2.4 / 2.45 / 2.6 / 2.5, progressGain .86 / .95 / .95 / .92 / .88, burstMult 1.2 / 1.4 / 1.45 / 1.5 / 1.46, tensionGrowthMult 1.17 / 1.27 / 1.32 / 1.35 / 1.33, zoneWidthMult .86 / .76 / .74 / .72 / .74 (Forest River, Mountain Lake, sea, offshore, trench); swell pushes .34 / .38 / .4 (sea, offshore, trench); the Underground Lake follows the Mountain Lake. Hook windows and nibble counts unchanged. (Trench fish speed is a little below offshore on purpose: the trench pool carries the special rules.)
+- Fight rules at depth: `mechMult` (trench 1.25) lengthens ink and tentacle grabs and strengthens the sting and the eel's zap there; the sting's tension now scales with the line (`tensionLimit / 100`), so a tougher line is no shelter from it (it was a flat 34 a second and 100% at top gear). Top gear per behaviour in the trench: ink 25, jolt 31, tentacle 34, frenzy 61, heavy 73, darting 76, sting 76 (all 100 before except ink, jolt, tentacle).
+- Legends and myths: the place's fish speed counts only 60% (`BOSS_FIGHT.placeSpeedShare`), so with the new speeds they stay beatable.
+- Angler skills toned down so they stay a help and not a requirement: Steady Hands +1% zone per rank (was 1.5%), Iron Grip 7% (was 10%), Strong Arm 5% (was 8%). At top gear they now add +5 to +20 points in the hard waters (a cliff multiplies small effects).
+
+Effect on pacing (`node tools/progression-sim.mjs`): the sea permit at 1 h 01 (was 57 min), the boat 1 h 40 (1 h 31, +10%), the truck 1 h 52 (1 h 42), the trawler 2 h 40 (2 h 21, +13%), the harpoon 3 h 10 (2 h 46) and the last tier-4 part 4 h 07 (3 h 33, +16%), driven by the longer fights and lower win rates at the sea, offshore and the trench. Prices, XP and income per catch are unchanged. The tail is at the edge of the 10-15% budget; the cheapest lever if it feels slow is `progressGain` of the far waters.
+
+Reproduce: `node tools/fight-sim.mjs 400` (table above), `--behaviors` (per fight rule at top gear) and `--legends`. `node tools/balance-sim.mjs` still prints the old bot (the best case: it plays like a machine).
+
+## Hunting value pass (after the fight rebalance)
+
+The fight rebalance lowered fishing income, so five hunting rows rose above 1.3x of fishing. Only species that live on one ground were cut, so the woods rows and the shared species (boar, pheasant, hare) did not move: heath (Red Stag 340 to 270, Red Fox 135 to 115, Turkey 185 to 158), marsh (Mallard 330 to 260, Goose 540 to 420, Grouse 410 to 320, Woodcock 75 to 60), highlands (about -10%: Chamois 3,600, Goat 3,850, Ptarmigan 1,240, Mountain Hare 1,040, Hoary Marmot 1,360, Crag Eagle 2,350) and the Old Mine (Cave Bat 58, Cave Salamander 130, Mountain Lion 410, Cave Bear 510). `node tools/hunt-sim.mjs` now has every intended row at 1.00-1.26x of fishing.

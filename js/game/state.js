@@ -1,6 +1,11 @@
 // Plain-data game state, plus (de)serialization with defensive validation for saves.
-import { STARTING_COINS, DAY_LENGTH_MS, FISH_BY_ID, GEAR, GEAR_SLOTS, RARITIES, FISH, PERMITS, BAGS, STREAK, MILESTONES, VEHICLES, PROJECT_BY_ID } from "./content.js";
+import { STARTING_COINS, DAY_LENGTH_MS, FISH_BY_ID, GEAR, GEAR_SLOTS, RARITIES, FISH, PERMITS, BAGS, STREAK, MILESTONES, VEHICLES, PROJECT_BY_ID, CELLAR, SKILLS_BY_ID } from "./content.js";
+
+// Most slots Big Cooler and Cold Storage can add, so a save made with the skill keeps its items when it is loaded.
+const COOLER_BONUS_MAX = SKILLS_BY_ID.cooler_master.max * SKILLS_BY_ID.cooler_master.per;
+const CELLAR_BONUS_MAX = SKILLS_BY_ID.cellar_keeper.max * SKILLS_BY_ID.cellar_keeper.per;
 import { sanitizeProjects, missingConditions } from "./projects.js";
+import { sanitizePins } from "./projectPins.js";
 import { WORLD, isWalkable, TRAVEL } from "./world.js";
 import { mineOpen } from "./mine.js";
 import { sanitizeSkills } from "./skills.js";
@@ -11,6 +16,7 @@ import { sanitizeTutorial } from "./tutorial.js";
 import { sanitizeHuntTour } from "./huntTour.js";
 import { MAP } from "./map.js";
 import { sanitizeBait } from "./bait.js";
+import { emptyCellar, MAX_CELLAR_TIER } from "./cellar.js";
 import { defaultParking, isVehicleWalkable } from "./vehicles.js";
 import { sanitizeLetters, sanitizeSecrets, SECRETS } from "./letters.js";
 import { sanitizeClues } from "./clues.js";
@@ -46,6 +52,7 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     parked: { bike: null, truck: null },
     riding: null,
     cooler: [], // truck cargo, same fish data as inventory
+    cellar: emptyCellar(), // home cold storage: { tier: 0..2, items } (js/game/cellar.js); hand-ins may use it, selling may not
     bait: { equipped: "worm", stock: {} }, // consumable bait: worms are unlimited, the rest is bought in packs (js/game/bait.js)
     discovered: [], // species ids
     // Longest specimen per species, with rarity breaking size ties.
@@ -76,6 +83,7 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     huntTour: null, // { weapon, done: [step ids] } while Hugo's hunting tour runs (js/game/huntTour.js)
     waypoint: null, // { x, z } map pin that drives the ground arrow and beacon, or null
     projects: {}, // village restoration projects: { [id]: { paid, handed: [requirement ids], stage, done } } (js/game/projects.js)
+    projectPins: [], // pinned project goals, "projectId:coins" | "projectId:reqId" (js/game/projectPins.js)
     tutorial: null, // { done: [step ids] } while Wren's new-game tour runs (see tutorial.js); a New Game starts it
     rngSeed: seed >>> 0,
     weatherSeed: Math.imul(seed ^ 0x3c6ef372, 0x2545f491) >>> 0, // fixed per save: weather is derived from it
@@ -103,6 +111,7 @@ export function serialize(state, rng) {
     },
     riding: state.riding,
     cooler: state.cooler.map(f => ({ ...f })),
+    cellar: { tier: state.cellar.tier, items: state.cellar.items.map(f => ({ ...f })) },
     bait: { equipped: state.bait.equipped, stock: { ...state.bait.stock } },
     discovered: [...state.discovered],
     records: structuredClone(state.records),
@@ -121,6 +130,7 @@ export function serialize(state, rng) {
     milestonesClaimed: [...state.milestonesClaimed],
     tutorial: state.tutorial ? { done: [...state.tutorial.done] } : null,
     projects: Object.fromEntries(Object.entries(state.projects).map(([id, e]) => [id, { paid: e.paid, handed: [...e.handed], stage: e.stage, done: e.done }])),
+    projectPins: [...(state.projectPins ?? [])],
     letters: [...state.letters],
     secretsFound: [...state.secretsFound],
     clues: Object.fromEntries(Object.entries(state.clues).map(([id, keys]) => [id, [...keys]])),
@@ -208,7 +218,21 @@ export function deserialize(data) {
       if (!fish || seen.has(fish.uid)) continue;
       s.cooler.push(fish);
       seen.add(fish.uid);
-      if (s.cooler.length === VEHICLES.truck.coolerSlots) break;
+      if (s.cooler.length === VEHICLES.truck.coolerSlots + COOLER_BONUS_MAX) break;
+    }
+  }
+  // The cellar (added to v13 later): a known tier, items validated like the bag's, capped at the tier's slots. Older saves have none.
+  if (data.cellar && typeof data.cellar === "object") {
+    const tier = Number.isInteger(data.cellar.tier) ? Math.min(MAX_CELLAR_TIER, Math.max(0, data.cellar.tier)) : 0;
+    s.cellar.tier = tier;
+    if (tier > 0 && Array.isArray(data.cellar.items)) {
+      for (const item of data.cellar.items) {
+        if (s.cellar.items.length >= CELLAR[tier].slots + CELLAR_BONUS_MAX) break;
+        const fish = cleanItem(item, legacyHunting);
+        if (!fish || seen.has(fish.uid)) continue;
+        s.cellar.items.push(fish);
+        seen.add(fish.uid);
+      }
     }
   }
   if (Array.isArray(data.dropped)) { // older v12 saves lack it
@@ -249,6 +273,7 @@ export function deserialize(data) {
   // Projects (older v13 saves lack them): an entry only stays while the project could really be funded (permit chain and level hold).
   s.projects = sanitizeProjects(data.projects);
   for (const id of Object.keys(s.projects)) if (PROJECT_BY_ID[id].later || missingConditions(s, PROJECT_BY_ID[id]).length) delete s.projects[id];
+  s.projectPins = sanitizePins(data.projectPins, s); // goals of open projects only; met goals drop
   // The area check above trusted the raw save; if the mine project did not survive validation, step back out at its door.
   if (s.player.area === "mine" && !mineOpen(s)) s.player = { x: TRAVEL.fromMine.x, z: TRAVEL.fromMine.z, facing: 0, area: "land" };
   s.waypoint = sanitizeWaypoint(data.waypoint);
@@ -316,6 +341,6 @@ function cleanFish(f) {
     rarity: f.rarity,
     sizeCm: cleanSize(f.speciesId, f.sizeCm),
     value: Math.max(1, Math.round(num(f.value, 1))),
-    ...(num(f.streakBonus, 0) > 0 ? { streakBonus: Math.min(STREAK.maxFish * STREAK.perFish, num(f.streakBonus, 0)) } : {}),
+    ...(num(f.streakBonus, 0) > 0 ? { streakBonus: Math.min(STREAK.maxFish * STREAK.perFish * 2, num(f.streakBonus, 0)) } : {}),
   };
 }

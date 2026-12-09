@@ -1,6 +1,6 @@
 // Leveling (XP -> level -> skill points) and the skill tree, on plain state. No DOM.
 import {
-  LEVEL_CAP, LEVEL_XP, LOCATION_XP, KIND_XP, RARITY_XP, XP_FIRST_CATCH, XP_PERFECT_HOOK, RESPEC_FEE_PER_LEVEL, TIER_POINTS,
+  LEVEL_CAP, SKILL_BONUS_EVERY, LEVEL_XP, LOCATION_XP, KIND_XP, RARITY_XP, XP_FIRST_CATCH, XP_PERFECT_HOOK, RESPEC_FEE_PER_LEVEL, TIER_POINTS,
   SKILLS, SKILLS_BY_ID, SKILL_BRANCHES, kindOf,
 } from "./content.js";
 
@@ -16,7 +16,9 @@ export function levelInfo(xp) {
 export const levelOf = xp => levelInfo(xp).level;
 
 export const rankOf = (state, id) => state.skills[id] ?? 0;
-export const pointsTotal = xp => levelOf(xp) - 1;
+/** One point per level gained plus a bonus point on every SKILL_BONUS_EVERY-th level. */
+export const pointsAtLevel = level => Math.max(0, level - 1) + Math.floor(level / SKILL_BONUS_EVERY);
+export const pointsTotal = xp => pointsAtLevel(levelOf(xp));
 const spentIn = (skills, branch) => SKILLS.reduce((n, s) => n + (!branch || s.branch === branch ? skills[s.id] ?? 0 : 0), 0);
 export const pointsSpent = (state, branch) => spentIn(state.skills, branch);
 export const pointsFree = state => pointsTotal(state.xp) - pointsSpent(state);
@@ -61,12 +63,12 @@ export function skillEffects(state, bucket) {
   const r = id => rankOf(state, id);
   const tw = r("twilight_angler") > 0 && twilight(bucket);
   return {
-    zoneWidthBonus: r("steady_hands") * 0.015,
-    tensionGrowthMult: 1 - r("iron_grip") * 0.1,
-    tensionRecoveryMult: 1 + r("iron_grip") * 0.1,
+    zoneWidthBonus: r("steady_hands") * 0.01,
+    tensionGrowthMult: 1 - r("iron_grip") * 0.07,
+    tensionRecoveryMult: 1 + r("iron_grip") * 0.07,
     hookWindowBonusMs: r("quick_reflexes") * 150,
     perfectBonusMs: r("quick_reflexes") * 60,
-    progressMult: 1 + r("strong_arm") * 0.08,
+    progressMult: 1 + r("strong_arm") * 0.05,
     secondWind: r("second_wind") > 0,
     fishFinder: r("fish_finder") > 0,
     biteWaitMult: 1 - r("patience") * 0.2,
@@ -82,6 +84,16 @@ export function skillEffects(state, bucket) {
     noticeMult: 1 - r("light_step") * 0.12,
     vitalMult: 1 + r("clean_shot") * 0.15,
     gameBonus: r("game_dealer") * 0.15,
+    reloadMult: 1 - r("quick_nock") * 0.12,
+    scentMult: 1 - r("wind_reader") * 0.2,
+    lampMult: r("lamp_bearer") ? 0.5 : 1, // multiplies how much the flashlight raises the alert radius
+    bigKillBonus: r("deadeye") * 0.1,
+    patienceMult: 1 + r("cave_calm") * 0.4,
+    harpoonSpare: r("harpoon_hand"),
+    streakMult: 1 + r("hot_streak") * 0.5,
+    baitSaveChance: r("bait_saver") * 0.12,
+    coolerBonus: r("cooler_master") * 5,
+    cellarBonus: r("cellar_keeper") * 6,
   };
 }
 
@@ -96,7 +108,7 @@ export function catchXp(species, rarity, sizeCm, { first = false, perfect = fals
   return Math.round((base + (first ? XP_FIRST_CATCH : 0) + (perfect ? XP_PERFECT_HOOK : 0)) * mult);
 }
 
-/** Clean saved skills: known ids, integer ranks clamped to max; reset all if points or tier rules are broken. */
+/** Clean saved skills: known ids (a removed skill is dropped, and since points derive from XP its points are refunded), integer ranks clamped to max; reset all if points or tier rules are broken. */
 export function sanitizeSkills(raw, xp) {
   const skills = {};
   if (!raw || typeof raw !== "object") return skills;

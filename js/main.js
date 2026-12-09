@@ -14,6 +14,8 @@ import * as economy from "./game/economy.js";
 import * as skills from "./game/skills.js";
 import * as orders from "./game/orders.js";
 import * as projectsLogic from "./game/projects.js";
+import * as projectPins from "./game/projectPins.js";
+import * as cellarLogic from "./game/cellar.js";
 import * as weather from "./game/weather.js";
 import * as tutorial from "./game/tutorial.js";
 import { createLife } from "./game/life.js";
@@ -179,15 +181,45 @@ const ui = createUI({
     projectEvents(res.events);
     afterChange();
   },
+  /** Where project hand-ins may draw from: the cellar always, the truck cooler only while the truck is parked near. */
+  projectSources: () => ({ cooler: truckCanSell() }),
   handInProject(id, reqId, uid) {
-    const res = projectsLogic.handIn(state, id, reqId, uid);
+    const res = projectsLogic.handIn(state, id, reqId, uid, { cooler: truckCanSell() });
     if (!res) { audio.play("denied"); return; }
     const item = res.item, name = (item.kind === "game" ? content.GAME_BY_ID : content.FISH_BY_ID)[item.speciesId]?.name ?? "catch";
-    ui.toast(`${content.PROJECT_BY_ID[id].name}: ${name} handed in`);
+    ui.toast(`${content.PROJECT_BY_ID[id].name}: ${name} handed in from the ${HAND_SOURCE[res.source]}`);
     audio.play("pickup");
     projectEvents(res.events);
     afterChange();
   },
+  fillProject(id, reqId) {
+    const res = projectsLogic.autoHandIn(state, id, reqId, { cooler: truckCanSell() });
+    if (!res) { audio.play("denied"); return; }
+    const from = [...new Set(res.items.map(x => HAND_SOURCE[x.source]))].join(", ");
+    ui.toast(`${content.PROJECT_BY_ID[id].name}: ${res.items.length} handed in (${from})`);
+    audio.play("pickup");
+    projectEvents(res.events);
+    afterChange();
+  },
+  togglePin(key) {
+    const res = projectPins.togglePin(state, key);
+    if (!res) { audio.play("denied"); return; }
+    if (res === "full") { ui.toast(`Only ${projectPins.MAX_PINS} goals can be pinned. Unpin one first.`); audio.play("denied"); return; }
+    audio.play("ui");
+    progressChanged();
+    ui.refreshOpenPanels();
+  },
+  moveCellar(uid, toCellar) {
+    if (!(toCellar ? cellarLogic.deposit(state, uid) : cellarLogic.withdraw(state, uid))) { audio.play("denied"); return; }
+    audio.play("ui");
+    afterChange();
+  },
+  moveCellarGroup(group, toCellar) {
+    if (!cellarLogic.moveGroup(state, group, toCellar)) { audio.play("denied"); return; }
+    audio.play("ui");
+    afterChange();
+  },
+  upgradeCellar() { ui.closeCellar(); offerCellar(); },
   toggleRumour(id) {
     const changed = state.rumour?.speciesId === id ? rumours.unpinRumour(state) : rumours.pinRumour(state, id);
     if (changed) { audio.play("ui"); progressChanged(); }
@@ -250,6 +282,7 @@ function checkMilestones() {
 }
 
 /** Stage-ups and the finish of a village project (js/game/projects.js): a toast and a sound each. */
+const HAND_SOURCE = { cellar: "cellar", cooler: "truck cooler", bag: "bag" };
 function projectEvents(events) {
   for (const ev of events) {
     const project = content.PROJECT_BY_ID[ev.id];
@@ -268,10 +301,12 @@ function syncProjects() {
 }
 
 function afterChange() {
+  projectPins.prunePins(state); // a goal that is met drops off the tracker
   syncProjects();
   ui.refreshOpenPanels();
   renderer.setWallboard(state.discovered);
   renderer.setTrophies(state.trophies);
+  renderer.setCellar(state.cellar.tier);
   renderer.setHuntExhibit(state.huntLog);
   progressChanged();
 }
@@ -375,6 +410,7 @@ function mapViewData() {
   });
   return { player: { x: p.x, z: p.z, facing: p.facing }, vehicles, waypoint: state.waypoint, permits: permitsFor(state), secretsFound: state.secretsFound, rumour: rumours.pinnedSpecies(state),
     mine: mineOpen(state) ? { x: MINE_DOOR.x, z: MINE_DOOR.z } : null, // the Old Mine's door, marked once the project opens it
+    pins: projectPins.pinSpots(state), // pinned project goals: the waters, grounds and sites to mark
     decks: projectsLogic.projectDecks(state) }; // the built (or half-built) project piers, drawn as jetties
 }
 document.getElementById("hotbar").addEventListener("click", () => tourEvent("hotbar")); // any quick slot counts for the tour
@@ -490,7 +526,7 @@ function announceWeather(wx) { ui.toast(WEATHER_NEWS[wx]); }
 
 const { TOUCH, inMine, huntWind, armedWeapon, cycleTool, selectTool, updateBow, aimView, stepHunt, bundleNear, pickUpBundle, allBundles, bundleLabel, KNOCK_S } = createHuntSession({ game, ui, audio, input, renderer, afterChange, progressChanged, announceLevelUp, weatherNow, huntTourEvent, readLetter, showNote });
 
-const { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, actionLabelFor, goToSleep, buyPermit } = createInteractions({
+const { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, actionLabelFor, goToSleep, buyPermit, offerCellar } = createInteractions({
   game, ui, audio, input, renderer, life, gameMenu, mapView, flashlightButton, afterChange, progressChanged,
   tourEvent, talkToGuide, learnClue, keeperLine, keeperHintDue, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow,
 });
@@ -587,10 +623,11 @@ function awardCatchXp(s) {
 
 function announceLevelUp(levels) {
   const level = skills.levelOf(state.xp);
+  const points = skills.pointsAtLevel(level) - skills.pointsAtLevel(level - levels); // a bonus point comes on every fifth level
   const run = state;
   setTimeout(() => {
     if (state !== run || game.menu) return;
-    ui.toast(`Level ${level}! +${levels} skill point${levels > 1 ? "s" : ""} (press K)`);
+    ui.toast(`Level ${level}! +${points} skill point${points > 1 ? "s" : ""} (press K)`);
     ui.levelUp();
     audio.play("levelup");
   }, 650);
@@ -672,9 +709,10 @@ function updateSession(actions, dtMs) {
   }
 }
 
-/** A real bite uses up one bait. A worm never runs out; an empty stack drops back to worms with a toast. */
+/** A real bite uses up one bait (Thrifty Angler sometimes saves it). A worm never runs out; an empty stack drops back to worms with a toast. */
 function spendBait(s) {
   if (s.mode !== "rod" || s.practice || s.bait === baits.DEFAULT_BAIT) return;
+  if (rng.next() < skills.skillEffects(state).baitSaveChance) return; // Thrifty Angler: this bite costs no bait
   state.bait.stock = baits.consumeOnBite(state.bait.stock, s.bait);
   if ((state.bait.stock[s.bait] ?? 0) > 0) return;
   if (state.bait.equipped === s.bait) state.bait.equipped = baits.DEFAULT_BAIT;
@@ -883,6 +921,7 @@ function frame(now) {
   ui.updateHud(state, bucket, regionName(state.player));
   ui.setWeather(wx, weather.nextWeather(state));
   ui.updateRumour(wx);
+  ui.updateGoals();
   ui.updateFishing(game.session);
   const result = ui.catchVisible() && game.session ? (game.session.outcome === "caught" ? "caught" : "lost") : null;
   const questReady = (!state.lakeOrder.done && state.lakeOrder.progress >= content.LAKE_ORDER.count)

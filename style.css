@@ -516,6 +516,27 @@ body.touch .bag-actions .small { min-height: 44px; }
 .cooler-sale { padding: 8px 10px; background: var(--paper-2); border-radius: 12px; }
 .cooler-sale button { flex: none; }
 #cooler-body section:first-child .section-title { margin-top: 0; }
+#cellar-dialog { --panel-width: 860px; }
+#cellar-body { container-type: inline-size; }
+.cellar-cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 18px; align-items: start; }
+.cellar-col .section-title { margin-top: 0; }
+.cellar-bag .bag-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.cellar-cellar .bag-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cellar-col .bag-cell[data-cellar-item]:not(:disabled) { cursor: pointer; }
+.cellar-col .bag-cell:disabled { opacity: 0.55; }
+.cellar-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.cellar-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--ui-border); cursor: pointer; }
+.cellar-chip .ico { width: 15px; height: 15px; }
+.cellar-chip:disabled { opacity: 0.55; cursor: default; }
+.cellar-note { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; font-size: 13px; color: var(--ink-soft); }
+.cellar-note .ico { width: 18px; height: 18px; flex: none; }
+.cellar-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cellar-foot .meta { display: inline-flex; align-items: center; gap: 6px; }
+.cellar-foot .ico { width: 16px; height: 16px; }
+@container (max-width: 560px) {
+  .cellar-cols { grid-template-columns: minmax(0, 1fr); }
+  .cellar-bag .bag-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
 .catch-note.warn { color: var(--danger); }
 .catch-extra .ico { width: 18px; height: 18px; vertical-align: -3px; }
 @media (max-width: 640px) { .fish-row > svg { width: 48px; } }
@@ -582,7 +603,7 @@ body.touch .bag-actions .small { min-height: 44px; }
 body.touch .finder { left: auto; right: 16px; bottom: 120px; transform: none; }
 
 /* Skill tree ----------------------------------------------------------------- */
-#skills-dialog { --panel-width: 1180px; }
+#skills-dialog { --panel-width: 1180px; max-height: min(760px, (100dvh - 24px) / var(--ui-scale)); } /* the 4-tier tree is taller than other panels */
 .skills-level { padding: 4px 12px; border-radius: 999px; background: var(--wood); color: #fff; font-weight: 900; font-size: 15px; }
 .skills-summary { display: flex; align-items: center; gap: 16px; padding: 10px 18px 0; font-weight: 700; }
 .skills-xp { flex: 1; display: flex; align-items: center; gap: 10px; white-space: nowrap; font-size: 14px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
@@ -657,9 +678,10 @@ body.touch .finder { left: auto; right: 16px; bottom: 120px; transform: none; }
 }
 @media (max-height: 760px) and (min-width: 641px) {
   .skills-grid { gap: 10px; padding-top: 8px; }
-  .skill-branch { gap: 5px; }
-  .skill-node { padding: 5px 4px 4px; }
-  .node-ico { width: 30px; height: 30px; }
+  .skill-branch { gap: 4px; padding-bottom: 8px; }
+  .skill-node { padding: 4px 4px 3px; gap: 2px; }
+  .node-ico { width: 28px; height: 28px; }
+  .node-name { min-height: 2.1em; }
 }
 
 /* Trophy shelf ------------------------------------------------------------------ */
@@ -758,6 +780,15 @@ body.touch .finder { left: auto; right: 16px; bottom: 120px; transform: none; }
 .proj-item-value { font-size: 12px; }
 .proj-give { justify-self: start; display: inline-flex; align-items: center; gap: 6px; }
 .proj-give .ico { width: 16px; height: 16px; }
+.proj-item { position: relative; }
+.proj-item-src { position: absolute; top: 3px; left: 3px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--paper-2); box-shadow: 0 0 0 1px var(--ui-border); }
+.proj-item-src .ico { width: 15px; height: 15px; }
+.proj-picker-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.proj-fill { display: inline-flex; align-items: center; gap: 6px; }
+.proj-fill .ico { width: 16px; height: 16px; }
+.proj-picker.empty { flex-wrap: wrap; }
+.proj-far { display: flex; align-items: center; gap: 6px; flex-basis: 100%; }
+.proj-far .ico { width: 16px; height: 16px; flex: none; }
 @media (max-width: 640px) { .proj-card { grid-template-columns: 44px 1fr; } .proj-icon { width: 40px; height: 40px; } .proj-icon .ico { width: 26px; height: 26px; } }
 
 /* Bed: pick the time of day to wake up at. */
@@ -1734,3 +1765,26 @@ dialog.map-dialog { zoom: var(--ui-scale); max-width: calc((100vw - 20px) / var(
 .hero-art img { width: 100%; height: 100%; object-fit: contain; }
 .hero-name { font-size: 18px; }
 @media (prefers-reduced-motion: reduce) { .hero-card { transition: none; } }
+
+/* Pinned project goals: a collapsible tracker under the rumour pin, and the pin toggle on the Projects tab -------------------- */
+.hud-goals { border-top: 1px solid var(--ui-border); pointer-events: none; }
+.goals-toggle { display: flex; align-items: center; gap: var(--ui-gap); width: 100%; padding: 5px 9px; border: 0; background: var(--paper-2); color: var(--ink); font: inherit; font-size: var(--ui-xs); text-align: left; cursor: pointer; pointer-events: auto; }
+.goals-toggle .ico { width: 18px; height: 18px; flex: none; }
+.goals-toggle b { flex: 1; }
+.goals-n { padding: 0 7px; border-radius: 999px; background: #f6dcd8; color: #9c3a30; font-weight: 800; }
+.goals-chev { color: var(--wood); }
+.goal-row { display: flex; align-items: center; gap: var(--ui-gap); padding: 5px 9px; border-top: 1px solid var(--ui-border); font-size: var(--ui-xs); color: var(--ink-soft); }
+.goal-ico .ico { display: block; width: 20px; height: 20px; flex: none; }
+.goal-main { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.goal-main strong { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-main .ui-progress { height: 6px; }
+.goal-where { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 11px; }
+.goal-have { display: inline-flex; align-items: center; gap: 2px; font-weight: 800; color: var(--leaf-dark); }
+.goal-have .ico { width: 13px; height: 13px; }
+.goal-count { font-weight: 800; color: var(--ink); white-space: nowrap; }
+.proj-pin { flex: none; width: 34px; height: 34px; margin-left: auto; opacity: 0.55; }
+.proj-pin .ico { width: 20px; height: 20px; }
+.proj-pin.on, .proj-pin:hover { opacity: 1; }
+.proj-pin.on { border-color: #b8523b; background: #f6dcd8; }
+.proj-coins { grid-template-columns: 1fr auto; align-items: center; }
+.proj-coins .proj-pin { grid-column: 2; grid-row: 1 / span 2; }

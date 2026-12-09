@@ -13,7 +13,11 @@ import { LETTERS, SECRETS } from "../js/game/letters.js";
 import { addGame, makeGameItem } from "../js/game/hunt.js";
 import { priceOf, sellOne } from "../js/game/economy.js";
 import { stageOf as projectStage } from "../js/game/projects.js";
+import { goalOf, MAX_PINS } from "../js/game/projectPins.js";
 import { isWalkable } from "../js/game/world.js";
+import { pointsFree, pointsTotal, pointsAtLevel, levelOf } from "../js/game/skills.js";
+
+const CELLAR_BONUS_MAX = C.SKILLS_BY_ID.cellar_keeper.max * C.SKILLS_BY_ID.cellar_keeper.per;
 
 const RUNS = Number(process.argv[2]) || 4000;
 let failures = 0;
@@ -35,6 +39,7 @@ function richSave() {
   s.inventory = [...C.FISH.slice(0, 6).map(fish), ...C.GAME_SPECIES.slice(0, 4).map(animal), animal(C.GAME_BY_ID.otter)];
   s.cooler = [...C.FISH.slice(10, 16).map(fish), animal(C.GAME_SPECIES[5])];
   s.trophies = [fish(C.FISH[20], 2), null, fish(C.FISH[21], 1)];
+  s.cellar = { tier: 2, items: [...C.FISH.slice(30, 38).map(fish), animal(C.GAME_BY_ID.otter)] }; // home cold storage
   s.dropped = [animal(C.GAME_BY_ID.black_bear), fish(C.FISH[22], 0)].map((item, i) => ({ id: `drop${item.uid}`, x: 10 + i, z: -20, item })); // items a bear knocked out of the bag
   s.bundles = [{ id: "b1", x: 12.5, z: -30, speciesId: C.GAME_SPECIES[0].id, quality: "clean", left: 120.5 }, { id: "b2", x: -4, z: 8, speciesId: C.GAME_BY_ID.otter.id, quality: "good", left: 3 }]; // downed animals waiting on the ground
   for (const f of C.FISH.slice(0, 30)) s.records[f.id] = { rarity: "rare", sizeCm: f.sizeCm[1], value: 300, uid: null, sold: true, soldFor: 280, released: false };
@@ -53,6 +58,7 @@ function richSave() {
   s.hero = "guy";
   s.nextFishUid = uid;
   s.projects = { forestPier: { paid: 1500, handed: Array(5).fill("forestLake"), stage: 3, done: true }, oldMine: { paid: 2000, handed: ["highland", "big"], stage: 1, done: false }, islandBridge: { paid: 25000, handed: ["legend"], stage: 3, done: true }, lighthouse: { paid: 12000, handed: ["sea", "sea", "sea", "offshore"], stage: 4, done: true } };
+  s.projectPins = ["oldMine:coins", "oldMine:highland"]; // oldMine is open and unfinished here
   s.streak = 4; s.waypoint = { x: 10, z: -20 };
   return serialize(s, null);
 }
@@ -71,19 +77,21 @@ function rules(s) {
   if (!Number.isInteger(s.coins) || s.coins < 0) out.push(`coins ${s.coins}`);
   if (!Number.isInteger(s.xp) || s.xp < 0) out.push(`xp ${s.xp}`);
   if (s.bundles.length > 12 || s.bundles.some(b => !C.GAME_BY_ID[b.speciesId] || !C.GAME_QUALITY[b.quality] || !Number.isFinite(b.x) || !Number.isFinite(b.z) || !(b.left > 0) || b.left > 180)) out.push("bad bundles");
-  const uids = [...s.inventory, ...s.cooler, ...s.trophies.filter(Boolean), ...s.dropped.map(d => d.item)].map(f => f.uid);
+  const uids = [...s.inventory, ...s.cooler, ...s.cellar.items, ...s.trophies.filter(Boolean), ...s.dropped.map(d => d.item)].map(f => f.uid);
   if (new Set(uids).size !== uids.length) out.push("duplicate item uids");
   if (uids.some(u => u >= s.nextFishUid)) out.push("nextFishUid not above every item uid");
   s.permits.forEach((id, i) => { const p = C.PERMITS.find(x => x.id === id); if (!p || (p.requires && !s.permits.slice(0, i).includes(p.requires))) out.push(`permit chain broken at ${id}`); });
   if (s.cooler.length && !s.vehicles.truck) out.push("cooler without a truck");
+  if (![0, 1, 2].includes(s.cellar.tier) || s.cellar.items.length > C.CELLAR[s.cellar.tier].slots) out.push(`bad cellar tier ${s.cellar.tier} with ${s.cellar.items.length} items`);
   for (const [id, e] of Object.entries(s.projects)) {
     const pr = C.PROJECT_BY_ID[id];
     if (!pr || pr.later || !(e.paid >= 0 && e.paid <= pr.coins) || e.handed.some(h => !pr.reqs.some(r => r.id === h)) || pr.reqs.some(r => e.handed.filter(h => h === r.id).length > r.count)) out.push(`bad project ${id}`);
     else if (e.done && (e.paid < pr.coins || pr.reqs.some(r => e.handed.filter(h => h === r.id).length < r.count))) out.push(`project ${id} done but unpaid`);
     else if (e.stage !== projectStage(s, id)) out.push(`project ${id} stage ${e.stage}`);
   }
+  if (!Array.isArray(s.projectPins) || s.projectPins.length > MAX_PINS || new Set(s.projectPins).size !== s.projectPins.length || s.projectPins.some(k => !goalOf(s, k))) out.push(`bad project pins ${JSON.stringify(s.projectPins)}`);
   if (s.trophies.length !== TROPHY_SLOTS) out.push(`trophy slots ${s.trophies.length}`);
-  for (const f of [...s.inventory, ...s.cooler, ...s.trophies.filter(Boolean), ...s.dropped.map(d => d.item)]) {
+  for (const f of [...s.inventory, ...s.cooler, ...s.cellar.items, ...s.trophies.filter(Boolean), ...s.dropped.map(d => d.item)]) {
     if (f.kind === "game") {
       const [lo, hi] = C.GAME_BY_ID[f.speciesId].weightKg;
       if (!(f.weightKg >= lo && f.weightKg <= hi)) out.push(`${f.speciesId} weight ${f.weightKg}`);
@@ -139,10 +147,21 @@ check("rich save", rich);
   for (const k of keep) if (JSON.stringify(s[k]) !== JSON.stringify(rich[k])) fail(`rich save lost ${k}`, `${JSON.stringify(rich[k])?.slice(0, 60)} -> ${JSON.stringify(s[k])?.slice(0, 60)}`);
   if (s.inventory.length !== rich.inventory.length) fail("rich save lost bag items", `${rich.inventory.length} -> ${s.inventory.length}`);
   if (s.cooler.length !== rich.cooler.length) fail("rich save lost cooler items", `${rich.cooler.length} -> ${s.cooler.length}`);
+  if (s.cellar.tier !== rich.cellar.tier || s.cellar.items.length !== rich.cellar.items.length) fail("rich save lost the cellar", `${rich.cellar.items.length} -> ${s.cellar.items.length}`);
   if (JSON.stringify(s.bundles.map(b => [b.x, b.z, b.speciesId, b.quality, b.left])) !== JSON.stringify(rich.bundles.map(b => [b.x, b.z, b.speciesId, b.quality, b.left]))) fail("rich save lost the downed animals on the ground");
   if (JSON.stringify(s.dropped.map(d => [d.x, d.z, d.item])) !== JSON.stringify(rich.dropped.map(d => [d.x, d.z, d.item]))) fail("rich save lost the items a bear knocked out of the bag");
 }
 
+// Pinned project goals: invalid, duplicate, met, locked and surplus pins drop; valid ones survive a round trip.
+{
+  const base = JSON.parse(JSON.stringify(rich));
+  const pins = ["oldMine:coins", "oldMine:highland", "oldMine:big", "oldMine:coins", "forestPier:forestLake", "lighthouse:sea", "nope:coins", 42, null, "oldMine:zzz"];
+  const kept = deserialize({ ...base, projectPins: pins }).projectPins;
+  if (JSON.stringify(kept) !== JSON.stringify(["oldMine:coins", "oldMine:highland"])) fail(`pins kept ${JSON.stringify(kept)}`);
+  if (deserialize({ ...base, projectPins: "x" }).projectPins.length || deserialize({ ...base, projectPins: undefined }).projectPins.length) fail("pins default not empty");
+  const four = deserialize({ ...base, projects: {}, permits: base.permits, projectPins: ["forestPier:coins", "forestPier:forestLake", "oldMine:coins", "oldMine:big"] }).projectPins;
+  if (four.length > MAX_PINS) fail("pin cap broken");
+}
 // The Old Mine: a player inside is restored only when the mine is open (projects.oldMine.done), else put back at its door; mine bundles survive.
 // (The open case carries the permit chain and level the project needs, or project validation rightly closes the mine.)
 {
@@ -169,6 +188,40 @@ check("rich save", rich);
   const loaded = deserialize({ version: 12, bundles: [{ ...good, left: 50 }, { ...good, left: 9999 }, { ...good, left: 0 }, { ...good, left: -5 }, { ...good, left: "x" }, { ...good, speciesId: "nope", left: 5 }, { ...good, quality: "bad", left: 5 }, { ...good, x: null, left: 5 }, null, 4, ...Array(30).fill({ ...good, left: 10 })] }).bundles;
   if (loaded.length !== 4 || loaded[0].left !== 50 || loaded[1].left !== 180) fail("bundle sanitizing", JSON.stringify(loaded.slice(0, 3)));
   for (const bad of ["x", 5, {}, null]) if (deserialize({ version: 12, bundles: bad }).bundles.length !== 0) fail("broken bundles list must mean none");
+}
+// The cellar: a missing or broken one means no cellar; an unknown tier is clamped; items are validated and capped by the tier.
+{
+  if (deserialize({ version: 13 }).cellar.tier !== 0) fail("a save without a cellar must load without one");
+  for (const bad of ["x", 5, [], null, { tier: "x" }, { tier: -3 }, { tier: 1.5 }, { items: "x" }]) {
+    const c = deserialize({ version: 13, cellar: bad }).cellar;
+    if (c.tier !== 0 || c.items.length) fail("broken cellar must mean none", JSON.stringify(bad));
+  }
+  const item = (uid, extra = {}) => ({ uid, speciesId: C.FISH[0].id, rarity: "common", sizeCm: C.FISH[0].sizeCm[0], value: 10, ...extra });
+  const c = deserialize({ version: 13, cellar: { tier: 9, items: [item(1), item(1), { ...item(2), speciesId: "nope" }, null, 7, item(3), ...Array.from({ length: 60 }, (_, i) => item(10 + i))] } }).cellar;
+  if (c.tier !== 2 || c.items.length !== C.CELLAR[2].slots + CELLAR_BONUS_MAX || c.items[0].uid !== 1 || c.items[1].uid !== 3) fail("cellar sanitizing", `${c.tier}/${c.items.length}`);
+  if (deserialize({ version: 13, cellar: { tier: 0, items: [item(1)] } }).cellar.items.length) fail("a tier 0 cellar holds nothing");
+  if (deserialize({ version: 13, cellar: { tier: 1, items: Array.from({ length: 60 }, (_, i) => item(i + 1)) } }).cellar.items.length !== C.CELLAR[1].slots + CELLAR_BONUS_MAX) fail("tier 1 capacity");
+}
+// Skills: removed or unknown skill ids are dropped (their points are free again, because points derive from XP), ranks are
+// clamped, a capstone without its 10 branch points resets the tree, and the new tree is valid for a late save.
+{
+  const xp = 250000; // level 30+
+  const a = deserialize({ version: 13, xp, skills: { steady_hands: 3, iron_grip: 3, removed_skill: 5, quick_reflexes: 9 } });
+  if (a.skills.removed_skill || a.skills.quick_reflexes !== 2) fail("skills: unknown ids are dropped and ranks clamped", JSON.stringify(a.skills));
+  if (pointsFree(a) !== pointsTotal(xp) - 8) fail("skills: points of dropped skills must be refunded", `${pointsFree(a)}`);
+  const fat = {}; for (const sk of C.SKILLS) if (sk.branch === "angler") fat[sk.id] = sk.max;
+  const b = deserialize({ version: 13, xp, skills: fat });
+  if (!b.skills.hot_streak) fail("skills: a full angler branch loads", JSON.stringify(b.skills));
+  const c = deserialize({ version: 13, xp, skills: { hot_streak: 2 } });
+  if (Object.keys(c.skills).length) fail("skills: a capstone without branch points resets the tree", JSON.stringify(c.skills));
+  const d = deserialize({ version: 13, xp: 800, skills: fat });
+  if (Object.keys(d.skills).length) fail("skills: more ranks than points resets the tree", JSON.stringify(d.skills));
+  if (pointsAtLevel(4) !== 3 || pointsAtLevel(5) !== 5 || pointsAtLevel(20) !== 23 || pointsAtLevel(C.LEVEL_CAP) !== 41) fail("skills: points per level", `${pointsAtLevel(20)}, ${pointsAtLevel(C.LEVEL_CAP)}`);
+  if (levelOf(10 ** 9) !== C.LEVEL_CAP) fail("skills: level cap");
+  for (const sk of C.SKILLS) {
+    const below = C.SKILLS.filter(o => o.branch === sk.branch && o.tier < sk.tier).reduce((n, o) => n + o.max, 0);
+    if (below < C.TIER_POINTS[sk.tier]) fail("skills: tier unreachable", sk.id);
+  }
 }
 // An older tour (before the open-world steps): unknown or old step ids are dropped and the tour continues.
 {
