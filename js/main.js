@@ -1,6 +1,7 @@
 // Entry point: wires plain game state, input, UI, rendering, persistence into one rAF loop.
 import * as content from "./game/content.js";
 import { createRng } from "./game/rng.js";
+import { state, rng, setRun } from "./game/runtime.js";
 import { createState, serialize, deserialize, isCurrentSave } from "./game/state.js";
 import { advanceTime, timeBucket, bucketProgress, sleepUntil } from "./game/time.js";
 import { PLAYER_SPEED, WORLD, isWalkable, nearestInteraction, regionName, biomeAt, surfaceAt, TRAVEL } from "./game/world.js";
@@ -39,8 +40,6 @@ import { createAudio } from "./audio/audio.js";
 const canvas = document.getElementById("world");
 const params = new URLSearchParams(location.search);
 
-let state = createState();
-let rng = createRng(state.rngSeed);
 const game = {
   session: null, // active fishing session (plain data)
   sessionResult: null,
@@ -768,8 +767,8 @@ function checkWaypoint() {
 }
 
 function setGameState(data) {
-  state = data ? deserialize(data) : createState();
-  rng = createRng(state.rngSeed);
+  const next = data ? deserialize(data) : createState();
+  setRun(next, createRng(next.rngSeed));
   revision = savedRevision = unsavedMs = 0;
   Object.assign(game, {
     session: null, sessionResult: null, moveTarget: null, walking: false, travelling: false, charge: null,

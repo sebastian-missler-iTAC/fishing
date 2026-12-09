@@ -37,6 +37,7 @@ const PRECACHE = [
   "js/render/fauna.js",
   "js/game/content.js",
   "js/game/rng.js",
+  "js/game/runtime.js",
   "js/game/state.js",
   "js/game/time.js",
   "js/game/world.js",
