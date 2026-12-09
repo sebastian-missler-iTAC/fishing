@@ -61,12 +61,12 @@ export function skillEffects(state, bucket) {
   const r = id => rankOf(state, id);
   const tw = r("twilight_angler") > 0 && twilight(bucket);
   return {
-    zoneWidthBonus: r("steady_hands") * 0.015,
-    tensionGrowthMult: 1 - r("iron_grip") * 0.1,
-    tensionRecoveryMult: 1 + r("iron_grip") * 0.1,
+    zoneWidthBonus: r("steady_hands") * 0.01,
+    tensionGrowthMult: 1 - r("iron_grip") * 0.07,
+    tensionRecoveryMult: 1 + r("iron_grip") * 0.07,
     hookWindowBonusMs: r("quick_reflexes") * 150,
     perfectBonusMs: r("quick_reflexes") * 60,
-    progressMult: 1 + r("strong_arm") * 0.08,
+    progressMult: 1 + r("strong_arm") * 0.05,
     secondWind: r("second_wind") > 0,
     fishFinder: r("fish_finder") > 0,
     biteWaitMult: 1 - r("patience") * 0.2,

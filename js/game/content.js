@@ -20,13 +20,13 @@ export const LOCATION_FIGHT = {
   lake: { fishSpeed: 0.85, progressGain: 1.1, burstMult: 1, tensionGrowthMult: 1, zoneWidthMult: 1, hookMult: 1, nibbles: [0, 1] },
   forestLake: { fishSpeed: 0.93, progressGain: 1.075, burstMult: 1.025, tensionGrowthMult: 1.03, zoneWidthMult: 0.975, hookMult: 0.95, nibbles: [0, 1] },
   river: { fishSpeed: 1.0, progressGain: 1.05, burstMult: 1.05, tensionGrowthMult: 1.06, zoneWidthMult: 0.95, hookMult: 0.9, nibbles: [0, 2] },
-  forestRiver: { fishSpeed: 1.14, progressGain: 1, burstMult: 1.09, tensionGrowthMult: 1.08, zoneWidthMult: 0.94, hookMult: 0.875, nibbles: [0, 2] },
-  mountainLake: { fishSpeed: 1.28, progressGain: 0.95, burstMult: 1.14, tensionGrowthMult: 1.1, zoneWidthMult: 0.92, hookMult: 0.85, nibbles: [1, 2] },
-  sea: { fishSpeed: 1.42, progressGain: 0.9, burstMult: 1.18, tensionGrowthMult: 1.12, zoneWidthMult: 0.9, hookMult: 0.82, nibbles: [1, 2], swell: { every: [6, 9], time: 0.7, push: 0.18 } },
-  offshore: { fishSpeed: 1.58, progressGain: 0.85, burstMult: 1.26, tensionGrowthMult: 1.18, zoneWidthMult: 0.86, hookMult: 0.75, nibbles: [1, 3], swell: { every: [4, 7], time: 0.8, push: 0.24 } },
-  trench: { fishSpeed: 1.72, progressGain: 0.8, burstMult: 1.34, tensionGrowthMult: 1.24, zoneWidthMult: 0.82, hookMult: 0.68, nibbles: [1, 3], swell: { every: [3, 5], time: 0.9, push: 0.3 } },
+  forestRiver: { fishSpeed: 1.5, progressGain: 0.86, burstMult: 1.2, tensionGrowthMult: 1.17, zoneWidthMult: 0.86, hookMult: 0.875, nibbles: [0, 2] },
+  mountainLake: { fishSpeed: 2.4, progressGain: 0.95, burstMult: 1.4, tensionGrowthMult: 1.27, zoneWidthMult: 0.76, hookMult: 0.85, nibbles: [1, 2] },
+  sea: { fishSpeed: 2.45, progressGain: 0.95, burstMult: 1.45, tensionGrowthMult: 1.32, zoneWidthMult: 0.74, hookMult: 0.82, nibbles: [1, 2], swell: { every: [6, 9], time: 0.7, push: 0.34 } },
+  offshore: { fishSpeed: 2.6, progressGain: 0.92, burstMult: 1.5, tensionGrowthMult: 1.35, zoneWidthMult: 0.72, hookMult: 0.75, nibbles: [1, 3], swell: { every: [4, 7], time: 0.8, push: 0.38 } },
+  trench: { fishSpeed: 2.5, progressGain: 0.88, burstMult: 1.46, tensionGrowthMult: 1.33, zoneWidthMult: 0.74, hookMult: 0.68, nibbles: [1, 3], swell: { every: [3, 5], time: 0.9, push: 0.4 }, mechMult: 1.25 },
   // The Underground Lake: still black water in a side cave, as hard as the Mountain Lake (a bonus water, not a stage).
-  mine: { fishSpeed: 1.28, progressGain: 0.95, burstMult: 1.14, tensionGrowthMult: 1.1, zoneWidthMult: 0.92, hookMult: 0.85, nibbles: [1, 2] },
+  mine: { fishSpeed: 2.4, progressGain: 0.95, burstMult: 1.4, tensionGrowthMult: 1.27, zoneWidthMult: 0.76, hookMult: 0.85, nibbles: [1, 2] },
 };
 export const RIVER_SPOTS = {
   eddy: { oddWeightMult: 0.65, fight: { fishSpeed: 0.9, hookMult: 0.95, nibbles: [0, 1] } },
@@ -708,7 +708,7 @@ export const MECHANICS = {
 // Odd catches fight a little longer than regular fish, and their rarity roll (and the giants') tops out at Rare.
 export const SPECIAL_MAX_RARITY = "rare";
 export const SPECIAL_FIGHT = { progressGain: 0.8 };
-export const BOSS_FIGHT = { startProgress: 0.15, progressGain: 0.6, rageAt: [0.33, 0.66], rageTime: 2.6, rageSpeed: 1.35, rageTension: 1.3 };
+export const BOSS_FIGHT = { startProgress: 0.15, progressGain: 0.6, rageAt: [0.33, 0.66], rageTime: 2.6, rageSpeed: 1.35, rageTension: 1.3, placeSpeedShare: 0.6 };
 
 export const EXHAUSTED = { speedMult: 0.55, progressGainMult: 1.2, tensionGrowthMult: 0.8, time: [1.6, 2.4] };
 
@@ -732,23 +732,23 @@ export const MINIGAME = {
 export const GEAR = {
   rod: [
     { id: "rod_starter", name: "Starter Rod", price: 0, zoneWidth: 0.14 },
-    { id: "rod_fiberglass", name: "Fiberglass Rod", price: 160, zoneWidth: 0.165 },
-    { id: "rod_carbon", name: "Carbon Rod", price: 1000, zoneWidth: 0.19 },
-    { id: "rod_master", name: "Master Rod", price: 6000, zoneWidth: 0.215 },
+    { id: "rod_fiberglass", name: "Fiberglass Rod", price: 160, zoneWidth: 0.2 },
+    { id: "rod_carbon", name: "Carbon Rod", price: 1000, zoneWidth: 0.228 },
+    { id: "rod_master", name: "Master Rod", price: 6000, zoneWidth: 0.236 },
     { id: "rod_leviathan", name: "Leviathan Rod", price: 54000, zoneWidth: 0.24 },
   ],
   reel: [
     { id: "reel_starter", name: "Starter Reel", price: 0, speed: 1.0, recovery: 1.0 },
-    { id: "reel_smooth", name: "Smooth Reel", price: 145, speed: 1.12, recovery: 1.10 },
-    { id: "reel_quick", name: "Quick Reel", price: 900, speed: 1.25, recovery: 1.20 },
-    { id: "reel_pro", name: "Pro Reel", price: 5500, speed: 1.4, recovery: 1.32 },
+    { id: "reel_smooth", name: "Smooth Reel", price: 145, speed: 1.36, recovery: 1.26 },
+    { id: "reel_quick", name: "Quick Reel", price: 900, speed: 1.5, recovery: 1.39 },
+    { id: "reel_pro", name: "Pro Reel", price: 5500, speed: 1.54, recovery: 1.43 },
     { id: "reel_abyss", name: "Abyss Reel", price: 52000, speed: 1.56, recovery: 1.45 },
   ],
   line: [
     { id: "line_starter", name: "Starter Line", price: 0, tensionLimit: 100 },
-    { id: "line_strong", name: "Strong Line", price: 145, tensionLimit: 115 },
-    { id: "line_braided", name: "Braided Line", price: 900, tensionLimit: 132 },
-    { id: "line_heavy", name: "Heavy Line", price: 5500, tensionLimit: 150 },
+    { id: "line_strong", name: "Strong Line", price: 145, tensionLimit: 140 },
+    { id: "line_braided", name: "Braided Line", price: 900, tensionLimit: 160 },
+    { id: "line_heavy", name: "Heavy Line", price: 5500, tensionLimit: 167 },
     { id: "line_titan", name: "Titan Line", price: 50000, tensionLimit: 170 },
   ],
 };
@@ -781,10 +781,10 @@ export const SKILL_BRANCHES = [
 
 // per: effect value per rank; text(rank) describes the total effect at that rank. skills.skillEffects applies them.
 export const SKILLS = [
-  { id: "steady_hands", branch: "angler", tier: 0, name: "Steady Hands", icon: "width", max: 3, per: 0.015, text: r => `+${+(r * 1.5).toFixed(1)}% catch zone width` },
-  { id: "iron_grip", branch: "angler", tier: 0, name: "Iron Grip", icon: "tension", max: 3, per: 0.1, text: r => `−${r * 10}% tension build-up, +${r * 10}% tension recovery` },
+  { id: "steady_hands", branch: "angler", tier: 0, name: "Steady Hands", icon: "width", max: 3, per: 0.01, text: r => `+${+(r * 1).toFixed(1)}% catch zone width` },
+  { id: "iron_grip", branch: "angler", tier: 0, name: "Iron Grip", icon: "tension", max: 3, per: 0.07, text: r => `−${r * 7}% tension build-up, +${r * 7}% tension recovery` },
   { id: "quick_reflexes", branch: "angler", tier: 1, name: "Quick Reflexes", icon: "timer", max: 2, per: 150, text: r => `+${r * 150} ms to hook a bite (+${r * 60} ms for a perfect hook)` },
-  { id: "strong_arm", branch: "angler", tier: 1, name: "Strong Arm", icon: "speed", max: 3, per: 0.08, text: r => `+${r * 8}% reeling progress` },
+  { id: "strong_arm", branch: "angler", tier: 1, name: "Strong Arm", icon: "speed", max: 3, per: 0.05, text: r => `+${r * 5}% reeling progress` },
   { id: "second_wind", branch: "angler", tier: 2, name: "Second Wind", icon: "recovery", max: 1, per: 1, text: r => (r ? "Once per fight, a snapping line drops to 50% tension instead" : "No second chance when the line would snap") },
 
   { id: "fish_finder", branch: "naturalist", tier: 0, name: "Fish Finder", icon: "eye", max: 1, per: 1, text: r => (r ? "See which fish can bite at a spot right now" : "Fishing spots keep their secrets") },
