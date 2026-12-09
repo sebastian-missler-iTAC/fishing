@@ -1709,3 +1709,26 @@ dialog.map-dialog { zoom: var(--ui-scale); max-width: calc((100vw - 20px) / var(
 .unlock-art.npc-portrait { width: 96px; height: 96px; margin-inline: auto; }
 .unlock-art.npc-portrait img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 3px 3px rgb(40 28 18 / 0.2)); }
 @media (max-height: 500px) { .shop-keeper-face { width: 40px; height: 40px; } .unlock-art.npc-portrait { width: 72px; height: 72px; } }
+
+/* Pinned project goals: a collapsible tracker under the rumour pin, and the pin toggle on the Projects tab -------------------- */
+.hud-goals { border-top: 1px solid var(--ui-border); pointer-events: none; }
+.goals-toggle { display: flex; align-items: center; gap: var(--ui-gap); width: 100%; padding: 5px 9px; border: 0; background: var(--paper-2); color: var(--ink); font: inherit; font-size: var(--ui-xs); text-align: left; cursor: pointer; pointer-events: auto; }
+.goals-toggle .ico { width: 18px; height: 18px; flex: none; }
+.goals-toggle b { flex: 1; }
+.goals-n { padding: 0 7px; border-radius: 999px; background: #f6dcd8; color: #9c3a30; font-weight: 800; }
+.goals-chev { color: var(--wood); }
+.goal-row { display: flex; align-items: center; gap: var(--ui-gap); padding: 5px 9px; border-top: 1px solid var(--ui-border); font-size: var(--ui-xs); color: var(--ink-soft); }
+.goal-ico .ico { display: block; width: 20px; height: 20px; flex: none; }
+.goal-main { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.goal-main strong { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-main .ui-progress { height: 6px; }
+.goal-where { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 11px; }
+.goal-have { display: inline-flex; align-items: center; gap: 2px; font-weight: 800; color: var(--leaf-dark); }
+.goal-have .ico { width: 13px; height: 13px; }
+.goal-count { font-weight: 800; color: var(--ink); white-space: nowrap; }
+.proj-pin { flex: none; width: 34px; height: 34px; margin-left: auto; opacity: 0.55; }
+.proj-pin .ico { width: 20px; height: 20px; }
+.proj-pin.on, .proj-pin:hover { opacity: 1; }
+.proj-pin.on { border-color: #b8523b; background: #f6dcd8; }
+.proj-coins { grid-template-columns: 1fr auto; align-items: center; }
+.proj-coins .proj-pin { grid-column: 2; grid-row: 1 / span 2; }
