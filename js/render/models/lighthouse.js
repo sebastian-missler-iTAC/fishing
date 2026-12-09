@@ -1,12 +1,12 @@
-// The lighthouse set piece (the "Relight the Lighthouse" project, js/game/projects.js): a stone tower on a rocky skerry with the
-// keeper's cottage, a landing with steps, rocks, gulls and scaffolding, in five stages. Pure model code: `buildLighthouse` writes parts
+// The lighthouse set piece (the "Relight the Lighthouse" project, js/game/projects.js): a stone tower on a rocky skerry with
+// a landing with steps, rocks, gulls and scaffolding, in five stages. Pure model code: `buildLighthouse` writes parts
 // into a Kit (batch them with bakeMeshes afterwards), `makeBeamRig` and `makeLitWaterGlow` build the live night effects. Reusable on
 // its own: the origin is the centre of the skerry at the sea surface (y 0), the camera side of the island is +z and +x.
 //
-//   stage 0  ruined stump of the tower, broken cottage walls, fallen stones, moss
-//   stage 1  scaffolding, a half ring of new stone, a timber frame over the cottage, hoist, stone and plank piles
+//   stage 0  ruined stump of the tower, fallen stones, moss
+//   stage 1  scaffolding, a half ring of new stone, hoist, stone and plank piles
 //   stage 2  the whole tower in raw stone with its gallery (no lantern room yet: a timber frame and a boom), the lantern in a crate
-//   stage 3  painted tower, lantern room fitted but dark, cottage plastered and roofed, the last scaffolding on one side
+//   stage 3  painted tower, lantern room fitted but dark, the last scaffolding on one side
 //   stage 4  finished: no scaffolding, lit windows, flag, flowers, a dinghy at the landing, lantern lit at night (the live parts)
 import * as THREE from "three";
 import { G, markShared } from "../kit.js";
@@ -18,7 +18,7 @@ const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, flatShadin
 // Materials of this model; stone, wood, grass, plaster and so on come from the shared palette (M).
 export const LH = {
   paintWhite: mat("#f0e8d4"), paintRed: mat("#bf5845"), paintRedDark: mat("#9c4636"),
-  slate: mat("#56616c"), slateDark: mat("#434d57"), verdigris: mat("#5c9488"), verdigrisDark: mat("#497a70"),
+  verdigris: mat("#5c9488"), verdigrisDark: mat("#497a70"),
   iron: mat("#3a3f46", { metalness: 0.3, roughness: 0.6 }), rust: mat("#8d5434"), windowDark: mat("#3c4a58", { roughness: 0.4 }),
   gullGrey: mat("#a9b4bb"), gullWhite: mat("#f4f1ea"), beak: mat("#e8a23a"), sand: mat("#d8c9a0"),
   // The lantern glass is see-through; its emissive intensity is driven per frame (projects view). The core is the lamp itself.
@@ -35,11 +35,9 @@ const SHAFT = TOWER.bands.reduce((a, b) => a + b, 0);                  // height
 const GALLERY_Y = T + TOWER.base + SHAFT;                               // underside of the gallery deck
 const LANTERN_Y = GALLERY_Y + 0.4;                                      // floor of the lantern room
 export const LAMP = { x: TOWER.x, y: LANTERN_Y + 0.8, z: TOWER.z };    // the lamp, in the model's frame
-const COTTAGE = { x: 3.0, z: 2.3, w: 2.4, d: 1.9, h: 1.5 };
 const rAt = h => TOWER.r0 + (TOWER.r1 - TOWER.r0) * (h / SHAFT);       // tower radius at a height above its plinth
 const at = (a, r) => [TOWER.x + sin(a) * r, TOWER.z + cos(a) * r];     // a point round the tower: angle from +z toward +x
 
-const GABLE = markShared(new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-0.5, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0, 1)]), { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5));
 const BOX = G.box(1, 1, 1);
 const box = (k, m, w, h, d, x, y, z, rot) => k.part(BOX, m, [x, y, z], rot, [w, h, d]);
 const UP = new THREE.Vector3(0, 1, 0);
@@ -246,69 +244,6 @@ function piles(k, M, stage) {
   }
 }
 
-// --- Cottage --------------------------------------------------------------------------------------------------------
-function cottage(k, M, stage) {
-  const C = COTTAGE, y0 = T, wallTop = y0 + 0.2 + C.h;
-  k.push(C.x, 0, C.z, 0.0);
-  box(k, M.stoneDark, C.w + 0.3, 0.2, C.d + 0.3, 0, y0 + 0.1, 0);
-  if (stage <= 1) {
-    // A ruin: a standing back wall, a tall corner, a broken side and loose stones; the new frame goes up in stage 1.
-    box(k, M.stone, C.w, 1.0, 0.24, 0, y0 + 0.7, -C.d / 2 + 0.12);
-    box(k, M.stoneDark, 0.24, 1.4, C.d, -C.w / 2 + 0.12, y0 + 0.9, 0);
-    box(k, M.stone, 0.24, 0.55, 1.0, C.w / 2 - 0.12, y0 + 0.47, -0.45);
-    box(k, M.stoneLight, 0.7, 0.36, 0.24, -0.6, y0 + 0.38, C.d / 2 - 0.12);
-    for (const [x, z, r] of [[0.6, 0.9, 0.5], [1.5, 0.6, 1.2], [-0.2, 1.3, 0.2]]) box(k, M.stone, 0.4, 0.26, 0.32, x, y0 + 0.33, z, [0, r, 0]);
-    if (stage === 0) {
-      rod(k, M.woodDark, 0.05, [-C.w / 2 + 0.1, y0 + 1.6, -C.d / 2], [0.4, y0 + 0.9, 0.6]);
-      rod(k, M.wood, 0.045, [-0.4, y0 + 1.2, -C.d / 2 + 0.1], [0.8, y0 + 0.5, 0.8]);
-      rock(k, -C.w / 2 + 0.2, y0 + 1.6, -0.5, 0.35, 0.4, M.moss, 1);
-    } else {
-      // The new roof frame: a ridge beam on two posts, rafters on one side.
-      for (const x of [-C.w / 2 + 0.2, C.w / 2 - 0.2]) box(k, M.wood, 0.14, 1.9, 0.14, x, y0 + 1.15, 0);
-      box(k, M.woodDark, C.w + 0.4, 0.14, 0.14, 0, y0 + 2.12, 0);
-      for (const x of [-0.9, -0.3, 0.3, 0.9]) rod(k, M.woodLight, 0.04, [x, y0 + 2.1, 0], [x, y0 + 1.4, -C.d / 2 - 0.1], 4);
-      for (const x of [-0.9, 0.3]) rod(k, M.woodLight, 0.04, [x, y0 + 2.1, 0], [x, y0 + 1.4, C.d / 2 + 0.1], 4);
-    }
-    k.pop();
-    return;
-  }
-  const painted = stage >= 3, lit = stage >= 4;
-  box(k, painted ? M.plaster : M.stone, C.w, C.h, C.d, 0, y0 + 0.2 + C.h / 2, 0);
-  for (const x of [-C.w / 2, C.w / 2]) for (const z of [-C.d / 2, C.d / 2]) box(k, M.stoneLight, 0.24, C.h, 0.24, x, y0 + 0.2 + C.h / 2, z); // quoins
-  // Roof: a prism with slabs over it, a ridge cap and a chimney.
-  const roofM = painted ? M.roofRed : LH.slate, roofDark = painted ? M.roofRedDark : LH.slateDark;
-  k.part(GABLE, painted ? M.plaster : M.stone, [0, wallTop, 0], [0, PI / 2, 0], [C.d, 0.68, C.w - 0.1]);
-  for (const s of [-1, 1]) {
-    box(k, roofM, C.w + 0.4, 0.1, 1.38, 0, wallTop + 0.37, s * 0.5, [s * 0.62, 0, 0]);
-    box(k, roofDark, C.w + 0.44, 0.06, 0.1, 0, wallTop + 0.01, s * (C.d / 2 + 0.17), [0, 0, 0]);
-  }
-  box(k, roofDark, C.w + 0.46, 0.1, 0.16, 0, wallTop + 0.7, 0);
-  box(k, M.stone, 0.42, 1.0, 0.42, 0.7, wallTop + 0.55, -0.35);
-  box(k, M.stoneDark, 0.56, 0.1, 0.56, 0.7, wallTop + 1.1, -0.35);
-  // Door and windows on the front (+z) and the east face.
-  const fz = C.d / 2;
-  box(k, painted ? M.woodDark : LH.windowDark, 0.56, 1.05, 0.08, -0.55, y0 + 0.2 + 0.52, fz + 0.03);
-  box(k, M.stoneLight, 0.8, 0.12, 0.34, -0.55, y0 + 0.14, fz + 0.2);
-  for (const [x, z, rot, w] of [[0.55, fz + 0.03, 0, 0.5], [C.w / 2 + 0.03, 0.1, PI / 2, 0.5]]) {
-    const wy = y0 + 1.0;
-    k.push(x, wy, z, rot);
-    box(k, M.woodLight, w + 0.14, w + 0.14, 0.07, 0, 0, 0);
-    box(k, painted ? (lit ? M.window : LH.windowDark) : LH.windowDark, w, w, 0.09, 0, 0, 0.01);
-    box(k, M.woodDark, w, 0.04, 0.1, 0, 0, 0.02);
-    box(k, M.woodDark, 0.04, w, 0.1, 0, 0, 0.02);
-    box(k, M.woodLight, w + 0.3, 0.08, 0.2, 0, -w / 2 - 0.14, 0.08);
-    if (lit) for (const fx of [-0.16, 0, 0.16]) k.part(G.sphere(0.07, 6, 5), fx > 0 ? M.petalYellow : M.pink, [fx, -w / 2 - 0.06, 0.12]);
-    k.pop();
-  }
-  if (lit) {
-    // The flag on a pole at the roof's end.
-    k.part(G.cyl(0.03, 0.04, 1.3, 5), M.woodDark, [-C.w / 2 - 0.05, wallTop + 0.9, fz - 0.1]);
-    box(k, LH.paintRed, 0.5, 0.28, 0.02, -C.w / 2 - 0.3, wallTop + 1.38, fz - 0.1);
-    box(k, LH.paintWhite, 0.5, 0.09, 0.025, -C.w / 2 - 0.3, wallTop + 1.38, fz - 0.1);
-  }
-  k.pop();
-}
-
 // --- The landing ------------------------------------------------------------------------------------------------------
 function landing(k, M, stage) {
   k.push(-3.0, 0, 2.6, -PI / 4);
@@ -401,7 +336,6 @@ export function buildLighthouse(k, M, stage, { rocks = true } = {}) {
       for (const a of [-0.35, 1.1]) gull(k, TOWER.x + sin(a) * 2.15, GALLERY_Y + 0.23, TOWER.z + cos(a) * 2.15, a);
     }
   }
-  cottage(k, M, stage);
   landing(k, M, stage);
 }
 
