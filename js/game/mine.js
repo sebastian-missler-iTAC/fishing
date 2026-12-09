@@ -13,6 +13,15 @@ export const MINE = { cx: 6000, cz: 0 };
  * while it still has something to give, otherwise standing within `reach` of this point enters.
  */
 export const MINE_DOOR = { x: -54.55, z: -220.89, reach: 2.2 }; // in front of the timber portal (js/render/projects.js), facing the camera
+/**
+ * The second way in and out, behind Skyfall Falls, in ONE place like MINE_DOOR. Outside (world coordinates): the timber-propped
+ * opening in the rock just east of the falls' lip, its reach, and where you step out when you leave the mine this way. Inside
+ * (local coordinates, see SHAPES): the rear exit of the Seep Chamber, the spot you arrive at, and the same reach. It only exists
+ * while the mine is open (mineOpen); the overworld secret `secret_falls_cave` keeps its own spot and wins E while it has something to give.
+ */
+export const FALLS_DOOR = { x: 103.4, z: -233.8, reach: 1.7 };
+export const FALLS_ARRIVE = { x: 104.5, z: -232.2, facing: 0 };
+export const FALLS_INSIDE = { x: 52, z: -23.6, reach: 1.7, enterX: 52, enterZ: -21.3, facing: 0 };
 /** The mine opens when the other branch's restoration project is done (state.projects is optional here). */
 export const mineOpen = state => state?.projects?.oldMine?.done === true;
 
@@ -32,6 +41,8 @@ export const SHAPES = [
   C(-46, -8, -51, -17, 1.4, "den"), E(-52, -19, 2.4, 2.1, "den"),
   C(14, -2, 27, -1, 1.9, "tunnel"),
   E(40, -1, 14, 11.5, "lake"),
+  // The way to the falls: from the lake's north shore up a damp tunnel into the Seep Chamber (a safe transit, no animals), rear exit north.
+  C(43, -9.5, 49, -17.5, 1.7, "falls"), E(52, -20.5, 4.6, 3.7, "falls"),
 ];
 /** Pillars and stalagmites on the floor: [x, z, radius]. They block walking and shots. */
 export const PILLARS = [[-6, 3, 1.1], [7, -5, 1.3], [3.5, 5.5, 0.8], [-9.5, -7, 1.0], [34, 8, 0.9], [47, -9, 1.0], [-42.5, -9.5, 0.8], [-33, -5.5, 0.7]];
@@ -116,6 +127,8 @@ export function mineZoneAt(wx, wz) {
   for (const s of SHAPES) if (insideShape(s, x, z, 0)) return s.zone;
   return null;
 }
+/** Safe from the mine's predators (nothing charges or pounces here): the entrance chamber and the Seep Chamber behind the falls. */
+export const mineSafeAt = (wx, wz) => { const z = mineZoneAt(wx, wz); return z === "entrance" || z === "falls"; };
 /** The nearest dry floor to a point on the lake (a downed salamander drifts to it), or null. */
 export function mineShoreOf(wx, wz) {
   for (let r = 1; r <= 14; r++) for (let i = 0; i < 16; i++) {
@@ -133,10 +146,10 @@ export function minePlaces() {
   return {
     placeAt(x, z) {
       const zone = mineZoneAt(x, z);
-      if (!mineWalkable(x, z) || zone === "entrance") return null;
+      if (!mineWalkable(x, z) || zone === "entrance" || zone === "falls") return null; // the entrance and the Seep Chamber are animal-free
       return { ground: "mine", tags: [], wet: false, zone };
     },
-    landOk: mineWalkable, swimOk: () => false, wetAt: (x, z) => !!mineWaterAt(x, z), shoreOf: mineShoreOf,
+    landOk: (x, z) => mineWalkable(x, z) && mineZoneAt(x, z) !== "falls", swimOk: () => false, wetAt: (x, z) => !!mineWaterAt(x, z), shoreOf: mineShoreOf,
   };
 }
 /** Hunting ground id at a world point: "mine" inside the mine's rectangle, else null (the overworld has its own). */

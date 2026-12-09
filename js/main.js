@@ -4,7 +4,7 @@ import { createRng } from "./game/rng.js";
 import { createState, serialize, deserialize, isCurrentSave } from "./game/state.js";
 import { advanceTime, timeBucket, bucketProgress, sleepUntil } from "./game/time.js";
 import { PLAYER_SPEED, WORLD, isWalkable, nearestInteraction, regionName, biomeAt, surfaceAt, TRAVEL } from "./game/world.js";
-import { MINE, MINE_DOOR, ROOST, mineOpen, mineSolid, mineSightClear, minePillars, mineSpawnPoints, minePlaces, mineZoneAt } from "./game/mine.js";
+import { MINE, MINE_DOOR, FALLS_DOOR, ROOST, mineOpen, mineSolid, mineSightClear, minePillars, mineSpawnPoints, minePlaces, mineSafeAt } from "./game/mine.js";
 import { driveVehicle, findDismount } from "./game/vehicles.js";
 import * as terrain from "./game/terrain.js";
 import * as fishing from "./game/fishing.js";
@@ -1169,13 +1169,14 @@ function dismountVehicle() {
 function travel(to) {
   if (state.riding) { ui.toast("Get off first"); return; }
   game.travelling = true;
+  const fromMine = state.player.area === "mine"; // the welcome toast is for coming in from outside
   audio.play(["home", "mine"].includes(to.area) || ["home", "mine"].includes(state.player.area) ? "door" : "boat");
   ui.fade(true);
   setTimeout(() => {
     state.player.x = to.x; state.player.z = to.z; state.player.area = to.area;
     state.player.facing = to.facing ?? (to.area === "offshore" ? 0 : Math.PI);
     if (to.area === "trench") ui.toast("The Deep Trench. Hold on tight: the sea is rough out here.");
-    if (to.area === "mine") ui.toast("The Old Mine. It is dark and still down here. A flashlight helps (F).");
+    if (to.area === "mine" && !fromMine) ui.toast("The Old Mine. It is dark and still down here. A flashlight helps (F).");
     game.moveTarget = null;
     progressChanged();
     setTimeout(() => { ui.fade(false); game.travelling = false; }, 250);
@@ -1235,6 +1236,8 @@ function interact(it) {
       else { ui.toast("The old mine door is boarded up. Maybe the village can restore it. Ask Nell at the notice board."); audio.play("denied"); }
       break;
     case "exitMine": travel(TRAVEL.fromMine); break;
+    case "enterFalls": travel(TRAVEL.toFalls); break;
+    case "exitFalls": travel(TRAVEL.fromFalls); break;
   }
 }
 
@@ -1243,6 +1246,13 @@ function mineDoorInteraction() {
   const p = state.player;
   if (p.area !== "land" || state.riding || Math.hypot(p.x - MINE_DOOR.x, p.z - MINE_DOOR.z) > MINE_DOOR.reach) return null;
   return { id: "enter_mine", type: "enterMine", area: "land", x: MINE_DOOR.x, z: MINE_DOOR.z, r: MINE_DOOR.reach, label: mineOpen(state) ? "Enter the Old Mine" : "Boarded-up mine door" };
+}
+
+/** The opening behind Skyfall Falls: only exists once the Old Mine is open (a dynamic interaction on land; the way back is `exit_falls` in world.js). */
+function fallsDoorInteraction() {
+  const p = state.player;
+  if (p.area !== "land" || !mineOpen(state) || Math.hypot(p.x - FALLS_DOOR.x, p.z - FALLS_DOOR.z) > FALLS_DOOR.reach) return null;
+  return { id: "enter_falls", type: "enterFalls", area: "land", x: FALLS_DOOR.x, z: FALLS_DOOR.z, r: FALLS_DOOR.reach, label: "Climb into the old workings" };
 }
 
 function actionLabelFor(it) {
@@ -1733,7 +1743,7 @@ function stepHunt(dt, actions, wx, lifeFrame) {
   hunt.effects.vital = fx.vitalMult; // Clean Shot
   syncSought(hunt);
   const flashlightActive = game.flashlight && !state.riding && (area === "mine" || ["dusk", "night"].includes(timeBucket(state.timeMs)));
-  const safe = !!state.riding || (area === "mine" ? mineZoneAt(state.player.x, state.player.z) === "entrance" : huntLogic.attackSafe(state.player.x, state.player.z));
+  const safe = !!state.riding || (area === "mine" ? mineSafeAt(state.player.x, state.player.z) : huntLogic.attackSafe(state.player.x, state.player.z));
   hunt.update(dt, { player: { x: state.player.x, z: state.player.z, facing: state.player.facing, moving: game.walking, safe, sneak: !!armedWeapon() && actions.sneak, flashlight: flashlightActive }, wind: area === "mine" ? { dx: 0, dz: 0, speed: 0 } : huntWind(wx, lifeFrame) });
   if (dt > 0) handleHuntEvents(hunt.events);
   return dt > 0 ? hunt.events : [];
@@ -1933,9 +1943,9 @@ function frame(now) {
       if (walkedOver && !walkedOver.fullWarned) pickUpBundle(walkedOver);
       const bundle = !state.riding && (state.player.area === "land" || state.player.area === "mine") ? bundleNear(2.4) : null;
       const worldInteraction = nearestInteraction(state.player) ?? life.interaction(state.player) ?? secretsLogic.secretInteraction(state)
-        ?? mineDoorInteraction() ?? (bundle ? { type: "bundle", bundle, label: bundleLabel(bundle) } : null);
+        ?? mineDoorInteraction() ?? fallsDoorInteraction() ?? (bundle ? { type: "bundle", bundle, label: bundleLabel(bundle) } : null);
       if (state.riding) {
-        const needsDismount = worldInteraction && ["enter", "dock", "trawler", "harpoon", "enterMine"].includes(worldInteraction.type);
+        const needsDismount = worldInteraction && ["enter", "dock", "trawler", "harpoon", "enterMine", "enterFalls"].includes(worldInteraction.type);
         ui.setAction(needsDismount ? "Get off first" : `Get off the ${state.riding}`);
         if (actions.interact) dismountVehicle();
       } else {

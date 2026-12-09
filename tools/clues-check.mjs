@@ -5,7 +5,8 @@ import { LETTERS, SECRETS, pickLetter } from "../js/game/letters.js";
 import { conditionsFor, factText, KEEPER_CLUES, speciesById } from "../js/game/clues.js";
 import { VILLAGER_CLUES } from "../js/game/life.js";
 import { MAP } from "../js/game/map.js";
-import { MINE_SPOTS, mineWalkable, mineZoneAt } from "../js/game/mine.js";
+import { MINE, MINE_SPOTS, FALLS_DOOR, FALLS_INSIDE, mineWalkable, mineZoneAt, minePlaces, mineSpawnPoints, mineSafeAt } from "../js/game/mine.js";
+import { TRAVEL, isWalkable } from "../js/game/world.js";
 import { createRng } from "../js/game/rng.js";
 
 let bad = 0;
@@ -73,6 +74,42 @@ for (const g of GAME_LEGENDS) {
   const taught = new Set([...LETTERS.flatMap(l => l.clues ?? []), ...VILLAGER_CLUES, ...Object.values(KEEPER_CLUES).flat()]
     .filter(c => c.speciesId === g.id).flatMap(c => c.facts));
   for (const c of conditionsFor(g)) if (!taught.has(c.key)) fail(`game legend ${g.id}: nobody teaches "${c.key}"`);
+}
+// The Old Mine's floor: every treasure, the Seep Chamber behind the falls and its rear exit are reachable on foot from the entrance
+// (flood fill over mineWalkable), both ends of the falls door stand on walkable ground, and the chamber stays animal-free and safe.
+{
+  const STEP = 0.4, key = (i, j) => i * 100000 + j, seen = new Set(), queue = [[Math.round(TRAVEL.toMine.x / STEP), Math.round(TRAVEL.toMine.z / STEP)]];
+  if (!mineWalkable(TRAVEL.toMine.x, TRAVEL.toMine.z)) fail("mine entrance arrival is not walkable");
+  seen.add(key(...queue[0]));
+  while (queue.length) {
+    const [i, j] = queue.pop();
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = i + di, b = j + dj;
+      if (seen.has(key(a, b)) || !mineWalkable(a * STEP, b * STEP)) continue;
+      seen.add(key(a, b));
+      queue.push([a, b]);
+    }
+  }
+  const reach = (x, z) => [0, 0.4, -0.4].some(dx => [0, 0.4, -0.4].some(dz => seen.has(key(Math.round((x + dx) / STEP), Math.round((z + dz) / STEP)))));
+  for (const [id, sp] of Object.entries(MINE_SPOTS)) if (!reach(sp.x, sp.z + 1.4)) fail(`mine spot ${id} cannot be reached from the entrance`);
+  const exit = { x: MINE.cx + FALLS_INSIDE.x, z: MINE.cz + FALLS_INSIDE.z }, arrive = TRAVEL.toFalls;
+  if (!reach(exit.x, exit.z + 0.9)) fail("the falls exit inside the mine cannot be reached from the entrance");
+  if (!reach(arrive.x, arrive.z)) fail("the falls arrival inside the mine cannot be reached from the entrance");
+  if (!mineWalkable(arrive.x, arrive.z) || mineZoneAt(arrive.x, arrive.z) !== "falls") fail("the falls arrival is not on the Seep Chamber floor");
+  const inside = Math.hypot(arrive.x - exit.x, arrive.z - exit.z);
+  if (inside <= FALLS_INSIDE.reach) fail("arriving through the falls would immediately offer the exit again");
+  if (inside > 4) fail("the falls arrival is too far from the exit");
+  if (!mineSafeAt(arrive.x, arrive.z)) fail("the Seep Chamber must be safe from predators");
+  const places = minePlaces();
+  for (const sp of mineSpawnPoints()) if (sp.zone === "falls" || mineZoneAt(sp.x, sp.z) === "falls") fail("an animal spawn point lies in the Seep Chamber");
+  if (places.placeAt(arrive.x, arrive.z) || places.landOk(arrive.x, arrive.z)) fail("animals must not be placed in or walk into the Seep Chamber");
+  if (!isWalkable(FALLS_DOOR.x, FALLS_DOOR.z, "land")) fail("the falls door stands on blocked ground");
+  const out = TRAVEL.fromFalls;
+  if (!isWalkable(out.x, out.z, "land")) fail("the spot outside the falls door is blocked");
+  const d = Math.hypot(out.x - FALLS_DOOR.x, out.z - FALLS_DOOR.z);
+  if (d <= FALLS_DOOR.reach) fail("leaving through the falls would immediately offer the way in again");
+  if (d > 3) fail("the falls exit lands too far from the door");
+  console.log(`mine floor: ${seen.size} cells reachable, falls door ok`);
 }
 console.log(`${GAME_LEGENDS.length} game legends, ${LETTERS.filter(l => l.kind === "note").length} sighting notes`);
 process.exit(bad ? 1 : 0);

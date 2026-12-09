@@ -4,7 +4,7 @@
 // recompile every material); the meshes hide when the player is elsewhere. Reads only the player's position.
 import * as THREE from "three";
 import { G, Kit, Batch, TIME } from "./kit.js";
-import { MINE, SHAPES, PILLARS, LAKE, LAKE_Y, ROOST, DOOR, MINE_SPOTS, CARVED_STONE, wallSamples } from "../game/mine.js";
+import { MINE, SHAPES, PILLARS, LAKE, LAKE_Y, ROOST, DOOR, MINE_SPOTS, CARVED_STONE, FALLS_INSIDE, wallSamples } from "../game/mine.js";
 
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.95, flatShading: true, ...o });
 const lcg = seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
@@ -59,6 +59,7 @@ export function createMineView(scene) {
   // --- Walls: rock blocks around the rim. Walls facing the camera stay low (a cutaway), the others stand tall. -----------
   for (const w of wallSamples(1.25)) {
     if (Math.abs(w.x - DOOR.x) < 1.9 && w.z > DOOR.z - 2) continue; // the doorway
+    if (Math.abs(w.x - FALLS_INSIDE.x) < 2.0 && w.z < FALLS_INSIDE.z + 0.6) continue; // the rear opening behind the falls
     const f = w.nx * CAM.x + w.nz * CAM.z; // 1: the wall faces the camera
     const h = f > 0.55 ? 0.8 + rand() * 0.6 : f > 0.2 ? 2.1 + rand() * 0.7 : 4 + rand() * 1.2;
     const pick = rand(), mat = pick < 0.4 ? rockA : pick < 0.75 ? rockB : rockC;
@@ -105,8 +106,56 @@ export function createMineView(scene) {
   k.part(G.box(3.4, 0.34, 0.4), timberDark, [0, 2.8, DOOR.z]);
   k.part(G.box(2.6, 2.6, 0.06), daylight, [0, 1.3, DOOR.z + 0.35]); // the world outside, a faint cold glow
 
+  // --- The rear exit of the Seep Chamber (behind Skyfall Falls): timber frame, a leaning ladder, wet stones ------------------------------
+  const FX = FALLS_INSIDE.x, FZ = FALLS_INSIDE.z - 0.5; // the frame stands just behind the exit spot, against the north wall
+  for (const s of [-1, 1]) {
+    k.part(G.box(0.3, 2.9, 0.32), timber, [FX + s * 1.5, 1.45, FZ]);
+    k.part(G.box(0.55, 0.25, 0.6), rockB, [FX + s * 1.5, 0.1, FZ]); // footing
+    k.part(G.box(0.12, 1.0, 0.16), timberDark, [FX + s * 1.1, 2.45, FZ + 0.05], [0, 0, s * 0.8]); // corner brace
+  }
+  k.part(G.box(3.6, 0.36, 0.42), timberDark, [FX, 2.95, FZ]);
+  k.part(G.box(2.9, 0.12, 0.26), timber, [FX, 2.62, FZ + 0.04]);
+  k.part(G.box(3.4, 0.2, 0.2), timber, [FX, 2.52, FZ + 0.22], [0, 0, 0.02]);
+  for (const s of [-1, 1]) k.part(G.box(0.1, 3.1, 0.12), timberDark, [FX + s * 0.42, 1.3, FZ + 0.42], [-0.13, 0, 0]); // ladder rails leaning on the lintel
+  for (let i = 0; i < 6; i++) k.part(G.box(0.86, 0.07, 0.1), timber, [FX, 0.35 + i * 0.4, FZ + 0.44 - i * 0.052]); // rungs
+  for (const [x, z, r] of [[-1.4, 0.7, 0.4], [1.6, 0.9, 0.35], [-2.1, 1.6, 0.28], [2.3, 1.7, 0.3], [0.2, 1.4, 0.22]]) k.part(G.dodeca(1), rockB, [FX + x, r * 0.35, FZ + z], [x, 1, 0], [r * 1.3, r * 0.7, r]); // wet stones
+  // The light and the water that spill in through it: a faint see-through curtain of streaks, a soft glare and a pale pool on the floor.
+  const curtainTex = (() => {
+    const c = document.createElement("canvas");
+    c.width = 64; c.height = 128;
+    const g = c.getContext("2d");
+    const v = g.createLinearGradient(0, 0, 0, 128);
+    v.addColorStop(0, "rgba(220,240,255,0.55)"); v.addColorStop(1, "rgba(150,200,235,0.3)");
+    g.fillStyle = v; g.fillRect(0, 0, 64, 128);
+    for (let i = 0; i < 16; i++) {
+      g.fillStyle = `rgba(255,255,255,${0.18 + (i % 3) * 0.12})`;
+      g.fillRect(i * 4 + (i % 2), (i * 37) % 90, 1.6, 26 + (i * 13) % 50);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const curtain = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.7), new THREE.MeshBasicMaterial({ map: curtainTex, transparent: true, opacity: 0.55, depthWrite: false, fog: false }));
+  curtain.position.set(FX, 1.4, FZ - 0.55);
+  root.add(curtain);
+  const glare = new THREE.Sprite(new THREE.SpriteMaterial({ color: "#cfe6ff", map: new THREE.CanvasTexture(DOT), transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  glare.position.set(FX, 1.5, FZ + 0.25);
+  glare.scale.set(7, 5, 1);
+  root.add(glare);
+  const spill = new THREE.Mesh(new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#a9d2f0", transparent: true, opacity: 0.17, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  spill.position.set(FX, 0.03, FZ + 1.9);
+  spill.scale.set(3.3, 1, 2.4);
+  root.add(spill);
+  const MISTS = 22, mistSeed = Array.from({ length: MISTS }, () => [rand(), rand(), rand()]), mistPos = new Float32Array(MISTS * 3);
+  const mistGeo = new THREE.BufferGeometry();
+  mistGeo.setAttribute("position", new THREE.BufferAttribute(mistPos, 3));
+  const mist = new THREE.Points(mistGeo, new THREE.PointsMaterial({ color: "#d7ecff", size: 0.9, map: new THREE.CanvasTexture(DOT), transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  mist.frustumCulled = false;
+  root.add(mist);
+
   // --- Glow crystals around the lake and the den -------------------------------------------------------------------------
-  for (const [x, z, n, mat] of [[35.5, -8.4, 5, glowCyan], [48.5, 3.2, 4, glowCyan], [41, 8.7, 4, glowPink], [-37, -12, 3, glowCyan], [-49.5, -9.5, 4, glowPink], [-34, 12, 3, glowCyan]]) {
+  for (const [x, z, n, mat] of [[35.5, -8.4, 5, glowCyan], [48.5, 3.2, 4, glowCyan], [FALLS_INSIDE.x - 3.4, -19.4, 3, glowCyan], [FALLS_INSIDE.x + 3.3, -22.2, 3, glowCyan], [41, 8.7, 4, glowPink], [-37, -12, 3, glowCyan], [-49.5, -9.5, 4, glowPink], [-34, 12, 3, glowCyan]]) {
     for (let i = 0; i < n; i++) k.part(G.cone(0.08 + rand() * 0.07, 0.35 + rand() * 0.5, 5), mat, [x + (rand() - 0.5) * 1.6, 0.2, z + (rand() - 0.5) * 1.2], [(rand() - 0.5) * 0.4, 0, (rand() - 0.5) * 0.4]);
   }
 
@@ -247,6 +296,18 @@ export function createMineView(scene) {
     lakeLight.intensity = active ? 5 + Math.sin(elapsed * 0.9) * 0.8 : 0;
     halos.forEach((h, i) => { h.material.opacity = 0.42 + Math.sin(elapsed * 1.9 + i * 2.1) * 0.1; });
     if (!active) return;
+    // the exit behind the falls: the curtain's streaks slide down, the glare breathes, the mist drifts up and in
+    curtainTex.offset.set(Math.sin(elapsed * 0.4) * 0.03, -elapsed * 0.18);
+    glare.material.opacity = 0.36 + Math.sin(elapsed * 1.1) * 0.06;
+    spill.material.opacity = 0.15 + Math.sin(elapsed * 0.8 + 1) * 0.03;
+    for (let i = 0; i < MISTS; i++) {
+      const [a, b, c] = mistSeed[i], u = (elapsed * 0.09 + c) % 1;
+      mistPos[i * 3] = FALLS_INSIDE.x + (a - 0.5) * 4.2 + Math.sin(elapsed * 0.5 + i) * 0.35;
+      mistPos[i * 3 + 1] = 0.3 + u * 2.4;
+      mistPos[i * 3 + 2] = FALLS_INSIDE.z - 0.1 + b * 3.4 - u * 0.4;
+    }
+    mistGeo.attributes.position.needsUpdate = true;
+    mist.material.opacity = 0.2 + Math.sin(elapsed * 0.7) * 0.04;
     lamp.position.set(player.x, 2.1, player.z);
     // ripples: a slow ring now and then at a random spot on the lake
     for (const r of rings) {

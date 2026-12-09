@@ -3,7 +3,7 @@
 // are small separate areas far outside the map.
 import { MAP } from "./map.js";
 import { SECRET_SOLIDS } from "./letters.js";
-import { MINE, MINE_BOUNDS, MINE_DOOR, DOOR as MINE_INSIDE_DOOR, ENTER as MINE_ENTER, mineWalkable } from "./mine.js";
+import { MINE, MINE_BOUNDS, MINE_DOOR, DOOR as MINE_INSIDE_DOOR, ENTER as MINE_ENTER, FALLS_ARRIVE, FALLS_INSIDE, mineWalkable } from "./mine.js";
 import { isLandWalkable, regionAt, surfaceAt as terrainSurface, setSolids } from "./terrain.js";
 
 export const PLAYER_RADIUS = 0.45;
@@ -101,6 +101,7 @@ export const INTERACTIONS = [
   { id: "return", type: "return", area: "offshore", x: OFFSHORE.cx, z: OFFSHORE.cz - 2.8, r: 1.4, label: "Sail back to shore" },
   { id: "return_trench", type: "return", area: "trench", x: TRENCH.cx - 1.2, z: TRENCH.cz - 1.8, r: 1.1, label: "Sail back to shore" },
   { id: "exit_mine", type: "exitMine", area: "mine", x: MINE.cx + MINE_INSIDE_DOOR.x, z: MINE.cz + MINE_INSIDE_DOOR.z - 1.1, r: 1.5, label: "Leave the mine" },
+  { id: "exit_falls", type: "exitFalls", area: "mine", x: MINE.cx + FALLS_INSIDE.x, z: MINE.cz + FALLS_INSIDE.z, r: FALLS_INSIDE.reach, label: "Climb out behind the falls" },
 ];
 
 // Villagers. Positions are also collision circles (NPC_RADIUS).
@@ -124,6 +125,8 @@ export const TRAVEL = {
   fromHome: { x: homeDoor.x, z: homeDoor.z + 1.2, area: "land", facing: 0 },
   toMine: { x: MINE.cx + MINE_ENTER.x, z: MINE.cz + MINE_ENTER.z, area: "mine", facing: MINE_ENTER.facing },
   fromMine: { x: MINE_DOOR.x, z: MINE_DOOR.z + 1.5, area: "land", facing: 0 }, // just outside the old mine's door
+  toFalls: { x: MINE.cx + FALLS_INSIDE.enterX, z: MINE.cz + FALLS_INSIDE.enterZ, area: "mine", facing: FALLS_INSIDE.facing }, // from the opening behind Skyfall Falls into the Seep Chamber
+  fromFalls: { x: FALLS_ARRIVE.x, z: FALLS_ARRIVE.z, area: "land", facing: FALLS_ARRIVE.facing }, // out of the Seep Chamber onto the falls' lip
 };
 
 function inRect(x, z, r, pad = 0) {
