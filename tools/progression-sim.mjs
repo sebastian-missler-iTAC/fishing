@@ -82,7 +82,7 @@ export function perCast(state, loc, own = {}) {
   const rareMult = stats.rareWeightMult * (1 + C.CAST.depthRare * AVG_DEPTH(state.gear.rod));
   let value = 0, xp = 0, n = 0;
   for (const bucket of C.TIME_BUCKETS) {
-    const table = fishing.fishTable(loc, bucket, "clear", state.gear, "rod", null, own.pier === true ? "forestPier" : own.pier || null); // no bait yet: bait-only species never show up; own.pier = cast from a finished pier (true: the Forest Lake pier, or a project id such as "islandBridge")
+    const table = fishing.fishTable(loc, bucket, "clear", state.gear, "rod", null, own.pier === true ? "forestPier" : own.pier || null); // no bait yet: bait-only species never show up; own.pier = the finished project site cast from (true = the Forest Lake Pier, or a project id such as "lighthouse")
     const total = table.reduce((a, f) => a + (f.weight ?? 1), 0);
     const w = fishing.rarityWeights(loc, rareMult), wt = w.common + w.rare + w.legendary;
     for (const f of table) for (const r of C.RARITIES) {
@@ -114,13 +114,13 @@ export const PLAN = [
   ["harpoon"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"],
 ];
 // The same plan with the first two restoration projects bought on the way (coins only in the sim; the catches they ask for
-// are folded into PROJECT_EXTRA_S). The pier comes after the bike, the mine after the boat (it also needs level 10).
+// are folded into PROJECT_EXTRA_S). The pier comes after the bike, the mine after the boat (it also needs level 10), the lighthouse last (a late night-fishing bonus).
 export const PLAN_WITH_PROJECTS = [
   ["permit", "forestLake"], ["permit", "river"], ["permit", "forestRiver"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"],
   ["permit", "mountainLake"], ["bike"], ["project", "forestPier"], ["permit", "sea"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"],
   ["bag"], ["boat"], ["project", "oldMine"], ["truck"],
   ["gear", "rod"], ["gear", "reel"], ["gear", "line"], ["bag"], ["trawler"],
-  ["harpoon"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"],
+  ["harpoon"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"], ["project", "lighthouse"],
 ];
 // Extra play time per project (s) for what the catches cost: 5 Forest Lake fish are a few casts, the mine wants 2 highland animals
 // (rifle country, sparse) plus one more big animal, ~4 min of hunting each.

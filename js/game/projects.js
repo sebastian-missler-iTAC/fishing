@@ -12,6 +12,7 @@
 import { PROJECTS, PROJECT_BY_ID, FISH_BY_ID, GAME_BY_ID, PERMIT_BY_ID } from "./content.js";
 import { levelOf } from "./skills.js";
 import { deckAt, islandAt } from "./terrain.js";
+import { inLitRing } from "./lighthouse.js";
 
 const entryOf = (state, id) => state.projects?.[id] ?? { paid: 0, handed: [], stage: 0, done: false };
 
@@ -169,6 +170,16 @@ export function pierStand(state) {
   if (!deck) return islandAt(p.x, p.z) && projectDone(state, "islandBridge") ? "islandBridge" : null; // Tern Isle itself
   const project = PROJECTS.find(pr => pr.deck && deck.id.startsWith(pr.deck.id));
   return project && projectDone(state, project.id) ? project.id : null;
+}
+
+/**
+ * The finished project site a cast belongs to, or null: the id that site species carry (species.pier). The pier you stand on, or the
+ * lit water around the finished lighthouse (a landing point in the ring on the Sea Shore; the species' own `times` make it a night thing).
+ */
+export function castSite(state, x, z, location) {
+  const stand = pierStand(state);
+  if (stand) return stand;
+  return location === "sea" && projectDone(state, "lighthouse") && inLitRing(x, z) ? "lighthouse" : null;
 }
 
 /** Walkable decks that finished projects add to the world: [{ id, x, z, w, d, ry, y }] (see setExtraDecks in terrain.js). */

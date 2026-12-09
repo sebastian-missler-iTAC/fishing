@@ -51,7 +51,7 @@ function richSave() {
   s.clues = { [C.GAME_LEGENDS[0].id]: ["ground", "time"] };
   s.villagerTalk = { oldAbe: { days: [1, 2], count: 2, given: ["legend_old_whiskers:time+gear"], lastHint: 2, lastLine: 3 }, beachKiosk: { days: [2], count: 1, given: [], lastHint: -1, lastLine: 0 } };
   s.nextFishUid = uid;
-  s.projects = { forestPier: { paid: 1500, handed: Array(5).fill("forestLake"), stage: 3, done: true }, oldMine: { paid: 2000, handed: ["highland", "big"], stage: 1, done: false }, islandBridge: { paid: 25000, handed: ["legend"], stage: 3, done: true } };
+  s.projects = { forestPier: { paid: 1500, handed: Array(5).fill("forestLake"), stage: 3, done: true }, oldMine: { paid: 2000, handed: ["highland", "big"], stage: 1, done: false }, islandBridge: { paid: 25000, handed: ["legend"], stage: 3, done: true }, lighthouse: { paid: 12000, handed: ["sea", "sea", "sea", "offshore"], stage: 4, done: true } };
   s.streak = 4; s.waypoint = { x: 10, z: -20 };
   return serialize(s, null);
 }

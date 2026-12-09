@@ -5,7 +5,8 @@ import { waterAt, standHeight, deckAt } from "./terrain.js";
 import { onDeck } from "./world.js";
 import { mineWaterAt } from "./mine.js";
 import { hasPermit } from "./economy.js";
-import { pierStand } from "./projects.js";
+import { castSite } from "./projects.js";
+import { onSkerry } from "./lighthouse.js";
 
 const SHORE_DIRS = 8;
 
@@ -20,6 +21,7 @@ function waterFor(x, z, area) {
   if (area === "offshore" || area === "trench") return onDeck(x, z, area) ? null : { location: area, y: 0 };
   if (area === "mine") { const m = mineWaterAt(x, z); return m ? { location: "mine", y: m.y } : null; } // the cave's still lake
   if (deckAt(x, z)) return null; // a pier or bridge deck is something to stand on
+  if (onSkerry(x, z)) return null; // the lighthouse skerry is rock
   const w = waterAt(x, z);
   return w ? { location: w.location, y: w.surfaceY, zone: w.zone, id: w.id } : null;
 }
@@ -38,7 +40,7 @@ export function depthAt(x, z, area) {
 
 /**
  * Where a cast with this charge would land: { kind, x, z, y, distance, facing, ox, oz, area, location?, zone?, depth?, name? }.
- * kind "water" (may fish, `pier` = project id of the finished pier under the player's feet), "locked" (water that needs a permit, `name` says which) or "land".
+ * kind "water" (may fish, `pier` = project id of the finished project site: the pier under the player's feet or the lighthouse's lit water), "locked" (water that needs a permit, `name` says which) or "land".
  */
 export function aimAt(state, facing, charge) {
   const p = state.player, distance = castDistance(state, charge);
@@ -48,5 +50,5 @@ export function aimAt(state, facing, charge) {
   if (!w) return aim;
   Object.assign(aim, { y: w.y, location: w.location, zone: w.zone, name: LOCATION_LABELS[w.location] });
   if (!hasPermit(state, w.location)) return { ...aim, kind: "locked" };
-  return { ...aim, kind: "water", depth: depthAt(x, z, p.area), pier: pierStand(state) }; // pier: the finished pier the player stands on (its fish bite)
+  return { ...aim, kind: "water", depth: depthAt(x, z, p.area), pier: castSite(state, x, z, w.location) }; // pier: the finished site this cast belongs to (its fish bite)
 }
