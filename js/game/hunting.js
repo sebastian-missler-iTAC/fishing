@@ -69,6 +69,10 @@ export function aimSpread(weapon, { aimTime = 0, moving = false, dist = 0 } = {}
 }
 
 /** World-space ellipse of a zone ("body" | "vital") for hit tests and debug drawing. */
+/** Engine noise: multiplies the alert radius while a vehicle moves. VEHICLE_HIT: speed needed (u/s, walking is 6.5) and body radius. */
+const VEHICLE_NOISE = { bike: 1.6, truck: 2.4 };
+export const VEHICLE_HIT = { bike: { minSpeed: 7.5, radius: 0.5 }, truck: { minSpeed: 5, radius: 0.9 } };
+
 export function animalZone(a, zone, vitalScale = 1) {
   const e = a.sp[zone], s = Math.sin(a.facing), c = Math.cos(a.facing), k = zone === "vital" ? vitalScale : 1;
   return { x: a.x + s * e.cz, z: a.z + c * e.cz, rx: e.rx * k, rz: e.rz * k, facing: a.facing };
@@ -172,7 +176,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     bucket, sought, pity: 0, quiet: 0, time: 0, spawnTimer: 2, nextId: 1,
     attackCooldown: 0, attacks: 0, // bears: seconds until the next one may charge, mauls so far
     stats: { shots: 0, hits: 0, vital: 0, body: 0, misses: 0, kills: 0 },
-    player: { x: 0, z: 0, moving: false, sneak: false, facing: 0, flashlight: false, safe: false }, wind: { dx: 0, dz: 0, speed: 0 },
+    player: { x: 0, z: 0, moving: false, sneak: false, facing: 0, flashlight: false, safe: false, vehicle: null, speed: 0 }, wind: { dx: 0, dz: 0, speed: 0 },
     species, ground: null, effects: { notice: 1, vital: 1 }, heading: null,
   };
   const { animals, projectiles, events, groups, player } = hunt;
@@ -374,6 +378,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     if (a.state === "walk" || a.state === "flee" || a.state === "trot") { a.state = "graze"; a.timer = rng.range(2, 4); a.home = { x: a.x, z: a.z }; a.calmUntil = hunt.time + 3; a.target = null; }
   }
 
+  const driving = () => !!player.vehicle && player.speed > 0.5;
   function noticeRadius(a, illuminated = true) {
     let light = 1;
     if (illuminated && player.flashlight) {
@@ -381,7 +386,9 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       const facing = (dx * Math.sin(player.facing) + dz * Math.cos(player.facing)) / d;
       light = facing > 0.75 ? 1.6 : 1.2;
     }
-    return a.sp.alertRadius * (player.sneak ? 0.7 : player.moving ? 1.25 : 1) * hunt.effects.notice * light;
+    // A running engine is heard from far away and nobody sneaks on a bike or truck.
+    const engine = driving() ? VEHICLE_NOISE[player.vehicle] ?? 1.5 : 0;
+    return a.sp.alertRadius * (engine || (player.sneak ? 0.7 : player.moving ? 1.25 : 1)) * hunt.effects.notice * light;
   }
 
   const noticeCause = (a, d) => {
@@ -401,7 +408,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     a.chase = from === player;
     a.state = a.hits > 0 ? "wounded" : "flee";
     a.limp = a.hits > 0;
-    a.fleeT = 0; a.flyT = a.sp.flier ? (a.y || 0) / 5 : 0; a.fleeSide = fleeFlip = -fleeFlip; // alternates, so neighbours part ways
+    a.fleeT = 0; a.fleeJit = Math.sin(a.id * 12.9898 + hunt.time * 7.31) * 0.3; a.flyT = a.sp.flier ? (a.y || 0) / 5 : 0; a.fleeSide = fleeFlip = -fleeFlip; // alternates, so neighbours part ways
     a.flying = a.sp.kind === "bird" || !!a.sp.flier; a.sleeping = false; a.stalk = null;
     emit({ type: "flee", id: a.id, speciesId: a.speciesId, x: a.x, z: a.z, cause: a.hits > 0 ? null : cause });
     if (!spread) return;
@@ -587,7 +594,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       if (a.sleeping) { a.timer = 5; return; } // a sleeper only wakes when you step too close (above), are hit or make a loud noise
       // Skittish animals (open mountain slopes) skip the stare and bolt the moment they notice you.
       if (hunt.time >= a.calmUntil) {
-        if (d < noticeRadius(a) && sees(a)) { const cause = noticeCause(a, d); if (stalker(a)) startStalk(a); else if (sp.skittish) startFlee(a, player, true, cause); else startAlert(a, player, cause); return; }
+        if (d < noticeRadius(a) && sees(a)) { const cause = noticeCause(a, d); if (stalker(a)) startStalk(a); else if (sp.skittish || driving()) startFlee(a, player, true, cause); else startAlert(a, player, cause); return; }
         if (scentReaches(a, d)) { if (stalker(a)) startStalk(a); else startAlert(a, player, "scent"); return; }
       }
       if (sp.flier) { a.flying = true; a.y = 1.15 + 0.4 * Math.sin(hunt.time * 2.3 + a.id * 1.7); } // bats flutter in a loose swarm
@@ -615,6 +622,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       if (sp.danger && d < surpriseRadius(a) && startCharge(a)) return;
       a.timer -= dt;
       const radius = noticeRadius(a);
+      if (driving() && !a.panic && d < radius) { spook(a, "noise"); return; } // no time to stare at an engine
       if (a.panic) { if (a.timer <= 0) { a.panic = false; startFlee(a, a.threat, false, a.cause ?? "noise"); } return; }
       if (d < radius * 0.6) spook(a, a.cause ?? "noise");
       else if (a.timer <= 0) {
@@ -639,9 +647,11 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     if (a.chase) { a.threat.x = player.x; a.threat.z = player.z; }
     let ux = a.x - a.threat.x, uz = a.z - a.threat.z, len = Math.hypot(ux, uz) || 1;
     ux /= len; uz /= len;
+    const awayX = ux, awayZ = uz;
+    { const c = Math.cos(a.fleeJit ?? 0), s = Math.sin(a.fleeJit ?? 0); [ux, uz] = [ux * c - uz * s, ux * s + uz * c]; } // a little jitter, never toward the threat
     let runMult = 1;
     // Skittish animals (open slopes) bolt across the slope rather than straight away, so a walker sees them run past.
-    if (a.state === "flee" && sp.skittish && !a.flying && a.fleeT < T.skittishRun.time) {
+    if (a.state === "flee" && sp.skittish && !a.flying && a.fleeT < T.skittishRun.time && !driving()) {
       const turn = a.fleeSide * T.skittishRun.turn, c = Math.cos(turn), s = Math.sin(turn);
       [ux, uz] = [ux * c - uz * s, ux * s + uz * c];
       runMult = T.skittishRun.speed;
@@ -650,8 +660,13 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     const mx = (bounds.minX + bounds.maxX) / 2 - a.x, mz = (bounds.minZ + bounds.maxZ) / 2 - a.z;
     const edge = Math.min(a.x - bounds.minX, bounds.maxX - a.x, a.z - bounds.minZ, bounds.maxZ - a.z);
     if (edge < 8) {
-      const k = (1 - edge / 8) * 0.8, ml = Math.hypot(mx, mz) || 1;
-      ux = ux * (1 - k) + (mx / ml) * k; uz = uz * (1 - k) + (mz / ml) * k;
+      let k = (1 - edge / 8) * 0.8;
+      const ml = Math.hypot(mx, mz) || 1;
+      let bx = ux * (1 - k) + (mx / ml) * k, bz = uz * (1 - k) + (mz / ml) * k;
+      while (k > 0.05 && (bx * awayX + bz * awayZ) / (Math.hypot(bx, bz) || 1) < 0.4) { // never bend back across the threat
+        k *= 0.5; bx = ux * (1 - k) + (mx / ml) * k; bz = uz * (1 - k) + (mz / ml) * k;
+      }
+      if ((bx * awayX + bz * awayZ) / (Math.hypot(bx, bz) || 1) >= 0.4) { ux = bx; uz = bz; }
     }
     const speed = sp.flee * (a.state === "wounded" ? 0.75 : 1) * runMult;
     if (a.flying) {
@@ -670,7 +685,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
   }
 
   // ---- shots -----------------------------------------------------------------------------------------------
-  function drop(a, quality) {
+  function drop(a, quality, by = null) {
     a.state = "down"; a.timer = 1.1; a.quality = quality; a.flying = false; a.y = 0;
     // Dead on the water: it drifts to the nearest shore (the bundle appears there) and floats meanwhile.
     a.floating = !!wetAt(a.x, a.z);
@@ -680,7 +695,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       if (shore) { a.drift = shore; a.timer = Math.min(40, Math.hypot(shore.x - a.x, shore.z - a.z) / DRIFT_SPEED + 0.8); }
     }
     hunt.stats.kills++;
-    emit({ type: "down", id: a.id, speciesId: a.speciesId, quality, value: a.sp.value, x: a.x, z: a.z });
+    emit({ type: "down", id: a.id, speciesId: a.speciesId, quality, value: a.sp.value, x: a.x, z: a.z, by });
   }
 
   /** Resolve a shot where it stopped: hit = { animal, zone } for an eligible animal, blocked = the shot was stopped. */
@@ -812,15 +827,55 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
   }
 
   // ---- public ----------------------------------------------------------------------------------------------
+  let prevX = 0, prevZ = 0;
+  /**
+   * A bike or truck at speed that touches an animal's body ellipse (the path since last frame counts): small animals and
+   * lucky big ones drop as a "good" (not clean) kill, other big ones are wounded and flee; a bear is only knocked off
+   * (wounded, never killed). Nothing happens in a closed spot (canHitAt) or below VEHICLE_HIT.minSpeed.
+   */
+  function runOver(px, pz) {
+    const v = VEHICLE_HIT[player.vehicle];
+    if (!v || player.speed < v.minSpeed || !canHitAt(player.x, player.z)) return;
+    const seg = Math.hypot(player.x - px, player.z - pz), n = seg > 0.3 && seg < 4 ? Math.ceil(seg / 0.3) : 1;
+    for (const a of animals) {
+      if (!a || !alive(a) || a.flying || a.scripted || !canHitAt(a.x, a.z) || hunt.time - (a.vehHit ?? -9) < 1.5) continue;
+      const e = animalZone(a, "body"), s = Math.sin(a.facing), c = Math.cos(a.facing);
+      let touched = false;
+      for (let i = 1; i <= n && !touched; i++) {
+        const t = n === 1 ? 1 : i / n, dx = px + (player.x - px) * t - e.x, dz = pz + (player.z - pz) * t - e.z;
+        const lf = dx * s + dz * c, lr = dx * c - dz * s;
+        touched = (lr / (e.rx + v.radius)) ** 2 + (lf / (e.rz + v.radius)) ** 2 <= 1;
+      }
+      if (!touched) continue;
+      a.vehHit = hunt.time;
+      hunt.stats.hits++; hunt.stats.body++;
+      if (a.sp.danger || (a.sp.size !== "small" && rng.next() >= (a.sp.bigKillChance ?? T.bigKillChance))) {
+        if (a.state === "flee" && a.sp.danger) continue;
+        a.hits++; a.limp = true;
+        emit({ type: "hit", zone: "body", quality: "wounded", id: a.id, speciesId: a.speciesId, weapon: "vehicle", x: a.x, z: a.z });
+        emit({ type: "wound", id: a.id, speciesId: a.speciesId, x: a.x, z: a.z });
+        if (!a.sp.danger && a.hits >= a.sp.bodyHits) { drop(a, "good", "vehicle"); continue; }
+        a.state = "idle";
+        startFlee(a, player, true, "noise");
+      } else {
+        emit({ type: "hit", zone: "body", quality: "good", id: a.id, speciesId: a.speciesId, weapon: "vehicle", x: a.x, z: a.z });
+        drop(a, "good", "vehicle");
+      }
+    }
+  }
+
   function update(dt, { player: pl, wind } = {}) {
     events.splice(0, delivered);
+    prevX = player.x; prevZ = player.z;
     if (pl) {
       const mx = pl.x - player.x, mz = pl.z - player.z;
+      prevX = player.x; prevZ = player.z;
       if (mx * mx + mz * mz > 1e-4 && mx * mx + mz * mz < 25) hunt.heading = { ang: Math.atan2(mz, mx) }; // which way the player last walked
       player.x = pl.x; player.z = pl.z; player.moving = !!pl.moving; player.sneak = !!pl.sneak;
       player.facing = pl.facing ?? player.facing;
       player.flashlight = !!pl.flashlight;
       player.safe = !!pl.safe;
+      player.vehicle = pl.vehicle ?? null; player.speed = pl.speed ?? 0;
     }
     if (groundAt) hunt.ground = groundAt(player.x, player.z);
     if (wind) { hunt.wind.dx = wind.dx; hunt.wind.dz = wind.dz; hunt.wind.speed = wind.speed; }
@@ -828,6 +883,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     hunt.attackCooldown = Math.max(0, hunt.attackCooldown - dt);
     director(dt);
     for (let i = animals.length - 1; i >= 0; i--) if (animals[i]) updateAnimal(animals[i], dt);
+    runOver(prevX, prevZ);
     updateProjectiles(dt);
     delivered = events.length;
     return hunt;
