@@ -35,6 +35,7 @@ const PRECACHE = [
   "js/main.js",
   "js/app/discoveries.js",
   "js/app/tours.js",
+  "js/app/huntSession.js",
   "js/game/fauna.js",
   "js/render/fauna.js",
   "js/game/content.js",
