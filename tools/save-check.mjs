@@ -15,6 +15,9 @@ import { priceOf, sellOne } from "../js/game/economy.js";
 import { stageOf as projectStage } from "../js/game/projects.js";
 import { goalOf, MAX_PINS } from "../js/game/projectPins.js";
 import { isWalkable } from "../js/game/world.js";
+import { pointsFree, pointsTotal, pointsAtLevel, levelOf } from "../js/game/skills.js";
+
+const CELLAR_BONUS_MAX = C.SKILLS_BY_ID.cellar_keeper.max * C.SKILLS_BY_ID.cellar_keeper.per;
 
 const RUNS = Number(process.argv[2]) || 4000;
 let failures = 0;
@@ -193,9 +196,30 @@ check("rich save", rich);
   }
   const item = (uid, extra = {}) => ({ uid, speciesId: C.FISH[0].id, rarity: "common", sizeCm: C.FISH[0].sizeCm[0], value: 10, ...extra });
   const c = deserialize({ version: 13, cellar: { tier: 9, items: [item(1), item(1), { ...item(2), speciesId: "nope" }, null, 7, item(3), ...Array.from({ length: 60 }, (_, i) => item(10 + i))] } }).cellar;
-  if (c.tier !== 2 || c.items.length !== C.CELLAR[2].slots || c.items[0].uid !== 1 || c.items[1].uid !== 3) fail("cellar sanitizing", `${c.tier}/${c.items.length}`);
+  if (c.tier !== 2 || c.items.length !== C.CELLAR[2].slots + CELLAR_BONUS_MAX || c.items[0].uid !== 1 || c.items[1].uid !== 3) fail("cellar sanitizing", `${c.tier}/${c.items.length}`);
   if (deserialize({ version: 13, cellar: { tier: 0, items: [item(1)] } }).cellar.items.length) fail("a tier 0 cellar holds nothing");
-  if (deserialize({ version: 13, cellar: { tier: 1, items: Array.from({ length: 40 }, (_, i) => item(i + 1)) } }).cellar.items.length !== C.CELLAR[1].slots) fail("tier 1 capacity");
+  if (deserialize({ version: 13, cellar: { tier: 1, items: Array.from({ length: 60 }, (_, i) => item(i + 1)) } }).cellar.items.length !== C.CELLAR[1].slots + CELLAR_BONUS_MAX) fail("tier 1 capacity");
+}
+// Skills: removed or unknown skill ids are dropped (their points are free again, because points derive from XP), ranks are
+// clamped, a capstone without its 10 branch points resets the tree, and the new tree is valid for a late save.
+{
+  const xp = 250000; // level 30+
+  const a = deserialize({ version: 13, xp, skills: { steady_hands: 3, iron_grip: 3, removed_skill: 5, quick_reflexes: 9 } });
+  if (a.skills.removed_skill || a.skills.quick_reflexes !== 2) fail("skills: unknown ids are dropped and ranks clamped", JSON.stringify(a.skills));
+  if (pointsFree(a) !== pointsTotal(xp) - 8) fail("skills: points of dropped skills must be refunded", `${pointsFree(a)}`);
+  const fat = {}; for (const sk of C.SKILLS) if (sk.branch === "angler") fat[sk.id] = sk.max;
+  const b = deserialize({ version: 13, xp, skills: fat });
+  if (!b.skills.hot_streak) fail("skills: a full angler branch loads", JSON.stringify(b.skills));
+  const c = deserialize({ version: 13, xp, skills: { hot_streak: 2 } });
+  if (Object.keys(c.skills).length) fail("skills: a capstone without branch points resets the tree", JSON.stringify(c.skills));
+  const d = deserialize({ version: 13, xp: 800, skills: fat });
+  if (Object.keys(d.skills).length) fail("skills: more ranks than points resets the tree", JSON.stringify(d.skills));
+  if (pointsAtLevel(4) !== 3 || pointsAtLevel(5) !== 5 || pointsAtLevel(20) !== 23 || pointsAtLevel(C.LEVEL_CAP) !== 41) fail("skills: points per level", `${pointsAtLevel(20)}, ${pointsAtLevel(C.LEVEL_CAP)}`);
+  if (levelOf(10 ** 9) !== C.LEVEL_CAP) fail("skills: level cap");
+  for (const sk of C.SKILLS) {
+    const below = C.SKILLS.filter(o => o.branch === sk.branch && o.tier < sk.tier).reduce((n, o) => n + o.max, 0);
+    if (below < C.TIER_POINTS[sk.tier]) fail("skills: tier unreachable", sk.id);
+  }
 }
 // An older tour (before the open-world steps): unknown or old step ids are dropped and the tour continues.
 {

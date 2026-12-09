@@ -8,13 +8,14 @@
 // release or drop anything: they fail when the target is full.
 import { CELLAR, FISH_BY_ID, GAME_BY_ID, LOCATION_LABELS, GROUND_NAMES } from "./content.js";
 import { bagFull } from "./economy.js";
+import { skillEffects } from "./skills.js";
 
 export const MAX_CELLAR_TIER = CELLAR.length - 1;
 export const emptyCellar = () => ({ tier: 0, items: [] });
 
 export const cellarTier = state => state.cellar?.tier ?? 0;
 export const cellarOwned = state => cellarTier(state) > 0;
-export const cellarCapacity = state => CELLAR[cellarTier(state)].slots;
+export const cellarCapacity = state => cellarOwned(state) ? CELLAR[cellarTier(state)].slots + skillEffects(state).cellarBonus : 0; // Cold Storage adds slots
 export const cellarFull = state => state.cellar.items.length >= cellarCapacity(state);
 
 /** The next tier's definition ({ tier, name, price, slots }) or null when the cellar is fully built. */

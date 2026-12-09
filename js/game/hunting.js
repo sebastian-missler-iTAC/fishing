@@ -153,7 +153,7 @@ export function firstObstacle(obstacles, ax, az, bx, bz, heightAt = null) {
 /**
  * species: { id: species } table (the demo's by default). groundAt(x, z): the hunting ground id at a point, or null; when
  * given, the director only spawns while the player stands in a ground, only inside that ground and only species listed
- * for it (`sp.grounds`). hunt.effects holds skill multipliers { notice, vital } (1 = none).
+ * for it (`sp.grounds`). hunt.effects holds skill multipliers { notice, vital, scent, lamp, patience } (1 = none) and bigKill (added chance, 0 = none).
  * hotspots: [{ x, z, r }] small habitats (Tern Isle) where the director also tries a random point out of view when the player is near.
  * placeAt(x, z): { ground, tags, wet } for a point where animals may live, or null (village, open plain). When given it
  * replaces the ground rule: the director spawns anywhere a species lives (`sp.grounds` or `sp.habitats` tags), also
@@ -177,7 +177,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     attackCooldown: 0, attacks: 0, // bears: seconds until the next one may charge, mauls so far
     stats: { shots: 0, hits: 0, vital: 0, body: 0, misses: 0, kills: 0 },
     player: { x: 0, z: 0, moving: false, sneak: false, facing: 0, flashlight: false, safe: false, vehicle: null, speed: 0 }, wind: { dx: 0, dz: 0, speed: 0 },
-    species, ground: null, effects: { notice: 1, vital: 1 }, heading: null,
+    species, ground: null, effects: { notice: 1, vital: 1, scent: 1, lamp: 1, patience: 1, bigKill: 0 }, heading: null,
   };
   const { animals, projectiles, events, groups, player } = hunt;
   let delivered = 0; // events already handed out by the previous update (shots fired between updates are kept)
@@ -384,7 +384,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     if (illuminated && player.flashlight) {
       const dx = a.x - player.x, dz = a.z - player.z, d = Math.hypot(dx, dz) || 1;
       const facing = (dx * Math.sin(player.facing) + dz * Math.cos(player.facing)) / d;
-      light = facing > 0.75 ? 1.6 : 1.2;
+      light = 1 + (facing > 0.75 ? 0.6 : 0.2) * hunt.effects.lamp; // Shaded Lantern halves it
     }
     // A running engine is heard from far away and nobody sneaks on a bike or truck.
     const engine = driving() ? VEHICLE_NOISE[player.vehicle] ?? 1.5 : 0;
@@ -523,11 +523,12 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     // The clock: it only runs while the lion is behind the player and close enough to spring.
     if (cosA < st.backCos && d < st.pounceDist) S.backT += dt;
     else S.backT = Math.max(0, S.backT - dt * (cosA > 0.3 ? 2 : 0.5));
-    if (!S.warned && S.backT > st.patience * 0.6) { S.warned = true; emit({ type: "stalkTell", id: a.id, speciesId: a.speciesId, x: a.x, z: a.z, close: true }); }
-    if (S.backT < st.patience * 0.3) S.warned = false;
-    if (S.backT >= st.patience) {
+    const patience = st.patience * hunt.effects.patience; // Cave Calm
+    if (!S.warned && S.backT > patience * 0.6) { S.warned = true; emit({ type: "stalkTell", id: a.id, speciesId: a.speciesId, x: a.x, z: a.z, close: true }); }
+    if (S.backT < patience * 0.3) S.warned = false;
+    if (S.backT >= patience) {
       if (startCharge(a)) return; // the pounce: a short crouch, then the same charge as a bear
-      S.backT = st.patience * 0.55; // cooldown or someone else is mauling: not now
+      S.backT = patience * 0.55; // cooldown or someone else is mauling: not now
     }
     S.tell -= dt;
     if (S.tell <= 0 && d < 18) { emit({ type: "stalkTell", id: a.id, speciesId: a.speciesId, x: a.x, z: a.z, close: false }); S.tell = rng.range(5.5, 10); }
@@ -547,7 +548,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
   }
 
   /** Wind carries scent from the player to the animal when the animal is downwind of them (inside a ~60 degree cone). */
-  const scentRadius = a => a.sp.alertRadius * T.scentMult;
+  const scentRadius = a => a.sp.alertRadius * T.scentMult * hunt.effects.scent;
   function scentReaches(a, d) {
     if (T.windless) return !a.sp.skittish && d > 1e-6 && d < a.sp.alertRadius * T.scentOmni; // still air: every way, a short way
     const w = hunt.wind, wl = Math.hypot(w.dx, w.dz);
@@ -719,7 +720,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       } else {
         hunt.stats.body++;
         // A body hit on a big animal drops it with bigKillChance; otherwise it is wounded (the second hit, or third, drops it).
-        const lucky = rng.next() < (a.sp.bigKillChance ?? T.bigKillChance);
+        const lucky = rng.next() < (a.sp.bigKillChance ?? T.bigKillChance) + hunt.effects.bigKill;
         a.hits++;
         if (lucky || a.hits >= a.sp.bodyHits) {
           emit({ type: "hit", zone: "body", quality: "good", id: a.id, speciesId: a.speciesId, weapon: p.wid, x: a.x, z: a.z });
@@ -849,7 +850,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       if (!touched) continue;
       a.vehHit = hunt.time;
       hunt.stats.hits++; hunt.stats.body++;
-      if (a.sp.danger || (a.sp.size !== "small" && rng.next() >= (a.sp.bigKillChance ?? T.bigKillChance))) {
+      if (a.sp.danger || (a.sp.size !== "small" && rng.next() >= (a.sp.bigKillChance ?? T.bigKillChance) + hunt.effects.bigKill)) {
         if (a.state === "flee" && a.sp.danger) continue;
         a.hits++; a.limp = true;
         emit({ type: "hit", zone: "body", quality: "wounded", id: a.id, speciesId: a.speciesId, weapon: "vehicle", x: a.x, z: a.z });

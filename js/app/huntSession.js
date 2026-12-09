@@ -144,7 +144,7 @@ export function createHuntSession({ game, ui, audio, input, renderer, afterChang
         b.reload = 0.5;
       } else {
         ensureHunt().fire(w, { from: { x: p.x, z: p.z }, target: { x: b.x, z: b.z }, aimTime: b.aimTime, moving: game.walking });
-        b.reload = w.reload;
+        b.reload = w.reload * skills.skillEffects(state).reloadMult; // Quick Nock
       }
       b.aimTime = 0;
     }
@@ -274,6 +274,10 @@ export function createHuntSession({ game, ui, audio, input, renderer, afterChang
     const fx = skills.skillEffects(state);
     hunt.effects.notice = fx.noticeMult; // Light Step
     hunt.effects.vital = fx.vitalMult; // Clean Shot
+    hunt.effects.scent = fx.scentMult; // Wind Reader
+    hunt.effects.lamp = fx.lampMult; // Shaded Lantern
+    hunt.effects.patience = fx.patienceMult; // Cave Calm
+    hunt.effects.bigKill = fx.bigKillBonus; // Deadeye
     syncSought(hunt);
     const flashlightActive = game.flashlight && !state.riding && (area === "mine" || ["dusk", "night"].includes(timeBucket(state.timeMs)));
     const safe = !!state.riding || (area === "mine" ? mineSafeAt(state.player.x, state.player.z) : huntLogic.attackSafe(state.player.x, state.player.z));

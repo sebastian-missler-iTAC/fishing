@@ -43,6 +43,7 @@ export function getStats(state, bucket, weather = "clear") {
     weather,
     secondWind: fx.secondWind,
     xpMult: fx.xpMult,
+    harpoonSpare: fx.harpoonSpare,
     gear: { ...state.gear },
   };
 }
@@ -153,6 +154,7 @@ export function startCast(rng, location, bucket, stats, hunt = null, mode = "rod
   return {
     phase: "cast",
     mode, // "rod" | "harpoon" (the trawler's bow: giants only)
+    harpoonSpare: harpooning ? stats.harpoonSpare ?? 0 : 0, // Harpoon Hand: extra harpoons for a giant
     location,
     bucket,
     spotVariant: options.spot,
@@ -208,7 +210,7 @@ function createHarpoon(session, rng) {
   return {
     need: h.hits,
     hits: 0,
-    left: h.hits + HARPOON_GAME.spare + (perfect ? 1 : 0), // a perfect sighting earns one spare harpoon
+    left: h.hits + HARPOON_GAME.spare + (perfect ? 1 : 0) + (session.practice ? 0 : session.harpoonSpare ?? 0), // a perfect sighting earns one spare harpoon
     width: h.width + (session.practice ? 0 : HARPOON_GAME.widthBonus),
     speed: h.speed * (session.practice ? 1 : HARPOON_GAME.speedMult),
     pos: rng.range(0.25, 0.75),

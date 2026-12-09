@@ -1,5 +1,9 @@
 // Plain-data game state, plus (de)serialization with defensive validation for saves.
-import { STARTING_COINS, DAY_LENGTH_MS, FISH_BY_ID, GEAR, GEAR_SLOTS, RARITIES, FISH, PERMITS, BAGS, STREAK, MILESTONES, VEHICLES, PROJECT_BY_ID, CELLAR } from "./content.js";
+import { STARTING_COINS, DAY_LENGTH_MS, FISH_BY_ID, GEAR, GEAR_SLOTS, RARITIES, FISH, PERMITS, BAGS, STREAK, MILESTONES, VEHICLES, PROJECT_BY_ID, CELLAR, SKILLS_BY_ID } from "./content.js";
+
+// Most slots Big Cooler and Cold Storage can add, so a save made with the skill keeps its items when it is loaded.
+const COOLER_BONUS_MAX = SKILLS_BY_ID.cooler_master.max * SKILLS_BY_ID.cooler_master.per;
+const CELLAR_BONUS_MAX = SKILLS_BY_ID.cellar_keeper.max * SKILLS_BY_ID.cellar_keeper.per;
 import { sanitizeProjects, missingConditions } from "./projects.js";
 import { sanitizePins } from "./projectPins.js";
 import { WORLD, isWalkable, TRAVEL } from "./world.js";
@@ -212,7 +216,7 @@ export function deserialize(data) {
       if (!fish || seen.has(fish.uid)) continue;
       s.cooler.push(fish);
       seen.add(fish.uid);
-      if (s.cooler.length === VEHICLES.truck.coolerSlots) break;
+      if (s.cooler.length === VEHICLES.truck.coolerSlots + COOLER_BONUS_MAX) break;
     }
   }
   // The cellar (added to v13 later): a known tier, items validated like the bag's, capped at the tier's slots. Older saves have none.
@@ -221,7 +225,7 @@ export function deserialize(data) {
     s.cellar.tier = tier;
     if (tier > 0 && Array.isArray(data.cellar.items)) {
       for (const item of data.cellar.items) {
-        if (s.cellar.items.length >= CELLAR[tier].slots) break;
+        if (s.cellar.items.length >= CELLAR[tier].slots + CELLAR_BONUS_MAX) break;
         const fish = cleanItem(item, legacyHunting);
         if (!fish || seen.has(fish.uid)) continue;
         s.cellar.items.push(fish);
@@ -334,6 +338,6 @@ function cleanFish(f) {
     rarity: f.rarity,
     sizeCm: cleanSize(f.speciesId, f.sizeCm),
     value: Math.max(1, Math.round(num(f.value, 1))),
-    ...(num(f.streakBonus, 0) > 0 ? { streakBonus: Math.min(STREAK.maxFish * STREAK.perFish, num(f.streakBonus, 0)) } : {}),
+    ...(num(f.streakBonus, 0) > 0 ? { streakBonus: Math.min(STREAK.maxFish * STREAK.perFish * 2, num(f.streakBonus, 0)) } : {}),
   };
 }
