@@ -68,6 +68,7 @@ const PRECACHE = [
   "js/game/letters.js",
   "js/game/mine.js",
   "js/game/talk.js",
+  "js/game/lifeSites.js",
   "js/game/life.js",
   "js/game/lifePlan.js",
   "js/game/lifeRoutes.js",
