@@ -260,6 +260,25 @@ export function createUI(handlers) {
     updateUiSize(size);
     handlers.setPref("uiSize", size);
   });
+  // FPS meter: frames and the slowest frame of the last second (runtime pref "showFps").
+  const fpsMeter = $("fps-meter"), fpsToggle = $("fps-toggle");
+  let fpsOn = false, fpsFrames = 0, fpsWorst = 0, fpsLast = 0, fpsMark = 0;
+  function fpsTick(now) {
+    if (!fpsOn) return;
+    if (fpsLast) fpsWorst = Math.max(fpsWorst, now - fpsLast);
+    fpsLast = now; fpsFrames++;
+    if (now - fpsMark >= 1000) {
+      fpsMeter.textContent = `${Math.round(fpsFrames * 1000 / (now - fpsMark))} FPS  (worst ${Math.round(fpsWorst)} ms)`;
+      fpsFrames = 0; fpsWorst = 0; fpsMark = now;
+    }
+    requestAnimationFrame(fpsTick);
+  }
+  function setFpsMeter(on) {
+    fpsOn = !!on; fpsMeter.hidden = !fpsOn; fpsToggle.checked = fpsOn;
+    if (fpsOn) { fpsLast = 0; fpsFrames = 0; fpsWorst = 0; fpsMark = performance.now(); requestAnimationFrame(fpsTick); }
+  }
+  setFpsMeter(handlers.getPrefs().showFps);
+  fpsToggle.addEventListener("change", () => { setFpsMeter(fpsToggle.checked); handlers.setPref("showFps", fpsToggle.checked); });
   // Fullscreen toggle: desktop shell only (window.desktop comes from desktop/preload.js).
   const fullscreenToggle = $("fullscreen-toggle");
   if (window.desktop) {

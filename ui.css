@@ -270,3 +270,5 @@ body:not(.touch) .map-canvas { cursor: var(--cursor-cross); }
 .danger-pulse.on { animation: danger-pulse 1.2s ease-out; }
 .danger-pulse.strong { background: radial-gradient(ellipse at center, rgb(110 18 14 / 0.04) 25%, rgb(176 36 28 / 0.62) 100%); animation-duration: 1.9s; }
 @keyframes danger-pulse { 0% { opacity: 0; } 16% { opacity: 1; } 100% { opacity: 0; } }
+
+#fps-meter { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 60; padding: 2px 10px; border-radius: 10px; background: rgba(40, 28, 18, .72); color: #ffe9b8; font: 600 12px/1.5 system-ui, sans-serif; pointer-events: none; letter-spacing: .03em; }
