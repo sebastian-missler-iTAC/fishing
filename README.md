@@ -107,6 +107,7 @@ js/game/        content data, state + save validation, time, world map/terrain/c
 js/render/      Three.js scene built from world data (models in js/render/models/); reads state each frame
 js/input/       keyboard, pointer and joystick -> game actions
 js/ui/          HUD, fishing panel, shop/bag/wallboard dialogs, procedural fish SVGs
+js/app/         glue wired up by js/main.js: saves and menus, discoveries, tours, hunt session, interactions, debug hook
 js/persistence/ IndexedDB saves (one per game) and save export/import files
 js/audio/       music player (assets/music/*.mp3 playlists), procedural ambience and sound effects
 sw.js           hand-written service worker (versioned precache, cache-first)

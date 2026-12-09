@@ -1,7 +1,7 @@
 // World interactions glue: what E does at doors, docks, shops, boards, the garage and the bed, travel between areas,
 // mounting vehicles, the cooler, permits and the boat / trawler / harpoon purchase dialogs. Wired up by js/main.js.
 import * as content from "../game/content.js";
-import { state } from "../game/runtime.js";
+import { state, rng } from "../game/runtime.js";
 import { advanceTime, timeBucket, sleepUntil } from "../game/time.js";
 import { TRAVEL } from "../game/world.js";
 import { MINE_DOOR, mineOpen } from "../game/mine.js";
