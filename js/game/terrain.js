@@ -55,6 +55,19 @@ function noiseLattice(scale, seed) {
   } };
 }
 
+// --- Islets (MAP.islands) -----------------------------------------------------------------------------
+/** The waterline radius of an islet in the direction `a` (radians): a gently lobed circle, so the shore is not a perfect disc. */
+export const islandR = (isl, a) => isl.r * (1 + 0.1 * Math.sin(2 * a + isl.x) + 0.06 * Math.sin(3 * a + 1.3) + 0.04 * Math.sin(5 * a + isl.z));
+/** Distance from an islet's centre in units of its own waterline radius there: below 1 is inside the shoreline. */
+export function islandU(isl, x, z) { const dx = x - isl.x, dz = z - isl.z; return Math.hypot(dx, dz) / islandR(isl, Math.atan2(dz, dx)); }
+/** The islet whose shoreline contains the point (dry land and the wading ring), or null. */
+export function islandAt(x, z) {
+  for (const isl of MAP.islands ?? []) if (Math.abs(x - isl.x) < isl.r * 1.3 && Math.abs(z - isl.z) < isl.r * 1.3 && islandU(isl, x, z) < 1) return isl;
+  return null;
+}
+/** The shoreline of an islet as a closed polygon [[x, z], ...] (for foam and maps). */
+export const islandOutline = (isl, n = 36) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2, r = islandR(isl, a); return [isl.x + Math.cos(a) * r, isl.z + Math.sin(a) * r]; });
+
 export function pointInPolygon(x, z, poly) {
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -133,6 +146,12 @@ function riverHit(river, x, z) {
   return best;
 }
 
+/** Is this point dry land of an islet (above the sea surface)? Cheap for everything far from the islets. */
+function dryIslet(x, z, surfaceY) {
+  for (const isl of MAP.islands ?? []) if (Math.abs(x - isl.x) < isl.r * 1.3 && Math.abs(z - isl.z) < isl.r * 1.3) return heightAt(x, z) > surfaceY;
+  return false;
+}
+
 /**
  * The water at a point: { id, location, kind, surfaceY, zone?, t? } or null. Rivers report `t` (0 = source, 1 = mouth)
  * and the `zone` id from the river's zone fractions. Water starts at the polygon edge / half the river width.
@@ -144,6 +163,7 @@ export function waterAt(x, z) {
     if (body.poly) {
       const [x0, z0, x1, z1] = body.bbox;
       if (x < x0 || x > x1 || z < z0 || z > z1 || !pointInPolygon(x, z, body.poly)) continue;
+      if (body.kind === "sea" && dryIslet(x, z, body.surfaceY)) continue; // the sea does not cover an islet's dry land
       return { id: body.id, location: body.location, kind: body.kind, surfaceY: body.surfaceY };
     }
     const hit = riverHit(body, x, z);
@@ -333,6 +353,20 @@ function carveStream(s) {
   }
 }
 
+/** Raise an islet out of the sea floor: a flat crown, a soft rolling slope to the waterline and a shelf that fades into the sea bed. */
+function raiseIsland(isl, noise) {
+  const sea = MAP.water.find(w => w.kind === "sea").surfaceY, reach = isl.r * 1.4 + 2;
+  for (let iz = Math.max(0, Math.floor(isl.z - reach - Z0)); iz <= Math.min(SZ, Math.ceil(isl.z + reach - Z0)); iz++) {
+    for (let ix = Math.max(0, Math.floor(isl.x - reach - X0)); ix <= Math.min(SX, Math.ceil(isl.x + reach - X0)); ix++) {
+      const x = X0 + ix, z = Z0 + iz, u = islandU(isl, x, z), idx = iz * NX + ix;
+      if (u >= 1.9) continue;
+      const bump = (noise.sample(x, z) - 0.5) * 0.5 * smooth(1, 0.55, u); // a little roll on the slopes
+      const h = u < 1 ? lerp(sea, isl.top, smooth(1, 0.28, u)) + bump : lerp(sea, grid[idx], smooth(1, 1.9, u));
+      if (h > grid[idx]) grid[idx] = h;
+    }
+  }
+}
+
 function buildHeights() {
   grid = new Float32Array(NX * NZ);
   roadEdge = new Float32Array(NX * NZ).fill(999);
@@ -373,6 +407,7 @@ function buildHeights() {
   for (const w of WATER) if (w.poly) carvePolygon(w);
   for (const w of WATER) if (w.path) carveRiver(w);
   for (const s of MAP.streams ?? []) carveStream(s);
+  for (const isl of MAP.islands ?? []) raiseIsland(isl, noiseB);
   // Steepness per 1x1 cell.
   steep = new Uint8Array(SX * SZ);
   for (let iz = 0; iz < SZ; iz++) for (let ix = 0; ix < SX; ix++) {
@@ -410,8 +445,9 @@ export const roads = () => MAP.roads;
 export const bridges = () => MAP.bridges;
 export const piers = () => MAP.buildings.filter(b => b.kind === "pier");
 
-// Decks that finished village projects add at runtime (js/game/projects.js projectDecks): { id, x, z, w, d, ry } piers over water.
+// Decks that finished village projects add at runtime (js/game/projects.js projectDecks): { id, x, z, w, d, ry, y } piers over water.
 // They act exactly like the map's piers: walkable, a deck to stand on, not water for casting. Empty in tools and new games.
+// A deck may slope: `y0` at its local -z end and `y1` at +z (the arched Island Bridge is a chain of such ramps), else `y` is flat.
 let extraDecks = [];
 export function setExtraDecks(decks) {
   const next = decks.map(d => ({ ...d, kind: "pier" }));
@@ -456,7 +492,7 @@ export function deckAt(x, z, inset = 0) {
   }
   for (const b of extraDecks) {
     const [lx, lz] = toLocal(b, x, z);
-    if (Math.abs(lx) <= b.w / 2 - inset && Math.abs(lz) <= b.d / 2 - inset) return { kind: "pier", id: b.id, y: b.y ?? PIER_DECK_Y };
+    if (Math.abs(lx) <= b.w / 2 - inset && Math.abs(lz) <= b.d / 2 - inset) return { kind: "pier", id: b.id, y: b.y1 === undefined ? b.y ?? PIER_DECK_Y : lerp(b.y0, b.y1, clamp(lz / b.d + 0.5, 0, 1)) };
   }
   for (const b of MAP.bridges) {
     const [lx, lz] = toLocal(b, x, z);
@@ -768,6 +804,7 @@ function buildWalk() {
   // The walk grid only tests a cell centre, so objects get a small margin.
   for (const r of decorSolids()) setRect(r, r.w / 2 + (r.wall ? 0.25 : 0.2), r.d / 2 + (r.wall ? 0.25 : 0.2), r.wall ? BLOCK.building : BLOCK.prop);
   for (const [, x, z, s, ry, w, d] of MAP.roadside) setRect({ x, z, ry }, w * s / 2 + 0.18, d * s / 2 + 0.18, BLOCK.prop);
+  for (const isl of MAP.islands ?? []) for (const [, x, z, , , r] of isl.props) if (r) setCircle(x, z, r, BLOCK.prop); // palms, the hut, the cairn, boulders
   for (const [x, z, s] of trees()) setCircle(x, z, 0.5 * s + 0.3, BLOCK.tree);
   for (const [x, z, s] of rocks()) setCircle(x, z, 0.85 * s + 0.25, BLOCK.rock);
   for (const [type, x, z, s, ry] of decor()) {

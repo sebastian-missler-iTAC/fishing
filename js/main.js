@@ -1496,7 +1496,7 @@ function makeMineHunt() {
   const places = minePlaces();
   game.huntRng ??= createRng((state.rngSeed ^ 0x6a09e667) >>> 0);
   const hunt = createHunt(game.huntRng, {
-    bounds: WORLD.mine, isWalkable: places.landOk, groundAt: huntLogic.groundAt, placeAt: places.placeAt, swimOk: places.swimOk, wetAt: places.wetAt, shoreOf: places.shoreOf,
+    bounds: WORLD.mine, isWalkable: places.landOk, groundAt: huntLogic.groundAt, placeAt: places.placeAt, hotspots: huntLogic.HUNT_HOTSPOTS, swimOk: places.swimOk, wetAt: places.wetAt, shoreOf: places.shoreOf,
     groundTuning: Object.fromEntries(content.HUNT_GROUNDS.filter(g => g.tuning).map(g => [g.id, g.tuning])),
     species: content.GAME_BY_ID, tuning: { ...content.HUNT_TUNING, roost: { x: MINE.cx + ROOST.x, z: MINE.cz + ROOST.z } }, obstacles: minePillars(), bucket: timeBucket(state.timeMs),
     spawnOk: huntLogic.spawnOk, canHitAt: () => true, solidAt: mineSolid, sightClear: mineSightClear, spawnPoints: mineSpawnPoints(),

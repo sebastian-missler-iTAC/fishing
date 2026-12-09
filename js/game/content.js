@@ -115,10 +115,12 @@ export const PROJECTS = [
     blurb: "A lit stretch of sea for night fishing.",
     stageNames: ["Dark", "Scaffolding", "Lamp room", "Relit"],
     reqs: [{ id: "sea", kind: "fish", location: "sea", count: 3 }, { id: "offshore", kind: "fish", location: "offshore", count: 1 }] },
-  { id: "islandBridge", name: "The Island Bridge", icon: "bridgeArch", coins: 25000, need: { trawler: true }, stages: [0.01, 0.5], later: true,
-    blurb: "A bridge to a small island off the beach.",
-    stageNames: ["Open water", "Piers in the surf", "Bridge deck", "Open"],
-    reqs: [{ id: "legend", kind: "legend", count: 1 }] },
+  { id: "islandBridge", name: "The Island Bridge", icon: "bridgeArch", coins: 25000, need: { trawler: true }, stages: [0.01, 0.5],
+    blurb: "A timber bridge from the east beach to Tern Isle, with island waters of its own and a shy shore bird.",
+    stageNames: ["Open water", "Piers in the surf", "Deck being laid", "Open"],
+    reqs: [{ id: "legend", kind: "legend", count: 1 }],
+    // An arched deck of `spans` sloped ramps from the beach (y0 at `from`) to the islet (y1 at `to`), `rise` higher in the middle (see archRects in projects.js).
+    deck: { id: "islandSpan", kind: "arch", from: [66, 90.6], to: [66, 116], w: 2.4, y0: 0.55, y1: 0.7, rise: 1.0, spans: 6 } },
 ];
 export const PROJECT_BY_ID = Object.fromEntries(PROJECTS.map(p => [p.id, p]));
 export const FREE_WATER = "lake";
@@ -144,7 +146,7 @@ export const HUNT_PERMIT_BY_REGION = {
   mountainRiver: "river", farBank: "river",
   westmoor: "forestRiver",
   mountainLake: "mountainLake", highlands: "mountainLake", peaks: "mountainLake",
-  beach: "sea", ocean: "sea",
+  beach: "sea", ocean: "sea", ternIsle: "sea",
   mine: "mountainLake", // the Old Mine: opened by its restoration project, and it asks for the Mountain Lake permit like the slopes above it
 };
 // The encounter director: few animals at a time, spawned out of view, and a quiet spell after a loud shot.
@@ -177,8 +179,8 @@ export const GROUND_NAMES = Object.fromEntries(HUNT_GROUNDS.map(g => [g.id, g.na
 // Habitats: places outside the four grounds where small game lives (see habitatsAt in hunt.js). A species lists the ground
 // ids it lives in (`grounds`, may be empty) and the habitat tags it lives at (`habitats`). Tags: trees = forest edges (any
 // spot near a few trees), lake / river = on the water itself (a water id such as mountainLake works too), shore = land beside
-// fresh water, coast = the beach by the sea, mountain = the Mountain Lake plateau and the peaks.
-export const HABITAT_NAMES = { trees: "Forest edges", lake: "Lakes", mountainLake: "Mountain Lake", river: "Rivers", shore: "Lake and river banks", coast: "Sea shore", mountain: "Mountain rocks", mountainBank: "Mountain River banks" };
+// fresh water, coast = the beach by the sea, island = Tern Isle (the islet reached by the Island Bridge), mountain = the Mountain Lake plateau and the peaks.
+export const HABITAT_NAMES = { trees: "Forest edges", lake: "Lakes", mountainLake: "Mountain Lake", river: "Rivers", shore: "Lake and river banks", coast: "Sea shore", island: "Tern Isle", mountain: "Mountain rocks", mountainBank: "Mountain River banks" };
 /** Where a game species lives, as readable names (grounds first, then habitats). */
 export const speciesPlaces = sp => [...sp.grounds.map(g => GROUND_NAMES[g]), ...(sp.habitats ?? []).map(h => HABITAT_NAMES[h])].filter(Boolean);
 // Game species. body/vital are hit ellipses in the animal's frame (rx across, rz along the facing, cz forward offset) and
@@ -283,6 +285,12 @@ export const GAME_SPECIES = [
   { id: "seal", name: "Grey Seal", kind: "mammal", size: "big", model: "seal", grounds: [], habitats: ["coast"], value: 150, xp: 40, weightKg: [60, 120],
     weights: { dawn: 2, day: 2, dusk: 1, night: 0.2 }, walk: 0.8, flee: 3.5, alertRadius: 7, alertTime: 1.6, groupSize: [1, 2], bodyHits: 2, wander: 2,
     body: { rx: 0.5, rz: 0.69, cz: -0.1 }, vital: { rx: 0.25, rz: 0.21, cz: 0.28 }, height: 0.55 },
+  // Tern Isle (the islet of the Island Bridge, habitat "island"): a rare shore bird that lives nowhere else. It spawns out of view
+  // around the islet as the player walks the bridge (the `hotspots` hook of createHunt, see huntPlaces in hunt.js).
+  { id: "crested_tern", name: "Crested Tern", kind: "bird", size: "small", model: "tern", grounds: [], habitats: ["island"], value: 900, xp: 85, weightKg: [0.2, 0.4],
+    weights: { dawn: 1.6, day: 2, dusk: 1.2, night: 0 }, walk: 0.8, flee: 9.5, alertRadius: 9, alertTime: 0.8, groupSize: [1, 2], bodyHits: 1, wander: 3,
+    body: { rx: 0.25, rz: 0.32, cz: 0 }, vital: { rx: 0.12, rz: 0.11, cz: 0.15 }, height: 0.6,
+    flavor: "A black-capped diver in white, shy of everything but the island it was born on." },
   // Bears: rare, heavy and dangerous (the brown bear is skittish like the rest of the slopes: it bolts when it notices you from
   // beyond a longbow's reach, so it is rifle game too). `danger`: they do not flee from a hit or a surprise. After a short warning (`warn`
   // seconds, rearing up) they charge at `charge` u/s and maul the player if they reach `reach`; `surprise` = the distance
@@ -425,6 +433,10 @@ export const FISH = [
   { id: "forest_lake_sturgeon", name: "Lake Sturgeon", location: "forestLake", times: ["dusk", "night"], pier: "forestPier", baseValue: 58, sizeCm: [100, 180], behavior: "heavy", assetId: "fish_lake_sturgeon", flavor: "An old armoured giant that glides under the planks without a ripple.", art: { color: "#6f6f58", back: "#3c4236", belly: "#dad2b2", fin: "#585c4a", shape: "sturgeon", pattern: "scutes", patternColor: "#cdc4a0", mouth: "barbels", len: 1, h: 0.22 } },
   { id: "forest_lake_muskellunge", name: "Muskellunge", location: "forestLake", times: ["dawn", "day"], pier: "forestPier", baseValue: 50, sizeCm: [70, 130], behavior: "frenzy", assetId: "fish_lake_muskellunge", flavor: "A long shadow by the pilings, patient as the pier itself.", art: { color: "#8d9b62", back: "#4a5a36", belly: "#ece4bc", fin: "#a8864a", shape: "pike", pattern: "vbars", patternColor: "#4e5b34", mouth: "duck", len: 1, h: 0.22 } },
   { id: "forest_lake_freshwater_jelly", name: "Freshwater Jellyfish", location: "forestLake", times: ["day", "dusk"], pier: "forestPier", baseValue: 190, sizeCm: [3, 6], behavior: "sting", special: true, weight: 0.07, assetId: "odd_freshwater_jelly", flavor: "A glass button of a bell, drifting through the lantern light.", art: { color: "#cfe6e2", back: "#9cc7c8", belly: "#eefaf6", fin: "#bde0d4", shape: "jelly", pattern: "rings", patternColor: "#7fb7a8" } },
+  // Island fish (`pier: "islandBridge"`): they bite only while the player casts from Tern Isle or the finished Island Bridge (pierStand in projects.js).
+  { id: "sea_bluefin_trevally", name: "Bluefin Trevally", location: "sea", times: ["dawn", "day"], pier: "islandBridge", baseValue: 170, sizeCm: [45, 110], behavior: "frenzy", assetId: "fish_bluefin_trevally", flavor: "An electric-blue hunter that bursts through the shallows around the bridge piers.", art: { color: "#86adc6", back: "#2c5f8e", belly: "#e8eff0", fin: "#e3bb4c", shape: "deep", pattern: "dots", patternColor: "#4cb8ea", len: 0.86, h: 0.5 } },
+  { id: "sea_rainbow_parrotfish", name: "Rainbow Parrotfish", location: "sea", times: ["day", "dusk"], pier: "islandBridge", baseValue: 135, sizeCm: [30, 70], behavior: "darting", assetId: "fish_rainbow_parrotfish", flavor: "Crunches coral all day and leaves the island's white sand behind.", art: { color: "#5db8a8", back: "#2b7f8d", belly: "#f3bccb", fin: "#e8719c", shape: "bass", pattern: "scales", patternColor: "#2a6f7c", mouth: "duck", len: 0.78, h: 0.45 } },
+  { id: "sea_lionfish", name: "Lionfish", location: "sea", times: ["dusk", "night", "dawn"], pier: "islandBridge", baseValue: 480, sizeCm: [18, 38], behavior: "sting", special: true, weight: 0.07, assetId: "odd_lionfish", flavor: "Wears a mane of venomous spines and drifts under the lantern light like it owns the place.", art: { color: "#c25a42", back: "#7c2e26", belly: "#f4dcc6", fin: "#e9a46c", shape: "deep", pattern: "vbars", patternColor: "#f5e5d4", len: 0.7, h: 0.5 } },
   { id: "legend_cedar_crown", name: "Cedar Crown", location: "forestLake", times: ["dawn"], baseValue: 800, sizeCm: [62, 98], behavior: "boss", legendary: true, assetId: "fish_cedar_crown", flavor: "A fan of cedar fronds sways above its eyes.",
     hunt: { bucket: "dawn", window: [0.1, 0.46], gear: { rod: 1 }, chance: 0.25, clue: "Watch Forest Lake early at dawn with a Fiberglass Rod. Look for a crown the colour of autumn leaves." },
     art: { color: "#b99352", back: "#546749", belly: "#f4dea0", fin: "#c86f44", shape: "carp", pattern: "crystal", patternColor: "#e8d898", len: 0.92, h: 0.47, shine: true } },

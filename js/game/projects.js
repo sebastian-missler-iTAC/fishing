@@ -11,7 +11,7 @@
 // { type: "pay" | "handIn" | "stage" | "done", id, ... } for the UI and the audio.
 import { PROJECTS, PROJECT_BY_ID, FISH_BY_ID, GAME_BY_ID, PERMIT_BY_ID } from "./content.js";
 import { levelOf } from "./skills.js";
-import { deckAt } from "./terrain.js";
+import { deckAt, islandAt } from "./terrain.js";
 
 const entryOf = (state, id) => state.projects?.[id] ?? { paid: 0, handed: [], stage: 0, done: false };
 
@@ -136,25 +136,47 @@ export function pierRects(deck, { fraction = 1, platform = true } = {}) {
   return rects;
 }
 
+/** Height of an arched deck at `s` units from its `from` end: a slope from y0 to y1 with `rise` extra in the middle. */
+export function archHeightAt(deck, s) {
+  const len = Math.hypot(deck.to[0] - deck.from[0], deck.to[1] - deck.from[1]), t = Math.min(1, Math.max(0, s / len));
+  return deck.y0 + (deck.y1 - deck.y0) * t + deck.rise * 4 * t * (1 - t);
+}
+
 /**
- * The finished project whose deck the player stands on, or null: the id that `pier` species carry (species.pier). Only on land,
- * on foot, on the real deck or its end platform, and only once the project is done (the half-built deck does not count).
+ * The walkable ramps of an arched bridge deck: { id, x, z, w, d, ry, y0, y1 } (a sloped deck, see terrain.js), one per span,
+ * `${deck.id}${i}`. Neighbouring spans overlap a little so there is no gap to fall through. `fraction` builds only the shore part.
+ */
+export function archRects(deck, { fraction = 1 } = {}) {
+  const [x0, z0] = deck.from, [x1, z1] = deck.to, dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz), ry = Math.atan2(dx, dz);
+  const ux = dx / len, uz = dz / len, n = deck.spans, rects = [];
+  for (let i = 0; i < n; i++) {
+    if ((i + 1) / n > fraction + 1e-6) break;
+    const a = (i / n) * len - (i > 0 ? 0.3 : 0), b = ((i + 1) / n) * len + (i < n - 1 ? 0.3 : 0), mid = (a + b) / 2;
+    rects.push({ id: `${deck.id}${i}`, x: x0 + ux * mid, z: z0 + uz * mid, w: deck.w, d: b - a, ry, y0: archHeightAt(deck, a), y1: archHeightAt(deck, b) });
+  }
+  return rects;
+}
+
+/**
+ * The finished project whose deck or islet the player stands on, or null: the id that `pier` species carry (species.pier). Only on
+ * land, on foot, on the real deck or its end platform (a project's islet counts too), and only once the project is done (the
+ * half-built deck does not count).
  */
 export function pierStand(state) {
   const p = state.player;
   if (p.area !== "land" || state.riding) return null;
   const deck = deckAt(p.x, p.z);
-  if (!deck) return null;
-  const project = PROJECTS.find(pr => pr.deck && (deck.id === pr.deck.id || deck.id === pr.deck.id + "End"));
+  if (!deck) return islandAt(p.x, p.z) && projectDone(state, "islandBridge") ? "islandBridge" : null; // Tern Isle itself
+  const project = PROJECTS.find(pr => pr.deck && deck.id.startsWith(pr.deck.id));
   return project && projectDone(state, project.id) ? project.id : null;
 }
 
 /** Walkable decks that finished projects add to the world: [{ id, x, z, w, d, ry, y }] (see setExtraDecks in terrain.js). */
 // They follow what js/render/projects.js draws: the half-built stage (2) already has half a deck you can stand on.
 export const projectDecks = state => PROJECTS.filter(p => p.deck).flatMap(p => {
-  const stage = stageOf(state, p.id);
-  if (stage >= p.stages.length + 1) return pierRects(p.deck);
-  return stage >= 2 ? pierRects(p.deck, { fraction: 0.5 }) : [];
+  const stage = stageOf(state, p.id), rects = p.deck.kind === "arch" ? archRects : pierRects;
+  if (stage >= p.stages.length + 1) return rects(p.deck);
+  return stage >= 2 ? rects(p.deck, { fraction: 0.5 }) : [];
 });
 
 // Requirement ids renamed after a first draft (the pier's was "lake"): older saves keep their hand-ins.
