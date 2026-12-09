@@ -6,7 +6,7 @@
 // Colour areas are crisp: per-vertex surface fields, cut into flat palette colours in the shader (see fieldsAt).
 import * as THREE from "three";
 import { MAP } from "../game/map.js";
-import { heightAt, regionAt, waterAt, deckAt, isLandWalkable, slopeAt } from "../game/terrain.js";
+import { heightAt, regionAt, waterAt, deckAt, isLandWalkable, slopeAt, islandU } from "../game/terrain.js";
 import { createPathTextures } from "./textures.js";
 
 export const CHUNK = 32;
@@ -174,6 +174,13 @@ export function fieldsAt(x, z, y, slope, out, o = 0) {
   else if (k === "lake") { sand = Math.max(sand, 1.7 + wob * 0.6 - d); wet = 0.5 - d; }
   else if (k === "river") { gravel = 1.1 + wob * 0.9 - d; wet = 0.35 - d; }
   else if (k === "sea") { sand = Math.max(sand, 6 - d); wet = 2.4 + wob * 0.8 - d; }
+  // An islet in the sea: green crown, a wobbling sand ring, wet sand at the tide line (the open sea is sand all over, so it is overridden here).
+  for (const isl of MAP.islands ?? []) {
+    if (Math.abs(x - isl.x) > isl.r * 1.4 || Math.abs(z - isl.z) > isl.r * 1.4) continue;
+    const u = islandU(isl, x, z);
+    if (u < 1.2) { sand = (u - isl.grass) * isl.r + wob * 1.6; wet = 0.3 - (y + 0.5) + wob * 0.2; }
+    break;
+  }
   // Rock: steep faces (cliffs, the gorge, the peaks), the high summits, and rocky outcrops on the alpine ground.
   let rock = (y > 1 || y < -0.2 ? slope : slope * 0.6) - 0.64 - wob * 0.1;
   rock = Math.max(rock, (y - 31 - wob * 8) / 3);

@@ -38,7 +38,7 @@ function factIcon(c) {
     case "water": return ICONS[WATER_ICON[c.location]] ?? ICONS.wave;
     case "ground": return ICONS.paw;
     case "weapon": return ICONS[c.weapon] ?? ICONS.bow;
-    case "spot": return c.spot === "pier" ? ICONS.pier : ICONS.river;
+    case "spot": return c.spot === "pier" ? ICONS.pier : c.spot === "island" ? ICONS.bridgeArch : ICONS.river;
     case "time": return c.times.length === 1 ? TIME_ICONS[c.times[0]] : c.times.map(t => TIME_ICONS[t]).join("");
     case "weather": return c.weather.map(w => ICONS[`wx_${w}`]).join("");
     case "moon": return moonIcon(c.phase);

@@ -1,6 +1,7 @@
 import { MAP } from "../game/map.js";
 import { HUNT_GROUNDS } from "../game/content.js";
 import { ICONS } from "./icons.js";
+import { islandOutline } from "../game/terrain.js";
 
 const { minX, maxX, minZ, maxZ } = MAP.bounds;
 const worldWidth = maxX - minX;
@@ -638,6 +639,21 @@ function paintMapRegions(ctx) {
   }
 }
 
+// Islets (MAP.islands): a sandy ring with a green crown, in the same hand-drawn style as the beach.
+function paintMapIslands(ctx) {
+  for (const isl of MAP.islands ?? []) {
+    const ring = mapArtPath(islandOutline(isl, 28), { closed: true, rounded: true });
+    ctx.fillStyle = "#ead7a6";
+    ctx.fill(ring);
+    mapArtStroke(ctx, ring, "#f1e4be", 2.6);
+    mapArtStroke(ctx, ring, "#8b988b", 0.8);
+    const crown = mapArtPath(islandOutline({ ...isl, r: isl.r * isl.grass * 0.95 }, 20), { closed: true, rounded: true });
+    ctx.fillStyle = "#b5c283";
+    ctx.fill(crown);
+    mapArtStroke(ctx, crown, "rgb(125 145 87 / 0.5)", 0.5);
+  }
+}
+
 function paintMapPeak(ctx, x, z, halfWidth, height, tint) {
   const ridge = [
     [x - halfWidth, z], [x - halfWidth * 0.64, z - height * 0.38],
@@ -965,6 +981,7 @@ function getMapLayer() {
   paintMapTerrain(ctx);
   paintMapForests(ctx);
   paintMapWater(ctx, bounds);
+  paintMapIslands(ctx);
   paintMapRoads(ctx);
   paintMapPlaces(ctx);
   ctx.strokeStyle = "rgb(109 75 44 / 0.31)";
