@@ -319,7 +319,7 @@ const gameMenu = createGameMenu({
 
 const { AUTOSAVE_MS, progressChanged, saveNow, saveOnLeave, addPlayMs, setGameState, newGame, showLoad, loadGame, exportGameFile, importGameFile, editGameName, removeGame, pauseGame, saveManually, quitGame, returnToTitle,
   loadSavedGames, hasSaves, latestGame, getGameId } = createSaves({ game, ui, audio, input, renderer, gameMenu, syncProjects, clearQueuedToasts: () => clearQueuedToasts() });
-const { queueToast, flushQueuedToasts, clearQueuedToasts, learnClue, readLetter, rollLetterCatch, startReveal, endReveal, openSecret, keeperLine, showNote } = createDiscoveries({ game, ui, audio, input, renderer, afterChange, progressChanged, weatherNow: () => weatherNow() });
+const { queueToast, flushQueuedToasts, clearQueuedToasts, learnClue, readLetter, rollLetterCatch, startReveal, endReveal, openSecret, keeperLine, keeperHintDue, showNote } = createDiscoveries({ game, ui, audio, input, renderer, afterChange, progressChanged, weatherNow: () => weatherNow() });
 
 const { tourEvent, talkToGuide, askSkipTour, tourTip, gameCount, soldGame, huntTourEvent, showHuntIntro, huntTourTip, nearestAnimal, observeHuntTour } = createTours({ game, ui, audio, gameMenu, progressChanged, saveNow, queueToast });
 
@@ -488,7 +488,7 @@ const { TOUCH, inMine, huntWind, armedWeapon, cycleTool, selectTool, updateBow, 
 
 const { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, actionLabelFor, goToSleep, buyPermit } = createInteractions({
   game, ui, audio, input, renderer, life, gameMenu, mapView, flashlightButton, afterChange, progressChanged,
-  tourEvent, talkToGuide, learnClue, keeperLine, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow,
+  tourEvent, talkToGuide, learnClue, keeperLine, keeperHintDue, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow,
 });
 
 // --- Interactions ------------------------------------------------------------
