@@ -54,6 +54,8 @@ export function createFlashlightView(player) {
   player.root.add(beam);
 
   return {
+    /** Move the light and its beam onto another body (the hero swap). */
+    mount(root) { root.add(spot, spot.target, beam); },
     update(state, flashlightOn) {
       const dark = state.player.area === "mine" || ["dusk", "night"].includes(timeBucket(state.timeMs));
       const on = dark && state.player.area !== "home" && !state.riding && flashlightOn;

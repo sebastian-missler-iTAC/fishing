@@ -255,12 +255,34 @@ export function createRenderer(canvas) {
   scene.add(isleBatch.build());
 
   // Player, rod line, bobber, splash
-  const P = batchPerson(makeWorldPlayer());
-  P.root.name = "Player";
-  skipTinyShadows(P.root);
+  // The hero is the girl or the guy (state.hero). P forwards to the active rig, so everything below, the vehicles and the
+  // flashlight keep using one name; the guy is built the first time a game picks him, and `setHero` swaps the two.
+  const heroRigs = {};
+  const buildHero = hero => {
+    const rig = batchPerson(makeWorldPlayer(hero));
+    rig.root.name = "Player";
+    skipTinyShadows(rig.root);
+    return (heroRigs[hero] = rig);
+  };
+  let activeHero = "girl", activeRig = buildHero("girl");
+  const P = new Proxy({}, { get: (_, key) => activeRig[key], set: (_, key, value) => ((activeRig[key] = value), true) });
   const vehicles = createVehicleView(scene, M, P);
-  scene.add(P.root);
+  scene.add(activeRig.root);
   const flashlight = createFlashlightView(P);
+  function setHero(hero) {
+    if (hero === activeHero) return;
+    const next = heroRigs[hero] ?? buildHero(hero);
+    next.root.position.copy(activeRig.root.position);
+    next.root.quaternion.copy(activeRig.root.quaternion);
+    next.root.scale.copy(activeRig.root.scale);
+    next.root.visible = activeRig.root.visible;
+    scene.remove(activeRig.root);
+    scene.add(next.root);
+    flashlight.mount(next.root);
+    setPlayerHatBand(next, false);
+    activeRig = next;
+    activeHero = hero;
+  }
   const ambience = createAmbience(scene, M);
   const lifeView = createLifeView(scene, M, camera); // villagers on their rounds, wildlife and shared wind
   const heldHarpoon = models.makeHarpoon(M);
@@ -1134,6 +1156,7 @@ export function createRenderer(canvas) {
   function render({ state, session, walking, dt, elapsed, result, questReady = false, ordersNew = false, weather = "clear", tour = null, aim = null, hover = null, ride = null, life = null, reveal = null, hunting = null, flashlightOn = false, shake = 0 }) {
     TIME.value = elapsed;
     footstep = false;
+    setHero(state.hero === "guy" ? "guy" : "girl");
     const p = state.player;
     areaNow = p.area;
     const overworld = p.area === "land";

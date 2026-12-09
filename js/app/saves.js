@@ -11,7 +11,7 @@ import * as secretsLogic from "../game/letters.js";
 import { exportSaveFile, downloadTextFile, parseSaveFile, IMPORT_MAX_BYTES } from "../persistence/saveFile.js";
 import { loadGames, writeSave, createGame, renameGame, deleteGame, NAME_MAX } from "../persistence/save.js";
 
-export function createSaves({ game, ui, audio, input, renderer, gameMenu, syncProjects, clearQueuedToasts }) {
+export function createSaves({ game, ui, audio, input, renderer, gameMenu, intro, syncProjects, clearQueuedToasts }) {
   const AUTOSAVE_MS = 10 * 60 * 1000;
   let games = new Map(); // game number -> { save, name }
   let gameId = 1; // the game being played
@@ -73,20 +73,23 @@ export function createSaves({ game, ui, audio, input, renderer, gameMenu, syncPr
 
   function startGame(data) {
     setGameState(data);
-    game.menu = false;
     gameMenu.closeLoad();
     gameMenu.hideTitle();
     audio.play("open");
+    intro.play().then(() => { game.menu = false; }); // the start-of-game slideshow; the game waits behind it (skippable)
   }
 
   async function newGame() {
     if (!game.menu || game.menuBusy) return;
+    const hero = await gameMenu.chooseHero(); // girl or guy; null = back to the title
+    if (!hero || !game.menu || game.menuBusy) return;
     game.menuBusy = true;
     gameMenu.setBusy(true);
     try {
       await saveWrites;
       // Written right away under its own number, so Load Game finds it before the first autosave.
       const fresh = createState();
+      fresh.hero = hero;
       fresh.tutorial = tutorial.startTutorial(); // only a New Game gets Wren's tour
       const snapshot = serialize(fresh, null);
       let saved = true;

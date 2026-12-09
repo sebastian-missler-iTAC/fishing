@@ -11,6 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preload" as="image" href="assets/art/loading.webp" type="image/webp">
   <link rel="stylesheet" href="ui.css">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
@@ -18,6 +19,17 @@
 </head>
 <body>
   <canvas id="world" aria-label="Game world"></canvas>
+
+  <div id="intro" class="intro" aria-live="polite">
+    <div class="intro-stage" aria-hidden="true"></div>
+    <div class="intro-card">
+      <p class="intro-name">Driftwood Cove</p>
+      <div class="title-waves" aria-hidden="true"></div>
+      <p class="intro-status" role="status">Loading…</p>
+    </div>
+    <p class="intro-caption" aria-hidden="true"></p>
+    <button type="button" class="intro-skip secondary" hidden>Skip</button>
+  </div>
 
   <section id="title-screen" class="title-screen" aria-labelledby="title-name" hidden>
     <div class="title-card">
@@ -404,6 +416,22 @@
       <div class="game-confirm-actions">
         <button type="submit" class="secondary" id="game-confirm-cancel" value="cancel" autofocus>Cancel</button>
         <button type="submit" class="primary game-confirm-proceed" id="game-confirm-proceed" value="proceed"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="hero-dialog" class="panel small game-menu-dialog hero-dialog" aria-labelledby="hero-title">
+    <header class="panel-head">
+      <h2 id="hero-title">Who goes fishing?</h2>
+    </header>
+    <form class="panel-body game-confirm-body" method="dialog">
+      <div class="hero-choices" role="radiogroup" aria-labelledby="hero-title">
+        <button type="button" class="hero-card" role="radio" data-hero="girl" aria-checked="true"><span class="hero-art" aria-hidden="true"></span><span class="hero-name">Girl</span></button>
+        <button type="button" class="hero-card" role="radio" data-hero="guy" aria-checked="false"><span class="hero-art" aria-hidden="true"></span><span class="hero-name">Guy</span></button>
+      </div>
+      <div class="game-confirm-actions">
+        <button type="button" class="secondary" id="hero-cancel">Back</button>
+        <button type="submit" class="primary" value="start">Start</button>
       </div>
     </form>
   </dialog>

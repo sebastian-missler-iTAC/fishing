@@ -50,6 +50,7 @@ function richSave() {
   s.secretsFound = [...SECRETS.slice(0, 3), ...SECRETS.filter(x => x.area === "mine")].map(x => x.id); // plus both Old Mine treasures (the journal also hands out its letter)
   s.clues = { [C.GAME_LEGENDS[0].id]: ["ground", "time"] };
   s.villagerTalk = { oldAbe: { days: [1, 2], count: 2, given: ["legend_old_whiskers:time+gear"], lastHint: 2, lastLine: 3 }, beachKiosk: { days: [2], count: 1, given: [], lastHint: -1, lastLine: 0 } };
+  s.hero = "guy";
   s.nextFishUid = uid;
   s.projects = { forestPier: { paid: 1500, handed: Array(5).fill("forestLake"), stage: 3, done: true }, oldMine: { paid: 2000, handed: ["highland", "big"], stage: 1, done: false }, islandBridge: { paid: 25000, handed: ["legend"], stage: 3, done: true }, lighthouse: { paid: 12000, handed: ["sea", "sea", "sea", "offshore"], stage: 4, done: true } };
   s.streak = 4; s.waypoint = { x: 10, z: -20 };
@@ -97,6 +98,7 @@ function rules(s) {
     if (!(r.sizeCm > 0 && r.sizeCm <= hi * 3 && r.sizeCm >= lo / 3)) out.push(`record ${id} size ${r.sizeCm}`);
   }
   if (!["rod", ...s.weapons].includes(s.tool)) out.push(`tool ${s.tool}`);
+  if (!["girl", "guy"].includes(s.hero)) out.push(`hero ${s.hero}`);
   return out;
 }
 

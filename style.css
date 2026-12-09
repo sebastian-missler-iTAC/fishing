@@ -1679,3 +1679,58 @@ dialog.map-dialog { zoom: var(--ui-scale); max-width: calc((100vw - 20px) / var(
 .unlock-art.npc-portrait { width: 96px; height: 96px; margin-inline: auto; }
 .unlock-art.npc-portrait img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 3px 3px rgb(40 28 18 / 0.2)); }
 @media (max-height: 500px) { .shop-keeper-face { width: 40px; height: 40px; } .unlock-art.npc-portrait { width: 72px; height: 72px; } }
+
+/* Loading screen and start-of-game slideshow (js/ui/intro.js) --------------------------------------------------------- */
+.intro {
+  position: fixed; inset: 0; z-index: 60; overflow: hidden; background: #e9b99a url("assets/art/loading.webp") center / cover no-repeat;
+  display: grid; align-items: end; justify-items: center; padding: 0 16px 6vh; transition: opacity 0.5s ease;
+}
+.intro[hidden] { display: none; }
+.intro.leaving { opacity: 0; pointer-events: none; }
+.intro::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(transparent 55%, rgb(40 28 18 / 0.4)); }
+.intro-stage { position: absolute; inset: 0; background: #2b2118; }
+.intro:not(.playing) .intro-stage { display: none; }
+.intro-slide { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity 0.45s ease; }
+.intro-slide.on { opacity: 1; }
+.intro-slide img { width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 50%; will-change: transform; }
+.intro-slide.on img { animation: intro-pan-a 2.4s ease-out both; }
+.intro-slide.pan-b.on img { animation-name: intro-pan-b; }
+.intro-slide.pan-c.on img { animation-name: intro-pan-c; }
+.intro-slide.pan-d.on img { animation-name: intro-pan-d; }
+.intro-slide.still.on img { animation: none; }
+@keyframes intro-pan-a { from { transform: scale(1.04) translate(-1.5%, 1%); } to { transform: scale(1.16) translate(1.5%, -1%); } }
+@keyframes intro-pan-b { from { transform: scale(1.14) translate(2%, 0); } to { transform: scale(1.04) translate(-2%, 0); } }
+@keyframes intro-pan-c { from { transform: scale(1.04) translate(0, 2%); } to { transform: scale(1.15) translate(0, -2%); } }
+@keyframes intro-pan-d { from { transform: scale(1); } to { transform: scale(1.07); } }
+.intro-card {
+  position: relative; z-index: 1; display: grid; justify-items: center; gap: 2px; min-width: min(300px, 90%); padding: 12px 26px 10px;
+  background: linear-gradient(var(--ui-cell), var(--paper-2)); border: 3px solid #a98457; border-radius: 22px;
+  box-shadow: 0 5px 0 #a8784e, 0 14px 40px rgb(40 28 18 / 0.35); text-align: center;
+}
+.intro-name { margin: 0; font-size: clamp(24px, 4.5vw, 34px); font-weight: 800; line-height: 1.1; color: var(--sea); text-shadow: 0 2px 0 var(--ui-border); }
+.intro-card .title-waves { margin: 2px 0 4px; height: 12px; }
+.intro-status { margin: 0; min-height: 1.2em; color: var(--ink-soft); font-size: 14px; font-weight: 700; }
+.intro-caption {
+  position: absolute; z-index: 1; left: 18px; top: 18px; margin: 0; padding: 6px 14px; border: 2px solid #a98457; border-radius: 14px;
+  background: var(--ui-cell); color: var(--ink); font-weight: 800; box-shadow: 0 3px 0 #a8784e; opacity: 0; transform: translateY(-6px); transition: opacity 0.35s, transform 0.35s;
+}
+.intro-caption.on { opacity: 1; transform: none; }
+.intro-skip { position: absolute; z-index: 2; right: 18px; bottom: 18px; min-height: 40px; padding: 0 18px; }
+.intro:not(.playing) .intro-caption, .intro:not(.playing) .intro-skip { display: none; }
+.intro.playing .intro-status { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .intro, .intro-slide, .intro-caption { transition: none; } .intro-slide.on img { animation: none; } }
+
+/* New Game hero choice */
+.hero-dialog { width: min(420px, calc(100vw - 24px)); }
+.hero-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+.hero-card {
+  display: grid; justify-items: center; gap: 4px; padding: 10px 8px 8px; border: 3px solid var(--ui-border); border-radius: 16px;
+  background: var(--ui-cell); color: var(--ink); font: inherit; font-weight: 800; box-shadow: 0 3px 0 var(--paper-3); transition: transform 0.12s, background 0.12s;
+}
+.hero-card:hover { background: #fff2d2; }
+.hero-card[aria-checked="true"] { border-color: #d9962a; background: #fff0c8; box-shadow: 0 0 0 3px #f2c24a66, 0 3px 0 #a8784e; transform: translateY(-2px); }
+.hero-card:focus-visible { outline: 3px solid #e0a63a; outline-offset: 2px; }
+.hero-art { display: grid; place-items: center; width: min(150px, 100%); aspect-ratio: 1; border-radius: 12px; background: radial-gradient(circle at 50% 40%, #fbe7bd, #e6c991); overflow: hidden; }
+.hero-art img { width: 100%; height: 100%; object-fit: contain; }
+.hero-name { font-size: 18px; }
+@media (prefers-reduced-motion: reduce) { .hero-card { transition: none; } }

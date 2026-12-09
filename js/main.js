@@ -28,6 +28,7 @@ import { createUI } from "./ui/ui.js";
 import { createMapView, createMinimap } from "./ui/mapView.js";
 import { ICONS } from "./ui/icons.js";
 import { createGameMenu } from "./ui/gameMenu.js";
+import { createIntro } from "./ui/intro.js";
 import { handleLetterKey } from "./ui/letterCard.js";
 import { createRenderer } from "./render/scene.js";
 import { createAudio } from "./audio/audio.js";
@@ -302,7 +303,9 @@ if (matchMedia("(pointer: coarse)").matches || params.has("touch")) markTouch();
 addEventListener("touchstart", markTouch, { once: true, passive: true });
 
 // --- Main and pause menus --------------------------------------------------
+const intro = createIntro();
 const gameMenu = createGameMenu({
+  npcPortrait,
   onNewGame: (...args) => newGame(...args),
   onRequestLoad: (...args) => showLoad(...args),
   onLoad: (...args) => loadGame(...args),
@@ -319,7 +322,7 @@ const gameMenu = createGameMenu({
 });
 
 const { AUTOSAVE_MS, progressChanged, saveNow, saveOnLeave, addPlayMs, setGameState, newGame, showLoad, loadGame, exportGameFile, importGameFile, editGameName, removeGame, pauseGame, saveManually, quitGame, returnToTitle,
-  loadSavedGames, hasSaves, latestGame, getGameId } = createSaves({ game, ui, audio, input, renderer, gameMenu, syncProjects, clearQueuedToasts: () => clearQueuedToasts() });
+  loadSavedGames, hasSaves, latestGame, getGameId } = createSaves({ game, ui, audio, input, renderer, gameMenu, intro, syncProjects, clearQueuedToasts: () => clearQueuedToasts() });
 const { queueToast, flushQueuedToasts, clearQueuedToasts, learnClue, readLetter, rollLetterCatch, startReveal, endReveal, openSecret, keeperLine, keeperHintDue, showNote } = createDiscoveries({ game, ui, audio, input, renderer, afterChange, progressChanged, weatherNow: () => weatherNow() });
 
 const { tourEvent, talkToGuide, askSkipTour, tourTip, gameCount, soldGame, huntTourEvent, showHuntIntro, huntTourTip, nearestAnimal, observeHuntTour } = createTours({ game, ui, audio, gameMenu, progressChanged, saveNow, queueToast });
@@ -941,6 +944,7 @@ async function boot() {
     setGameState(latest?.save);
   }
   requestAnimationFrame(frame);
+  setTimeout(() => intro.hideLoading(), 500); // the loading art gives way to the title (or the game)
 
   // Test/debug hook, only with ?debug in the URL.
   if (params.has("debug")) installDebug({ game, ui, audio, renderer, life, saveNow, getGameId, syncProjects, startReveal, showNote });
