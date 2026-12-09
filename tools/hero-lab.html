@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hero lab</title>
+<link rel="icon" href="../icons/icon-192.png">
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js" } }</script>
+<!-- Dev tool: renders hero looks (js/render/models/hero.js) from several views and poses, one cell each. Not precached.
+     ?cells=[{"look":{...},"view":"close|full|iso","pose":"idle|walk|cast|aim|aim-rifle|ride|carry","yaw":-0.6}] (default: both default heroes) -->
+<style>
+  body { margin: 0; background: #b98a58; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+  import * as THREE from "three";
+  import { makeHero } from "../js/render/models/hero.js";
+  import { animatePerson } from "../js/render/models/people.js";
+  import { defaultLook } from "../js/game/look.js";
+
+  const q = new URLSearchParams(location.search);
+  const W = Number(q.get("w") ?? 260), H = Number(q.get("h") ?? 380), cols = Number(q.get("cols") ?? 6);
+  const cells = q.get("cells") ? JSON.parse(q.get("cells")) : [
+    { look: defaultLook("girl"), view: "full" }, { look: defaultLook("girl"), view: "full", yaw: 2.6 }, { look: defaultLook("girl"), view: "close" }, { look: defaultLook("girl"), view: "iso" },
+    { look: defaultLook("guy"), view: "full" }, { look: defaultLook("guy"), view: "full", yaw: 2.6 }, { look: defaultLook("guy"), view: "close" }, { look: defaultLook("guy"), view: "iso" },
+  ];
+  for (const c of cells) c.look = { ...defaultLook(c.look?.hero ?? "girl"), ...c.look }; // partial looks fill in from the default of their body
+  const rows = Math.ceil(cells.length / cols);
+  const canvas = document.getElementById("c");
+  canvas.width = W * cols; canvas.height = H * rows;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  renderer.setSize(W * cols, H * rows, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.setScissorTest(true);
+  renderer.shadowMap.enabled = true;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#e8d9b5");
+  scene.add(new THREE.HemisphereLight("#fff6e2", "#8a7a5c", 1.7));
+  const sun = new THREE.DirectionalLight("#ffe9c4", 2.1);
+  sun.position.set(-2.5, 3.5, 4);
+  sun.castShadow = true;
+  scene.add(sun);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(3, 24), new THREE.MeshStandardMaterial({ color: "#a9b87a", roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
+  scene.add(ground);
+  const camera = new THREE.PerspectiveCamera(20, W / H, 0.05, 80);
+
+  cells.forEach((cell, i) => {
+    const rig = makeHero(cell.look);
+    rig.root.rotation.y = cell.yaw ?? -0.6;
+    scene.add(rig.root);
+    animatePerson(rig, cell.t ?? 0.3, cell.pose ?? "idle", cell.pose === "ride" ? { vehicle: null } : {});
+    if (!/cast|reel|fish/.test(cell.pose ?? "")) rig.rod.visible = false;
+    if (cell.golden) rig.band.visible = true;
+    rig.root.updateMatrixWorld(true);
+    const view = cell.view ?? "full";
+    const head = new THREE.Vector3().setFromMatrixPosition(rig.head.matrixWorld);
+    let fov = 20, pos, target;
+    if (view === "close") { fov = 14; target = head.clone().add(new THREE.Vector3(0, -0.12, 0)); pos = target.clone().add(new THREE.Vector3(1.5, 0.45, 5.2)); }
+    else if (view === "iso") { fov = 12; target = new THREE.Vector3(0, 0.75, 0); pos = target.clone().add(new THREE.Vector3(9, 26, 22).multiplyScalar(0.75)); rig.root.scale.setScalar(1.515); }
+    else { target = new THREE.Vector3(0, 0.82, 0); pos = new THREE.Vector3(0, 1.3, 7.2); }
+    camera.fov = fov; camera.updateProjectionMatrix();
+    camera.position.copy(pos); camera.lookAt(target);
+    const x = (i % cols) * W, y = Math.floor(i / cols) * H;
+    renderer.setViewport(x, canvas.height - y - H, W, H);
+    renderer.setScissor(x, canvas.height - y - H, W, H);
+    renderer.render(scene, camera);
+    scene.remove(rig.root);
+  });
+  document.body.dataset.ready = "1";
+</script>
+</body>
+</html>

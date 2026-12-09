@@ -434,18 +434,23 @@
     </form>
   </dialog>
 
-  <dialog id="hero-dialog" class="panel small game-menu-dialog hero-dialog" aria-labelledby="hero-title">
+  <dialog id="creator-dialog" class="panel game-menu-dialog creator-dialog" aria-labelledby="creator-title">
     <header class="panel-head">
-      <h2 id="hero-title">Who goes fishing?</h2>
+      <h2 id="creator-title">Who goes fishing?</h2>
     </header>
-    <form class="panel-body game-confirm-body" method="dialog">
-      <div class="hero-choices" role="radiogroup" aria-labelledby="hero-title">
-        <button type="button" class="hero-card" role="radio" data-hero="girl" aria-checked="true"><span class="hero-art" aria-hidden="true"></span><span class="hero-name">Girl</span></button>
-        <button type="button" class="hero-card" role="radio" data-hero="guy" aria-checked="false"><span class="hero-art" aria-hidden="true"></span><span class="hero-name">Guy</span></button>
+    <form class="panel-body creator-body" method="dialog">
+      <div class="creator-stage">
+        <canvas id="creator-canvas" aria-label="Preview of your character. Drag to turn." role="img"></canvas>
+        <button type="button" class="ui-icon-btn creator-turn" data-turn="-1" aria-label="Turn left"></button>
+        <button type="button" class="ui-icon-btn creator-turn" data-turn="1" aria-label="Turn right"></button>
+        <button type="button" class="ui-icon-btn creator-dice" id="creator-dice" aria-label="Randomise the look" title="Randomise"></button>
       </div>
-      <div class="game-confirm-actions">
-        <button type="button" class="secondary" id="hero-cancel">Back</button>
-        <button type="submit" class="primary" value="start">Start</button>
+      <div class="creator-side">
+        <div class="creator-rows" id="creator-rows"></div>
+        <div class="game-confirm-actions creator-actions">
+          <button type="button" class="secondary" id="creator-cancel">Back</button>
+          <button type="submit" class="primary" id="creator-confirm" value="start">Start</button>
+        </div>
       </div>
     </form>
   </dialog>

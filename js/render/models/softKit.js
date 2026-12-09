@@ -22,8 +22,9 @@ export const detail = markShared(new THREE.SphereGeometry(1, 5, 3));
 
 const finishes = new Map();
 
+/** A shared material by palette name, or by 0xRRGGBB number (the hero's own colours). */
 export function finish(name) {
-  const color = palette[name];
+  const color = typeof name === "number" ? name : palette[name];
   if (color === undefined) throw new RangeError(`Unknown character material: ${name}`);
   const side = name === "veil" ? THREE.DoubleSide : THREE.FrontSide;
   const key = color * 4 + side;

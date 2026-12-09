@@ -648,7 +648,7 @@ export const MILESTONES = [
   ...LOCATIONS.map(loc => ({ id: `keeper_${loc}`, name: KEEPER_NAMES[loc], icon: "fish", need: { regular: loc }, reward: `${LOCATION_LABELS[loc]} pennant at home`, pennant: PENNANT_COLORS[loc] })),
   { id: "harpooneer", name: "Harpooneer", icon: "harpoon", need: { kinds: ["giant"] }, reward: "A carved whale over the fireplace", carvedWhale: true },
   { id: "curiosity", name: "Curiosity Cabinet", icon: "gem", need: { kinds: ["odd"] }, reward: "A golden bobber", goldenBobber: true },
-  { id: "myth_hunter", name: "Myth Hunter", icon: "moon", need: { kinds: ["legend", "mythic"] }, reward: "A golden band on your hat", goldenBand: true },
+  { id: "myth_hunter", name: "Myth Hunter", icon: "moon", need: { kinds: ["legend", "mythic"] }, reward: "A golden wristband", goldenBand: true },
   { id: "master", name: "Master of the Cove", icon: "trophy", need: { all: true }, reward: "A golden fish weathervane on your roof", weathervane: true },
   // Game: progress comes from state.huntLog (every species of a hunting ground picked up at least once).
   ...HUNT_GROUNDS.map(g => ({ id: `hunter_${g.id}`, name: GROUND_TITLES[g.id], icon: "paw", need: { game: g.id }, reward: `${g.name} pennant at home`, pennant: GROUND_PENNANTS[g.id] })),
