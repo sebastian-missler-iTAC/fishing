@@ -1237,7 +1237,7 @@ export function createUI(handlers) {
 
   /** HUD tracker of pinned project goals: icon, progress and where to hand in; collapsible, hidden while the hotbar is. */
   function updateGoals() {
-    const goals = el.hotbar.hidden || !state ? [] : pinnedGoals(state);
+    const goals = !last.goalsShow || !state ? [] : pinnedGoals(state);
     const collapsed = !!last.goalsCollapsed;
     const rows = goals.map(g => ({ g, stock: g.req ? stockFor(state, g.req) : null }));
     const key = `${collapsed}|${rows.map(({ g, stock }) => `${g.key}:${g.have}:${stock ? `${stock.cellar},${stock.cooler},${stock.bag}` : state.coins >= 1}`).join(";")}`;
@@ -1305,7 +1305,8 @@ export function createUI(handlers) {
       else slot.click();
       return true;
     },
-    setHotbar({ show, land, riding, busy, cooler }) {
+    setHotbar({ show, goals = show, land, riding, busy, cooler }) {
+      last.goalsShow = goals;
       el.hotbar.hidden = !show;
       el.hotbar.inert = busy;
       el.hotbar.classList.toggle("is-riding", riding);

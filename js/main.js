@@ -899,7 +899,7 @@ function frame(now) {
   }
   const free = !game.travelling && !game.session && !dialogOpen;
   const charging = !!game.charge || game.bow.aiming;
-  ui.setHotbar({ show: free && state.player.area !== "home" && !game.secretBusy,
+  ui.setHotbar({ show: free && state.player.area !== "home" && !game.secretBusy, goals: free && !game.secretBusy,
     land: state.player.area === "land" || state.player.area === "mine", riding: !!state.riding, busy: charging, cooler: truckWithin(2.8) });
   ui.setCastButton(free && !state.riding && state.player.area !== "home", weapon ? state.tool : "rod");
   const cursorTool = free && !state.riding && state.player.area !== "home" ? (weapon ? "weapon" : "rod") : "";
