@@ -1760,7 +1760,7 @@ dialog.map-dialog { zoom: var(--ui-scale); max-width: calc((100vw - 20px) / var(
 .creator-turn:active, .creator-dice:active { transform: translateY(2px); box-shadow: none; }
 .creator-side { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 10px; min-width: 0; }
 .creator-rows { display: grid; align-content: start; gap: 6px; }
-.creator-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 8px; }
+.creator-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 8px; }
 .creator-label { font-size: 13px; font-weight: 800; color: var(--ink-soft); }
 .creator-options { display: flex; flex-wrap: wrap; gap: 5px; }
 .creator-opt { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 2px solid var(--ui-border); border-radius: 10px;

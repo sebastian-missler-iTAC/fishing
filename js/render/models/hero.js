@@ -339,7 +339,6 @@ function buildBottoms(rig, look, m) {
   if (look.bottom === "trousers") {
     const belt = egg(torso, m.belt, small, 0, C - H * 0.84, 0, W * 0.56, 0.03, D * 0.6);
     belt.castShadow = false;
-    egg(torso, m.brass, detail, 0, C - H * 0.84, D * 0.6, 0.026, 0.024, 0.01).castShadow = false;
   } else if (look.bottom === "overalls") {
     const bibY = C - H * 0.22;
     const bib = egg(torso, m.bottom, boot, 0, bibY, D * 0.79, W * 0.62, H * 0.5, D * 0.42);

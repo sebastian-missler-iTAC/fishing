@@ -90,8 +90,8 @@ export const LOOK_ROWS = [
   { key: "skin", label: "Skin", list: SKINS },
   { key: "top", label: "Top", list: TOP_STYLES },
   { key: "topColor", label: "Top colour", list: TOP_COLORS },
-  { key: "bottom", label: "Bottoms", list: BOTTOM_STYLES },
-  { key: "bottomColor", label: "Bottoms colour", list: BOTTOM_COLORS },
+  { key: "bottom", label: "Bottom", list: BOTTOM_STYLES },
+  { key: "bottomColor", label: "Bottom colour", list: BOTTOM_COLORS },
   { key: "shoes", label: "Shoes", list: SHOE_COLORS },
 ];
 

@@ -54,6 +54,7 @@
     scene.add(rig.root);
     animatePerson(rig, cell.t ?? 0.3, cell.pose ?? "idle", cell.pose === "ride" ? { vehicle: null } : {});
     if (!/cast|reel|fish/.test(cell.pose ?? "")) rig.rod.visible = false;
+    if (cell.golden) rig.band.visible = true;
     rig.root.updateMatrixWorld(true);
     const view = cell.view ?? "full";
     const head = new THREE.Vector3().setFromMatrixPosition(rig.head.matrixWorld);
