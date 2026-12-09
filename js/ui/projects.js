@@ -65,6 +65,7 @@ export function createProjectsTab({ root, getState, handlers }) {
   }
 
   function payHtml(state, p) {
+    if (p.remaining < 1) return ""; // fully paid: nothing left to pay
     const can = state.coins >= 1 && p.remaining >= 1;
     const rest = Math.min(p.remaining, state.coins);
     const btn = (label, amount) => `<button type="button" class="secondary small proj-pay" data-pay="${p.project.id}:${amount}" ${can ? "" : "disabled"} aria-label="Pay ${amount} coins">${label}</button>`;

@@ -36,7 +36,9 @@ function renderAll() {
     head.setFromMatrixPosition(rig.head.matrixWorld);
     top.setFromObject(rig.head); // head plus hat
     const faceH = rig.shape.face[1];
-    const upper = top.max.y, lower = head.y - faceH * (id in HEROES ? 3.1 : 1.9); // down to the shoulders (the heroes show more of the jacket)
+    const feet = new THREE.Vector3().setFromMatrixPosition(rig.root.matrixWorld).y;
+    // Villagers: down to the shoulders. The heroes are shown full length, head to feet, so both are framed the same.
+    const upper = top.max.y, lower = id in HEROES ? feet - 0.03 : head.y - faceH * 1.9;
     const height = upper - lower;
     const centerY = (upper + lower) / 2;
     // Agnes has a taller swept hairstyle than the head bounds alone suggest.

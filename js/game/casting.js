@@ -1,7 +1,7 @@
 // Free casting: where a cast lands and what that means. Pure rules on plain data (terrain.js answers "is there water").
 // A cast starts from the player's feet, in the facing direction, `distance` units out (see CAST in content.js).
 import { CAST, LOCATION_LABELS } from "./content.js";
-import { waterAt, standHeight, deckAt } from "./terrain.js";
+import { waterAt, standHeight, deckAt, heightAt } from "./terrain.js";
 import { onDeck } from "./world.js";
 import { mineWaterAt } from "./mine.js";
 import { hasPermit } from "./economy.js";
@@ -9,6 +9,7 @@ import { castSite } from "./projects.js";
 import { onSkerry } from "./lighthouse.js";
 
 const SHORE_DIRS = 8;
+const SEA_BED_MARGIN = 0.12; // the sea bed must lie at least this far below the surface for a cast to count as water
 
 /** Longest cast with the current rod. */
 export const maxCast = state => CAST.max[Math.min(state.gear.rod, CAST.max.length - 1)];
@@ -23,6 +24,7 @@ function waterFor(x, z, area) {
   if (deckAt(x, z)) return null; // a pier or bridge deck is something to stand on
   if (onSkerry(x, z)) return null; // the lighthouse skerry is rock
   const w = waterAt(x, z);
+  if (w?.kind === "sea" && heightAt(x, z) > w.surfaceY - SEA_BED_MARGIN) return null; // wet sand at the waterline is still beach
   return w ? { location: w.location, y: w.surfaceY, zone: w.zone, id: w.id } : null;
 }
 
