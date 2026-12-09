@@ -1,9 +1,12 @@
 // What village restoration projects look like in the world, stage by stage (rules and state: js/game/projects.js). Reads state
 // only. Today: the Forest Lake Pier (stakes, half a deck, the finished pier with its platform) and the Old Mine portal in the
-// western mountains (boarded shut, planks pulled off, open tunnel). The lighthouse and the island bridge have no world change yet.
+// western mountains (boarded shut, planks pulled off, open tunnel), and the Island Bridge to Tern Isle (survey stakes, piers, a deck
+// being laid, the finished arch; the islet's scenery is always there, models/islandBridge.js). The lighthouse has no world change yet.
 import * as THREE from "three";
 import { G, Kit, GroupSink, bakeMeshes } from "./kit.js";
 import { buildBuilding } from "./models/buildings.js";
+import { buildIslandBridge, buildTernIsle } from "./models/islandBridge.js";
+import { MAP } from "../game/map.js";
 import { PROJECT_BY_ID } from "../game/content.js";
 import { stageOf, pierRects } from "../game/projects.js";
 import { SECRET_YAW, secretSpot } from "../game/letters.js";
@@ -225,11 +228,17 @@ export function createProjectsView(scene, M, secrets) {
     }
   }
 
+  // --- The Island Bridge (world coordinates, models/islandBridge.js) and the scenery of Tern Isle, which is always there --------
+  const buildBridge = (k, group, stage) => buildIslandBridge(k, M, PROJECT_BY_ID.islandBridge.deck, stage);
+  const buildIsle = k => buildTernIsle(k, M, MAP.islands.find(i => i.id === "ternIsle"));
+
   /** Redraw what changed. The secret's old boarded prop is hidden for good: the portal replaces it (its glint stays). */
   function set(state) {
     const pierStage = stageOf(state, "forestPier");
     swap("forestPier", pierStage, buildPier);
     fallsRoot.visible = mineOpen(state); // the opening behind the falls exists only once the old workings are open
+    swap("islandBridge", stageOf(state, "islandBridge"), buildBridge, { always: true });
+    swap("ternIsle", 1, buildIsle, { always: true });
     if (mineSpot) {
       swap("oldMine", stageOf(state, "oldMine"), buildMine, { always: true, parent: mineRoot });
       secrets.setPropVisible("secret_old_mine", false);

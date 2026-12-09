@@ -150,6 +150,7 @@ export function firstObstacle(obstacles, ax, az, bx, bz, heightAt = null) {
  * species: { id: species } table (the demo's by default). groundAt(x, z): the hunting ground id at a point, or null; when
  * given, the director only spawns while the player stands in a ground, only inside that ground and only species listed
  * for it (`sp.grounds`). hunt.effects holds skill multipliers { notice, vital } (1 = none).
+ * hotspots: [{ x, z, r }] small habitats (Tern Isle) where the director also tries a random point out of view when the player is near.
  * placeAt(x, z): { ground, tags, wet } for a point where animals may live, or null (village, open plain). When given it
  * replaces the ground rule: the director spawns anywhere a species lives (`sp.grounds` or `sp.habitats` tags), also
  * away from the grounds. swimOk(x, z): water a swimming animal (`sp.swims`, spawned on water) may move on.
@@ -164,7 +165,7 @@ export function firstObstacle(obstacles, ax, az, bx, bz, heightAt = null) {
  * way), `loudNoiseMult` (a loud shot is heard that much farther and wakes the roost: event "burst" at `roost`). A place may carry a
  * `zone`, and a species with `zones` only lives in those. A species with `danger.stalk` follows silently (state "stalk"), see below.
  */
-export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, isWalkable = () => true, bucket = "day", sought = null, tuning = {}, obstacles = [], species = ANIMALS_DEMO, groundAt = null, eligible = () => true, spawnOk = () => true, placeAt = null, swimOk = () => false, wetAt = () => false, shoreOf = null, groundTuning = {}, canHitAt = () => true, solidAt = null, sightClear = null, spawnPoints = null } = {}) {
+export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, isWalkable = () => true, bucket = "day", sought = null, tuning = {}, obstacles = [], species = ANIMALS_DEMO, groundAt = null, eligible = () => true, spawnOk = () => true, placeAt = null, hotspots = [], swimOk = () => false, wetAt = () => false, shoreOf = null, groundTuning = {}, canHitAt = () => true, solidAt = null, sightClear = null, spawnPoints = null } = {}) {
   const T = { spawning: true, groupBudget: 4, spawnDist: 24, spawnReach: [3, 15], spawnView: null, recycleDist: Infinity, spawnAhead: 0, aheadArc: 1.1, spawnInterval: [9, 22], pityN: 4, vitalScale: 1, despawnDist: 50, quietAfterLoud: 60, bigKillChance: 0.8, skittishRun: { time: 7, turn: 1.45, speed: 0.6 }, scentMult: 1.5, attackCooldown: 150, windless: false, scentOmni: 0.85, loudNoiseMult: 1, hiddenFar: 17, roost: null, ...tuning };
   const hunt = {
     animals: [], projectiles: [], events: [], groups: [], tuning: T, bounds,
@@ -241,6 +242,16 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
   /** A spot out of view: just beyond the screen edge. With placeAt anywhere animals may live, else in the player's ground. */
   function spawnSpot() {
     if (spawnPoints) return spawnAtPoint();
+    // Small habitats (an islet) are too small for the random ring below to hit often: now and then try a point of a hotspot near the player.
+    if (placeAt && hotspots.length && rng.next() < 0.3) {
+      const near = hotspots.filter(h => Math.hypot(h.x - player.x, h.z - player.z) < T.despawnDist - 10);
+      for (let i = 0; near.length && i < 4; i++) {
+        const h = near[Math.floor(rng.next() * near.length)], a = rng.range(0, TAU), r = Math.sqrt(rng.next()) * h.r, x = h.x + Math.cos(a) * r, z = h.z + Math.sin(a) * r;
+        if (Math.hypot(x - player.x, z - player.z) < offscreenDist(Math.atan2(z - player.z, x - player.x)) || !inBounds(x, z)) continue; // never pop in on screen
+        const place = placeAt(x, z);
+        if (place) return { x, z, place };
+      }
+    }
     for (let i = 0; i < 24; i++) {
       // A moving player meets new animals ahead of them more often than behind: they are the ones that come into view.
       const ang = T.spawnAhead > 0 && hunt.heading && rng.next() < T.spawnAhead ? hunt.heading.ang + rng.range(-T.aheadArc, T.aheadArc) : rng.range(0, TAU), d = offscreenDist(ang) + rng.range(T.spawnReach[0], T.spawnReach[1]);

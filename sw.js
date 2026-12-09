@@ -99,6 +99,7 @@ const PRECACHE = [
   "js/render/npcPortraits.js",
   "js/render/models/softKit.js",
   "js/render/models/people.js",
+  "js/render/models/islandBridge.js",
   "js/render/models/game.js",
   "js/render/models/fauna.js",
   "js/render/models/wild.js",

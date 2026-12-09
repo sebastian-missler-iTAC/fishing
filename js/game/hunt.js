@@ -5,6 +5,7 @@ import { regionAt, decor, trees, rocks, waterAt } from "./terrain.js";
 import { decorSolids } from "./decor.js";
 import { levelOf } from "./skills.js";
 import { mineOpen, inMineArea, mineGroundAt } from "./mine.js";
+import { MAP } from "./map.js";
 
 const GROUND_BY_REGION = Object.fromEntries(HUNT_GROUNDS.map(g => [g.region, g.id]));
 
@@ -74,6 +75,7 @@ export function huntPlaces(isWalkable, open = () => true) {
     if (nearFreshWater(x, z, 4)) tags.push("shore");
     if (region === "mountainRiver" && nearFreshWater(x, z, 7)) tags.push("mountainBank"); // brown bears fish the Mountain River
     if (region === "beach") tags.push("coast");
+    if (region === "ternIsle") tags.push("island", "coast"); // the islet of the Island Bridge: puffins and seals sun there too
     if (MOUNTAIN_REGIONS.has(region)) tags.push("mountain");
     return ground || tags.length ? { ground, tags, wet: false } : null;
   }
@@ -88,6 +90,9 @@ export function huntPlaces(isWalkable, open = () => true) {
   }
   return { placeAt, landOk, swimOk, wetAt, shoreOf };
 }
+
+/** Small habitats where the director also looks for a spawn point (see createHunt `hotspots`): the islets of the map. */
+export const HUNT_HOTSPOTS = (MAP.islands ?? []).map(i => ({ x: i.x, z: i.z, r: i.r * 0.7 }));
 
 const REED_EDGE = 7; // u from a bog pool's rim: where the reeds grow
 let poolList = null;

@@ -432,6 +432,24 @@ function birdPuffin(sil) {
   });
 }
 
+// The Crested Tern of Tern Isle: white, a shaggy black cap, a slim orange bill, grey wings with dark tips and a forked tail.
+function birdTern(sil) {
+  const white = sil ? "#888" : "#f4f5f1", ink = "#4d5a63";
+  const behind = `<path d="M28 52L3 58L14 62L32 57Z" fill="${white}" stroke="${ink}" stroke-width="0.9"/><path d="M26 54L6 70L16 69L33 59Z" fill="${white}" stroke="${ink}" stroke-width="0.9"/>`;
+  const front = `<path d="M30 50L9 53L24 57Z" fill="${sil ? "#888" : "#56626b"}" stroke="#2b343a" stroke-width="0.8"/>`
+    + `<path d="M82 21C88 17 98 19 100 26C95 25 90 26.4 86 30C84 28 82 24.5 82 21Z" fill="#1b1e22"/><path d="M83 22L70 28L83 28.6Z" fill="#1b1e22"/>`
+    + `<path d="M98 29L123 33L98 35.4Z" fill="${sil ? "#888" : "#e8982a"}" stroke="#8a561c" stroke-width="0.9"/><path d="M99 31.2L120 33" stroke="#fff" stroke-width="0.6" fill="none" opacity="0.5"/>`
+    + fishEye(92.4, 28.4, 1.8, "#f8f8f4", "#1b1b1b");
+  const legs = seg([[62, 62], [61, 72], [60, 80]], 2, "#d88a26") + birdFoot([[60, 80]], "#d88a26") + seg([[54, 62], [54, 72], [55, 80]], 2.2, "#bd7420") + birdFoot([[55, 80]], "#bd7420");
+  return birdPortrait(sil, {
+    tones: ["#b6c0c4", "#eaeded", "#fbfbf8"],
+    body: "M22 54C30 44 46 40 60 39C68 38 74 34 79 28C82 23 90 21 96 25C100 28 100 34 96 38C94 44 90 52 82 58C70 64 50 64 36 60C28 58 20 57 22 54Z",
+    box: [20, 20, 102, 66], sheen: [58, 42, 16, 2], behind, front, legs,
+    wing: { d: "M30 50C42 42 62 42 76 48C70 56 54 60 40 58C32 57 28 53 30 50Z", c: "#a5b2b9", box: [28, 42, 78, 60], lines: "M36 52Q54 47 72 50M38 56Q52 53 64 55" },
+    shadow: ["ground", 60, 80.8, 26],
+  });
+}
+
 const birdArt = {
   pheasant: sil => birdPheasant(sil, { body: "#aa6841", wing: "#765035", head: "#38675b", wattle: "#b7423a", collar: "#f0e2c7", tail: "#947352" }),
   game_golden_pheasant: sil => birdPheasant(sil, { body: "#b84434", wing: "#df892f", head: "#edb73f", wattle: "#efbd58", collar: "#cf742e", tail: "#876744", crest: "#f1c44d", legend: true }),
@@ -448,6 +466,7 @@ const birdArt = {
   crag_eagle: sil => birdEagle(sil, true),
   heron: birdHeron,
   puffin: birdPuffin,
+  crested_tern: birdTern,
 };
 // --- end bird portraits ---
 
