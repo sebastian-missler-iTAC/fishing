@@ -3,7 +3,7 @@ import * as content from "./game/content.js";
 import { state, rng } from "./game/runtime.js";
 import { advanceTime, timeBucket, bucketProgress } from "./game/time.js";
 import { PLAYER_SPEED, isWalkable, nearestInteraction, regionName, biomeAt, surfaceAt } from "./game/world.js";
-import { MINE_DOOR, mineOpen } from "./game/mine.js";
+import { MINE_DOOR, mineOpen, fallsSolids } from "./game/mine.js";
 import { driveVehicle } from "./game/vehicles.js";
 import * as terrain from "./game/terrain.js";
 import * as fishing from "./game/fishing.js";
@@ -262,6 +262,7 @@ function projectEvents(events) {
 /** World effects of projects: finished piers become walkable decks, and the stage visuals are redrawn. */
 function syncProjects() {
   terrain.setExtraDecks(projectsLogic.projectDecks(state));
+  terrain.setDynamicSolids(fallsSolids(state));
   renderer.setProjects(state);
 }
 
