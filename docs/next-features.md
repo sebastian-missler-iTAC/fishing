@@ -1,6 +1,6 @@
 # Next features: restoration projects and the Old Mine
 
-Plan written 2026-12-06. Nothing here is built yet. Numbers are first guesses: check them with `balance-sim`,
+Plan written 2026-12-06. All four projects (Forest Lake Pier, Old Mine, Lighthouse, Island Bridge) and the Old Mine are built (2026-12-09). Numbers are first guesses: check them with `balance-sim`,
 `progression-sim` and `hunt-sim` before shipping.
 
 Today's progression for reference (`progression-sim`):
@@ -35,7 +35,7 @@ stages. Each finished project visibly changes the map and unlocks something to p
 |---|---|---|---|
 | Forest Lake Pier | 1,500 coins, 5 Forest Lake fish | a long pier into the Forest Lake with a new casting spot in deeper water; casting from the finished pier adds 3 fish that bite nowhere else (`pier` field on the species) | Forest Lake permit |
 | **Reopen the Old Mine** | 6,000 coins, 2 highland animals, 1 hide or trophy item | the **Old Mine** hunting area (section 2) | Mountain Lake permit, level 10 |
-| Relight the Lighthouse | 12,000 coins, 3 sea fish, 1 offshore fish | night fishing at sea: lit water near the lighthouse with its own night species weights, a safe boat route at night | boat |
+| Relight the Lighthouse | 12,000 coins, 3 sea fish, 1 offshore fish | night fishing at sea: lit water near the lighthouse with its own night species weights, (the safe night boat route was dropped: boats have no night restriction) | boat |
 | The Island Bridge | 25,000 coins, 1 legendary catch of any kind | a small island off the beach with new fish and a rare game bird | trawler |
 
 **How it plays:**
