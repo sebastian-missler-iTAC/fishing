@@ -1783,19 +1783,24 @@ dialog.map-dialog { zoom: var(--ui-scale); max-width: calc((100vw - 20px) / var(
 .proj-coins .proj-pin { grid-column: 2; grid-row: 1 / span 2; }
 
 /* Ambient leaves (js/ui/ambient.js) ---------------------------------------------------------------------------------- */
-/* Title and loading screens: a CSS-only layer of drifting leaves behind the cards (transform and opacity only, no clicks). */
+/* Title and loading screens, and a popover under the pause menu and the other menu dialogs: a CSS-only layer of drifting leaves
+   (transform and opacity only, no clicks). Every leaf has its own path through custom properties set in ambient.js. */
 .leaves { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; contain: strict; }
-.leaf { position: absolute; top: 0; left: var(--x); width: var(--size); height: var(--size); opacity: 0; will-change: transform, opacity; animation: leaf-fall var(--fall) linear var(--delay) infinite; }
-.leaf i {
-  display: block; width: 100%; height: 100%; will-change: transform;
-  clip-path: polygon(50% 0, 84% 26%, 92% 62%, 50% 100%, 8% 62%, 16% 26%);
-  background: linear-gradient(100deg, var(--c1) 50%, var(--c2) 50%);
-  animation: leaf-sway calc(var(--fall) / 3) ease-in-out var(--delay) infinite alternate;
+.leaves.leaves-top { position: fixed; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; }
+.leaf { position: absolute; top: 0; left: var(--x); width: var(--size); opacity: 0; will-change: transform, opacity; animation: leaf-fall var(--fall) ease-in-out var(--delay) infinite; }
+.leaf i { display: block; will-change: transform; animation: leaf-flip var(--flip) ease-in-out var(--flip-delay) infinite alternate; }
+.leaf svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 1px 1px rgb(40 28 18 / 0.25)); }
+@keyframes leaf-fall {
+  0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
+  6% { opacity: 0.92; }
+  28% { transform: translate3d(var(--dx1), var(--y1), 0) rotate(var(--r1)); }
+  55% { transform: translate3d(var(--dx2), var(--y2), 0) rotate(var(--r2)); }
+  80% { transform: translate3d(var(--dx3), var(--y3), 0) rotate(var(--r3)); opacity: 0.92; }
+  100% { transform: translate3d(var(--dx4), 108vh, 0) rotate(var(--r4)); opacity: 0; }
 }
-@keyframes leaf-fall { 0% { transform: translate3d(0, -8vh, 0); opacity: 0; } 8% { opacity: 0.9; } 92% { opacity: 0.9; } 100% { transform: translate3d(0, 106vh, 0); opacity: 0; } }
-@keyframes leaf-sway { from { transform: translate3d(calc(var(--sway) * -1), 0, 0) rotate(calc(var(--spin) * -1)); } to { transform: translate3d(var(--sway), 0, 0) rotate(var(--spin)); } }
+@keyframes leaf-flip { from { transform: perspective(260px) rotateY(-68deg) rotateX(10deg); } to { transform: perspective(260px) rotateY(68deg) rotateX(-12deg); } }
 .title-card { position: relative; z-index: 1; }
-body:has(dialog.game-menu-dialog[open]) .leaves { display: none; }
+body:has(dialog.game-menu-dialog[open]) .leaves:not(.leaves-top) { display: none; }
 .intro.playing .leaves { display: none; }
 @media (prefers-reduced-motion: reduce) { .leaves { display: none; } }
 
@@ -1807,42 +1812,3 @@ body:has(dialog.game-menu-dialog[open]) .leaves { display: none; }
 @keyframes fish-bob { from { transform: translateY(-1.5px) rotate(-4deg); } to { transform: translateY(1.5px) rotate(4deg); } }
 @media (prefers-reduced-motion: reduce) { .intro-fish { transition: none; } .intro-fish-body { animation: none; } }
 
-/* Menus and dialogs: the same leaves in the dialog backdrop (a backdrop cannot hold elements, so each leaf is a repeating
-   background tile whose position is driven by registered custom properties). */
-@property --ly1 { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --lx1 { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --ly2 { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --lx2 { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --ly3 { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --lx3 { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --ly4 { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --lx4 { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --ly5 { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --lx5 { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --ly6 { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --lx6 { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@media (prefers-reduced-motion: no-preference) {
-  dialog.game-menu-dialog::backdrop {
-    background:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 900'%3E%3Cg transform='rotate(20 20 18)'%3E%3Cpath d='M20 4 L32 14 L35 28 L20 36 Z' fill='%236f9a5a'/%3E%3Cpath d='M20 4 L8 14 L5 28 L20 36 Z' fill='%234f7a44'/%3E%3C/g%3E%3C/svg%3E") calc(8% + var(--lx1)) var(--ly1) / 40px 900px repeat-y,
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 900'%3E%3Cg transform='rotate(-35 20 18)'%3E%3Cpath d='M20 4 L32 14 L35 28 L20 36 Z' fill='%23d9a43a'/%3E%3Cpath d='M20 4 L8 14 L5 28 L20 36 Z' fill='%23b9822a'/%3E%3C/g%3E%3C/svg%3E") calc(24% + var(--lx2)) var(--ly2) / 40px 900px repeat-y,
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 900'%3E%3Cg transform='rotate(50 20 18)'%3E%3Cpath d='M20 4 L32 14 L35 28 L20 36 Z' fill='%23e0833a'/%3E%3Cpath d='M20 4 L8 14 L5 28 L20 36 Z' fill='%23bd6128'/%3E%3C/g%3E%3C/svg%3E") calc(42% + var(--lx3)) var(--ly3) / 40px 900px repeat-y,
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 900'%3E%3Cg transform='rotate(-15 20 18)'%3E%3Cpath d='M20 4 L32 14 L35 28 L20 36 Z' fill='%238bb35f'/%3E%3Cpath d='M20 4 L8 14 L5 28 L20 36 Z' fill='%235f8f45'/%3E%3C/g%3E%3C/svg%3E") calc(60% + var(--lx4)) var(--ly4) / 40px 900px repeat-y,
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 900'%3E%3Cg transform='rotate(70 20 18)'%3E%3Cpath d='M20 4 L32 14 L35 28 L20 36 Z' fill='%23c4562f'/%3E%3Cpath d='M20 4 L8 14 L5 28 L20 36 Z' fill='%239c3f24'/%3E%3C/g%3E%3C/svg%3E") calc(76% + var(--lx5)) var(--ly5) / 40px 900px repeat-y,
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 900'%3E%3Cg transform='rotate(-60 20 18)'%3E%3Cpath d='M20 4 L32 14 L35 28 L20 36 Z' fill='%23d9a43a'/%3E%3Cpath d='M20 4 L8 14 L5 28 L20 36 Z' fill='%23b9822a'/%3E%3C/g%3E%3C/svg%3E") calc(90% + var(--lx6)) var(--ly6) / 40px 900px repeat-y,
-      rgb(40 32 26 / 0.35);
-    animation: ly1 34s linear infinite, lx1 5s ease-in-out infinite alternate, ly2 44s linear infinite, lx2 6.5s ease-in-out infinite alternate, ly3 29s linear infinite, lx3 4.5s ease-in-out infinite alternate, ly4 52s linear infinite, lx4 7s ease-in-out infinite alternate, ly5 38s linear infinite, lx5 5.5s ease-in-out infinite alternate, ly6 46s linear infinite, lx6 6s ease-in-out infinite alternate;
-  }
-}
-@keyframes ly1 { to { --ly1: 900px; } }
-@keyframes lx1 { from { --lx1: -18px; } to { --lx1: 18px; } }
-@keyframes ly2 { to { --ly2: 900px; } }
-@keyframes lx2 { from { --lx2: 22px; } to { --lx2: -22px; } }
-@keyframes ly3 { to { --ly3: 900px; } }
-@keyframes lx3 { from { --lx3: -26px; } to { --lx3: 26px; } }
-@keyframes ly4 { to { --ly4: 900px; } }
-@keyframes lx4 { from { --lx4: 16px; } to { --lx4: -16px; } }
-@keyframes ly5 { to { --ly5: 900px; } }
-@keyframes lx5 { from { --lx5: -20px; } to { --lx5: 20px; } }
-@keyframes ly6 { to { --ly6: 900px; } }
-@keyframes lx6 { from { --lx6: 24px; } to { --lx6: -24px; } }
