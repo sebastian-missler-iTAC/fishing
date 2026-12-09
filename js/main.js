@@ -3,7 +3,7 @@ import * as content from "./game/content.js";
 import { state, rng } from "./game/runtime.js";
 import { advanceTime, timeBucket, bucketProgress } from "./game/time.js";
 import { PLAYER_SPEED, isWalkable, nearestInteraction, regionName, biomeAt, surfaceAt } from "./game/world.js";
-import { MINE_DOOR, mineOpen } from "./game/mine.js";
+import { MINE_DOOR, mineOpen, fallsSolids } from "./game/mine.js";
 import { driveVehicle } from "./game/vehicles.js";
 import * as terrain from "./game/terrain.js";
 import * as fishing from "./game/fishing.js";
@@ -286,6 +286,7 @@ function projectEvents(events) {
 /** World effects of projects: finished piers become walkable decks, and the stage visuals are redrawn. */
 function syncProjects() {
   terrain.setExtraDecks(projectsLogic.projectDecks(state));
+  terrain.setDynamicSolids(fallsSolids(state));
   renderer.setProjects(state);
 }
 
@@ -344,7 +345,7 @@ const gameMenu = createGameMenu({
 
 const { AUTOSAVE_MS, progressChanged, saveNow, saveOnLeave, addPlayMs, setGameState, newGame, showLoad, loadGame, exportGameFile, importGameFile, editGameName, removeGame, pauseGame, saveManually, quitGame, returnToTitle,
   loadSavedGames, hasSaves, latestGame, getGameId } = createSaves({ game, ui, audio, input, renderer, gameMenu, syncProjects, clearQueuedToasts: () => clearQueuedToasts() });
-const { queueToast, flushQueuedToasts, clearQueuedToasts, learnClue, readLetter, rollLetterCatch, startReveal, endReveal, openSecret, keeperLine, showNote } = createDiscoveries({ game, ui, audio, input, renderer, afterChange, progressChanged, weatherNow: () => weatherNow() });
+const { queueToast, flushQueuedToasts, clearQueuedToasts, learnClue, readLetter, rollLetterCatch, startReveal, endReveal, openSecret, keeperLine, keeperHintDue, showNote } = createDiscoveries({ game, ui, audio, input, renderer, afterChange, progressChanged, weatherNow: () => weatherNow() });
 
 const { tourEvent, talkToGuide, askSkipTour, tourTip, gameCount, soldGame, huntTourEvent, showHuntIntro, huntTourTip, nearestAnimal, observeHuntTour } = createTours({ game, ui, audio, gameMenu, progressChanged, saveNow, queueToast });
 
@@ -513,7 +514,7 @@ const { TOUCH, inMine, huntWind, armedWeapon, cycleTool, selectTool, updateBow, 
 
 const { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, actionLabelFor, goToSleep, buyPermit, offerCellar } = createInteractions({
   game, ui, audio, input, renderer, life, gameMenu, mapView, flashlightButton, afterChange, progressChanged,
-  tourEvent, talkToGuide, learnClue, keeperLine, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow,
+  tourEvent, talkToGuide, learnClue, keeperLine, keeperHintDue, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow,
 });
 
 // --- Interactions ------------------------------------------------------------

@@ -21,7 +21,7 @@ export const LAKE_Y = POND.surfaceY + 0.02; // the Village Pond (other lakes and
 const LOAD_NOW = 38; // chunks this close are built before the frame is drawn
 const LOAD_SOON = 78; // chunks this close are built one per frame
 const UNLOAD = 190; // farther chunks are freed again (mobile memory)
-const SHADOW_RANGE = 34; // only chunks this close to the player cast shadows
+const SHADOW_RANGE = 34; // fallback: only chunks this close to the player cast shadows (the scene passes a range that follows the view size)
 
 function mulberry(seed) {
   let s = seed >>> 0;
@@ -420,7 +420,7 @@ export function buildEnvironment(M) {
   const home = MAP.buildings.find(b => b.id === "home"), homeY = baseHeight(home);
   const frameInfo = { built: 0, visible: 0 };
 
-  function update({ p, area, dt, elapsed, daylight, wind = 1 }) {
+  function update({ p, area, dt, elapsed, daylight, wind = 1, shadowRange = SHADOW_RANGE }) {
     const overworld = area === "land";
     root.visible = overworld;
     offshoreSea.visible = area === "offshore";
@@ -441,7 +441,7 @@ export function buildEnvironment(M) {
       c.group.visible = c.dist < LOAD_SOON + 16;
       if (c.group.visible) visible++;
       if (c.merged && (refreshShadows || c.shadows === false)) {
-        const near = c.dist < SHADOW_RANGE;
+        const near = c.dist < shadowRange;
         if (near !== c.shadows) { c.shadows = near; for (const m of c.merged.children) m.castShadow = near && !m.userData.noShadow; }
       }
     }

@@ -642,6 +642,14 @@ export function talkTurn(state, key, weather, speaker) {
   return { line: small, clue: null, text: small, pending: !!next };
 }
 
+/** Whether talking to this speaker now would hand out a new hint (a pure peek, nothing is updated). */
+export function hintDue(state, key, speaker) {
+  const next = (speaker.clues ?? []).find(c => unknownKeys(state, c.speciesId, c.facts).length);
+  if (!next) return false;
+  const e = state.villagerTalk?.[key];
+  return !e || e.lastHint < 0 || state.day - e.lastHint >= hintGap(state, key, e.given?.length ?? 0);
+}
+
 /** Defensive loader: known shapes only, small numbers only, nothing from the future. */
 export function sanitizeTalk(raw, day) {
   const out = {};

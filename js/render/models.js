@@ -729,7 +729,7 @@ export function makeGiant(art) {
   }
   const box = !!art.boxHead;
   add(G.sphere(1, 12, 8), body, -0.2, 0, 0, 0, 0, 0, [3.0, 0.78, 0.95]);
-  if (box) add(G.box(2.0, 1.25, 1.5), body, 1.8, 0.1, 0, 0, 0, 0);
+  if (box) add(G.sphere(1, 14, 10), body, 1.7, 0.08, 0, 0, 0, 0, [1.3, 0.74, 0.86]); // a blunt, rounded block of a head
   else add(G.sphere(0.9, 10, 8), body, 1.6, -0.05, 0, 0, 0, 0, [1.3, 0.8, 0.9]);
   add(G.sphere(0.95, 10, 6), belly, 0.4, -0.35, 0, 0, 0, 0, [2.6, 0.45, 0.8]);
   // Tail stock and fluke.
@@ -743,7 +743,7 @@ export function makeGiant(art) {
   if (art.orca) { for (const s of [-1, 1]) add(G.sphere(0.34, 8, 6), belly, 1.9, 0.25, s * 0.66, 0, 0, 0, [1.3, 0.6, 0.4]); add(G.sphere(0.5, 8, 6), mat("#9aa0a6"), -0.8, 0.62, 0, 0, 0, 0, [1.2, 0.3, 0.7]); }
   if (art.tusk) add(G.cone(0.07, 2.4, 5), mat("#efe6cc"), 3.3, 0.05, 0, 0, 0, -PI / 2);
   if (art.grooves) for (let i = 0; i < 4; i++) add(G.box(1.6, 0.03, 0.05), fin, 1.3, -0.62, -0.3 + i * 0.2);
-  for (const s of [-1, 1]) add(G.sphere(0.09, 6, 4), eyeMat, box ? 1.3 : 1.6, box ? -0.05 : 0.02, s * (box ? 0.76 : 0.7));
+  for (const s of [-1, 1]) add(G.sphere(box ? 0.07 : 0.09, 6, 4), eyeMat, box ? 1.3 : 1.6, box ? -0.05 : 0.02, s * (box ? 0.68 : 0.7));
   return g;
 }
 

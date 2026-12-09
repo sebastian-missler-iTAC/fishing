@@ -1645,13 +1645,16 @@ body.touch .cast-meter { right: max(12px, env(safe-area-inset-right)); bottom: c
 .toast-clue-text b { display: flex; align-items: center; gap: 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: #bfe3a0; }
 .toast-clue-text b svg { width: 16px; height: 16px; }
 .toast-clue-text small { color: var(--paper-2); font-size: 12px; }
-.shop-line {
-  flex: none; max-height: min(140px, 19dvh); overflow-y: auto;
-  margin: 0; padding: 6px 14px; background: var(--paper-2); border-top: 1px solid var(--ui-border);
+.shop-bubble {
+  flex: none; max-height: min(120px, 24dvh); overflow-y: auto; position: relative;
+  margin: 10px 14px 0; padding: 6px 12px; background: var(--ui-cell); border: 1px solid var(--ui-border); border-radius: 12px;
+  box-shadow: 0 2px 0 rgb(40 28 18 / 0.12);
 }
-#shop-clue { flex: none; background: #e2ecd4; }
+#shop-clue { flex: none; position: relative; background: #e2ecd4; cursor: pointer; font: inherit; color: inherit; border: 1px solid var(--ui-border); }
+#shop-clue[aria-pressed="true"] { background: #cfdcb9; box-shadow: inset 0 2px 3px rgb(40 28 18 / 0.25); }
+#shop-clue .clue-dot { position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border-radius: 50%; background: #d8602e; border: 2px solid var(--paper-2); }
 #shop-clue .ico { width: 18px; height: 18px; }
-.shop-line :is(blockquote, p) { margin: 0; }
+.shop-bubble :is(blockquote, p) { margin: 0; }
 .shop-fact { color: var(--leaf-dark); font-size: var(--ui-small); font-weight: 700; }
 
 @media (max-height: 640px) {
@@ -1698,7 +1701,8 @@ dialog.map-dialog { zoom: var(--ui-scale); max-width: calc((100vw - 20px) / var(
 
 /* Portrait slots (img from js/render/npcPortraits.js) */
 .guide-portrait img { width: 100%; height: 100%; display: block; object-fit: contain; filter: drop-shadow(0 2px 2px rgb(40 28 18 / 0.18)); pointer-events: none; }
-.shop-line { display: flex; align-items: center; gap: 10px; }
+.shop-bubble { display: flex; align-items: center; gap: 10px; }
+.shop-bubble[hidden] { display: none; }
 .shop-line-text { min-width: 0; flex: 1; }
 .shop-keeper-face { flex: none; width: 52px; height: 52px; }
 .shop-keeper-face:empty { display: none; }
