@@ -15,6 +15,7 @@ import { priceOf, sellOne } from "../js/game/economy.js";
 import { stageOf as projectStage } from "../js/game/projects.js";
 import { goalOf, MAX_PINS } from "../js/game/projectPins.js";
 import { isWalkable } from "../js/game/world.js";
+import { sanitizeLook, defaultLook, LOOK_ROWS, LOOK_KEYS } from "../js/game/look.js";
 import { pointsFree, pointsTotal, pointsAtLevel, levelOf } from "../js/game/skills.js";
 
 const CELLAR_BONUS_MAX = C.SKILLS_BY_ID.cellar_keeper.max * C.SKILLS_BY_ID.cellar_keeper.per;
@@ -56,6 +57,7 @@ function richSave() {
   s.clues = { [C.GAME_LEGENDS[0].id]: ["ground", "time"] };
   s.villagerTalk = { oldAbe: { days: [1, 2], count: 2, given: ["legend_old_whiskers:time+gear"], lastHint: 2, lastLine: 3 }, beachKiosk: { days: [2], count: 1, given: [], lastHint: -1, lastLine: 0 } };
   s.hero = "guy";
+  s.look = { hero: "guy", hair: "curly", hairColor: "teal", skin: "brown", top: "hoodie", topColor: "plum", bottom: "overalls", bottomColor: "pine", shoes: "red" };
   s.nextFishUid = uid;
   s.projects = { forestPier: { paid: 1500, handed: Array(5).fill("forestLake"), stage: 3, done: true }, oldMine: { paid: 2000, handed: ["highland", "big"], stage: 1, done: false }, islandBridge: { paid: 25000, handed: ["legend"], stage: 3, done: true }, lighthouse: { paid: 12000, handed: ["sea", "sea", "sea", "offshore"], stage: 4, done: true } };
   s.projectPins = ["oldMine:coins", "oldMine:highland"]; // oldMine is open and unfinished here
@@ -107,6 +109,7 @@ function rules(s) {
   }
   if (!["rod", ...s.weapons].includes(s.tool)) out.push(`tool ${s.tool}`);
   if (!["girl", "guy"].includes(s.hero)) out.push(`hero ${s.hero}`);
+  if (s.look.hero !== s.hero || LOOK_ROWS.some(r => !r.list.some(o => o.id === s.look[r.key])) || Object.keys(s.look).length !== LOOK_KEYS.length) out.push(`look ${JSON.stringify(s.look)}`);
   return out;
 }
 
@@ -221,6 +224,19 @@ check("rich save", rich);
   for (const sk of C.SKILLS) {
     const below = C.SKILLS.filter(o => o.branch === sk.branch && o.tier < sk.tier).reduce((n, o) => n + o.max, 0);
     if (below < C.TIER_POINTS[sk.tier]) fail("skills: tier unreachable", sk.id);
+  }
+}
+// The look: a rich one survives a round trip, a missing one is the default of the hero, unknown ids fall back, junk never throws.
+{
+  const back = deserialize(JSON.parse(JSON.stringify(rich)));
+  if (JSON.stringify(back.look) !== JSON.stringify(rich.look)) fail("rich save lost its look", JSON.stringify(back.look));
+  const guy = deserialize({ version: 13, hero: "guy" }), girl = deserialize({ version: 13 });
+  if (JSON.stringify(guy.look) !== JSON.stringify(defaultLook("guy")) || guy.hero !== "guy") fail("an old guy save must get the guy default look", JSON.stringify(guy.look));
+  if (JSON.stringify(girl.look) !== JSON.stringify(defaultLook("girl")) || girl.hero !== "girl") fail("an old save must get the girl default look");
+  const odd = deserialize({ version: 13, hero: "guy", look: { hero: "girl", hair: "nope", hairColor: 5, skin: null, top: "smock", topColor: "tomato", bottom: {}, bottomColor: "pine", shoes: "red", extra: 1 } }).look;
+  if (odd.hero !== "girl" || odd.hair !== defaultLook("girl").hair || odd.top !== "smock" || odd.topColor !== "tomato" || odd.bottom !== defaultLook("girl").bottom || odd.shoes !== "red" || "extra" in odd) fail("unknown look ids must fall back", JSON.stringify(odd));
+  for (const bad of ["x", 5, [], null, true, { hero: 3 }]) {
+    const look = sanitizeLook(bad); if (look.hero !== "girl" || Object.keys(look).length !== LOOK_KEYS.length) fail("a broken look must mean the default", JSON.stringify(bad));
   }
 }
 // An older tour (before the open-world steps): unknown or old step ids are dropped and the tour continues.

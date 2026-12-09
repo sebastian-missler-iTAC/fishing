@@ -141,6 +141,21 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
     });
   }
 
+  /** The mirror at home: the character creator on the current look, free of charge. Confirming puts the new look on the hero. */
+  async function openMirror() {
+    if (gameMenu.creatorOpen()) return;
+    input.releaseAll();
+    audio.play("ui");
+    const look = await gameMenu.openCreator({ look: state.look, mode: "mirror" });
+    input.releaseAll();
+    if (!look) return;
+    state.look = look;
+    state.hero = look.hero;
+    progressChanged();
+    audio.play("open");
+    ui.toast("A fresh look.");
+  }
+
   /** The bed: fade out, skip ahead to the chosen time of day, fade back in. */
   function goToSleep(bucket) {
     const tracked = bucket === "rumour";
@@ -287,6 +302,7 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
       case "board": ui.openBoard(it.section); break;
       case "trophies": ui.openTrophies(); break;
       case "cellar": openCellar(); break;
+      case "mirror": openMirror(); break;
       case "bed": ui.openSleep(state); break;
       case "quests": openOrders(); tourEvent("orders"); break;
       case "guide": talkToGuide(); break;

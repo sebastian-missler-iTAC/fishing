@@ -23,7 +23,7 @@ function figure(shape, colors) {
   const legs = [];
   const shoes = [];
   egg(torso, main, oval, 0, shape.chest, 0, shape.width, shape.chestHeight, shape.depth);
-  face(head, skin, blush, dark, ...shape.face);
+  if (!shape.ownHead) face(head, skin, blush, dark, ...shape.face); // the heroes draw their own face (models/hero.js)
   for (const side of [-1, 1]) {
     const arm = pivot(torso, side * shape.shoulder, shape.chest + 0.085);
     const fore = pivot(arm, 0, -shape.sleeve, 0);
@@ -180,15 +180,15 @@ export function makeWoodcarver() {
 }
 
 
-function box(parent, material, width, height, depth, x = 0, y = 0, z = 0) {
+export function box(parent, material, width, height, depth, x = 0, y = 0, z = 0) {
   return mesh(parent, material, new THREE.BoxGeometry(width, height, depth), x, y, z);
 }
 
-function spool(parent, material, top, bottom, height, x, y, z, sides = 8) {
+export function spool(parent, material, top, bottom, height, x, y, z, sides = 8) {
   return mesh(parent, material, new THREE.CylinderGeometry(top, bottom, height, sides), x, y, z);
 }
 
-function strap(parent, material, a, b, width, depth = 0.022) {
+export function strap(parent, material, a, b, width, depth = 0.022) {
   const start = new THREE.Vector3(...a);
   const end = new THREE.Vector3(...b);
   const direction = end.clone().sub(start);
@@ -318,8 +318,8 @@ function vest(rig, pockets = true) {
   }
 }
 
-function canvasVest(rig) {
-  const { torso, trim, dark, shape } = rig;
+export function canvasVest(rig, trim = rig.trim, dark = rig.dark) {
+  const { torso, shape } = rig;
   // Open from neck to hem. The curved sides join under both sleeves and across the back.
   const rings = 4;
   const segments = 12;
@@ -381,8 +381,9 @@ function propInHand(rig, side, pitch, elbow) {
   return prop;
 }
 
-function addRod(rig, handlePaint = rig.trim, backZ = -rig.shape.depth - 0.041) {
-  const { dark, backSocket } = rig;
+export function addRod(rig, handlePaint = rig.trim, backZ = -rig.shape.depth - 0.041, linePaint = rig.dark) {
+  const { backSocket } = rig;
+  const dark = linePaint;
   backSocket.position.z = backZ;
   const rod = pivot(backSocket);
   const handle = spool(rod, handlePaint, 0.037, 0.04, 0.25, 0, 0.058, 0, 5);
@@ -415,7 +416,7 @@ export function makeRifle(wood = finish("linen"), metal = finish("bark")) {
   return root;
 }
 
-function addHuntingProps(rig, showBow, wood = rig.trim, metal = rig.dark) {
+export function addHuntingProps(rig, showBow, wood = rig.trim, metal = rig.dark) {
   rig.bow = makeBow(wood, metal);
   rig.rifle = makeRifle(wood, metal);
   rig.stowsBow = showBow;
@@ -423,7 +424,7 @@ function addHuntingProps(rig, showBow, wood = rig.trim, metal = rig.dark) {
   rig.handSocket.add(rig.rifle);
 }
 
-function makeFigure(kind, colors) {
+export function makeFigure(kind, colors, extra = null) {
   const [waist, chest, chestHeight, width, depth, neck, headWidth, headHeight, headDepth, pace] = proportions[kind];
   const sleeve = kind === "child" ? 0.131 : 0.171;
   const shape = {
@@ -432,6 +433,7 @@ function makeFigure(kind, colors) {
     shoulder: width * 0.91, stance: width * 0.45, armWidth: kind === "child" ? 0.065 : Math.min(width * 0.32, 0.095),
     face: [headWidth, headHeight, headDepth], stride: kind === "elder" ? 0.27 : 0.385, bounce: kind === "elder" ? 0.019 : 0.028, lean: kind === "elder" ? 0.084 : 0.026,
     armRest: [-0.28, 0.28], armPitch: [0.02, 0.02], elbow: [-0.14, -0.18], swing: [0.92, 0.92],
+    ...extra,
   };
   return figure(shape, colors);
 }
@@ -462,86 +464,6 @@ function paddleTool(rig, type) {
     box(tool, dark, 0.07, 0.05, 0.034, 0, 0.112, 0);
   }
   return tool;
-}
-
-export function makePlayer(variant = 0) {
-  return person("regular", variant ? ["ocean", "biscuit", "espresso", "rust", "bark"] : ["ocean", "linen", "peach", "rust", "bark"], rig => {
-    const capBase = cap(rig);
-    const faceRadius = rig.shape.face[0];
-    const band = mesh(capBase, finish("rust"), new THREE.CylinderGeometry(faceRadius * 1.065, faceRadius * 1.07, 0.033, 16, 1, true), 0, 0.038, -0.023);
-    band.scale.z = 0.95;
-    rig.band = band;
-    rig.materials.band = band.material;
-    canvasVest(rig);
-    addRod(rig);
-    addHuntingProps(rig, false);
-    for (const shoe of rig.shoes) shoe.children[0].geometry = small;
-    addRideLegs(rig);
-    rig.plainCrate = true;
-  });
-}
-
-/** The second hero, after the guy in the loading art: a curly-haired angler in a straw hat, a blue-grey field jacket, tan trousers and a pack.
- * Same skeleton, stride and attachment points as makePlayer, so every pose (fishing, aiming, riding) works unchanged. */
-export function makeGuy() {
-  return person("guy", ["slate", "cream", "peach", "rose", "bark"], rig => {
-    const { head, hat, torso, legs, shoes, shape, arms } = rig;
-    const [w, h, d] = shape.face;
-    const trousers = finish("wheat"), leather = finish("espresso"), curls = finish("espresso"), pack = finish("leather");
-    const strapPaint = finish("bark"), jacketDark = finish("indigo"), wood = finish("chestnut");
-    for (const leg of legs) leg.children[0].material = trousers;
-    for (const shoe of shoes) { shoe.children[0].geometry = small; shoe.children[0].material = leather; }
-    // Hair: a cap of brown curls with tufts at the sides, the nape and under the brim.
-    egg(head, curls, accessory, 0, h * 0.34, -d * 0.4, w * 1.0, h * 0.8, d * 0.86);
-    for (const side of [-1, 1]) {
-      egg(head, curls, small, side * w * 0.93, h * 0.2, -d * 0.12, 0.058, 0.072, 0.07);
-      egg(head, curls, small, side * w * 0.8, -h * 0.02, -d * 0.62, 0.062, 0.062, 0.062);
-      egg(head, curls, detail, side * w * 0.86, -h * 0.1, d * 0.28, 0.019, 0.05, 0.02); // sideburn
-    }
-    egg(head, curls, small, 0, -h * 0.12, -d * 0.93, 0.07, 0.066, 0.066);
-    for (const [x, y, size] of [[-0.075, 0.6, 0.056], [-0.02, 0.69, 0.06], [0.04, 0.64, 0.058], [0.09, 0.56, 0.05]]) {
-      egg(head, curls, small, x, h * y, d * 0.8, size, size * 0.95, size * 0.9);
-    }
-    // Straw hat with a wide, slightly drooping brim and a brown band.
-    const base = pivot(hat, 0, h * 0.7, 0);
-    egg(base, rig.trim, accessory, 0, 0.07, -0.022, w * 0.99, 0.15, d * 1.04);
-    egg(base, rig.trim, boot, 0, -0.012, 0.012, w * 1.6, 0.03, d * 1.72).rotation.x = 0.06;
-    const band = mesh(base, wood, new THREE.CylinderGeometry(w * 0.985, w * 1.0, 0.04, 16, 1, true), 0, 0.034, -0.022);
-    band.scale.z = 0.92;
-    band.castShadow = false;
-    rig.band = band;
-    rig.bandNormal = wood;
-    rig.materials.band = band.material;
-    // Field jacket: collar, shirt front, chest pockets, a belt with a brass buckle and a flared hem.
-    const { chest, chestHeight, width, depth } = shape;
-    egg(torso, rig.main, small, 0, chest + chestHeight * 0.86, 0.0, width * 0.64, 0.05, depth * 0.96);
-    egg(torso, rig.trim, detail, 0, chest + chestHeight * 0.68, depth * 0.94, 0.06, 0.11, 0.025);
-    for (const side of [-1, 1]) {
-      egg(torso, jacketDark, detail, side * width * 0.5, chest + 0.02, depth * 0.96, width * 0.27, 0.052, 0.024);
-      egg(torso, jacketDark, small, side * width * 0.4, chest + chestHeight * 0.8, depth * 0.78, width * 0.2, 0.034, depth * 0.3).rotation.z = -side * 0.5; // lapel
-    }
-    egg(torso, rig.main, small, 0, chest - 0.205, 0, width * 0.93, 0.085, depth * 0.93);
-    egg(torso, strapPaint, small, 0, chest - 0.148, 0, width * 0.93, 0.032, depth * 0.93);
-    egg(torso, finish("honey"), detail, 0, chest - 0.148, depth * 0.94, 0.03, 0.028, 0.012);
-    // Rolled cuffs on both sleeves.
-    for (const { fore } of arms) egg(fore, rig.main, small, 0, -0.012, 0.004, shape.armWidth * 1.08, 0.035, shape.armWidth * 1.04);
-    // Backpack with a bedroll and shoulder straps; the rod and the stowed bow ride on its back.
-    const z = depth + 0.082;
-    const bag = pivot(torso, 0, chest - 0.02, -z);
-    egg(bag, pack, accessory, 0, 0, 0, width * 0.78, 0.2, 0.115);
-    egg(bag, wood, small, 0, 0.098, -0.012, width * 0.8, 0.075, 0.12);
-    egg(bag, strapPaint, detail, 0, 0.07, -0.128, 0.026, 0.036, 0.014);
-    for (const side of [-1, 1]) egg(bag, pack, small, side * width * 0.7, -0.07, -0.01, 0.055, 0.09, 0.07);
-    spool(bag, finish("sage"), 0.05, 0.05, width * 1.45, 0, 0.19, -0.01, 7).rotation.z = Math.PI / 2;
-    for (const side of [-1, 1]) {
-      const x = side * width * 0.57;
-      cord(torso, strapPaint, [[x, chest + 0.052, z * 0.77], [x, chest + 0.22, z * 0.4], [x, chest + 0.23, -z * 0.35], [x, chest + 0.06, -z * 0.8]], 0.028, 3);
-    }
-    addRod(rig, wood, -z - 0.125);
-    addHuntingProps(rig, false, wood, finish("charcoal"));
-    addRideLegs(rig);
-    rig.plainCrate = true;
-  });
 }
 
 export function makeMira() {
@@ -826,7 +748,7 @@ export function makeAngler(variant = 0) {
   });
 }
 
-function addRideLegs(rig) {
+export function addRideLegs(rig) {
   rig.knees = rig.legs.map(leg => {
     const knee = pivot(leg, 0, -0.412, 0);
     egg(knee, rig.dark, small, 0, -0.177, 0, rig.shape.armWidth * 0.89, 0.206, rig.shape.armWidth * 0.84);
@@ -874,8 +796,8 @@ export function makeForester(variant = 0) {
   });
 }
 
-function person(kind, colors, style) {
-  const rig = makeFigure(kind, colors);
+export function person(kind, colors, style, extra = null) {
+  const rig = makeFigure(kind, colors, extra);
   style(rig);
   addCarryBox(rig);
   animatePerson(rig, 0);
@@ -926,9 +848,13 @@ const weaponPoint = new THREE.Vector3();
 const weaponRotation = new THREE.Quaternion();
 const inverseRotation = new THREE.Quaternion();
 
-function stretchArm({ upperMesh, foreMesh, fore, hand }, sleeve, scale) {
+function stretchArm({ upperMesh, foreMesh, fore, hand, sleeveCap }, sleeve, scale) {
   upperMesh.position.y = -sleeve * 0.45 * scale;
   upperMesh.scale.y = sleeve * 0.72 * scale;
+  if (sleeveCap) { // the heroes' short sleeve sits on the upper arm and stretches with it
+    sleeveCap.position.y = -sleeve * sleeveCap.userData.at * scale;
+    sleeveCap.scale.y = sleeve * sleeveCap.userData.len * scale;
+  }
   fore.position.y = -sleeve * scale;
   foreMesh.position.y = -sleeve * 0.39 * scale;
   foreMesh.scale.y = sleeve * 0.74 * scale;
@@ -1278,8 +1204,6 @@ function entry(id, name, make, states = HUMAN) {
 }
 
 export const PEOPLE = [
-  entry("player", "Player", () => makePlayer(), [...FISHING, "aim", "aim-rifle", "ride"]),
-  entry("player-alt", "Player · biscuit vest", () => makePlayer(1), [...FISHING, "aim", "aim-rifle", "ride"]),
   entry("mira", "Mira", makeMira),
   entry("nell", "Nell", makeNell),
   entry("captain-olsen", "Captain Olsen", makeCaptainOlsen),
@@ -1342,21 +1266,6 @@ export function makeWorldPerson(outfit) {
     rig.rod.visible = false;
   }
   return rig;
-}
-
-export function makeWorldPlayer(hero = "girl") {
-  const rig = hero === "guy" ? makeGuy() : makePlayer();
-  rig.worldScale = 1.515;
-  rig.root.scale.setScalar(rig.worldScale);
-  // Preserve the familiar in-world reach of the old rod tip. Casting distance still lives in game/casting.js.
-  rig.rod.scale.y = 2.75 / (1.44 * rig.worldScale);
-  return rig;
-}
-
-const redBand = finish("rust");
-const goldBand = new THREE.MeshStandardMaterial({ color: "#f2c24a", roughness: 0.88 });
-export function setPlayerHatBand(rig, golden) {
-  rig.band.material = rig.materials.band = golden ? goldBand : rig.bandNormal ?? redBand;
 }
 
 const compactPaint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });

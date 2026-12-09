@@ -17,6 +17,7 @@ import { sanitizeHuntTour } from "./huntTour.js";
 import { MAP } from "./map.js";
 import { sanitizeBait } from "./bait.js";
 import { emptyCellar, MAX_CELLAR_TIER } from "./cellar.js";
+import { defaultLook, sanitizeLook } from "./look.js";
 import { defaultParking, isVehicleWalkable } from "./vehicles.js";
 import { sanitizeLetters, sanitizeSecrets, SECRETS } from "./letters.js";
 import { sanitizeClues } from "./clues.js";
@@ -62,7 +63,8 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     trophies: Array(TROPHY_SLOTS).fill(null), // fish on the home trophy shelf (not in the bag, not sellable)
     nextFishUid: 1,
     player: { x: WORLD.spawn.x, z: WORLD.spawn.z, facing: WORLD.spawn.facing, area: "land" },
-    hero: "girl", // which character the player is: "girl" (the original) or "guy", chosen at New Game (HEROES)
+    hero: "girl", // the body of the look: "girl" or "guy" (always equal to look.hero)
+    look: defaultLook("girl"), // the character creator's choices (game/look.js), chosen at New Game and changeable at the mirror
     timeMs: 20 * 1000, // start early in Dawn
     day: 0, // in-game days passed (orders refresh at dawn)
     ordersSeenDay: 0, // last day the notice-board orders were opened (a newer day marks Nell)
@@ -137,7 +139,8 @@ export function serialize(state, rng) {
     villagerTalk: sanitizeTalk(state.villagerTalk, state.day),
     weapons: [...state.weapons],
     tool: state.tool,
-    hero: state.hero === "guy" ? "guy" : "girl",
+    hero: sanitizeLook(state.look, state.hero).hero,
+    look: sanitizeLook(state.look, state.hero),
     bundles: state.bundles.map(b => ({ x: b.x, z: b.z, speciesId: b.speciesId, quality: b.quality, left: b.left })),
     dropped: state.dropped.map(d => ({ x: d.x, z: d.z, item: { ...d.item } })),
     huntLog: structuredClone(state.huntLog),
@@ -282,7 +285,8 @@ export function deserialize(data) {
   s.letters = sanitizeLetters([...(Array.isArray(data.letters) ? data.letters : []), ...SECRETS.filter(x => s.secretsFound.includes(x.id) && x.reward.letterId).map(x => x.reward.letterId)]);
   s.clues = sanitizeClues(data.clues);
   s.villagerTalk = sanitizeTalk(data.villagerTalk, s.day); // older v12/v13 saves lack it
-  s.hero = data.hero === "guy" ? "guy" : "girl"; // older saves lack it: they keep the original hero
+  s.look = sanitizeLook(data.look, data.hero); // older saves lack it: they keep their hero and get its default look
+  s.hero = s.look.hero;
   // Hunting fields: older v12 saves simply lack them.
   s.weapons = hunterOpen(s) ? sanitizeWeapons(data.weapons) : []; // Hugo only sells to Forest Lake permit holders
   s.tool = sanitizeTool(data.tool, s.weapons);
