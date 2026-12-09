@@ -40,6 +40,7 @@ import { createDiscoveries } from "./app/discoveries.js";
 import { createTours } from "./app/tours.js";
 import { createHuntSession } from "./app/huntSession.js";
 import { installDebug } from "./app/debug.js";
+import { createInteractions } from "./app/interactions.js";
 
 const canvas = document.getElementById("world");
 const params = new URLSearchParams(location.search);
@@ -116,102 +117,6 @@ addEventListener("click", e => {
 addEventListener("keydown", e => { if (e.code === "Tab" && (isTextField(e.target) || !tabIsGameKey())) document.body.classList.add("keyboard-nav"); }, { capture: true });
 addEventListener("pointerdown", () => document.body.classList.remove("keyboard-nav"), { capture: true });
 
-function buyBoat() {
-  if (!economy.buyBoat(state)) return;
-  ui.toast("The boat is yours! Sail offshore or survey the wreck at the old pier.");
-  audio.play("buy");
-  afterChange();
-}
-function buyTrawler() {
-  if (!economy.buyTrawler(state)) return;
-  ui.toast("The shipwrights patched up the Ironhull Trawler! Board it at the end of the old pier to sail to the Deep Trench.");
-  audio.play("buy");
-  renderer.setOwned(state);
-  afterChange();
-}
-function buyHarpoon() {
-  if (!economy.buyHarpoon(state)) return;
-  ui.toast("The Whaler's Harpoon is yours! Watch for giants at the trawler's bow.");
-  audio.play("buy");
-  renderer.setOwned(state);
-  afterChange();
-}
-
-function startHarpoonPractice() {
-  if (!economy.canPracticeHarpoon(state)) return;
-  game.session = fishing.startHarpoonPractice(rng, timeBucket(state.timeMs));
-  game.moveTarget = null;
-  audio.play("ui");
-}
-
-function openTrawlerJobs() {
-  if (!state.boatOwned) {
-    ui.toast("Buy the small boat at the sea dock to start the trawler jobs.");
-    return;
-  }
-  const { TRAWLER } = content;
-  const trial = economy.offshoreTrial(state);
-  const surveyed = state.trawlerSurveyed;
-  let step;
-  if (!surveyed) {
-    step = {
-      text: "Survey the hull at the old pier. The shipwrights will lend you a practice harpoon after the survey.",
-      confirmLabel: "Survey the hull",
-      onConfirm: () => {
-        if (!economy.surveyTrawler(state)) return;
-        ui.toast("Hull surveyed. Harpoon practice is open at the rack along this pier.");
-        audio.play("unlock");
-        afterChange();
-      },
-    };
-  } else if (!trial.done) {
-    step = {
-      text: `For the sea trial, log ${TRAWLER.speciesGoal} different regular offshore fish or land the Abyssal King. It bites offshore in the first half of the night with a Master Rod, Pro Reel and Heavy Line or better.`,
-      confirmLabel: "Track the Abyssal King",
-      blocked: state.rumour?.speciesId === TRAWLER.hunt ? "Abyssal King is already tracked." : null,
-      onConfirm: () => {
-        if (!rumours.pinRumour(state, TRAWLER.hunt)) return;
-        learnClue(content.FISH_BY_ID[TRAWLER.hunt], clues.PIN_FACTS, { queue: true });
-        ui.toast("Tracking the Abyssal King.");
-        afterChange();
-      },
-    };
-  } else {
-    step = {
-      text: "The shipwrights have seen what you can handle offshore. Fund the repairs to sail to the Deep Trench.",
-      confirmLabel: "Pay for the repairs",
-      onConfirm: buyTrawler,
-      price: TRAWLER.price,
-    };
-  }
-  ui.openPurchase(state, {
-    ...step,
-    title: `Repair the ${TRAWLER.name}`,
-    art: "trawler",
-    jobs: [
-      { icon: "eye", label: "Survey the wreck", done: surveyed },
-      { icon: "fish", label: trial.legend ? "Land the Abyssal King" : `Sea trial · ${Math.min(trial.found, TRAWLER.speciesGoal)} / ${TRAWLER.speciesGoal} offshore fish`, done: trial.done },
-      { icon: "coin", label: "Fund the hull repairs", done: false },
-    ],
-  });
-}
-
-function openHarpoonRack() {
-  const { HARPOON } = content;
-  const canBuy = state.trawlerOwned && !state.harpoonOwned;
-  ui.openPurchase(state, {
-    title: canBuy ? HARPOON.name : "Harpoon rack",
-    art: "harpoon",
-    text: canBuy ? "Buy a harpoon for the trawler’s bow to go after giants. You can practice on a buoy here anytime."
-      : "Land two hits on a practice buoy. Throw when the aim turns green.",
-    price: canBuy ? HARPOON.price : undefined,
-    blocked: economy.canPracticeHarpoon(state) ? null : "Survey the wreck at the end of the pier to practice.",
-    confirmLabel: canBuy ? "Buy the harpoon" : "Practice throws",
-    onConfirm: canBuy ? buyHarpoon : startHarpoonPractice,
-    extraAction: canBuy ? { label: "Practice throws", run: startHarpoonPractice } : null,
-  });
-}
-
 // --- UI handlers ------------------------------------------------------------
 const ui = createUI({
   onAction: () => input.queueInteract(),
@@ -262,7 +167,7 @@ const ui = createUI({
     ui.toast(`${bait.stack} ${bait.name} added${state.bait.equipped === id ? " and equipped" : ""}`);
     audio.play("buy"); afterChange();
   },
-  cycleBait,
+  cycleBait: (...args) => cycleBait(...args),
   equipBait(id) {
     if (!baits.equipBait(state.bait, id)) return;
     ui.toast(`${baits.BAITS_BY_ID[id].name} on the hook`);
@@ -339,8 +244,8 @@ const ui = createUI({
   getPrefs: () => audio.prefs,
   setPref: (name, value) => audio.setPref(name, value),
   onDialogOpened: () => audio.play("open"),
-  sleep: goToSleep,
-  buyPermit,
+  sleep: (...args) => goToSleep(...args),
+  buyPermit: (...args) => buyPermit(...args),
   onCatchContinue: closeCatchCard,
   buyWeapon(id) {
     if (!huntLogic.buyWeapon(state, id)) { audio.play("denied"); return; }
@@ -363,44 +268,6 @@ function closeCatchCard() {
   audio.play("ui");
   if (game.pendingLetter) { startReveal(game.pendingLetter); game.pendingLetter = null; }
   if (game.pendingNote) { showNote(game.pendingNote); game.pendingNote = null; }
-}
-
-/** The bed: fade out, skip ahead to the chosen time of day, fade back in. */
-function goToSleep(bucket) {
-  const tracked = bucket === "rumour";
-  if (tracked && !rumours.rumourSleepMs(state)) return;
-  game.travelling = true;
-  audio.play("door");
-  ui.fade(true);
-  setTimeout(() => {
-    const day = state.day;
-    if (tracked) advanceTime(state, rumours.rumourSleepMs(state));
-    else sleepUntil(state, bucket);
-    const wakingBucket = timeBucket(state.timeMs);
-    const newDay = state.day > day;
-    orders.ensureOrders(state);
-    if (newDay) game.ordersToastDay = state.day; // the morning toast below already says it
-    progressChanged();
-    setTimeout(() => {
-      ui.fade(false);
-      game.travelling = false;
-      ui.toast(`${newDay ? `Good morning! Day ${state.day + 1} · new village orders` : "What a nap"} · it's ${content.TIME_LABELS[wakingBucket]} now`);
-    }, 700);
-  }, 600);
-}
-
-/** Agnes' counter: one card per water. Opening it counts for the tour's Permit Office step. */
-function openPermitOffice() {
-  ui.openPermits(state);
-  tourEvent("permits");
-}
-
-function buyPermit(id) {
-  if (!economy.buyPermit(state, id)) { audio.play("denied"); return; }
-  ui.toast(`${content.PERMIT_BY_ID[id].name} permit stamped! Cast into its waters.`);
-  audio.play("unlock");
-  ui.permitStamped(id);
-  afterChange();
 }
 
 /** Toast newly reached collection milestones and update their rewards in the world. */
@@ -818,7 +685,7 @@ addEventListener("keydown", e => {
 
 // Panel keys toggle: the key that opens a panel also closes it (like Esc). With another panel open, its key swaps to it.
 const isTextField = t => t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && /^(text|search|number|email|url|password)$/.test(t.type));
-const PANEL_KEYS = { KeyI: () => ui.openBag(), Tab: () => ui.openBag(), KeyK: () => ui.openSkills(), KeyO: openOrders, KeyC: openCooler, KeyM: () => { if (canOpenMap()) openMap(); } };
+const PANEL_KEYS = { KeyI: () => ui.openBag(), Tab: () => ui.openBag(), KeyK: () => ui.openSkills(), KeyO: openOrders, KeyC: () => openCooler(), KeyM: () => { if (canOpenMap()) openMap(); } };
 /** Tab belongs to the game only while playing with no dialog, except the bag, which Tab closes again. */
 const tabIsGameKey = () => !game.menu && !gameMenu.anyDialogOpen() && !mapView.isOpen() && (!ui.anyDialogOpen() || ui.keyPanelOpen() === "bag");
 addEventListener("keydown", e => {
@@ -884,169 +751,15 @@ function announceWeather(wx) { ui.toast(WEATHER_NEWS[wx]); }
 
 const { TOUCH, inMine, huntWind, armedWeapon, cycleTool, selectTool, updateBow, aimView, stepHunt, bundleNear, pickUpBundle, allBundles, bundleLabel, KNOCK_S } = createHuntSession({ game, ui, audio, input, renderer, afterChange, progressChanged, announceLevelUp, weatherNow, huntTourEvent, readLetter, showNote });
 
+const { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, actionLabelFor, goToSleep, buyPermit } = createInteractions({
+  game, ui, audio, input, renderer, life, gameMenu, mapView, flashlightButton, afterChange, progressChanged,
+  tourEvent, talkToGuide, learnClue, keeperLine, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow,
+});
+
 // --- Interactions ------------------------------------------------------------
 const coolerButton = document.getElementById("btn-cooler");
 coolerButton.innerHTML = ICONS.crate;
 coolerButton.addEventListener("click", openCooler);
-
-function truckWithin(radius) {
-  const { player, parked, riding } = state;
-  if (player.area !== "land") return false;
-  if (riding === "truck") return true;
-  return !!parked.truck && Math.hypot(player.x - parked.truck.x, player.z - parked.truck.z) <= radius;
-}
-
-function truckCanSell() {
-  return state.riding === null && truckWithin(15);
-}
-
-/** Key B / the bait slot key: next bait you own, with a short peek of the options (the HUD button click opens the picker instead). */
-function cycleBait() {
-  const owned = baits.ownedBaits(state.bait);
-  if (owned.length < 2) { ui.toast("Only worms in the tin. Buy bait at Hook & Reel or a kiosk."); return; }
-  baits.cycleBait(state.bait);
-  ui.peekBait(); // the peek names the new bait: no toast, so quick presses don't stack them
-  audio.play("ui");
-  afterChange();
-}
-
-function openCooler() {
-  if (game.menu || game.travelling || game.session || gameMenu.anyDialogOpen() || ui.anyDialogOpen() || mapView.isOpen() || !truckWithin(2.8)) return;
-  game.moveTarget = null;
-  game.charge = null;
-  input.releaseAll();
-  ui.openCooler(state);
-}
-
-function nearbyVehicle() {
-  const { player, parked } = state;
-  if (player.area !== "land") return null;
-  let nearest = null, reach = 2.2;
-  for (const [id, pose] of Object.entries(parked)) {
-    if (!pose) continue;
-    const distance = Math.hypot(player.x - pose.x, player.z - pose.z);
-    if (distance <= reach) { nearest = id; reach = distance; }
-  }
-  return nearest;
-}
-
-function mountVehicle(id) {
-  Object.assign(state.player, state.parked[id]);
-  state.parked[id] = null;
-  state.riding = id;
-  game.flashlight = false;
-  flashlightButton.setAttribute("aria-pressed", "false");
-  game.walking = false;
-  game.moveTarget = null;
-  game.charge = null;
-  if (id === "truck") audio.vehicleCue(id, "door");
-  else audio.play("ui");
-  progressChanged();
-}
-
-function dismountVehicle() {
-  const { player, riding } = state;
-  const spot = findDismount(state);
-  if (!spot) { ui.toast("Move to open ground to get off"); return; }
-  state.parked[riding] = { x: player.x, z: player.z, facing: player.facing };
-  Object.assign(player, spot);
-  state.riding = null;
-  game.moveTarget = null;
-  game.ride = { speed: 0, steer: 0 };
-  if (riding === "truck") audio.vehicleCue(riding, "door");
-  else audio.play("ui");
-  progressChanged();
-}
-
-function travel(to) {
-  if (state.riding) { ui.toast("Get off first"); return; }
-  game.travelling = true;
-  audio.play(["home", "mine"].includes(to.area) || ["home", "mine"].includes(state.player.area) ? "door" : "boat");
-  ui.fade(true);
-  setTimeout(() => {
-    state.player.x = to.x; state.player.z = to.z; state.player.area = to.area;
-    state.player.facing = to.facing ?? (to.area === "offshore" ? 0 : Math.PI);
-    if (to.area === "trench") ui.toast("The Deep Trench. Hold on tight: the sea is rough out here.");
-    if (to.area === "mine") ui.toast("The Old Mine. It is dark and still down here. A flashlight helps (F).");
-    game.moveTarget = null;
-    progressChanged();
-    setTimeout(() => { ui.fade(false); game.travelling = false; }, 250);
-  }, 500);
-}
-
-function interact(it) {
-  switch (it.type) {
-    case "fish": // the harpoon spot at the trawler's bow (rod fishing is free casting)
-      if (!fishing.locationOpen(state, it.location)) ui.toast(content.LOCATION_GATES[it.location].hint);
-      else if (!state.harpoonOwned) ui.toast(`Giants need a harpoon. The ${content.HARPOON.name} hangs on the rack at the old pier.`);
-      else startHarpoon(it);
-      break;
-    case "garage": ui.openGarage(state); tourEvent("garage"); break;
-    case "permits": openPermitOffice(); break;
-    case "shop":
-      if (it.shop === "hunter" && !huntLogic.hunterOpen(state)) {
-        ui.openSpeech("Hugo", `Hunting grounds start past the Forest Lake. Come back once Agnes has stamped your ${content.PERMIT_BY_ID[content.HUNTER_UNLOCK].name} permit.`, "hugo");
-        audio.play("ui");
-        break;
-      }
-      ui.openShop(state, { shop: it.shop, coolerNearby: truckCanSell(), line: keeperLine(it.shop) });
-      if (it.shop.endsWith("Kiosk")) tourEvent("kiosk");
-      if (!state.inventory.length && it.shop === "store") tourEvent("shop"); // nothing to sell: seeing the shop is enough
-      break;
-    case "board": ui.openBoard(it.section); break;
-    case "trophies": ui.openTrophies(); break;
-    case "bed": ui.openSleep(state); break;
-    case "quests": openOrders(); tourEvent("orders"); break;
-    case "guide": talkToGuide(); break;
-    case "villager": {
-      const { line, clue } = life.talk(it.id, state, weatherNow());
-      if (line) ui.openSpeech(it.name, line, it.outfit);
-      if (clue) learnClue(clues.speciesById(clue.speciesId), clue.facts, { queue: true });
-      break;
-    }
-    case "secret": openSecret(it); break;
-    case "bundle": pickUpBundle(it.bundle); break;
-    case "enter": travel(TRAVEL.toHome); break;
-    case "exit": travel(TRAVEL.fromHome); break;
-    case "dock":
-      if (state.boatOwned) travel(TRAVEL.toOffshore);
-      else ui.openPurchase(state, {
-        blocked: state.permits.includes("sea") ? null : "Buy the Sea Shore permit at the Permit Office first.",
-        title: "Small Fishing Boat", art: "boat", outfit: "sailor", price: content.BOAT_PRICE, confirmLabel: "Buy the boat", onConfirm: buyBoat,
-        text: "A sturdy little sailboat, moored and ready. Own it for good and sail offshore for tuna, marlin and sharks.",
-      });
-      break;
-    case "trawler":
-      if (state.trawlerOwned) travel(TRAVEL.toTrench);
-      else openTrawlerJobs();
-      break;
-    case "harpoon": openHarpoonRack(); break;
-    case "return": travel(state.player.area === "trench" ? TRAVEL.fromTrench : TRAVEL.toShore); break;
-    case "enterMine":
-      if (mineOpen(state)) travel(TRAVEL.toMine);
-      else { ui.toast("The old mine door is boarded up. Maybe the village can restore it. Ask Nell at the notice board."); audio.play("denied"); }
-      break;
-    case "exitMine": travel(TRAVEL.fromMine); break;
-  }
-}
-
-/** The boarded door of the old mine in the mountains (a dynamic interaction: it only exists on land, next to the door). */
-function mineDoorInteraction() {
-  const p = state.player;
-  if (p.area !== "land" || state.riding || Math.hypot(p.x - MINE_DOOR.x, p.z - MINE_DOOR.z) > MINE_DOOR.reach) return null;
-  return { id: "enter_mine", type: "enterMine", area: "land", x: MINE_DOOR.x, z: MINE_DOOR.z, r: MINE_DOOR.reach, label: mineOpen(state) ? "Enter the Old Mine" : "Boarded-up mine door" };
-}
-
-function actionLabelFor(it) {
-  if (it.type === "dock" && !state.boatOwned) return { label: state.permits.includes("sea") ? `Buy the boat — ${content.BOAT_PRICE} coins` : "Small boat — needs the Sea Shore permit", locked: !state.permits.includes("sea") || state.coins < content.BOAT_PRICE };
-  if (it.type === "trawler" && !state.trawlerOwned) return { label: `${state.trawlerSurveyed ? "View trawler repair jobs" : "Survey the trawler wreck"}${state.boatOwned ? "" : " · needs the small boat"}`, locked: !state.boatOwned };
-  if (it.type === "harpoon" && state.trawlerOwned && !state.harpoonOwned) return { label: "Harpoon rack · buy or practice", locked: false };
-  if (it.type === "harpoon") return { label: "Harpoon practice", locked: !economy.canPracticeHarpoon(state) };
-  if ((it.type === "board" || it.type === "enter") && claimable(state).length) return { label: `${it.label} · rewards to claim`, locked: false };
-  if (it.type === "fish" && !fishing.locationOpen(state, it.location)) return { label: `${it.label} — needs ${fishing.missingGear(state, it.location).map(g => g.item.name).join(", ")}`, locked: true };
-  if (it.type === "fish" && !state.harpoonOwned) return { label: `${it.label} — needs the ${content.HARPOON.name}`, locked: true };
-  return { label: it.label, locked: false };
-}
 
 /** Roll a rumour, hunt and encounter for a cast into `location`; returns the session and its rumour target. */
 function beginSession(location, mode, options = {}) {
