@@ -2,8 +2,10 @@
 // the bottle reveal after a catch, hidden places (openSecret) and the kiosk keeper's gossip. Wired up by js/main.js.
 import * as secretsLogic from "../game/letters.js";
 import * as clues from "../game/clues.js";
+import * as leads from "../game/leads.js";
 import * as fishing from "../game/fishing.js";
 import { talkTurn, hintDue } from "../game/talk.js";
+import { SHOP_BY_ID } from "../game/content.js";
 import { state, rng } from "../game/runtime.js";
 
 export function createDiscoveries({ game, ui, audio, input, renderer, afterChange, progressChanged, weatherNow }) {
@@ -20,9 +22,10 @@ export function createDiscoveries({ game, ui, audio, input, renderer, afterChang
   }
 
   /** Learn facts about a species; shows the "clue learned" toast with its silhouette when something was new. */
-  function learnClue(fish, facts, { queue = false } = {}) {
+  function learnClue(fish, facts, { queue = false, source = null } = {}) {
     const fresh = clues.learnClues(state, fish.id, facts);
     if (!fresh.length) return fresh;
+    leads.recordLead(state, fish.id, fresh, source); // who told you (Rumours tab); Nell's own rows need no lead
     progressChanged();
     const show = () => { ui.toastClue(fish, `About ${clues.kindWord(fish)}`, clues.describeFacts(fish.id, fresh)); audio.play("chime"); };
     if (queue) queueToast(show); else show();
@@ -30,7 +33,9 @@ export function createDiscoveries({ game, ui, audio, input, renderer, afterChang
   }
 
   function learnFromLetter(letter) {
-    for (const clue of letter.clues ?? []) learnClue(clues.speciesById(clue.speciesId), clue.facts, { queue: true });
+    const source = { kind: "letter", name: letter.title };
+    for (const clue of letter.clues ?? []) learnClue(clues.speciesById(clue.speciesId), clue.facts, { queue: true, source });
+    if (letter.treasure) { leads.recordPlaceLead(state, letter); progressChanged(); }
   }
 
   /** Read a letter: its clues are learned and their toasts wait until the paper is put away. */
@@ -97,7 +102,7 @@ export function createDiscoveries({ game, ui, audio, input, renderer, afterChang
     if (!turn.line) return null;
     if (!turn.clue) return { text: turn.line, clue: null };
     const fish = clues.speciesById(turn.clue.speciesId);
-    const fresh = learnClue(fish, turn.clue.facts, { queue: true });
+    const fresh = learnClue(fish, turn.clue.facts, { queue: true, source: { kind: "person", name: SHOP_BY_ID[shopId]?.keeper ? `${SHOP_BY_ID[shopId].keeper} at ${SHOP_BY_ID[shopId].name}` : "Shopkeeper" } });
     return { text: turn.line, clue: clues.describeFacts(fish.id, fresh.length ? fresh : turn.clue.facts) };
   }
 

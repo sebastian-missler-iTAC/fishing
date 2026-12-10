@@ -10,6 +10,7 @@ import * as fishing from "./game/fishing.js";
 import * as casting from "./game/casting.js";
 import * as baits from "./game/bait.js";
 import * as rumours from "./game/rumours.js";
+import * as leads from "./game/leads.js";
 import * as economy from "./game/economy.js";
 import * as skills from "./game/skills.js";
 import * as orders from "./game/orders.js";
@@ -94,6 +95,7 @@ const ui = createUI({
     flushQueuedToasts();
   },
   readRumours: species => {
+    leads.markLeadsSeen(state);
     const learned = clues.learnFromRumour(state, species, false);
     if (!learned.length) return;
     progressChanged();
