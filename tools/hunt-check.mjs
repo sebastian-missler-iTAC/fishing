@@ -637,5 +637,66 @@ for (const sought of ["stag", "boar"]) {
   check(r.a.state !== "down" && r.a.hits > 0, "a bear is knocked by the truck but never killed");
 }
 
+// Never vanish in view: a chased or wounded animal keeps running until it is off screen (+ margin), then it may go.
+{
+  const WIND = { dx: 0, dz: 0, speed: 0 };
+  const VIEW = HUNT_TUNING.spawnView;
+  const inRect = (a, p, m) => { const dx = a.x - p.x, dz = a.z - p.z; return Math.hypot(dx, dz) < 10 || (Math.abs(dx * VIEW.axis[0] + dz * VIEW.axis[1]) <= VIEW.depth + m && Math.abs(-dx * VIEW.axis[1] + dz * VIEW.axis[0]) <= VIEW.across + m); };
+  const mk = (seed, opts = {}) => createHunt(createRng(seed), { bounds: BOUNDS, tuning: { spawning: false, spawnView: VIEW, recycleDist: 32 }, ...opts });
+  // Run a scenario; the animal may only despawn while it is outside the view footprint (margin 5).
+  const chase = (species, huntOpts, { startZ, wounded = false, speed = 0, vehicle = null, secs = 90, hold = false } = {}) => {
+    const hunt = mk(7, huntOpts);
+    const a = hunt.spawn(species, 0, startZ, 1).members[0];
+    a.facing = 0;
+    const p = { x: 0, z: 0 }; let popped = null, lastPos = { x: a.x, z: a.z };
+    if (wounded) { a.hits = 1; a.state = "wounded"; a.limp = true; }
+    else a.state = "flee";
+    a.threat = { x: p.x, z: p.z }; a.fleeT = 0; a.chase = true; a.fleeJit = 0; a.flying = a.sp.kind === "bird";
+    for (let t = 0; t < secs / 0.05; t++) {
+      if (!hold) p.z += speed * 0.05;
+      lastPos = { x: a.x, z: a.z };
+      hunt.update(0.05, { player: { x: p.x, z: p.z, facing: 0, vehicle, speed, moving: speed > 0 }, wind: WIND });
+      if (hunt.events.some(e => e.type === "despawn" && e.id === a.id && e.reason !== "down")) { popped = { x: lastPos.x, z: lastPos.z, p: { ...p } }; break; }
+    }
+    return { a, popped, p, hunt };
+  };
+  const vanishedInView = r => r.popped && inRect({ x: r.popped.x, z: r.popped.z }, r.popped.p, 5);
+  // 1. chased animals at 45-60 units from the player on foot
+  let bad = 0;
+  for (const dz of [45, 52, 60]) for (const id of ["hare", "roe", "stag", "boar", "fox", "pheasant"]) { if (vanishedInView(chase(id, {}, { startZ: dz, secs: 60 }))) bad++; }
+  check(bad === 0, "chased animals at 45-60 units never vanish inside the view footprint");
+  // 2. a wounded animal escapes only after leaving the screen
+  bad = 0; let gone = 0, n = 0;
+  for (const id of ["roe", "stag", "boar", "fox", "hare"]) for (const dz of [4, 8, 14]) {
+    const r = chase(id, {}, { startZ: dz, wounded: true, secs: 120, hold: true }); n++;
+    if (vanishedInView(r)) bad++;
+    if (r.popped) gone++;
+  }
+  check(bad === 0 && gone >= n - 2, `a wounded animal escapes only out of view (${bad} in view, ${gone}/${n} got away)`);
+  // 3. chased by a truck
+  bad = 0;
+  for (const id of ["roe", "stag", "hare", "boar"]) { if (vanishedInView(chase(id, {}, { startZ: 18, speed: 13, vehicle: "truck", secs: 40 }))) bad++; }
+  check(bad === 0, "chased from a truck: no animal vanishes in view");
+  // 4. a bird flushed in view flies on until it is off screen (it used to vanish after 2.8 s)
+  {
+    const r = chase("pheasant", {}, { startZ: 6, secs: 3.2, speed: 8 });
+    check(!r.popped && r.a.flyT > 2.8 && inRect(r.a, r.p, 0), "a flushed bird in view is not removed after 2.8 s of flight (player pursuing)");
+    const r2 = chase("pheasant", {}, { startZ: 6, secs: 30, hold: true });
+    check(!!r2.popped && !vanishedInView(r2), "...and leaves once it is off screen");
+  }
+  // 5. at the world edge
+  {
+    const small = { bounds: { minX: -30, maxX: 30, minZ: -30, maxZ: 30 } };
+    bad = 0;
+    for (const id of ["roe", "hare", "stag", "pheasant"]) { if (vanishedInView(chase(id, small, { startZ: 20, secs: 60, hold: true }))) bad++; }
+    check(bad === 0, "animals pinned at the world edge are never removed while in view");
+  }
+  // 6. a retreating bear leaves only out of view
+  {
+    const r = chase("black_bear", { species: GAME_BY_ID }, { startZ: 12, secs: 40, hold: true });
+    check(!vanishedInView(r), "a bear in flight is not removed in view");
+  }
+}
+
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");
 process.exit(failed ? 1 : 0);
