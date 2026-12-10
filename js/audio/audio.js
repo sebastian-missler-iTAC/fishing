@@ -8,9 +8,15 @@ import { soundscapeAt } from "../game/soundscape.js";
 
 const PREFS_KEY = "driftwood-cove-audio";
 // Slider 100% = VOLUME_RANGE of full output: the comfortable mix sits mid-slider (the default 50%).
-const VOLUME_RANGE = 0.25;
-const PREFS_SCALE = 2; // bumped when the slider range changed; older saved sliders are converted
-const DEFAULT_PREFS = { music: 0.5, sfx: 0.5, ambience: 0.5, muted: false, scale: PREFS_SCALE };
+// Scale 3 (was 0.25): the old range left music near -32 LUFS and effects near -40 dBFS at the default sliders, far too quiet
+// on speakers; the tracks are now level-matched (TRACK_LEVEL) and a limiter on the output keeps the louder range from clipping.
+const VOLUME_RANGE = 3.2;
+// Extra per-bus level on top of the slider (music kept its 1.1; effects are short peaks and need more to be heard over it).
+const BUS_TRIM = { music: 1.1, sfx: 2, ambience: 1 };
+const OLD_RANGE = 0.25; // the range of PREFS_SCALE 2
+const PREFS_SCALE = 3; // bumped when the slider range changed; older saved sliders are converted
+const OLD_DEFAULT = 0.5; // the old default slider; a slider still sitting exactly there was never touched and follows the new default
+const DEFAULT_PREFS = { music: 0.7, sfx: 0.5, ambience: 0.5, muted: false, scale: PREFS_SCALE };
 
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 
@@ -27,6 +33,18 @@ const BIOME_FADE = 3; // seconds to cross from one biome's ambience into the nex
 const NATURE_BIOMES = new Set(["village", "forest", "mountain", "river", "beach", "sea", "pond", "meadow", "home"]);
 const CROSSFADE = 2.5; // seconds between tracks (time-of-day change, next track, leaving the title screen)
 const TRACK_GAIN = 0.75; // level of the recorded music within the music bus
+// Per-track gain that matches every file to about -16 LUFS integrated (measured with ffmpeg ebur128; files stay as they are,
+// so no renames). Quiet tracks stay at 1: they already sit at the reference and their peaks leave no room. A new track
+// is measured the same way; a missing entry plays at 1.
+const TRACK_LEVEL = {
+  "a-slow-turn-toward-dawn.m4a": 0.65, "after-the-candle-fades.m4a": 0.60, "breakfast-in-the-orchard.m4a": 0.62,
+  "cedar-hearth-loop-2.m4a": 0.84, "cedar-hearth-loop.m4a": 0.95, "cozy-farming-village.m4a": 0.83,
+  "glowspore-cavern-2.m4a": 1, "glowspore-cavern.m4a": 1, "lanterns-by-the-pier.m4a": 0.61,
+  "last-light-over-the-orchard.m4a": 0.63, "midnight-at-the-willow-bank.m4a": 0.59, "morning-on-the-ridge.m4a": 0.61,
+  "orchard-at-daybreak.m4a": 0.57, "still-water-rhythm.m4a": 0.62, "sunlight-through-pine.m4a": 0.58,
+  "sunlit-turnip-path-2.m4a": 1, "sunlit-turnip-path.m4a": 0.90, "the-winding-garden-path.m4a": 0.59,
+  "when-the-lanterns-dim.m4a": 0.58, "where-the-river-bends.m4a": 0.63,
+};
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp01 = v => Math.min(1, Math.max(0, v));
 
@@ -35,8 +53,14 @@ function loadPrefs() {
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "null");
     if (!saved) return { ...DEFAULT_PREFS };
-    // Sliders saved on the old full-range scale keep sounding the same on the new one.
-    if (saved.scale !== PREFS_SCALE) for (const k of ["music", "sfx", "ambience"]) if (typeof saved[k] === "number") saved[k] = Math.min(1, saved[k] / VOLUME_RANGE);
+    // Sliders saved on an older scale keep sounding the same on the new one; an untouched old default follows the new default.
+    if (saved.scale !== PREFS_SCALE) {
+      for (const k of ["music", "sfx", "ambience"]) {
+        if (typeof saved[k] !== "number") continue;
+        if (saved.scale !== 2) saved[k] = Math.min(1, saved[k] / OLD_RANGE); // the first version stored the raw gain
+        saved[k] = saved[k] === OLD_DEFAULT ? DEFAULT_PREFS[k] : Math.min(1, saved[k] * OLD_RANGE * (k === "music" ? 1.1 : 1) / (VOLUME_RANGE * BUS_TRIM[k]));
+      }
+    }
     return { ...DEFAULT_PREFS, ...saved, scale: PREFS_SCALE };
   } catch { return { ...DEFAULT_PREFS }; }
 }
@@ -93,12 +117,16 @@ export function createAudio() {
     const AC = self.AudioContext || self.webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
+    // master -> gentle compressor -> brick-wall style limiter -> speakers, so the louder defaults never clip.
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -4; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.002; limiter.release.value = 0.15;
+    limiter.connect(ctx.destination);
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 3;
-    comp.connect(ctx.destination);
+    comp.connect(limiter);
     const master = gain(0.9, comp);
     meterNode = ctx.createAnalyser();
-    comp.connect(meterNode);
+    limiter.connect(meterNode);
     reverb = ctx.createConvolver();
     reverb.buffer = impulse(2.6);
     reverb.connect(gain(0.5, master));
@@ -121,7 +149,7 @@ export function createAudio() {
   function applyVolumes() {
     if (!ctx) return;
     for (const name of ["music", "sfx", "ambience"]) {
-      bus[name].gain.setTargetAtTime(prefs.muted ? 0 : prefs[name] * VOLUME_RANGE * (name === "music" ? 1.1 : 1), ctx.currentTime, 0.05);
+      bus[name].gain.setTargetAtTime(prefs.muted ? 0 : prefs[name] * VOLUME_RANGE * BUS_TRIM[name], ctx.currentTime, 0.05);
     }
   }
 
@@ -185,7 +213,7 @@ export function createAudio() {
     el.preload = "auto";
     const deck = { key, el, gain: gain(0, bus.music), node: ctx.createMediaElementSource(el), retired: false };
     deck.node.connect(deck.gain);
-    deck.gain.gain.setTargetAtTime(TRACK_GAIN, ctx.currentTime + 0.05, CROSSFADE / 3);
+    deck.gain.gain.setTargetAtTime(TRACK_GAIN * (TRACK_LEVEL[track] ?? 1), ctx.currentTime + 0.05, CROSSFADE / 3);
     // Roll into another track of the playlist shortly before this one ends.
     el.addEventListener("timeupdate", () => {
       if (!deck.retired && !el.loop && el.duration - el.currentTime < CROSSFADE && music.deck === deck) startTrack(key);
@@ -277,6 +305,13 @@ export function createAudio() {
       const d = new Float32Array(meterNode.fftSize);
       meterNode.getFloatTimeDomainData(d);
       return Math.sqrt(d.reduce((a, v) => a + v * v, 0) / d.length);
+    },
+    /** Highest absolute output sample in the current analyser window (for automated checks). */
+    peak() {
+      if (!meterNode) return 0;
+      const d = new Float32Array(meterNode.fftSize);
+      meterNode.getFloatTimeDomainData(d);
+      return d.reduce((a, v) => Math.max(a, Math.abs(v)), 0);
     },
     get prefs() { return { ...prefs }; },
     /** Currently playing music file (for automated checks). */

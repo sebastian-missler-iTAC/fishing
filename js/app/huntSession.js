@@ -198,9 +198,10 @@ export function createHuntSession({ game, ui, audio, input, renderer, afterChang
       else if (e.type === "hit") {
         audio.play(e.weapon === "vehicle" ? "vehiclehit" : "thud");
         if (e.quality === "wounded" && e.weapon !== "vehicle" && !game.woundTip && !content.GAME_BY_ID[e.speciesId]?.danger) { game.woundTip = true; ui.toast("Wounded! It limps off slower. A second hit drops it."); }
-      } else if (e.type === "down") { huntTourEvent("down"); ui.toast(e.by === "vehicle" ? `The ${animalName(e.speciesId)} did not get out of the way. Pick it up.` : `${e.quality === "clean" ? "Clean shot! " : ""}The ${animalName(e.speciesId)} is down. Pick it up.`); }
+      } else if (e.type === "down") { huntTourEvent("down"); ui.toast(e.drifting ? `${e.quality === "clean" ? "Clean shot! " : ""}The ${animalName(e.speciesId)} is drifting to the shore. Wait for it on the bank.` : e.by === "vehicle" ? `The ${animalName(e.speciesId)} did not get out of the way. Pick it up.` : `${e.quality === "clean" ? "Clean shot! " : ""}The ${animalName(e.speciesId)} is down. Pick it up.`); }
       else if (e.type === "despawn" && e.reason === "down") {
         state.bundles.push({ id: e.id, x: e.x, z: e.z, speciesId: e.speciesId, quality: e.quality, left: huntLogic.BUNDLE_S });
+        if (e.drifted) ui.toast(`The ${animalName(e.speciesId)} has washed up on the bank. Pick it up.`);
       } else if (e.type === "charge") { // a bear rears up: the warning, then it runs at you
         audio.play("growl");
         ui.dangerPulse();

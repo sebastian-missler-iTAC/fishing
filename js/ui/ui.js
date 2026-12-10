@@ -280,6 +280,10 @@ export function createUI(handlers) {
   }
   setFpsMeter(handlers.getPrefs().showFps);
   fpsToggle.addEventListener("change", () => { setFpsMeter(fpsToggle.checked); handlers.setPref("showFps", fpsToggle.checked); });
+  // Ambient fly-overs (birds, balloon, fireflies ...): on by default, saved as the pref "flyovers".
+  const flyoverToggle = $("flyover-toggle");
+  flyoverToggle.checked = handlers.getPrefs().flyovers !== false;
+  flyoverToggle.addEventListener("change", () => handlers.setPref("flyovers", flyoverToggle.checked));
   // Fullscreen toggle: desktop shell only (window.desktop comes from desktop/preload.js).
   const fullscreenToggle = $("fullscreen-toggle");
   if (window.desktop) {
@@ -1138,6 +1142,15 @@ export function createUI(handlers) {
   }
   $("shop-clue").addEventListener("click", () => setShopBubble($("shop-bubble").hidden));
 
+  /** First tab to show: the sell tab, unless it is empty (or the hunter's lodge before a first weapon) and a buy tab has goods. */
+  function defaultShopTab(tabs, weapons) {
+    const order = Object.keys(tabs).filter(k => tabs[k]);
+    if (order[0] !== "market" || order.length < 2) return order[0];
+    const nothingToSell = !state.inventory.some(f => shopItemRate(f) > 0) && !(coolerNearby && state.cooler.some(f => shopItemRate(f) > 0));
+    const firstWeapon = weapons && state.weapons.length === 0;
+    return nothingToSell || firstWeapon ? order[1] : "market";
+  }
+
   function openShop(s, options = {}) {
     state = s;
     shop = SHOP_BY_ID[options.shop] ?? SHOP_BY_ID.store;
@@ -1156,7 +1169,7 @@ export function createUI(handlers) {
     renderMarket();
     renderGear();
     renderBait();
-    selectTab(Object.keys(tabs).find(k => tabs[k]));
+    selectTab(defaultShopTab(tabs, weapons));
     showModal(el.shop);
   }
   function openSpeech(name, line, outfit) {
