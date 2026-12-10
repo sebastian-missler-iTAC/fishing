@@ -906,7 +906,9 @@ function caveSalamanderArt(sil) {
 function lionArt(sil, queen = false) {
   const back = queen ? "#cfcfc8" : "#a0733f", mid = queen ? "#efede4" : "#d2a468", belly = queen ? "#fffdf6" : "#f1dcb4";
   const tip = queen ? "#5d6674" : "#3a2a20";
-  const body = "M25 46C24 40 31 36 41 36C51 37 61 38 71 37C77 35 83 34 88 35C91 32 96 30 101 30C106 30 110 33 111 37C112 40 111 43 109 45C106 47 102 48 98 48C95 53 90 58 85 59C72 61 52 61 40 60C32 59 26 54 25 46Z";
+  const body = "M25 46C24 40 31 36 41 36C51 37 61 38 71 37C77 35 83 34 88 35C91.8 29.5 98 27 104.3 27C110.5 27 115.5 31.8 116.8 36.3C118 39.5 116.8 43.3 114.3 45.8C110.5 48.3 105.5 49.5 100.5 49.5C95 53 90 58 85 59C72 61 52 61 40 60C32 59 26 54 25 46Z";
+  // The head is drawn 25% larger around the neck (HEAD) so it reads at portrait size.
+  const HEAD = "translate(88 42) scale(1.25) translate(-88 -42)";
   const tail = "M27 46C14 48 7 56 9 66C10 72 16 74 20 69";
   return mamDraw(sil, {
     back, mid, belly, gy: [30, 62], ground: [56, 77.6, 48], legFar: shade(back, -0.14), legNear: shade(mid, -0.06), hoof: shade(back, -0.4),
@@ -916,19 +918,19 @@ function lionArt(sil, queen = false) {
     body,
     legs: [[[[79, 56], [82, 67], [80, 77]], [6.4, 4.4], false, "paw"], [[[88, 55], [91, 66], [90, 77]], [6.8, 4.6], true, "paw"],
       [[[40, 54], [43, 66], [41, 77]], [6.6, 4.4], false, "paw"], [[[35, 54], [40, 65], [34, 70], [35, 77]], [10, 6, 4.6], true, "paw"]],
-    between: ({ E }) => E("M92 33L91 24L98 30Z", shade(back, -0.1), 0.8),
+    between: ({ E }) => `<g transform="${HEAD}">${E("M92 33L91 24L98 30Z", shade(back, -0.1), 0.8)}</g>`,
     shades: [[60, 54, 14, 7, 0.3], [34, 50, 9, 9, 0.2]],
-    marks: `<path d="M96 41C100 39 106 40 111 42C110 46 105 49 99 49C96 49 94 46 96 41Z" fill="${belly}" opacity="0.95"/><path d="M70 50C76 56 82 58 86 58C88 52 84 48 78 46Z" fill="${belly}" opacity="0.7"/>`,
+    marks: `<path transform="${HEAD}" d="M96 41C100 39 106 40 111 42C110 46 105 49 99 49C96 49 94 46 96 41Z" fill="${belly}" opacity="0.95"/><path d="M70 50C76 56 82 58 86 58C88 52 84 48 78 46Z" fill="${belly}" opacity="0.7"/>`,
     fur: [[[26, 36, 100, 58], 34, shade(back, -0.2), 2.4, 0.3], [[40, 46, 88, 60], 14, belly, 2.2, 0.3]],
     hl: [[56, 36.6, 24, 2, 0.2]],
-    front: ({ sil, P, E }) => E("M98 31L99.4 22.6L104.6 30.4Z", back, 0.8)
+    front: ({ sil, P, E }) => `<g transform="${HEAD}">` + E("M98 31L99.4 22.6L104.6 30.4Z", back, 0.8)
       + (sil ? "" : P("M99.4 25.4L100.2 29.2L102.8 29Z", tip) + P("M98.6 31.6L99 26.4L103 30Z", queen ? "#e8cfd0" : "#e6b98e", "none")
         + `<path d="M104 45l7-1.6M103.4 47l8 0.6" stroke="#fff" stroke-width="0.5" opacity="0.7"/>`
         + `<path d="M110.6 38.4Q113 38.6 112.8 40.6Q111 42 109.4 40.4Z" fill="${queen ? "#d89aa2" : "#7a4a3a"}"/>`
         + `<path d="M109 43.4Q104 46.4 99 45.4" stroke="${shade(back, -0.4)}" stroke-width="0.9" fill="none"/>`
         + `<path d="M96.6 36.2Q100 34.4 104 36.6" stroke="${tip}" stroke-width="1.5" fill="none"/>`
         + `<path d="M103.4 37.4l-1 6M106.6 37.6l0.4 4" stroke="${tip}" stroke-width="0.8" fill="none" opacity="0.5"/>`
-        + fishEye(101, 38.6, 2.2, back, queen ? "#a8e0f4" : "#8fc15a")),
+        + fishEye(101, 38.6, 2.2, back, queen ? "#a8e0f4" : "#8fc15a")) + "</g>",
   });
 }
 
