@@ -9,9 +9,9 @@ import { GUIDE, guideRoute } from "../game/tutorial.js";
 import { makeBait } from "./models/bait.js";
 import { makePondDucks } from "./models/fauna.js";
 import { animatePerson, batchPerson, freezePerson, makeWorldPerson, syncPerson } from "./models/people.js";
-import { makeWorldPlayer, setHeroBand } from "./models/hero.js";
+import { makeWorldPlayer, setHeroBand, disposeHero } from "./models/hero.js";
 import { lookKey, defaultLook } from "../game/look.js";
-import { createMaterials, TIME, WAVE_GAIN, TRENCH_GAIN, TRENCH_WAVES, G, Kit, Batch, GroupSink, waveHeight, bakeMeshes, skipTinyShadows, disposeOwnGeometry } from "./kit.js";
+import { createMaterials, TIME, WAVE_GAIN, TRENCH_GAIN, TRENCH_WAVES, G, Kit, Batch, GroupSink, waveHeight, bakeMeshes, skipTinyShadows } from "./kit.js";
 import { buildTrench } from "./trench.js";
 import { buildEnvironment, buildHome, SEA_Y, LAKE_Y } from "./environment.js";
 import { MAP } from "../game/map.js";
@@ -283,7 +283,7 @@ export function createRenderer(canvas) {
     scene.remove(activeRig.root);
     scene.add(next.root);
     flashlight.mount(next.root); // the light and its beam move to the new body before the old one is freed
-    disposeOwnGeometry(activeRig.root);
+    disposeHero(activeRig);
     setHeroBand(next, goldenBand);
     activeRig = next;
     activeLook = look;
@@ -920,12 +920,24 @@ export function createRenderer(canvas) {
   const playerOptions = { game: true, progress: 0, held: false, thrown: false, stowRod: false };
   const PLAYER_STATES = { idle: "idle", walk: "walk", charge: "charge", cast: "cast", wait: "wait", bite: "bite", fight: "reel", harpoon: "harpoon", celebrate: "catch", sad: "sad", aim: "aim", "aim-rifle": "aim-rifle" };
   // While aiming on the move the legs keep walking under the aiming arms (copied from a walk pose each frame).
-  const gait = P.legs.map(() => ({ position: new THREE.Vector3(), rotation: new THREE.Quaternion(), foot: new THREE.Quaternion() }));
+  const gait = P.legs.map(() => ({
+    position: new THREE.Vector3(), rotation: new THREE.Quaternion(), knee: new THREE.Quaternion(), foot: new THREE.Quaternion(),
+  }));
   function aimWhileWalking(pose, t) {
     animatePerson(P, t, "walk", playerOptions);
-    P.legs.forEach((leg, i) => { gait[i].position.copy(leg.position); gait[i].rotation.copy(leg.quaternion); gait[i].foot.copy(P.shoes[i].quaternion); });
+    P.legs.forEach((leg, i) => {
+      gait[i].position.copy(leg.position);
+      gait[i].rotation.copy(leg.quaternion);
+      gait[i].knee.copy(P.knees[i].quaternion);
+      gait[i].foot.copy(P.shoes[i].quaternion);
+    });
     animatePerson(P, t, pose, playerOptions);
-    P.legs.forEach((leg, i) => { leg.position.copy(gait[i].position); leg.quaternion.copy(gait[i].rotation); P.shoes[i].quaternion.copy(gait[i].foot); });
+    P.legs.forEach((leg, i) => {
+      leg.position.copy(gait[i].position);
+      leg.quaternion.copy(gait[i].rotation);
+      P.knees[i].quaternion.copy(gait[i].knee);
+      P.shoes[i].quaternion.copy(gait[i].foot);
+    });
   }
   function animatePlayer(mode, session, dt, t, hunting = null) {
     let phase = t;

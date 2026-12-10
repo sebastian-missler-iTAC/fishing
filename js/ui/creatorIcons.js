@@ -1,158 +1,141 @@
-// Little SVG icons for the character creator's option buttons, drawn in the colours of the current look so a button shows
-// what it would give you: a hair icon in your hair colour, a shirt in your top colour, a hat in your hat colour, and so on.
-// The two body buttons carry the standard male and female signs.
 import { uiSvg } from "./icons.js";
-import { pick, SKINS, HAIR_COLORS, TOP_COLORS, BOTTOM_COLORS, HAT_COLORS } from "../game/look.js";
+import { pick, SKINS, HAIR_COLORS, TOP_COLORS, BOTTOM_COLORS, SHOE_COLORS, HAT_COLORS } from "../game/look.js";
 
 const edge = "#5b4030";
-const shade = (hex, k) => {
-  const n = parseInt(hex.slice(1), 16);
-  const c = s => Math.max(0, Math.min(255, Math.round(((n >> s) & 255) * k)));
-  return `#${[16, 8, 0].map(s => c(s).toString(16).padStart(2, "0")).join("")}`;
+const shade = (hex, factor) => {
+  const value = Number.parseInt(hex.slice(1), 16);
+  const channel = shift => Math.min(255, Math.round(((value >> shift) & 255) * factor)).toString(16).padStart(2, "0");
+  return `#${[16, 8, 0].map(channel).join("")}`;
 };
-
-/** The official symbols: Mars (circle with an arrow up and to the right) in soft blue, Venus (circle over a cross) in soft coral. Drawn with round caps on a 24 grid so they stay crisp at 28 px. */
-const SIGN_BLUE = "#4f86c6", SIGN_PINK = "#e0687f";
-const SIGNS = {
-  guy: uiSvg(`<g fill="none" stroke="${SIGN_BLUE}" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="14" r="5.600"/><path d="M14 10 20.500 3.500M15 3.500h5.500V9"/></g>`, "sign"),
-  girl: uiSvg(`<g fill="none" stroke="${SIGN_PINK}" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.800" r="5.600"/><path d="M12 14.400V22M8.600 18.600h6.800"/></g>`, "sign"),
-};
+const line = path => uiSvg(`<path d="${path}" fill="none" stroke="currentColor"/>`);
 
 export const CREATOR_ICONS = {
-  dice: uiSvg(`<rect x="4" y="4" width="16" height="16" rx="4" fill="#fff4d8" stroke="#775235"/><circle cx="9" cy="9" r="1.3" fill="#775235"/><circle cx="15" cy="9" r="1.3" fill="#775235"/><circle cx="12" cy="12" r="1.3" fill="#775235"/><circle cx="9" cy="15" r="1.3" fill="#775235"/><circle cx="15" cy="15" r="1.3" fill="#775235"/>`),
-  left: uiSvg(`<path d="m14.500 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.200"/>`),
-  right: uiSvg(`<path d="m9.500 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.200"/>`),
-  mirror: uiSvg(`<ellipse cx="12" cy="11" rx="6" ry="8" fill="#cfe3e1" stroke="#775235" stroke-width="2"/><path d="M9 7.500c1-1 2-1.500 3.200-1.500" fill="none" stroke="#fff" stroke-width="1.400"/><path d="M12 19v3M8.500 22h7" stroke="#775235" stroke-width="1.600"/>`),
+  dice: uiSvg('<rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor"/><path d="M8 8h.1m7.9 0h.1m-4.1 4h.1m-4.1 4h.1m7.9 0h.1" stroke="currentColor" stroke-width="2.1"/>'),
+  left: line("m14.5 5-7 7 7 7"),
+  right: line("m9.5 5 7 7-7 7"),
+  spin: line("M19 11a7 7 0 1 1-3-5l3 2m0-5v5h-5"),
+  download: line("M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"),
+  idle: line("M12 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm-4 10v-2l2-2h4l2 2v2m-4-4v7m0-1-3 5m3-5 3 5"),
+  walk: line("M13 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm-6 10 4-4 4 2 3 1m-7-3-1 6-4 5m4-5 5 1 3 4"),
+  wave: line("M12 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM6 5l1 5 3 2h4l3 5m-5-5v4m0-1-3 5m3-5 3 5"),
 };
 
-const SHORT_CAP = "M5.700 12.500C5 6.500 8.800 3.800 12 3.800s7 2.700 6.300 8.700C16.800 10 15 9.500 12 9.500S7.200 10 5.700 12.500Z";
-
-/** A head with a hair shape on it, for the hair row. */
-function hairIcon(style, hairHex, skinHex) {
-  const hair = `fill="${hairHex}" stroke="${shade(hairHex, 0.55)}"`;
-  const head = `<circle cx="12" cy="13" r="6.2" fill="${skinHex}" stroke="${edge}"/>`;
-  const eyes = `<circle cx="9.800" cy="13.500" r="0.8" fill="${edge}"/><circle cx="14.200" cy="13.500" r="0.8" fill="${edge}"/>`;
-  const caps = {
-    crop: `<path d="M6 12C5.600 7.800 8.600 6 12 6s6.400 1.800 6 6c-1.500-2-3.500-2.800-6-2.800S7.500 10 6 12Z" ${hair}/>`,
-    short: `<path d="${SHORT_CAP}" ${hair}/>`,
-    side: `<path d="M5.700 12.500C5 6.500 8.800 3.800 12 3.800c4 0 6.800 2.700 6.300 8.700-1.500-3.200-6.200-2-12.600 0Z" ${hair}/><path d="M9 6.500c2-.8 4-.4 5.500.8" fill="none" stroke="${shade(hairHex, 1.25)}" stroke-width="1.100"/>`,
-    tousled: `<path d="M5.700 12.500 5.200 7.500 8 8.500 9 3.500l3 3.500 3-3.500 1 5 2.800-1-.5 5c-2-3-10-3-12.600 0Z" ${hair}/>`,
-    curly: `<g ${hair}><circle cx="7.500" cy="9" r="2.600"/><circle cx="12" cy="6.500" r="2.800"/><circle cx="16.500" cy="9" r="2.600"/><circle cx="5.800" cy="13" r="2.200"/><circle cx="18.200" cy="13" r="2.200"/><circle cx="9.800" cy="8.200" r="2.200"/><circle cx="14.300" cy="8.200" r="2.200"/></g>`,
-    surfer: `<path d="M4.800 19c1.200-1 1.200-2.400 0-3.500V11C4.800 6 8.400 3.800 12 3.800S19.200 6 19.200 11v4.500c-1.200 1.100-1.200 2.500 0 3.500-1.800.6-2.900-.4-3.400-1.600V11.400c-2-1.800-5.600-1.800-7.600 0V17.400C7.700 18.600 6.600 19.600 4.800 19Z" ${hair}/>`,
-    pixie: `<path d="M5.700 12.500C5 6.500 8.800 3.800 12 3.800s7 2.700 6.300 8.700c-.6-1.400-1.700-2.100-3.200-2.500-1.800 1.300-5.700 1.200-9.400.1Z" ${hair}/><path d="M5.800 12 6 16l1.600-2.800ZM18.200 12 18 16l-1.600-2.800Z" ${hair}/>`,
-    bob: `<path d="M5 19.500V11C5 6 8.500 3.800 12 3.800S19 6 19 11v8.500h-3.200V11c-2-1.800-5.600-1.800-7.600 0v8.500Z" ${hair}/>`,
-    long: `<path d="M4.600 22V11C4.600 6 8.300 3.600 12 3.600s7.400 2.400 7.400 7.400v11h-3.600V11.400c-2-1.800-5.600-1.800-7.600 0V22Z" ${hair}/>`,
-    braid: `<path d="${SHORT_CAP}" ${hair}/><g ${hair}><circle cx="19.600" cy="13.500" r="1.800"/><circle cx="19.800" cy="16.800" r="1.700"/><circle cx="19.600" cy="20" r="1.500"/></g>`,
-    pigtails: `<path d="${SHORT_CAP}" ${hair}/><g ${hair}><ellipse cx="4.600" cy="16.500" rx="2.100" ry="3.600"/><ellipse cx="19.400" cy="16.500" rx="2.100" ry="3.600"/></g><g fill="#c9533f"><circle cx="5.200" cy="12.600" r="1.200"/><circle cx="18.800" cy="12.600" r="1.200"/></g>`,
-    ponytail: `<path d="${SHORT_CAP}" ${hair}/><path d="M18.500 8c3 .5 4 4 2 8.500-1-1-1.500-3-1.200-5Z" ${hair}/>`,
-    bun: `<path d="${SHORT_CAP}" ${hair}/><circle cx="12" cy="3.200" r="2.600" ${hair}/>`,
-  };
-  const behind = ["bob", "long", "surfer", "pigtails"].includes(style);
-  const cap = caps[style] ?? caps.short;
-  return uiSvg(`${behind ? cap : ""}${head}${eyes}${behind ? "" : cap}`);
-}
-
-const shirt = (body, fill, extra = "") => `<path d="${body}" fill="${fill}" stroke="${shade(fill, 0.55)}"/>${extra}`;
-const LONG = "M8.500 4 3.500 15l3 1.500L8.500 11.500V20h7v-8.500l2 5 3-1.500L15.500 4C15 6 9 6 8.500 4Z";
-
-function topIcon(style, hex, skinHex) {
-  const dark = shade(hex, 0.78), line = shade(hex, 0.55);
-  switch (style) {
-    case "tee":
-      return uiSvg(shirt("M8.500 4 4 7l2 3.500 2-1V20h8V9.500l2 1L20 7l-4.500-3C15 6 9 6 8.500 4Z", hex, `<path d="M9.500 4.600c1.500 1.800 3.500 1.800 5 0" fill="${skinHex}" stroke="${line}"/>`));
-    case "crop":
-      return uiSvg(`<path d="M8.500 13h7v5h-7Z" fill="${skinHex}" stroke="${edge}"/>` + shirt("M8.500 4.500 4.500 7.500 6 11l2-.8V13h8v-2.800l2 .8L19.500 7.500l-4-3C15 6.500 9 6.500 8.500 4.500Z", hex, `<path d="M9.500 5.100c1.500 1.700 3.500 1.700 5 0" fill="${skinHex}" stroke="${line}"/>`));
-    case "blouse":
-      return uiSvg(shirt("M8.500 4 3.500 15l3 1.500L8.500 11.500V20h7v-8.500l2 5 3-1.500L15.500 4C15 6 9 6 8.500 4Z", hex, `<path d="M3.700 15.200l2.700 1.300M20.300 15.200l-2.700 1.300" stroke="#fff4e0" stroke-width="2.400"/><path d="M12 6.600l-2.200-1 .2 2.200Zm0 0 2.200-1-.2 2.200Z" fill="#c9533f" stroke="#8c3a2e" stroke-width="0.8"/>`));
-    case "cardigan":
-      return uiSvg(shirt(LONG, hex, `<path d="M10.500 5.500 11 20h2l.5-14.500" fill="#f4ead2" stroke="${line}"/><circle cx="14.700" cy="9" r="0.7" fill="${line}"/><circle cx="14.700" cy="12.500" r="0.7" fill="${line}"/><circle cx="14.700" cy="16" r="0.7" fill="${line}"/>`));
-    case "dress":
-      return uiSvg(shirt("M9.500 3.500 7.500 8 9 11.500 4.500 21h15L15 11.500 16.500 8l-2-4.500C14 5.500 10 5.500 9.500 3.500Z", hex, `<path d="M9 11.500c2 .8 4 .8 6 0" fill="none" stroke="${dark}" stroke-width="1.600"/><path d="M10 4.200c1 1.400 3 1.400 4 0" fill="${skinHex}" stroke="${line}"/>`));
-    case "henley":
-      return uiSvg(shirt(LONG, hex, `<path d="M12 5.800V12" stroke="#f4ead2" stroke-width="2.200"/><circle cx="12" cy="8" r="0.7" fill="${line}"/><circle cx="12" cy="10.200" r="0.7" fill="${line}"/><path d="M8.500 18.500h7M3.700 15.200l2.700 1.300" stroke="${dark}" stroke-width="2"/>`));
-    case "flannel":
-      return uiSvg(shirt(LONG, hex, `<path d="M8.500 9h7M8.500 14h7M10.500 5.500V20M13.500 5.500V20" fill="none" stroke="${dark}" stroke-width="1.100"/><path d="M12 6v14" stroke="#f4ead2" stroke-width="0.900"/>`));
-    case "jacket":
-      return uiSvg(shirt(LONG, hex, `<path d="M12 7v13" stroke="#d0aa5c" stroke-width="1.100"/><path d="M8.800 4.300 12 8.500 15.200 4.300 13.500 3.700 12 5l-1.500-1.300Z" fill="${dark}" stroke="${line}"/><rect x="8.800" y="12.500" width="2" height="2.200" rx="0.5" fill="${dark}"/><rect x="13.200" y="12.500" width="2" height="2.200" rx="0.5" fill="${dark}"/>`));
-    case "sweater":
-      return uiSvg(shirt(LONG, hex, `<path d="M8.500 18.500h7M3.700 15.200l2.700 1.300" stroke="${dark}" stroke-width="2"/>`));
-    case "vest":
-      return uiSvg(shirt(LONG, "#f4ead2", `<path d="M8.500 4.200 8 20h4l-.2-10L9.500 5.500Zm7 0L16 20h-4l.2-10 2.300-4.500Z" fill="${hex}" stroke="${line}"/>`));
-    case "hoodie":
-      return uiSvg(shirt("M8.500 5 3.500 15l3 1.500L8.500 11.500V20h7v-8.500l2 5 3-1.500L15.500 5Z", hex, `<path d="M8.800 5.200c.5 3 6 3 6.400 0 .3-2.200-.5-3.200-3.200-3.200S8.400 3 8.800 5.200Z" fill="${dark}" stroke="${line}"/><path d="M9 15.500h6l.8 3H8.200Z" fill="${dark}"/>`));
-    default: // smock
-      return uiSvg(shirt("M8.500 4 3.500 13.500l3 1.500L8 12.500 6.500 21h11L16 12.500l1.500 2.500 3-1.500L15.500 4C15 6 9 6 8.500 4Z", hex, `<path d="M7 13.500c3 1 7 1 10 0" fill="none" stroke="#f2e6c9" stroke-width="1.500"/><path d="M8.500 4.200c1.800 1.800 5.200 1.800 7 0" fill="${dark}" stroke="${line}"/>`));
-  }
-}
-
-function bottomIcon(style, hex) {
-  const dark = shade(hex, 0.55);
-  switch (style) {
-    case "trousers": return uiSvg(shirt("M7 4h10l1.500 17h-4.800L12 10.500 10.300 21H5.500Z", hex, `<path d="M7 6.500h10" stroke="${dark}"/>`));
-    case "cargo": return uiSvg(shirt("M7 4h10l1.500 17h-4.800L12 10.500 10.300 21H5.500Z", hex, `<path d="M7 6.500h10" stroke="${dark}"/><rect x="5.800" y="11" width="3.200" height="3.600" rx="0.6" fill="${hex}" stroke="${dark}"/><rect x="15" y="11" width="3.200" height="3.600" rx="0.6" fill="${hex}" stroke="${dark}"/>`));
-    case "shorts": return uiSvg(shirt("M7 5h10l1.600 10H13l-1-4.500L11 15H5.400Z", hex, `<path d="M7 7h10" stroke="${dark}"/>`));
-    case "skirt": return uiSvg(shirt("M8.500 5h7L20.500 18.500H3.500Z", hex, `<path d="M8.500 7h7" stroke="${dark}"/>`));
-    case "longskirt": return uiSvg(shirt("M8.500 4h7L21 21H3Z", hex, `<path d="M8.500 6h7M10 6l-2.500 15M14 6l2.500 15" fill="none" stroke="${dark}" stroke-width="1"/>`));
-    default: return uiSvg(shirt("M7.500 10h9l1.500 11h-4.600L12 14.500 10.600 21H6Z", hex, `<path d="M8.500 10V4.500M15.500 10V4.500" stroke="${dark}" stroke-width="1.600"/><rect x="8.500" y="7" width="7" height="4" rx="1" fill="${hex}" stroke="${dark}"/>`));
-  }
-}
-
-/** A plain face with the chosen extra on it. */
-function faceIcon(id, skinHex, hairHex) {
-  const hairDark = shade(hairHex, 0.6);
-  const base = `<circle cx="12" cy="12" r="8.200" fill="${skinHex}" stroke="${edge}"/>`;
-  const eyes = `<circle cx="9" cy="10.500" r="0.9" fill="${edge}"/><circle cx="15" cy="10.500" r="0.9" fill="${edge}"/>`;
-  const mouth = `<path d="M10 15.500q2 1.400 4 0" fill="none" stroke="${edge}" stroke-width="1.100"/>`;
-  const extra = {
-    none: "",
-    freckles: `<g fill="#9a5a38"><circle cx="8.300" cy="13" r="0.55"/><circle cx="9.800" cy="13.600" r="0.55"/><circle cx="7.600" cy="14.100" r="0.55"/><circle cx="15.700" cy="13" r="0.55"/><circle cx="14.200" cy="13.600" r="0.55"/><circle cx="16.400" cy="14.100" r="0.55"/></g>`,
-    rosy: `<ellipse cx="7.200" cy="13.600" rx="2" ry="1.300" fill="#e8708a" opacity="0.7"/><ellipse cx="16.800" cy="13.600" rx="2" ry="1.300" fill="#e8708a" opacity="0.7"/>`,
-    glasses: `<g fill="none" stroke="#4a3426" stroke-width="1.100"><circle cx="9" cy="10.500" r="2.800"/><circle cx="15" cy="10.500" r="2.800"/><path d="M11.800 10.300h.4M3.900 9.800 6.200 10.200M20.100 9.800l-2.300.4"/></g>`,
-    stubble: `<path d="M4.200 13.500c1 5.500 4.500 7 7.800 7s6.800-1.500 7.800-7c-2 1.600-4 2-7.800 2s-5.800-.4-7.800-2Z" fill="${hairHex}" opacity="0.5"/>`,
-    moustache: `<path d="M12 13.200c-1.500-1.300-3.600-1.200-4.400.200 1.300.9 3.100.5 4.400-.2Zm0 0c1.500-1.300 3.600-1.200 4.400.2-1.300.9-3.100.5-4.400-.2Z" fill="${hairHex}" stroke="${hairDark}" stroke-width="0.8"/>`,
-    beard: `<path d="M3.800 12c.6 2 .3 5 2.400 7.300 1.400 1.500 3.200 2.200 5.800 2.200s4.400-.7 5.800-2.200c2.100-2.300 1.800-5.300 2.400-7.300-.6 2.100-2.300 3.200-4 3.200-.9-1.500-2.900-2-4.200-2s-3.300.5-4.200 2c-1.700 0-3.400-1.100-4-3.200Z" fill="${hairHex}" stroke="${hairDark}"/>`,
-  };
-  const noMouth = id === "beard" || id === "moustache";
-  return uiSvg(`${base}${eyes}${id === "beard" ? "" : mouth}${extra[id] ?? ""}${noMouth && id === "beard" ? `<path d="M10 15.800q2 1 4 0" fill="none" stroke="${edge}" stroke-width="1"/>` : ""}`);
-}
-
-const STRAW = "#e3c57c";
-
-function hatIcon(id, hex) {
-  const line = shade(hex, 0.55);
-  switch (id) {
-    case "none":
-      return uiSvg(`<circle cx="12" cy="12" r="7.600" fill="none" stroke="#a08868" stroke-width="2"/><path d="M6.600 17.400 17.400 6.600" stroke="#a08868" stroke-width="2"/>`);
-    case "straw":
-      return uiSvg(`<ellipse cx="12" cy="15" rx="10" ry="3.200" fill="${STRAW}" stroke="${shade(STRAW, 0.6)}"/><path d="M6.500 14.500C6.500 7 17.500 7 17.500 14.500c-3 1.200-8 1.200-11 0Z" fill="${STRAW}" stroke="${shade(STRAW, 0.6)}"/><path d="M6.600 12.800c3.400 1.200 7.400 1.200 10.800 0" fill="none" stroke="${hex}" stroke-width="2"/>`);
-    case "cap":
-      return uiSvg(`<path d="M4 15c0-5 3.500-8 8-8s8 3 8 8c-3-1-6-1-8-.2C10 14 7 14 4 15Z" fill="${hex}" stroke="${line}"/><path d="M12.500 14.800c3-1 6.500-1 9.500.6-.6 1.300-1.600 1.800-3 1.700-2.500-.4-4.500-.8-6.500-2.300Z" fill="${shade(hex, 0.8)}" stroke="${line}"/><circle cx="12" cy="7.300" r="1" fill="${line}"/>`);
-    case "beanie":
-      return uiSvg(`<path d="M5.500 15C5.500 8 8 5.600 12 5.600S18.500 8 18.500 15Z" fill="${hex}" stroke="${line}"/><rect x="4.800" y="14" width="14.400" height="4.400" rx="1.800" fill="${shade(hex, 1.2)}" stroke="${line}"/><circle cx="12" cy="4.600" r="2" fill="${shade(hex, 1.2)}" stroke="${line}"/>`);
-    case "bucket":
-      return uiSvg(`<path d="M7 14 7.800 6.500h8.400L17 14Z" fill="${hex}" stroke="${line}"/><path d="M2.800 17.500c1.500-2.200 3.200-3.500 4.200-3.500h10c1 0 2.700 1.300 4.200 3.500-5 2.200-13.400 2.200-18.400 0Z" fill="${shade(hex, 1.12)}" stroke="${line}"/>`);
-    default: // souwester
-      return uiSvg(`<path d="M5.500 14C5.500 7 8.500 5.500 12 5.500s6.500 1.500 6.500 8.500c.6 2 1.800 4.200 2.800 6-3-1-5-1.800-9.300-1.800S6.200 19 3.200 20c1-1.800 2.200-4 2.300-6Z" fill="${hex}" stroke="${line}"/><path d="M5.600 13.500c4 1.400 8.800 1.400 12.800 0" fill="none" stroke="${shade(hex, 0.8)}" stroke-width="1.400"/>`);
-  }
-}
-
-export const TAB_ICONS = {
-  body: uiSvg(`<circle cx="12" cy="8" r="4.200" fill="#f0c9a4" stroke="${edge}"/><path d="M4.500 21c0-4.800 3.400-7.200 7.500-7.200s7.500 2.400 7.500 7.200Z" fill="#9fc3d8" stroke="${edge}"/>`),
-  hair: hairIcon("short", "#b9823f", "#f0c9a4"),
-  clothes: topIcon("tee", "#6f9a5a", "#f0c9a4"),
-  hat: hatIcon("straw", "#c9533f"),
+const SIGNS = {
+  guy: uiSvg('<g fill="none" stroke="#386398" stroke-width="2.2"><circle cx="10" cy="14" r="5.6"/><path d="m14 10 6.5-6.5M15 3.5h5.5V9"/></g>'),
+  girl: uiSvg('<g fill="none" stroke="#af4962" stroke-width="2.2"><circle cx="12" cy="8.8" r="5.6"/><path d="M12 14.4V22m-3.4-3.4h6.8"/></g>'),
 };
 
-/** The inner HTML of an option button of an icon row; null for rows that show a swatch instead. */
+export const bodyIcon = id => SIGNS[id];
+
+const path = (d, color, stroke = shade(color, .55)) => `<path d="${d}" fill="${color}" stroke="${stroke}"/>`;
+const detail = (d, color) => `<path d="${d}" fill="none" stroke="${color}"/>`;
+const cap = "M5.5 13C4 7 7.5 3.5 12 3.5S20 7 18.5 13c-2-2.8-4.2-2-6.5-4.4-2 2.4-4.5 1.5-6.5 4.4Z";
+const HAIR = {
+  bob: "M5 19C2 8 6 3.3 12 3.3S22 8 19 19l-3.2-.3 1.6-7.9C13 11.6 9.5 9.3 9 8.3l-1 3.4.4 7Z",
+  braids: cap + "M6 11l-2 3 1 2-1.6 2 .8 2.5L7 18l-.6-2 1.4-2.6Zm12 0 2 3-1 2 1.6 2-.8 2.5L17 18l.6-2-1.4-2.6Z",
+  bun: cap + "M8.8 4.2C6 1 9.5.4 12 .4S18 1 15.2 4.2Z",
+  ponytail: cap + "M16.5 6.7c4.6-.7 5.2 3 4.2 6.5s1.2 4.7 1.2 6.9c-4-.7-5-3.6-4.5-7.5Z",
+  quiff: "M5 13C3.6 8.4 7 7.3 9 5l6.5-2.8-.6 2.6 4.4-.8c2.4 3.6 1.5 7-.6 9l-2.1-3.3c-3 1.6-5.3-.1-7.5-1.1Z",
+  crop: "M5.5 13C4 8.6 7.5 5 12 5S20 8.6 18.5 13c-2.2-2.8-4.6-2.4-6.5-2.4s-4.3-.4-6.5 2.4Z",
+  curls: "M5 14C2.5 14 2 11 4.3 9c-1.1-2.7.7-4.4 3-4.3 1.1-2.8 4-2.9 5.3-1.3 2.1-1.1 4.5-.3 5.3 1.8 3.3.8 4.2 3.5 2.8 5.3.9 2.2-1 4-2.5 3.4-1.6-3.3-4.4-1.3-6.4-4-1.8 2.5-5.7.3-6.8 4.1Z",
+  shag: "m3.3 18.4 1.5-4.3L3 12l2.2-1.7L4 8.7l4.3-.6.7-3.2 3.2 1.1L15 3l1.5 3.1L21 7l-1.3 2.5 2 2-2.3 2.1 1.3 3.9-3.6-2.7-1-4.2-3.9 2.3-3.7-1.4-1.6 4.2Z",
+};
+
+function hairIcon(id, hair, skin) {
+  return uiSvg(`<circle cx="12" cy="13" r="6.2" fill="${skin}" stroke="${edge}"/>
+    <path d="M9.8 13.5h.1m4.2 0h.1" stroke="${edge}" stroke-width="1.7"/>${path(HAIR[id], hair)}`);
+}
+
+const longSleeve = "M8.5 4 3.5 15 6.5 16.5l2-5V20h7v-8.5l2 5 3-1.5-5-11c-.5 2-6.5 2-7 0Z";
+const shortSleeve = "M8.5 4 4 7l2 3.5 2-1V20h8V9.5l2 1L20 7l-4.5-3c-.5 2-6.5 2-7 0Z";
+function topIcon(id, color) {
+  const dark = shade(color, .65);
+  const cream = "#f4ead2";
+  const designs = {
+    sweater: path(longSleeve, color) + detail("M8.8 10.5q3.2 1.1 6.4 0m-6.4 2q3.2 1.1 6.4 0M9 18.4h6", shade(color, .85)),
+    hoodie: path(longSleeve, color) + path("M8.4 4.4c1.2 3.2 6 3.2 7.2 0l1 1.3c-1.5 4.3-7.5 4.3-9.2 0Z", shade(color, .8)) + detail("M10.6 8.2v3m2.8-3v3M9 14.6h6l.6 3.4H8.4Z", shade(color, .6)),
+    blouse: path("M8.5 4 4 6l-1 5 3.2 1.2L8 9.8 7 20h10l-1-10.2 1.8 2.4L21 11l-1-5-4.5-2c-.5 2-6.5 2-7 0Z", color)
+      + path("M8.7 6.1 12 9.5 15.3 6l-2.2-.4L12 7l-1.1-1.4Z", cream),
+    dress: path("M9.2 3.5 7.5 8 9 11.5 4.5 21h15L15 11.5 16.5 8l-1.7-4.5c-.8 2-4.8 2-5.6 0Z", color)
+      + detail("M9 11.5q3 1 6 0M8 18.3l1.7-4.8m6.3 4.8-1.7-4.8", dark),
+    tee: path(shortSleeve, color) + path("M13 9.7h2v2.8l-1 .6-1-.6Z", shade(color, 1.22)),
+    jacket: path(longSleeve, color) + path("m9 4.7 3 4.3 3-4.3-1.4-.8L12 6l-1.6-2.1Z", shade(color, .82))
+      + detail("M12 9v9m-3-3.8h1.1m3.8 0H15", cream),
+    overalls: path(shortSleeve, color) + path("M8.6 4.8h1.6v3.7h3.6V4.8h1.6l.3 8.2H8.3Zm-.5 8.4h7.8l1.4 7.6h-3.8L12 16l-1.5 4.8H6.7Z", dark),
+  };
+  return uiSvg(designs[id]);
+}
+
+function bottomIcon(id, color) {
+  const dark = shade(color, .6);
+  const designs = {
+    skirt: path("M8.5 5h7L20.5 19h-17Z", color) + detail("M8.5 7h7", dark),
+    longskirt: path("M8.5 4h7L20.7 21H3.3Z", color) + detail("M8.5 6h7M10 7.2 7.7 19m6.3-11.8L16.3 19", dark),
+    culottes: path("M7 5h10l3 13.5h-6.6L12 14l-1.4 4.5H4Z", color) + detail("M7 7h10m-5 2v4", dark),
+    trousers: path("M7 4h10l1.5 17h-4.8L12 10.5 10.3 21H5.5Z", color) + detail("M7 6.5h10", dark),
+    shorts: path("M7 5h10l1.6 10H13l-1-4.5L11 15H5.4Z", color) + detail("M7 7h10", dark),
+    cargo: path("M7 4h10l2 17h-5.3L12 10.5 10.3 21H5Z", color)
+      + path("M5.7 11h3.2v3.7H5.5Zm9.4 0h3.2l.2 3.7h-3.4Z", shade(color, .88)),
+  };
+  return uiSvg(designs[id]);
+}
+
+function faceIcon(id, skin, hair) {
+  const base = `<circle cx="12" cy="12" r="8" fill="${skin}" stroke="${edge}"/>`;
+  const eyes = detail(id === "sleepy" ? "M7.8 11.1q1.2.8 2.4 0m3.6 0q1.2.8 2.4 0" : "M9 10.6h.25m5.5 0H15", edge);
+  const cheek = shade(skin, .8);
+  const beard = shade(hair, .78);
+  const features = {
+    freckles: `<path d="M7.1 13.3h.1m1.3.7h.1m1.3-.9h.1m4 0h.1m1.3.9h.1m1.3-.7h.1" stroke="${cheek}" stroke-width="1.3"/>`,
+    rosy: `<path d="M6.7 13h2.5m5.6 0h2.5" stroke="#bd605f" stroke-opacity=".65" stroke-width="2"/>`,
+    glasses: `<g stroke="${edge}" fill="none"><circle cx="9" cy="10.6" r="2.4"/><circle cx="15" cy="10.6" r="2.4"/><path d="M11.4 10.5h1.2"/></g>`,
+    beard: path("M5.2 13.3c2.1 1.7 4.3 1.8 6.8 1.8s4.7-.1 6.8-1.8c0 3-2.9 5.8-6.8 5.8S5.2 16.3 5.2 13.3Z", beard),
+    stubble: `<path d="M7 16h.1m1.4 1.1h.1m1.4.6h.1m1.9.4h.1m2-.4h.1m1.4-.6h.1m1.4-1.1h.1" stroke="${beard}" stroke-width="1.2"/>`,
+    moustache: path("M12 13.6c-1.4-1-3-.8-3.7.5 1.1.4 2.7.4 3.7-.2 1 .6 2.6.6 3.7.2-.7-1.3-2.3-1.5-3.7-.5Z", beard),
+  };
+  const mouth = id === "smile" ? path("M9.8 15h4.4c-.5 1.8-3.9 1.8-4.4 0Z", "#fff5db", edge)
+    : detail(id === "sleepy" ? "M10.8 15.3h2.4" : "M10.3 15.4q1.7 1.2 3.4 0", edge);
+  return uiSvg(base + eyes + (features[id] ?? "") + mouth);
+}
+
+function shoeIcon(id, color) {
+  const trim = shade(color, .72);
+  const designs = {
+    boots: "M5 4h9v9l6 2 1 5H4Z",
+    loafers: "M3 14c2-3 5-1 7-3s4-1 5 1l4 2c3 2 2 4 2 5H3Z",
+    sneakers: "M3 11h5l3-4 3 5 5 2 2 3v3H3Z",
+    deckBoots: "M6 3h8v9l5.5 2.4 1.5 4.8v1H4.4l-.2-3.8 1.2-4.3Z",
+  };
+  const decor = {
+    boots: "M7 8h5m-5 3h5m-7 6h15",
+    loafers: "M3.3 17h17m-11.3-4h5",
+    sneakers: "M3.3 17h17m-12-5 2 1m.4.3 1.2.7",
+    deckBoots: "M6 6h8m-8.4 3h8.4m-9.2 8h15.2",
+  };
+  return uiSvg(path(designs[id], color) + detail(decor[id], id === "sneakers" ? "#f4ead2" : trim));
+}
+
+function hatIcon(id, color) {
+  const lineColor = shade(color, .69);
+  const designs = {
+    none: detail("M18.5 12a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0ZM7.4 16.6l9.2-9.2", edge),
+    bucket: path("m7.5 13 1-6.5h7l1 6.5 3.5 4q-8 2.3-16 0Z", color) + detail("M7.5 13q4.5 1.1 9 0", lineColor),
+    sunhat: path("M2.5 16.5Q6 10.8 12 12t9.5 4.5q-9.5 5.2-19 0Z", color)
+      + path("M7.7 14q.3-7.3 4.3-7.3t4.3 7.3q-4.3 2.1-8.6 0Z", color) + detail("M7.8 13q4.2 1.4 8.4 0", lineColor),
+    beanie: path("M5.5 15Q5.5 5.6 12 5.6t6.5 9.4ZM4.8 15h14.4v4H4.8Z", color)
+      + detail("M8 13.5q0-4.4 2-6.7m5.8 6.7q0-4.4-2-6.7", lineColor),
+    flatcap: path("M4 14.7Q5 7.1 12 7.1c4.8 0 6.7 3.3 6.8 7.3-5-.8-10 2.2-14.8.3Z", color)
+      + path("M12 14.9q6.6-2.1 9 1.7-4.4 2.1-9-1.7Z", shade(color, .9)),
+  };
+  return uiSvg(designs[id]);
+}
+
 export function styleIcon(key, id, look) {
-  const skin = pick(SKINS, look.skin).color;
-  if (key === "hair") return hairIcon(id, pick(HAIR_COLORS, look.hairColor).color, skin);
-  if (key === "top") return topIcon(id, pick(TOP_COLORS, look.topColor).color, skin);
+  if (key === "hair") return hairIcon(id, pick(HAIR_COLORS, look.hairColor).color, pick(SKINS, look.skin).color);
+  if (key === "face") return faceIcon(id, pick(SKINS, look.skin).color, pick(HAIR_COLORS, look.hairColor).color);
+  if (key === "top") return topIcon(id, pick(TOP_COLORS, look.topColor).color);
   if (key === "bottom") return bottomIcon(id, pick(BOTTOM_COLORS, look.bottomColor).color);
-  if (key === "face") return faceIcon(id, skin, pick(HAIR_COLORS, look.hairColor).color);
+  if (key === "shoes") return shoeIcon(id, pick(SHOE_COLORS, look.shoeColor).color);
   if (key === "hat") return hatIcon(id, pick(HAT_COLORS, look.hatColor).color);
-  return null;
+  return "";
 }
-
-/** The sign of a body. */
-export const bodyIcon = id => SIGNS[id === "guy" ? "guy" : "girl"];

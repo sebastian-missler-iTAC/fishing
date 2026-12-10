@@ -849,31 +849,31 @@ const weaponPoint = new THREE.Vector3();
 const weaponRotation = new THREE.Quaternion();
 const inverseRotation = new THREE.Quaternion();
 
-function stretchArm({ upperMesh, foreMesh, fore, hand, sleeveCap }, sleeve, scale) {
-  upperMesh.position.y = -sleeve * 0.45 * scale;
-  upperMesh.scale.y = sleeve * 0.72 * scale;
-  if (sleeveCap) { // the heroes' short sleeve sits on the upper arm and stretches with it
-    sleeveCap.position.y = -sleeve * sleeveCap.userData.at * scale;
-    sleeveCap.scale.y = sleeve * sleeveCap.userData.len * scale;
+function stretchArm({ upperMesh, foreMesh, fore, hand, stretch }, shape, scale) {
+  const { sleeve, reachRatio = .75 } = shape;
+  if (stretch) stretch(scale);
+  else {
+    upperMesh.position.y = -sleeve * 0.45 * scale;
+    upperMesh.scale.y = sleeve * 0.72 * scale;
+    foreMesh.position.y = -sleeve * 0.39 * scale;
+    foreMesh.scale.y = sleeve * 0.74 * scale;
   }
   fore.position.y = -sleeve * scale;
-  foreMesh.position.y = -sleeve * 0.39 * scale;
-  foreMesh.scale.y = sleeve * 0.74 * scale;
-  hand.position.y = -sleeve * 0.75 * scale;
+  hand.position.y = -sleeve * reachRatio * scale;
 }
 
 // Solve two links toward a wrist target in torso space. The elbow guide picks the bend side.
 function reach(rig, index, target, bendX, bendY, bendZ) {
   const part = rig.arms[index];
   const { arm, fore, hand } = part;
-  const sleeve = rig.shape.sleeve;
+  const { sleeve, reachRatio = .75 } = rig.shape;
   aimDelta.copy(target).sub(arm.position);
   const reachDistance = aimDelta.length();
-  const stretch = Math.max(1, reachDistance / (sleeve * 1.69));
-  stretchArm(part, sleeve, stretch);
+  const stretch = Math.max(1, reachDistance / (sleeve * (1 + reachRatio - .06)));
+  stretchArm(part, rig.shape, stretch);
   hand.position.z = 0;
   const upper = sleeve * stretch;
-  const lower = upper * 0.75;
+  const lower = upper * reachRatio;
   const distance = Math.min(upper + lower - 0.001, Math.max(Math.abs(upper - lower) + 0.001, reachDistance));
   aimDelta.normalize();
   elbowGuide.set(bendX, bendY, bendZ);
@@ -958,10 +958,12 @@ function ride(rig, t, vehicle) {
     const foot = vehicle?.feet[i];
     const pedalY = foot?.y ?? 0.395 - side * 0.117 * sin(pedal);
     const pedalZ = foot?.z ?? -0.11 + side * 0.117 * cos(pedal);
-    const rise = pedalY - seat.y + (vehicle ? shape.waist - shape.shoeY : 0.073);
+    const rise = pedalY - seat.y + (rig.articulatedLegs ? 0.02 : vehicle ? shape.waist - shape.shoeY : 0.073);
     const forward = pedalZ - seat.z;
-    const thigh = 0.412 * lengthScale;
-    const shin = 0.367 * lengthScale;
+    const baseThigh = shape.thigh ?? 0.412, baseShin = shape.shin ?? 0.367;
+    const fit = rig.articulatedLegs ? Math.max(.83, (hypot(rise, forward) + .014) / (baseThigh + baseShin)) : lengthScale;
+    const thigh = baseThigh * fit;
+    const shin = baseShin * fit;
     const distance = Math.min(thigh + shin - 0.003, Math.max(Math.abs(thigh - shin) + 0.003, hypot(rise, forward)));
     const triangle = (a, b, c) => acos(THREE.MathUtils.clamp((a * a + b * b - c * c) / (2 * a * b), -1, 1));
     const bend = Math.PI - triangle(thigh, shin, distance);
@@ -969,9 +971,12 @@ function ride(rig, t, vehicle) {
     leg.rotation.x = atan2(-forward, -rise) - triangle(thigh, distance, shin);
     knees[i].position.y = -thigh;
     knees[i].rotation.x = bend;
-    const shinMesh = knees[i].children[0];
-    shinMesh.position.y = -shin * 0.48;
-    shinMesh.scale.y = shin * 0.56;
+    if (rig.articulatedLegs) rig.legArt[i].stretch(fit, fit);
+    else {
+      const shinMesh = knees[i].children[0];
+      shinMesh.position.y = -shin * 0.48;
+      shinMesh.scale.y = shin * 0.56;
+    }
     knees[i].visible = true;
     knees[i].add(shoes[i]);
     shoes[i].position.set(0, -shin, 0.015);
@@ -1066,7 +1071,7 @@ function villagerActivity(rig, state, t, { weight = 1 } = NO_POSE_OPTIONS) {
  *  `rig.afterPose(rig, state)` (the hero's split skirt follows the legs when seated). */
 export function animatePerson(rig, t, state = "idle", options = NO_POSE_OPTIONS) {
   poseFigure(rig, t, state, options);
-  rig.afterPose?.(rig, state);
+  rig.afterPose?.(rig, state, t);
 }
 
 function poseFigure(rig, t, state, options) {
@@ -1085,20 +1090,29 @@ function poseFigure(rig, t, state, options) {
     const side = i * 2 - 1;
     const { arm, fore, hand } = arms[i];
     arm.position.set(side * shape.shoulder, shape.chest + 0.085, 0);
-    stretchArm(arms[i], shape.sleeve, 1);
-    hand.position.z = 0.022;
+    stretchArm(arms[i], shape, 1);
+    hand.position.z = shape.handZ ?? 0.022;
     const leg = legs[i];
     const shoe = shoes[i];
     const s = side * step;
     const pitch = s * stride;
     leg.rotation.set(pitch, 0, 0);
-    leg.position.set(stanceFor(rig, i), shape.waist - shape.shoeY * (1 - Math.cos(pitch)) + Math.max(0, -s) * 0.087, 0);
-    if (knees) {
-      knees[i].visible = false;
-      if (shoe.parent !== leg) leg.add(shoe);
+    leg.position.set(stanceFor(rig, i), shape.waist - shape.shoeY * (1 - Math.cos(pitch)) + Math.max(0, -s) * 0.087, shape.hipZ ?? 0);
+    if (rig.articulatedLegs) {
+      const bend = walking ? Math.max(0, -s) * 0.25 : 0;
+      knees[i].position.y = -shape.thigh;
+      knees[i].rotation.x = bend;
+      shoe.position.set(0, -shape.shin, shape.footZ);
+      shoe.rotation.x = -pitch * 0.76 - bend;
+      rig.legArt[i].stretch(1, 1);
+    } else {
+      if (knees) {
+        knees[i].visible = false;
+        if (shoe.parent !== leg) leg.add(shoe);
+      }
+      shoe.position.set(0, -shape.shoeY, 0.037);
+      shoe.rotation.x = -pitch * 0.76;
     }
-    shoe.position.set(0, -shape.shoeY, 0.037);
-    shoe.rotation.x = -pitch * 0.76;
     arm.rotation.set((shape.armPitch?.[i] ?? 0) - s * stride * shape.swing[i], 0, shape.armRest[i] + side * 0.025 * sway);
     fore.rotation.set(shape.elbow[i] - Math.max(0, s) * 0.17, 0, 0);
     hand.rotation.set(0, 0, 0);
@@ -1159,6 +1173,7 @@ function poseFigure(rig, t, state, options) {
         leg.position.y += body.position.y;
         leg.rotation.x = -1.18 + i * 0.18;
         shoes[i].rotation.x = 0.49;
+        if (rig.articulatedLegs) knees[i].rotation.x = 0.67;
         arms[i].arm.rotation.x = -0.48;
         arms[i].fore.rotation.x = -0.33;
       }
@@ -1276,12 +1291,15 @@ export function makeWorldPerson(outfit) {
 }
 
 const compactPaint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
+const heroPaint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, flatShading: true, side: THREE.DoubleSide });
 const localMatrix = new THREE.Matrix4(), localInverse = new THREE.Matrix4();
 const localNormal = new THREE.Matrix3(), vertex = new THREE.Vector3();
 
 function buildPersonMesh(rig, stationary, shadowlessParts = null) {
   const { root, shoes, knees, rod, heldFish, carry, stool, bow, rifle, band, handProps } = rig;
-  const movingParts = new Set([rod, heldFish, rig.carryAlways ? null : carry, stool, bow, rifle, band, ...(handProps ?? []), ...(knees ?? []), ...(knees ? shoes : [])]);
+  const oldRideLegs = knees && !rig.articulatedLegs;
+  const movingParts = new Set([rod, heldFish, rig.carryAlways ? null : carry, stool, bow, rifle, band,
+    ...(handProps ?? []), ...(oldRideLegs ? [...knees, ...shoes] : []), ...(rig.unbatched ?? [])]);
   const sources = [];
   const bones = [];
   const bindInverses = [];
@@ -1297,6 +1315,7 @@ function buildPersonMesh(rig, stationary, shadowlessParts = null) {
     const { geometry, material } = o;
     const P = geometry.attributes.position, N = geometry.attributes.normal;
     const index = geometry.index;
+    const own = material.vertexColors ? geometry.attributes.color : null; // painted meshes (hero hair and hats) keep their shading
     const start = points.length / 3;
     const boneId = bones.length;
     localMatrix.multiplyMatrices(localInverse, o.matrixWorld);
@@ -1313,7 +1332,8 @@ function buildPersonMesh(rig, stationary, shadowlessParts = null) {
       points.push(vertex.x, vertex.y, vertex.z);
       vertex.fromBufferAttribute(N, i).applyMatrix3(localNormal).normalize();
       normals.push(vertex.x, vertex.y, vertex.z);
-      colors.push(material.color.r, material.color.g, material.color.b);
+      if (own) colors.push(own.getX(i) * material.color.r, own.getY(i) * material.color.g, own.getZ(i) * material.color.b);
+      else colors.push(material.color.r, material.color.g, material.color.b);
       if (!stationary) {
         boneIds.push(boneId, 0, 0, 0);
         weights.push(1, 0, 0, 0);
@@ -1342,8 +1362,8 @@ function buildPersonMesh(rig, stationary, shadowlessParts = null) {
   }
   buffer.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(boneIds, 4));
   buffer.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weights, 4));
-  const skin = new THREE.SkinnedMesh(buffer, compactPaint);
-  skin.name = "Villager skin";
+  const skin = new THREE.SkinnedMesh(buffer, rig.articulatedLegs ? heroPaint : compactPaint);
+  skin.name = rig.articulatedLegs ? "Player skin" : "Villager skin";
   skin.bindMode = THREE.DetachedBindMode;
   skin.bind(new THREE.Skeleton(bones, bindInverses), new THREE.Matrix4());
   skin.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.89, 0), 1.33);

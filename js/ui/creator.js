@@ -1,135 +1,177 @@
-// The character creator: a live 3D preview on the left; on the right tabs (Body, Hair, Clothes, Hat) with one option row per
-// look field (swatches and little icons), a dice button, Back and Start. A body only offers its own cuts and the unisex ones.
-// Used for the New Game choice and, at home, for the mirror. It only edits a copy of the look and resolves with it; the game applies it.
-import { LOOK_ROWS, SKINS, sanitizeLook, defaultLook, randomLook, sameLook, fitLook, optionsFor, optionName } from "../game/look.js";
-import { CREATOR_ICONS, TAB_ICONS, styleIcon, bodyIcon } from "./creatorIcons.js";
+// This dialog edits a draft. New Game and the home mirror each decide how to apply it.
+import { LOOK_ROWS, sanitizeLook, defaultLook, randomLook, sameLook, fitLook, optionsFor, optionName,
+  bottomIsBuiltIn } from "../game/look.js";
+import { CREATOR_ICONS, styleIcon, bodyIcon } from "./creatorIcons.js";
 
-const COLOR_ROWS = new Set(["hairColor", "skin", "topColor", "bottomColor", "shoes", "hatColor"]);
-const TABS = [{ id: "body", label: "Body" }, { id: "hair", label: "Hair" }, { id: "clothes", label: "Clothes" }, { id: "hat", label: "Hat" }];
-/** Rows that make no difference with the current look (dimmed, still clickable): the bottoms under a sundress, the hat colour without a hat. */
-const idleReason = (row, look) => (row.key.startsWith("bottom") && look.top === "dress" ? "The sundress has its own skirt" : row.key === "hatColor" && look.hat === "none" ? "Pick a hat first" : "");
+const APPEARANCE = ["hero", "hair", "hairColor", "skin", "face"];
+const inactiveLabel = (key, look) => {
+  if (key === "bottom" && bottomIsBuiltIn(look)) return "Built-in bottom";
+  if (key === "hatColor" && look.hat === "none") return "Pick a hat first";
+  return "";
+};
 
-/** `handlers.heroPreview(canvas)` makes the 3D preview (or null without WebGL). */
+/** `handlers.heroPreview(canvas)` makes the 3D preview, or returns null without WebGL. */
 export function createCreator(handlers = {}) {
   const byId = id => document.getElementById(id);
   const dialog = byId("creator-dialog");
   const title = byId("creator-title");
-  const rowsEl = byId("creator-rows");
-  const tabsEl = byId("creator-tabs");
+  const appearance = byId("creator-appearance-rows");
+  const wardrobeRows = byId("creator-wardrobe-rows");
   const cancel = byId("creator-cancel");
   const confirm = byId("creator-confirm");
   const stage = dialog.querySelector(".creator-stage");
+  const parts = byId("creator-parts");
+  const poses = dialog.querySelector(".creator-poses");
+  const noPreview = dialog.querySelector(".creator-no-preview");
   const dice = byId("creator-dice");
+  const spin = byId("creator-spin");
+  const status = byId("creator-status");
   const turns = [...dialog.querySelectorAll("[data-turn]")];
-  dice.innerHTML = CREATOR_ICONS.dice;
+  const poseButtons = [...poses.querySelectorAll("[data-pose]")];
+  const viewButtons = [...dialog.querySelectorAll("[data-view]")];
+  dice.insertAdjacentHTML("afterbegin", CREATOR_ICONS.dice);
+  spin.innerHTML = CREATOR_ICONS.spin;
   for (const t of turns) t.innerHTML = Number(t.dataset.turn) < 0 ? CREATOR_ICONS.left : CREATOR_ICONS.right;
+  for (const button of poseButtons) button.insertAdjacentHTML("afterbegin", CREATOR_ICONS[button.dataset.pose]);
 
   let look = defaultLook("girl");
   let preview = null;
   let busy = false;
-  let tab = "body";
 
-  function optionHtml(row, option) {
+  function optionHtml(row, option, inactive) {
     const checked = look[row.key] === option.id;
     const name = optionName(option, look.hero);
-    const common = `type="button" role="radio" class="creator-opt%CLS%" data-key="${row.key}" data-id="${option.id}" aria-checked="${checked}" aria-label="${name}" title="${name}" tabindex="${checked ? 0 : -1}"`;
-    if (COLOR_ROWS.has(row.key)) {
-      const color = row.key === "skin" ? SKINS.find(s => s.id === option.id).color : option.color;
-      return `<button ${common.replace("%CLS%", " swatch")}><i style="background:${color}"></i></button>`;
-    }
-    if (row.key === "hero") return `<button ${common.replace("%CLS%", " sign")}>${bodyIcon(option.id)}</button>`;
-    return `<button ${common.replace("%CLS%", "")}>${styleIcon(row.key, option.id, look) ?? ""}</button>`;
+    const kind = option.color ? " swatch" : row.key === "hero" ? " sign" : "";
+    const inner = option.color ? `<i style="background:${option.color}"></i>`
+      : row.key === "hero" ? bodyIcon(option.id) : styleIcon(row.key, option.id, look);
+    return `<button type="button" class="creator-opt${kind}" role="radio" data-key="${row.key}" data-id="${option.id}"
+      aria-checked="${checked}" aria-label="${name}" title="${name}" tabindex="${checked && !inactive ? 0 : -1}"${inactive ? " disabled" : ""}>${inner}</button>`;
+  }
+
+  function rowHtml(row) {
+    const inactive = inactiveLabel(row.key, look);
+    return `<div class="creator-row${inactive ? " idle" : ""}" role="radiogroup" aria-label="${row.label}" data-row="${row.key}">
+      <span class="creator-label">${inactive || row.label}</span>
+      <div class="creator-options">${optionsFor(row.list, look.hero).map(o => optionHtml(row, o, inactive)).join("")}</div></div>`;
   }
 
   function render() {
-    tabsEl.innerHTML = TABS.map(t => `<button type="button" role="tab" data-tab="${t.id}" aria-selected="${t.id === tab}" tabindex="${t.id === tab ? 0 : -1}">${TAB_ICONS[t.id]}<span class="tab-label">${t.label}</span></button>`).join("");
-    rowsEl.innerHTML = LOOK_ROWS.filter(row => row.tab === tab).map(row => {
-      const reason = idleReason(row, look);
-      return `<div class="creator-row${reason ? " idle" : ""}" role="radiogroup" aria-label="${row.label}" data-row="${row.key}"${reason ? ` title="${reason}"` : ""}><span class="creator-label">${row.label}</span><div class="creator-options">${optionsFor(row.list, look.hero).map(o => optionHtml(row, o)).join("")}</div></div>`;
-    }).join("");
-  }
-
-  /** Re-read the look into the buttons without rebuilding them (keeps focus), refreshing the icons that wear the colours. */
-  function sync() {
-    for (const btn of rowsEl.querySelectorAll(".creator-opt")) {
-      const on = look[btn.dataset.key] === btn.dataset.id;
-      btn.setAttribute("aria-checked", String(on));
-      btn.tabIndex = on ? 0 : -1;
-      if (!btn.classList.contains("swatch") && btn.dataset.key !== "hero") btn.innerHTML = styleIcon(btn.dataset.key, btn.dataset.id, look) ?? "";
-    }
-    for (const el of rowsEl.querySelectorAll(".creator-row")) {
-      const row = LOOK_ROWS.find(r => r.key === el.dataset.row);
-      const reason = row ? idleReason(row, look) : "";
-      el.classList.toggle("idle", !!reason);
-      if (reason) el.title = reason; else el.removeAttribute("title");
-    }
+    appearance.innerHTML = APPEARANCE.map(key => rowHtml(LOOK_ROWS.find(row => row.key === key))).join("");
+    wardrobeRows.innerHTML = LOOK_ROWS.filter(row => !APPEARANCE.includes(row.key)).map(rowHtml).join("");
+    status.textContent = "";
     preview?.setLook(look);
+    refreshHatLabel();
   }
 
-  /** Place of an option within its row (the tick rises through the row). */
-  const optionIndex = (key, id) => [...rowsEl.querySelectorAll(`.creator-opt[data-key="${key}"]`)].findIndex(b => b.dataset.id === id);
+  function refreshHatLabel() {
+    parts.querySelector('[data-part="hat"]').textContent = look.hat === "none" ? "No hat" : "Hat";
+  }
 
-  function choose(key, id) {
+  // Refresh selection and dyed icons without replacing the buttons or losing focus.
+  function sync() {
+    for (const el of dialog.querySelectorAll(".creator-row")) {
+      const row = LOOK_ROWS.find(r => r.key === el.dataset.row);
+      const inactive = inactiveLabel(row.key, look);
+      el.classList.toggle("idle", !!inactive);
+      el.querySelector(".creator-label").textContent = inactive || row.label;
+      for (const btn of el.querySelectorAll(".creator-opt")) {
+        const on = look[row.key] === btn.dataset.id;
+        btn.setAttribute("aria-checked", String(on));
+        btn.disabled = !!inactive;
+        btn.tabIndex = on && !inactive ? 0 : -1;
+        if (!btn.classList.contains("swatch") && row.key !== "hero") btn.innerHTML = styleIcon(row.key, btn.dataset.id, look);
+      }
+    }
+    status.textContent = "";
+    preview?.setLook(look);
+    refreshHatLabel();
+  }
+
+  function choose(button) {
+    const { key, id } = button.dataset;
+    if (busy || button.disabled || look[key] === id) return;
     if (key === "hero") {
       handlers.sound?.("creatorTick", 0);
-      // Changing the body keeps the colours and every choice that fits (the rest becomes its closest cut), unless the look is still the other body's untouched default.
       look = sameLook(look, defaultLook(look.hero)) ? defaultLook(id) : fitLook({ ...look, hero: id }, id);
       render();
-      preview?.setLook(look);
-      return;
+      appearance.querySelector(`.creator-opt[data-id="${id}"]`).focus({ preventScroll: true });
+    } else {
+      const index = [...button.parentElement.children].indexOf(button);
+      look = { ...look, [key]: id };
+      handlers.sound?.("creatorTick", index);
+      sync();
     }
-    look = { ...look, [key]: id };
-    handlers.sound?.("creatorTick", optionIndex(key, id));
-    sync();
   }
 
-  const focusChecked = () => rowsEl.querySelector('.creator-opt[aria-checked="true"]')?.focus({ preventScroll: true });
+  function setMode(mode) {
+    stage.dataset.viewMode = mode;
+    parts.hidden = mode !== "sheet";
+    poses.hidden = mode === "sheet";
+    for (const button of viewButtons) button.setAttribute("aria-pressed", String(button.dataset.view === mode));
+    preview?.setMode(mode);
+  }
 
-  tabsEl.addEventListener("click", e => {
-    const btn = e.target.closest("[data-tab]");
-    if (!btn || busy || btn.dataset.tab === tab) return;
-    tab = btn.dataset.tab;
-    handlers.sound?.("creatorTab");
-    render();
-    tabsEl.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
+  function setPose(pose) {
+    for (const button of poseButtons) button.setAttribute("aria-pressed", String(button.dataset.pose === pose));
+    preview?.setPose(pose);
+  }
+
+  dialog.addEventListener("click", e => {
+    const button = e.target.closest(".creator-opt");
+    if (button) choose(button);
   });
-  tabsEl.addEventListener("keydown", e => {
-    if (!["ArrowLeft", "ArrowRight"].includes(e.key) || !e.target.closest("[data-tab]")) return;
+  dialog.addEventListener("keydown", e => {
+    const button = e.target.closest?.(".creator-opt");
+    if (!button || busy || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
     e.preventDefault();
-    const i = TABS.findIndex(t => t.id === tab);
-    tab = TABS[(i + (e.key === "ArrowLeft" ? -1 : 1) + TABS.length) % TABS.length].id;
-    handlers.sound?.("creatorTab");
-    render();
-    tabsEl.querySelector('[aria-selected="true"]')?.focus();
-  });
-  rowsEl.addEventListener("click", e => {
-    const btn = e.target.closest(".creator-opt");
-    if (btn && !busy) choose(btn.dataset.key, btn.dataset.id);
-  });
-  rowsEl.addEventListener("keydown", e => {
-    const btn = e.target.closest?.(".creator-opt");
-    if (!btn || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
-    e.preventDefault();
-    const group = [...btn.closest(".creator-options").children];
+    const group = [...button.parentElement.children];
     const step = e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 1;
-    const next = group[(group.indexOf(btn) + step + group.length) % group.length];
-    const { key, id } = next.dataset;
-    choose(key, id);
-    rowsEl.querySelector(`.creator-opt[data-key="${key}"][data-id="${id}"]`)?.focus();
+    const next = group[(group.indexOf(button) + step + group.length) % group.length];
+    choose(next);
+    if (next.isConnected) next.focus({ preventScroll: true });
   });
-  dice.addEventListener("click", () => { handlers.sound?.("creatorDice"); look = randomLook(Math.random, look.hero); render(); preview?.setLook(look); });
-  for (const t of turns) t.addEventListener("click", () => preview?.turn(Number(t.dataset.turn) * 0.7));
-  cancel.addEventListener("click", () => dialog.close("cancel"));
+  dice.addEventListener("click", () => {
+    if (busy) return;
+    handlers.sound?.("creatorDice");
+    look = randomLook(Math.random, look.hero);
+    render();
+  });
+  for (const button of viewButtons) button.addEventListener("click", () => {
+    if (stage.dataset.viewMode !== button.dataset.view) {
+      handlers.sound?.("creatorTab");
+      setMode(button.dataset.view);
+    }
+  });
+  for (const button of poseButtons) button.addEventListener("click", () => setPose(button.dataset.pose));
+  for (const button of turns) button.addEventListener("click", () => preview?.turn(Number(button.dataset.turn) * 0.6));
+  spin.addEventListener("click", () => {
+    const turning = spin.getAttribute("aria-pressed") !== "true";
+    spin.setAttribute("aria-pressed", String(turning));
+    preview?.setTurning(turning);
+  });
+  cancel.addEventListener("click", () => { if (!busy) dialog.close("cancel"); });
   dialog.addEventListener("cancel", e => { if (busy) e.preventDefault(); });
+  dialog.querySelector("form").addEventListener("submit", e => { if (busy) e.preventDefault(); });
 
   function mountPreview() {
-    stage.querySelector("canvas")?.remove();
     const canvas = document.createElement("canvas");
     canvas.id = "creator-canvas";
-    canvas.setAttribute("role", "img");
-    canvas.setAttribute("aria-label", "Preview of your character. Drag to turn.");
-    stage.prepend(canvas); // a fresh canvas every time: a canvas whose WebGL context was released cannot get another
+    canvas.tabIndex = 0;
+    canvas.setAttribute("aria-label", "3D preview. Drag or use arrow keys to turn.");
+    canvas.addEventListener("keydown", e => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      preview?.turn(e.key === "ArrowLeft" ? -0.3 : 0.3);
+    });
+    stage.append(canvas);
     preview = handlers.heroPreview?.(canvas) ?? null;
+    noPreview.hidden = !!preview;
+    for (const button of [...viewButtons, ...poseButtons, ...turns, spin]) button.disabled = !preview;
+    canvas.hidden = !preview;
+    spin.setAttribute("aria-pressed", "false");
+    setMode("model");
+    setPose("idle");
+    preview?.setTurning(false);
     preview?.setLook(look);
     preview?.start();
   }
@@ -137,14 +179,11 @@ export function createCreator(handlers = {}) {
   return {
     isOpen: () => dialog.open,
     setBusy: value => { busy = value; },
-    /** Confirm with the keyboard (the E key). */
     confirm: () => confirm.click(),
-    /** Opens the creator on `startLook`. Resolves with the chosen look, or null when the player goes back. */
+    /** Resolves with the chosen look, or null when the player goes back. */
     open({ look: startLook, mode = "new" } = {}) {
       if (dialog.open) return Promise.resolve(null);
-      const start = sanitizeLook(startLook);
-      look = fitLook(start, start.hero); // a look from an older save may wear a cut the other body offers; it keeps its colours
-      tab = "body";
+      look = sanitizeLook(startLook);
       const wardrobe = mode === "mirror";
       title.textContent = wardrobe ? "At the mirror" : "Who goes fishing?";
       cancel.textContent = wardrobe ? "Cancel" : "Back";
@@ -161,7 +200,7 @@ export function createCreator(handlers = {}) {
         }, { once: true });
         dialog.showModal();
         mountPreview();
-        focusChecked();
+        appearance.querySelector('.creator-opt[aria-checked="true"]')?.focus({ preventScroll: true });
       });
     },
   };

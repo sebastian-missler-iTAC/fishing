@@ -17,7 +17,7 @@ import { sanitizeHuntTour } from "./huntTour.js";
 import { MAP } from "./map.js";
 import { sanitizeBait } from "./bait.js";
 import { emptyCellar, MAX_CELLAR_TIER } from "./cellar.js";
-import { defaultLook, sanitizeLook } from "./look.js";
+import { defaultLook, migrateLook, sanitizeLook } from "./look.js";
 import { defaultParking, isVehicleWalkable } from "./vehicles.js";
 import { sanitizeLetters, sanitizeSecrets, SECRETS } from "./letters.js";
 import { sanitizeClues } from "./clues.js";
@@ -292,7 +292,7 @@ export function deserialize(data) {
   s.leads = sanitizeLeads(data.leads); // older saves lack it: their clues show as legacy leads (allLeads)
   s.leadsSeen = sanitizeLeadsSeen(data.leadsSeen, s.leads);
   s.villagerTalk = sanitizeTalk(data.villagerTalk, s.day); // older v12/v13 saves lack it
-  s.look = sanitizeLook(data.look, data.hero); // older saves lack it: they keep their hero and get its default look
+  s.look = migrateLook(data.look, data.hero); // old catalogue ids map to the nearest new ones; new ids pass through unchanged (no version bump)
   s.hero = s.look.hero;
   // Hunting fields: older v12 saves simply lack them.
   s.weapons = hunterOpen(s) ? sanitizeWeapons(data.weapons) : []; // Hugo only sells to Forest Lake permit holders

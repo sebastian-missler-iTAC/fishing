@@ -58,7 +58,7 @@ function richSave() {
   s.leads = [{ n: 1, day: 2, speciesId: C.GAME_LEGENDS[0].id, keys: ["ground", "time"], src: "Hazel", kind: "person" }, { n: 2, day: 3, secretId: "secret_sunken_boat", letterId: "robin_rowboat_chart", src: "The Boat That Stayed", kind: "letter" }]; s.leadsSeen = 1;
   s.villagerTalk = { oldAbe: { days: [1, 2], count: 2, given: ["legend_old_whiskers:time+gear"], lastHint: 2, lastLine: 3 }, beachKiosk: { days: [2], count: 1, given: [], lastHint: -1, lastLine: 0 } };
   s.hero = "guy";
-  s.look = { hero: "guy", hair: "surfer", hairColor: "teal", skin: "brown", face: "beard", top: "flannel", topColor: "plum", bottom: "cargo", bottomColor: "pine", shoes: "red", hat: "souwester", hatColor: "sun" };
+  s.look = { hero: "guy", skin: "brown", face: "beard", hair: "shag", hairColor: "teal", top: "jacket", topColor: "plum", bottom: "cargo", bottomColor: "pine", shoes: "deckBoots", shoeColor: "red", hat: "flatcap", hatColor: "sun" };
   s.nextFishUid = uid;
   s.projects = { forestPier: { paid: 6000, handed: Array(5).fill("forestLake"), stage: 3, done: true }, oldMine: { paid: 2000, handed: ["highland", "big"], stage: 1, done: false }, islandBridge: { paid: 400000, handed: ["legend"], stage: 3, done: true }, lighthouse: { paid: 80000, handed: ["sea", "sea", "sea", "offshore"], stage: 4, done: true } };
   s.projectPins = ["oldMine:coins", "oldMine:highland"]; // oldMine is open and unfinished here
@@ -110,7 +110,7 @@ function rules(s) {
   }
   if (!["rod", ...s.weapons].includes(s.tool)) out.push(`tool ${s.tool}`);
   if (!["girl", "guy"].includes(s.hero)) out.push(`hero ${s.hero}`);
-  if (s.look.hero !== s.hero || LOOK_ROWS.some(r => !r.list.some(o => o.id === s.look[r.key])) || Object.keys(s.look).length !== LOOK_KEYS.length) out.push(`look ${JSON.stringify(s.look)}`);
+  if (s.look.hero !== s.hero || LOOK_ROWS.some(r => !optionsFor(r.list, s.hero).some(o => o.id === s.look[r.key])) || Object.keys(s.look).length !== LOOK_KEYS.length) out.push(`look ${JSON.stringify(s.look)}`);
   return out;
 }
 
@@ -235,12 +235,38 @@ check("rich save", rich);
   if (JSON.stringify(guy.look) !== JSON.stringify(defaultLook("guy")) || guy.hero !== "guy") fail("an old guy save must get the guy default look", JSON.stringify(guy.look));
   if (JSON.stringify(girl.look) !== JSON.stringify(defaultLook("girl")) || girl.hero !== "girl") fail("an old save must get the girl default look");
   const odd = deserialize({ version: 13, hero: "guy", look: { hero: "girl", hair: "nope", hairColor: 5, skin: null, top: "smock", topColor: "tomato", bottom: {}, bottomColor: "pine", shoes: "red", extra: 1 } }).look;
-  if (odd.hero !== "girl" || odd.hair !== defaultLook("girl").hair || odd.top !== "smock" || odd.topColor !== "tomato" || odd.bottom !== defaultLook("girl").bottom || odd.shoes !== "red" || "extra" in odd) fail("unknown look ids must fall back", JSON.stringify(odd));
-  // A look from before the face and hat rows keeps every field it had and gets "no extras, no hat".
+  if (odd.hero !== "girl" || odd.hair !== defaultLook("girl").hair || odd.top !== "blouse" || odd.topColor !== "tomato" || odd.bottom !== defaultLook("girl").bottom || odd.shoes !== "boots" || odd.shoeColor !== "red" || "extra" in odd) fail("unknown look ids must fall back", JSON.stringify(odd));
+  // Legacy shape and shoe IDs map to the closest new items while every dye stays intact.
   const older = deserialize({ version: 13, hero: "girl", look: { hero: "girl", hair: "bob", hairColor: "pink", skin: "tan", top: "smock", topColor: "plum", bottom: "overalls", bottomColor: "pine", shoes: "red" } }).look;
-  if (older.hair !== "bob" || older.top !== "smock" || older.bottom !== "overalls" || older.shoes !== "red" || older.face !== "none" || older.hat !== "none") fail("an older look must keep its fields and get no hat", JSON.stringify(older));
+  if (older.hair !== "bob" || older.top !== "overalls" || older.bottom !== "culottes" || older.shoes !== "boots" || older.shoeColor !== "red" || older.hairColor !== "pink" || older.topColor !== "plum" || older.bottomColor !== "pine" || older.hat !== "none") fail("an older look must keep its fields and get no hat", JSON.stringify(older));
   const junkNew = deserialize({ version: 13, hero: "guy", look: { hero: "guy", face: "wings", hat: 7, hatColor: {} } }).look;
-  if (junkNew.face !== "none" || junkNew.hat !== "none" || junkNew.hatColor !== defaultLook("guy").hatColor) fail("unknown face and hat ids must fall back", JSON.stringify(junkNew));
+  if (junkNew.face !== "smile" || junkNew.hat !== "none" || junkNew.hatColor !== defaultLook("guy").hatColor) fail("unknown face and hat ids must fall back", JSON.stringify(junkNew));
+  const oldGuy = deserialize({ version: 13, look: { hero: "guy", hair: "surfer", top: "flannel", bottom: "overalls", shoes: "navy", hat: "cap" } }).look;
+  if (oldGuy.hair !== "shag" || oldGuy.top !== "overalls" || oldGuy.bottom !== "trousers" || oldGuy.shoeColor !== "navy" || oldGuy.hat !== "flatcap") fail("legacy guy wardrobe did not migrate", JSON.stringify(oldGuy));
+  // Migration is idempotent (no version bump: new ids pass through), and every old catalogue id lands on a valid option of the saved body.
+  for (const hero of ["girl", "guy"]) {
+    for (let i = 0; i < 200; i++) {
+      const r = randomLook(Math.random, hero);
+      const once = deserialize({ version: 13, hero, look: r }).look;
+      if (JSON.stringify(once) !== JSON.stringify(r)) fail("a current look must load unchanged", JSON.stringify(r) + " -> " + JSON.stringify(once));
+    }
+    const OLD = { hair: ["crop", "short", "side", "tousled", "curly", "surfer", "pixie", "bob", "long", "braid", "pigtails", "ponytail", "bun"], face: ["none", "freckles", "rosy", "glasses", "stubble", "moustache", "beard"],
+      top: ["tee", "crop", "blouse", "cardigan", "dress", "henley", "flannel", "jacket", "vest", "sweater", "hoodie", "smock"], bottom: ["trousers", "cargo", "shorts", "skirt", "longskirt", "overalls"],
+      shoes: ["leather", "black", "white", "red", "navy"], hat: ["straw", "cap", "beanie", "bucket", "souwester"] };
+    for (const [key, ids] of Object.entries(OLD)) for (const id of ids) {
+      const l = deserialize({ version: 13, hero, look: { hero, [key]: id } }).look;
+      if (l.hero !== hero) fail("old look changed the body", `${hero} ${key} ${id}`);
+      for (const { key: k, list } of LOOK_ROWS) if (!optionsFor(list, hero).some(o => o.id === l[k])) fail("old look id left an invalid option", `${hero} ${key}=${id} -> ${k}=${l[k]}`);
+    }
+  }
+  // A body-specific option must name what it becomes on the other body; unisex options keep their id.
+  for (const { key, list } of LOOK_ROWS.filter(({ key, list }) => key !== "hero" && !list[0].color)) {
+    for (const o of list.filter(o => o.bodies)) {
+      const other = o.bodies[0] === "girl" ? "guy" : "girl";
+      if (!optionsFor(list, other).some(x => x.id === o.swap?.[other])) fail("a body-specific option has no valid swap", `${key} ${o.id}`);
+    }
+    if (optionsFor(list, "girl").length < 2 || optionsFor(list, "guy").length < 2) fail("too few options for a body", key);
+  }
   // Body switching and the creator's helpers: every fitted look is valid for its body, random looks fit their body.
   for (const hero of ["girl", "guy"]) {
     const other = hero === "girl" ? "guy" : "girl";
@@ -251,7 +277,7 @@ check("rich save", rich);
         if (!optionsFor(list, other).some(o => o.id === r[key])) fail("randomLook gave an option its body lacks", `${other} ${key} ${r[key]}`);
         if (!optionsFor(list, hero).some(o => o.id === fitted[key])) fail("fitLook left an option the body lacks", `${hero} ${key} ${fitted[key]}`);
       }
-      if (fitted.hero !== hero || fitted.hairColor !== r.hairColor || fitted.topColor !== r.topColor || fitted.hat !== r.hat) fail("fitLook must keep colours and the hat", JSON.stringify(fitted));
+      if (fitted.hero !== hero || LOOK_ROWS.some(({ key, list }) => list[0].color && fitted[key] !== r[key])) fail("fitLook must keep colours", JSON.stringify(fitted));
     }
   }
   for (const bad of ["x", 5, [], null, true, { hero: 3 }]) {
