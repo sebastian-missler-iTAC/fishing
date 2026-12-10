@@ -55,6 +55,8 @@ export function makeHero(rawLook) {
     scaled(art.lower, pelvis, -waist);
     const headArt = new THREE.Group().add(portrait.head, hair, hat);
     scaled(headArt, rig.head);
+    rig.art = { torso: art.torso, neck: art.neck, lower: art.lower, head: headArt, hat }; // the village cast reshapes and dresses these (npcs.js)
+    rig.armArt = [];
 
     rig.knees = [];
     rig.legArt = [];
@@ -64,6 +66,7 @@ export function makeHero(rawLook) {
       rig.arms[i].upperMesh = rig.arms[i].foreMesh = null;
       const armArt = graft(art.arms[i], arm, [art.elbows[i]]);
       const foreArt = graft(art.elbows[i], fore, [art.hands[i]]);
+      rig.armArt.push({ upper: armArt, fore: foreArt });
       scaled(art.hands[i], hand);
       rig.arms[i].stretch = scale => {
         armArt.scale.y = foreArt.scale.y = scale * MODEL_SCALE;

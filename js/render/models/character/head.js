@@ -47,7 +47,7 @@ export function ringPoint([width, front, back, center], y, angle) {
   ];
 }
 
-function faceZ(body, x, y) {
+export function faceZ(body, x, y) {
   const ring = headRing(body, y);
   const angle = Math.asin(Math.min(.999, Math.abs(x) / ring[0]) ** (1 / .84));
   const step = TAU / SIDES;

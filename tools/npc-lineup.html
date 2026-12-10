@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NPC lineup</title>
+<link rel="icon" href="../icons/icon-192.png">
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js" } }</script>
+<!-- Dev tool: every villager, keeper and Wren as built by makeWorldPerson (models/npcs.js), in rows, full body.
+     ?cols=9 &pose=idle|walk|talk|ride|sit|carry|wave &close=1 (heads only) &only=id,id -->
+<style>
+  body { margin: 0; background: #b98a58; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+  import * as THREE from "three";
+  const q = new URLSearchParams(location.search);
+  const { animatePerson } = await import("../js/render/models/people.js");
+  const { makeWorldPerson, WORLD_OUTFITS } = await import("../js/render/models/npcs.js");
+  const ids = (q.get("only")?.split(",") ?? Object.keys(WORLD_OUTFITS));
+  const cols = Number(q.get("cols") ?? 9), W = Number(q.get("w") ?? 190), H = Number(q.get("h") ?? 300);
+  const close = q.get("close") === "1";
+  const rows = Math.ceil(ids.length / cols);
+  const canvas = document.getElementById("c");
+  canvas.width = W * cols; canvas.height = H * rows;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  renderer.setSize(W * cols, H * rows, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.setScissorTest(true);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#e8d9b5");
+  scene.add(new THREE.HemisphereLight("#fff6e2", "#8a7a5c", 1.7));
+  const sun = new THREE.DirectionalLight("#ffe9c4", 2.1);
+  sun.position.set(-2.5, 3.5, 4);
+  scene.add(sun);
+  const camera = new THREE.PerspectiveCamera(20, W / H, 0.05, 80);
+  const errors = [];
+  ids.forEach((id, i) => {
+    try {
+      const rig = makeWorldPerson(id);
+      rig.root.rotation.y = Number(q.get("yaw") ?? -0.5);
+      scene.add(rig.root);
+      animatePerson(rig, 0.3, q.get("pose") ?? "idle", q.get("pose") === "ride" ? { vehicle: null } : {});
+      rig.root.updateMatrixWorld(true);
+      const head = new THREE.Vector3().setFromMatrixPosition(rig.head.matrixWorld);
+      let target, pos;
+      if (close) { camera.fov = 9; target = head.clone().add(new THREE.Vector3(0, -0.05, 0)); pos = target.clone().add(new THREE.Vector3(0.7, 0.2, 5.2)); }
+      else { camera.fov = 20; target = new THREE.Vector3(0, 1.05, 0); pos = new THREE.Vector3(0, 1.3, 9.2); }
+      camera.updateProjectionMatrix(); camera.position.copy(pos); camera.lookAt(target);
+      const x = (i % cols) * W, y = Math.floor(i / cols) * H;
+      renderer.setViewport(x, canvas.height - y - H, W, H);
+      renderer.setScissor(x, canvas.height - y - H, W, H);
+      renderer.render(scene, camera);
+      scene.remove(rig.root);
+    } catch (e) { errors.push(id + ": " + e.message); console.error(id, e); }
+  });
+  document.body.dataset.ready = "1";
+  document.body.dataset.errors = errors.join("; ");
+</script>
+</body>
+</html>
