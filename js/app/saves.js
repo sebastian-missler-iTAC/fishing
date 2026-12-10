@@ -2,6 +2,7 @@
 // starting, loading, importing, exporting, renaming and deleting games, pausing and returning to the title. Wired up by js/main.js.
 import { createState, serialize, deserialize, isCurrentSave } from "../game/state.js";
 import { createRng } from "../game/rng.js";
+import { defaultLook } from "../game/look.js";
 import { setRun, state, rng } from "../game/runtime.js";
 import { regionName } from "../game/world.js";
 import { milestoneEffects } from "../game/collection.js";
@@ -82,15 +83,16 @@ export function createSaves({ game, ui, audio, input, renderer, gameMenu, intro,
 
   async function newGame() {
     if (!game.menu || game.menuBusy) return;
-    const hero = await gameMenu.chooseHero(); // girl or guy; null = back to the title
-    if (!hero || !game.menu || game.menuBusy) return;
+    const look = await gameMenu.openCreator({ look: defaultLook("girl"), mode: "new" }); // the character creator; null = back to the title
+    if (!look || !game.menu || game.menuBusy) return;
     game.menuBusy = true;
     gameMenu.setBusy(true);
     try {
       await saveWrites;
       // Written right away under its own number, so Load Game finds it before the first autosave.
       const fresh = createState();
-      fresh.hero = hero;
+      fresh.look = look;
+      fresh.hero = look.hero;
       fresh.tutorial = tutorial.startTutorial(); // only a New Game gets Wren's tour
       const snapshot = serialize(fresh, null);
       let saved = true;

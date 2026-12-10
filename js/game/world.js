@@ -95,6 +95,7 @@ export const INTERACTIONS = [
   { id: "keepsake_cabinet", type: "board", section: "keepsakes", area: "home", x: HOME.cx - 4.65, z: HOME.cz - 2.85, r: 1.4, label: "Inspect the keepsake cabinet" },
   { id: "hunting_mantel", type: "board", section: "game", area: "home", x: HOME.cx - 3.95, z: HOME.cz - 0.4, r: 1.35, label: "Inspect hunting records" },
   { id: "cellar", type: "cellar", area: "home", x: HOME.cx + 3.3, z: HOME.cz - 0.4, r: 1.15, label: "Open the cellar" },
+  { id: "mirror", type: "mirror", area: "home", x: HOME.cx - 4.9, z: HOME.cz + 1.25, r: 1.15, label: "Look in the mirror" },
   { id: "bed", type: "bed", area: "home", x: HOME.cx + 2.7, z: HOME.cz + 2.6, r: 1.3, label: "Go to bed" },
   { id: "dock", type: "dock", area: "land", x: dockTip.x, z: dockTip.z - 2.6, r: 1.7, label: "Sail offshore" },
   { id: "trawler", type: "trawler", area: "land", x: pierTip.x, z: pierTip.z - 1, r: 1.1, label: "Sail to the Deep Trench" },

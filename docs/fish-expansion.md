@@ -159,7 +159,7 @@ Milestones are **cosmetic only**: they give no gameplay bonus. Progress comes fr
 |---|---|---|
 | Lake / River / Shore / Offshore / Trench Keeper | All regular fish of that location | That location's pennant at home |
 | Curiosity Cabinet | All 21 odd catches | Golden bobber |
-| Myth Hunter | All 12 legends & myths | Golden band on your hat |
+| Myth Hunter | All 12 legends & myths | Golden wristband |
 | Master of the Cove | All 71 | Golden fish weathervane on your house roof |
 
 ## Collection UI

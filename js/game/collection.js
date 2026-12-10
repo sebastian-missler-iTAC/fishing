@@ -38,7 +38,7 @@ export function mantelDeer(log) {
   return ["game_white_stag", "stag", "roe"].find(id => log[id]) ?? null;
 }
 
-/** Cosmetics from the claimed milestones: golden bobber, hat band, weathervane, carved whale, antlers, the legend crest and the pennants at home. */
+/** Cosmetics from the claimed milestones: golden bobber, wristband, weathervane, carved whale, antlers, the legend crest and the pennants at home. */
 export function milestoneEffects(state) {
   const fx = { goldenBobber: false, goldenBand: false, weathervane: false, carvedWhale: false, antlers: false, legendCrest: false, pennants: [] };
   for (const m of MILESTONES.filter(x => state.milestonesClaimed.includes(x.id))) {
