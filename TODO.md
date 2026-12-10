@@ -5,10 +5,12 @@ land. The Codex plan for the same work is `docs/codex-next.md`.
 
 ## Open
 
+### Waiting on the user
+- [ ] Hand play of what headless Chrome could not show: vehicles killing animals, animals fleeing and chased animals staying in view, shadow pop-in at the screen edge, the truck with the new heroes, the trench trip and the harpoon scene, the 3D whale in the real scene, a natural Crested Tern spawn.
+- [ ] Steam release decisions (see docs/release/README.md, "Publisher decisions").
+
 ### Performance
-- [ ] Performance: the busiest views (the plaza with several villagers and a cyclist) are at about 195 draw calls at dusk
-  in headless software GL (shadow pass included), up to about 230 seen in the real game. There is little room left there
-  for more villagers or props; see the shadow notes in `AGENTS.md`.
+- [ ] The busiest views (the plaza with several villagers and a cyclist) are at about 150 draw calls at dusk in headless software GL (shadow pass included, limit 250); recheck in the real game after new props or villagers.
 
 ## Done
 
