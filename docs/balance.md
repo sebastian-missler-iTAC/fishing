@@ -45,6 +45,11 @@ Every number lives in `js/game/content.js`.
 
 Run both after changing fish values, prices, `LOCATION_FIGHT`, `MINIGAME`, gear stats or the skills. Prices were derived as *target minutes × coins per minute* at the gear the player has then.
 
+## Testing with an unlock-all save
+
+`node tools/make-save.mjs` writes `output/unlock-all-save.json` (level 35 with all skill points free, 2,000,000 coins, every permit, gear, bait, boats, vehicles, weapons, full collection and hunting log, all secrets, day 30 morning) and proves that `deserialize` returns it unchanged. The four restoration projects stay open, with fish and animals for every hand-in spread over the cellar, truck cooler and bag.
+Then use Load Game > Import in the game. The `output/` folder is gitignored.
+
 ## Difficulty per place (`LOCATION_FIGHT`)
 
 The lake and river are meant to be really easy: you should practically always land the fish there. Fights stay short: about 4 s at the lake and 7–9 s elsewhere with the gear the player arrives with, and 3–5 s after upgrading. A harder, 15–25 s version was tested on a phone and was no fun, so difficulty comes mostly from how the fish move, not from long fights. Every place fights harder than the one before:
