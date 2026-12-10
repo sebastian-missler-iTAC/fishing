@@ -526,13 +526,13 @@ addEventListener("keydown", e => {
 
 // --- Weather -----------------------------------------------------------------
 const weatherNow = () => game.forcedWeather ?? weather.currentWeather(state);
-const WEATHER_NEWS = {
-  clear: "The skies clear up.",
-  rain: "Rain is falling — fish bite faster, and tench are about!",
-  fog: "Fog rolls in — rare fish rise, grayling and moonfish too.",
-  storm: "A storm! Wild fights, rare fish — garfish and great whites hunt.",
-};
-function announceWeather(wx) { ui.toast(WEATHER_NEWS[wx]); }
+/** Waters a weather tip may talk about: the area you are in (boat, trawler, mine), or any permitted land water. */
+function newsLocations() {
+  const area = state.player.area;
+  if (area === "offshore" || area === "trench" || area === "mine") return [area];
+  return content.LOCATIONS.filter(id => !["offshore", "trench", "mine"].includes(id) && economy.hasPermit(state, id));
+}
+function announceWeather(wx) { ui.toast(weather.weatherNews(wx, newsLocations())); }
 
 const { TOUCH, inMine, huntWind, armedWeapon, cycleTool, selectTool, updateBow, aimView, stepHunt, bundleNear, pickUpBundle, allBundles, bundleLabel, KNOCK_S } = createHuntSession({ game, ui, audio, input, renderer, afterChange, progressChanged, announceLevelUp, weatherNow, huntTourEvent, readLetter, showNote });
 
