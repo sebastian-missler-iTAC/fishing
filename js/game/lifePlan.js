@@ -7,7 +7,7 @@ import { PLAZA_BENCHES, worldPoint } from "./decor.js";
 import { createRng } from "./rng.js";
 import { isLandWalkable, roadEdgeAt } from "./terrain.js";
 import { weatherAt } from "./weather.js";
-import { distance, frontStep, hopRoute, landLine, nearbyLand, point, routeBetween, wanderPoint } from "./lifeRoutes.js";
+import { cycleRoute, distance, frontStep, hopRoute, applyLane, laneFits, laneSpot, landLine, makeLane, nearbyLand, point, routeAt, routeBetween, wanderPoint } from "./lifeRoutes.js";
 
 const TAU = Math.PI * 2;
 export const BUCKET_S = BUCKET_LENGTH_MS / 1000;
@@ -15,6 +15,9 @@ export const DAY_S = DAY_LENGTH_MS / 1000;
 export const NIGHTFALL = BUCKET_S * 3;
 // Night starts around 21:00. An hour into the eight-hour night is one eighth of its bucket.
 export const LIGHTS_OUT = NIGHTFALL + BUCKET_S / 8;
+/** Walkers and riders set off and pull up gently: seconds of acceleration (the same of braking) at both ends of a route. */
+export const WALK_RAMP = 0.7;
+export const RIDE_RAMP = 1.6;
 const bucketOf = t => Math.min(3, Math.max(0, Math.floor(t / BUCKET_S)));
 const wetOf = weather => (weather === "storm" ? 2 : weather === "rain" ? 1 : 0);
 
@@ -57,10 +60,11 @@ export function places() {
 }
 
 // Where a cyclist can stop, all on roads: the plaza ring and the roads out of the village.
-const CYCLE_STOP_DEFS = [[-7, -9], [7, -9], [9, 7], [-7, 9], [0, 9], [9, -2], [-9, 2], [2, -35], [36, -8], [62, -12], [6, 30], [-6, 48], [-30, -6], [-50, -14]];
+const CYCLE_STOP_DEFS = [[-7, -9], [7, -9], [9, 3.5], [-7, 9], [0, 9], [9, -2], [-9, 2], [2, -35], [36, -8], [62, -12], [6, 30], [-6, 48], [-30, -6], [-50, -14]];
 let CYCLE_STOPS = null;
 export function cycleStops() {
-  CYCLE_STOPS ??= CYCLE_STOP_DEFS.map(point).filter(p => isLandWalkable(p.x, p.z) && roadEdgeAt(p.x, p.z) <= 0.6);
+  // Stops are resting spots in the lane next to the road point, not on the centre line (or the plaza's cobble edge).
+  CYCLE_STOPS ??= CYCLE_STOP_DEFS.map(point).filter(p => isLandWalkable(p.x, p.z) && roadEdgeAt(p.x, p.z) <= 0.6).map(laneSpot);
   return CYCLE_STOPS;
 }
 
@@ -232,7 +236,9 @@ export function planActor(actor, day, seed, weathers, actors, early = 0) {
     const route = routeTo(to);
     if (!route) return false;
     const p = pace();
-    seg(route.length / p, { route, pace: p, activity: moveAct, place });
+    let lane = route.length > 8 ? makeLane(rng) : null;
+    if (lane && !laneFits(route, lane)) lane = null;
+    seg(route.length / p + WALK_RAMP, { route, pace: p, activity: moveAct, place, ramp: WALK_RAMP, lane });
     at = route.end;
     return true;
   };
@@ -375,10 +381,12 @@ export function planActor(actor, day, seed, weathers, actors, early = 0) {
       let ok = false;
       for (let tries = 0; tries < 4 && !ok; tries++) {
         const target = rng.pick(options);
-        const route = target && routeBetween(at, target);
+        // Every ride has its own lane: a fixed side share and a slow wander, drawn from the plan's seeded stream.
+        const lane = { ...makeLane(rng, 0.6), bias: rng.range(-0.12, 0.14) };
+        const route = target && cycleRoute(at, target, lane);
         if (!route) continue;
         const p = actor.speed * rng.range(0.82, 1.18) * [1, 0.95, 0.82, 0.7][WEATHER_ID[weathers[bucket]]];
-        seg(route.length / p, { route, pace: p, activity: "ride", place: "road" });
+        seg(route.length / p + RIDE_RAMP, { route, pace: p, activity: "ride", place: "road", ramp: RIDE_RAMP });
         at = route.end;
         ok = true;
       }
@@ -472,13 +480,15 @@ export function scheduledPose(actor, time, pose) {
     return true;
   }
   const { route } = s;
-  const traveled = Math.min(route.length, (time - s.t0) * s.pace);
-  let leg = route.legs[route.legs.length - 1];
-  for (let i = 0; i < route.legs.length; i++) if (traveled < route.legs[i].start + route.legs[i].span) { leg = route.legs[i]; break; }
-  const f = Math.min(1, Math.max(0, (traveled - leg.start) / leg.span));
-  pose.x = leg.from.x + (leg.to.x - leg.from.x) * f;
-  pose.z = leg.from.z + (leg.to.z - leg.from.z) * f;
-  pose.facing = leg.facing;
+  const span = s.t1 - s.t0, ramp = Math.min(s.ramp ?? 0, span / 2), v = route.length / (span - ramp);
+  const tau = Math.min(span, Math.max(0, time - s.t0));
+  // A trapezoid of speed: ease in over `ramp`, steady at v, ease out over `ramp` (the ends are where walkers stand still).
+  const traveled = ramp <= 0 ? Math.min(route.length, tau * v)
+    : tau < ramp ? v * tau * tau / (2 * ramp)
+    : tau < span - ramp ? v * (ramp / 2 + tau - ramp)
+    : route.length - v * (span - tau) * (span - tau) / (2 * ramp);
+  routeAt(route, traveled, pose);
+  if (s.lane) applyLane(route, s.lane, traveled, pose);
   pose.moving = true;
   pose.activity = s.activity;
   pose.pace = s.pace;
