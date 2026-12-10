@@ -23,8 +23,9 @@ import { createGuide } from "./guide.js";
 import { showLetter, renderLettersTab } from "./letterCard.js";
 import { LETTERS, LETTER_BY_ID, SECRETS } from "../game/letters.js";
 import { MAP } from "../game/map.js";
-import { isHard, isGameSpecies, foundSpecies } from "../game/clues.js";
-import { clueRowsHtml, clueToastNode } from "./clueCard.js";
+import { isHard, isGameSpecies, foundSpecies, speciesById, kindWord } from "../game/clues.js";
+import { clueRowsHtml, clueChipsHtml, clueToastNode } from "./clueCard.js";
+import { allLeads, unseenLeads } from "../game/leads.js";
 import { createProjectsTab } from "./projects.js";
 import { pinnedGoals, stockFor } from "../game/projectPins.js";
 import { createCellarDialog } from "./cellar.js";
@@ -896,6 +897,7 @@ export function createUI(handlers) {
     if (el.board.open) renderBoard();
     if (el.skills.open) renderSkills();
     if (el.trophy.open) renderTrophies();
+    updateLeadDot();
     if (el.orders.open) { renderOrders(); if (!el.rumoursBody.hidden) renderRumours(); if (!$("projects-body").hidden) projectsTab.render(); }
     if (el.permit.open) renderPermits();
   }
@@ -955,7 +957,14 @@ export function createUI(handlers) {
     el.rumoursBody.hidden = !showRumours;
     $("projects-body").hidden = !showProjects;
     if (showProjects) { projectsTab.closePicker(); projectsTab.render(); }
-    if (showRumours) { handlers.readRumours?.(availableRumours(state)); renderRumours(); }
+    if (showRumours) { renderRumours(); handlers.readRumours?.(availableRumours(state)); } // render first: the new dots show once
+    updateLeadDot();
+  }
+
+  /** A small dot on the Rumours tab while there are leads the tab has not shown yet. */
+  function updateLeadDot() {
+    const tab = el.orders.querySelector('[data-notice="rumours"]');
+    tab?.classList.toggle("has-new", unseenLeads(state) > 0 && el.rumoursBody.hidden);
   }
 
   function forecastText(forecast, game = false) {
@@ -974,6 +983,7 @@ export function createUI(handlers) {
     return (isGameSpecies(f) ? gameSvg : fishSvg)(f, { silhouette: !found });
   }
 
+  const remember = { leads: true, found: false }; // the Found section stays collapsed until opened; both are remembered for the session
   function renderRumours() {
     const species = availableRumours(state);
     const opened = new Set([...el.rumourList.querySelectorAll("details[open]")].map(d => d.dataset.group));
@@ -996,6 +1006,27 @@ export function createUI(handlers) {
         </div></article>`;
     };
     const today = dailyRumours(state);
+    const leads = allLeads(state, new Set(species.map(f => f.id)));
+    const openLeads = leads.filter(l => !l.found), foundLeads = leads.filter(l => l.found);
+    const leadCard = l => {
+      const f = l.speciesId ? speciesById(l.speciesId) : null;
+      const art = f ? rumourArt(f, l.found) : `<span class="lead-place">${l.found ? ICONS.check : ICONS.map}</span>`;
+      const kind = f ? kindWord(f) : "a hidden place";
+      const title = f ? (l.found ? f.name : kind[0].toUpperCase() + kind.slice(1)) : "A hidden place";
+      const body = f ? clueChipsHtml(f.id, l.keys) : `<span class="rumor-clue">“${l.hint}”</span>`;
+      const who = l.kind === "letter" ? `${ICONS.letter} Letter: ${l.src}` : `${ICONS.whisper} ${l.src}`;
+      const isNew = l.n > (state.leadsSeen ?? 0);
+      return `<article class="rumor lead ${l.found ? "caught" : ""} ${f?.mythic ? "myth" : ""}" data-lead="${l.n}">
+        <div class="rumor-art">${art}</div>
+        <div class="rumor-main">
+          <div class="rumor-title"><strong>${title}${isNew ? ' <i class="new-dot" title="New" aria-label="New"></i>' : ""}</strong>${l.found ? `<span class="order-done">${ICONS.check} Found</span>` : ""}</div>
+          <div class="lead-chips">${body}</div>
+          <span class="muted lead-source">${who}${l.day != null ? ` · day ${l.day + 1}` : ""}</span>
+        </div></article>`;
+    };
+    // Nell's rows only list creatures still to find; found ones wait in the Found section.
+    const leadSpecies = new Set(foundLeads.map(l => l.speciesId));
+    const nellFound = species.filter(f => foundSpecies(state, f) && !leadSpecies.has(f.id));
     const groups = [
       ["today", `Talk of day ${state.day + 1}`, today],
       ["legends", "Legends", species.filter(f => f.legendary && !f.mythic)],
@@ -1003,13 +1034,17 @@ export function createUI(handlers) {
       ["game", "Legendary animals", species.filter(isGameSpecies)],
       ...LOCATIONS.map(loc => [loc, `${LOCATION_LABELS[loc]} sightings`, species.filter(f => !f.legendary && f.location === loc)]),
     ];
-    el.rumourList.innerHTML = groups.filter(([, , list]) => list.length).map(([id, label, list]) => {
-      const isOpen = opened.has(id) || (firstRender && id === (today.length ? "today" : "legends"));
-      return `<details class="rumour-group" data-group="${id}" ${isOpen ? "open" : ""}>
-        <summary>${label} <span class="muted">${list.filter(f => foundSpecies(state, f)).length} / ${list.length}</span></summary>
-        <div class="rumors">${list.map(row).join("")}</div>
-      </details>`;
+    const group = (id, label, count, rows, isOpen) => `<details class="rumour-group" data-group="${id}" ${isOpen ? "open" : ""}>
+        <summary>${label} <span class="muted">${count}</span></summary><div class="rumors">${rows}</div></details>`;
+    const leadGroup = openLeads.length ? group("leads", "Leads you heard", openLeads.length, openLeads.map(leadCard).join(""), remember.leads) : "";
+    const nellGroups = groups.filter(([, , list]) => list.some(f => !foundSpecies(state, f))).map(([id, label, list]) => {
+      const isOpen = opened.has(id) || (firstRender && id === (today.length ? "today" : "legends") && !openLeads.length);
+      return group(id, label, `${list.filter(f => foundSpecies(state, f)).length} / ${list.length}`, list.filter(f => !foundSpecies(state, f)).map(row).join(""), isOpen);
     }).join("");
+    const foundCount = foundLeads.length + nellFound.length;
+    const foundGroup = foundCount ? group("found", `${ICONS.check} Found`, foundCount, foundLeads.map(leadCard).join("") + nellFound.map(row).join(""), remember.found) : "";
+    el.rumourList.innerHTML = leadGroup + nellGroups + foundGroup;
+    for (const id of ["leads", "found"]) el.rumourList.querySelector(`[data-group="${id}"]`)?.addEventListener("toggle", e => { remember[id] = e.target.open; });
   }
 
   function renderTrophies() {

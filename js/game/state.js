@@ -21,6 +21,7 @@ import { defaultLook, sanitizeLook } from "./look.js";
 import { defaultParking, isVehicleWalkable } from "./vehicles.js";
 import { sanitizeLetters, sanitizeSecrets, SECRETS } from "./letters.js";
 import { sanitizeClues } from "./clues.js";
+import { sanitizeLeads, sanitizeLeadsSeen } from "./leads.js";
 import { sanitizeTalk } from "./talk.js";
 import { cleanGame, sanitizeHuntLog, sanitizeLegendSeen, sanitizeBundles, sanitizeTool, sanitizeWeapons, hunterOpen, DROP_LIMIT } from "./hunt.js";
 
@@ -75,6 +76,8 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     letters: [], // ids of the bottle and ancient letters found (js/game/letters.js)
     secretsFound: [], // ids of the secret spots already searched
     clues: {}, // { speciesId: [fact keys] } learned about hard-to-find creatures (js/game/clues.js)
+    leads: [], // [{ n, speciesId | secretId, keys, src, kind, day }] who told you what, for the Rumours tab (js/game/leads.js)
+    leadsSeen: 0, // highest lead n seen in the Rumours tab
     villagerTalk: {}, // { speakerId: { days, count, given, lastHint, lastLine } } what villagers and keepers said (js/game/talk.js)
     weapons: [], // hunting weapons bought from Hugo (js/game/hunt.js)
     tool: "rod", // in hand: "rod" or a weapon id (Q switches)
@@ -136,6 +139,8 @@ export function serialize(state, rng) {
     letters: [...state.letters],
     secretsFound: [...state.secretsFound],
     clues: Object.fromEntries(Object.entries(state.clues).map(([id, keys]) => [id, [...keys]])),
+    leads: sanitizeLeads(state.leads),
+    leadsSeen: state.leadsSeen,
     villagerTalk: sanitizeTalk(state.villagerTalk, state.day),
     weapons: [...state.weapons],
     tool: state.tool,
@@ -284,6 +289,8 @@ export function deserialize(data) {
   s.secretsFound = sanitizeSecrets(data.secretsFound);
   s.letters = sanitizeLetters([...(Array.isArray(data.letters) ? data.letters : []), ...SECRETS.filter(x => s.secretsFound.includes(x.id) && x.reward.letterId).map(x => x.reward.letterId)]);
   s.clues = sanitizeClues(data.clues);
+  s.leads = sanitizeLeads(data.leads); // older saves lack it: their clues show as legacy leads (allLeads)
+  s.leadsSeen = sanitizeLeadsSeen(data.leadsSeen, s.leads);
   s.villagerTalk = sanitizeTalk(data.villagerTalk, s.day); // older v12/v13 saves lack it
   s.look = sanitizeLook(data.look, data.hero); // older saves lack it: they keep their hero and get its default look
   s.hero = s.look.hero;
