@@ -12,7 +12,7 @@ import * as secretsLogic from "../game/letters.js";
 import { exportSaveFile, downloadTextFile, parseSaveFile, IMPORT_MAX_BYTES } from "../persistence/saveFile.js";
 import { loadGames, writeSave, createGame, renameGame, deleteGame, NAME_MAX } from "../persistence/save.js";
 
-export function createSaves({ game, ui, audio, input, renderer, gameMenu, intro, syncProjects, clearQueuedToasts }) {
+export function createSaves({ game, ui, audio, input, renderer, gameMenu, intro, syncProjects, titleScene, clearQueuedToasts }) {
   const AUTOSAVE_MS = 10 * 60 * 1000;
   let games = new Map(); // game number -> { save, name }
   let gameId = 1; // the game being played
@@ -78,7 +78,8 @@ export function createSaves({ game, ui, audio, input, renderer, gameMenu, intro,
     gameMenu.closeLoad();
     gameMenu.hideTitle();
     audio.play("open");
-    intro.play().then(() => { game.menu = false; }); // the start-of-game slideshow; the game waits behind it (skippable)
+    game.starting = true; // the live title scene stops drawing; the slideshow covers the handover
+    intro.play().then(() => { game.menu = false; game.starting = false; }); // the start-of-game slideshow; the game waits behind it (skippable)
   }
 
   async function newGame() {
@@ -277,6 +278,7 @@ export function createSaves({ game, ui, audio, input, renderer, gameMenu, intro,
       game.menu = true;
       gameMenu.closePause();
       setGameState();
+      titleScene.prepare();
       gameMenu.showTitle({ hasSaves: games.size > 0 });
     } finally {
       game.menuBusy = false;

@@ -876,9 +876,16 @@ body.boss-fight .vignette { opacity: 1; animation: vignettepulse 1.8s ease-in-ou
 body.at-title :is(.hud, .hotbar, .hud-buttons, .action-btn, .joystick, .toasts, .finder, .fishing-panel, .catch-card) { visibility: hidden; }
 .title-screen {
   position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px;
-  background: radial-gradient(ellipse at 50% 45%, rgb(40 28 18 / 0), rgb(40 28 18 / 0.28)), #e9b99a url("assets/art/title.webp") center / cover no-repeat;
+  /* A soft vignette over the live world (and over the painted still, which stays as the first paint and the fallback). */
+  background: radial-gradient(ellipse 34% 46% at 50% 50%, rgb(40 28 18 / 0.2), transparent), radial-gradient(ellipse at 50% 45%, rgb(40 28 18 / 0), rgb(40 28 18 / 0.42));
   overflow-y: auto; touch-action: pan-y;
 }
+.title-screen::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 1; transition: opacity 0.8s ease;
+  background: #e9b99a url("assets/art/title.webp") center / cover no-repeat;
+}
+.title-screen.live::before { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .title-screen::before { transition-duration: 0.01s; } }
 .title-card {
   display: grid; justify-items: center; gap: 6px; width: min(460px, 100%); padding: 28px 28px 26px;
   background: linear-gradient(var(--ui-cell), var(--paper-2)); border: 3px solid #a98457; border-radius: 28px;

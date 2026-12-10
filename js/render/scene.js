@@ -645,12 +645,20 @@ export function createRenderer(canvas) {
   const pose = { legL: 0, legR: 0, armLx: 0, armLz: 0, armRx: 0, armRz: 0, foreL: 0, foreR: 0, torsoX: 0, headX: 0, headY: 0, bodyY: 0 };
 
   let shadowRange = 34; // chunks this close to the player cast shadows (set from the view size in resize)
+  let viewScale = 1;
+  /** The title's live scene: a wider shot (`scale` times the game's view height, 1 = the game) at a lighter pixel ratio; the footprint, shadows and chunk range follow in resize. */
+  function setTitleView(scale) {
+    if (scale === viewScale) return;
+    viewScale = scale;
+    renderer.setPixelRatio(scale > 1 ? Math.min(devicePixelRatio, 1.25) : Math.min(devicePixelRatio, 2));
+    resize();
+  }
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     const aspect = w / h;
-    const viewHeight = Math.max(19, 15 / aspect);
+    const viewHeight = Math.max(19, 15 / aspect) * viewScale;
     Object.assign(camera, { left: (-viewHeight * aspect) / 2, right: (viewHeight * aspect) / 2, top: viewHeight / 2, bottom: -viewHeight / 2 });
     camera.updateProjectionMatrix();
     // The sun's shadow map and the chunk shadow range follow the screen: the ground footprint of the view (its corner distance from the
@@ -1179,7 +1187,7 @@ export function createRenderer(canvas) {
     for (const t of [trawler, mooredTrawler]) t.userData.harpoonGun.visible = !!state.harpoonOwned;
   }
 
-  function render({ state, session, walking, dt, elapsed, result, questReady = false, ordersNew = false, weather = "clear", tour = null, aim = null, hover = null, ride = null, life = null, reveal = null, hunting = null, flashlightOn = false, shake = 0 }) {
+  function render({ state, session, walking, dt, elapsed, result, questReady = false, ordersNew = false, weather = "clear", tour = null, aim = null, hover = null, ride = null, life = null, reveal = null, hunting = null, flashlightOn = false, shake = 0, title = null }) {
     TIME.value = elapsed;
     footstep = false;
     setLook(state.look);
@@ -1344,7 +1352,14 @@ export function createRenderer(canvas) {
     // Camera follows the player with gentle easing (snaps when changing areas); height eases more slowly than the ground plane.
     vehicles.leadCamera(camTarget.set(p.x, p.area === "land" ? P.root.position.y : 0, p.z).add(CAMERA_OFFSET));
     if (session?.mode === "harpoon" && session.phase !== "done") camTarget.add(hv.c.set(Math.sin(session.spot.facing) * 6.5, 0, Math.cos(session.spot.facing) * 6.5));
-    if (!camInit || camera.position.distanceTo(camTarget) > 40) { camera.position.copy(camTarget); camInit = true; }
+    if (title) { // the title's drifting camera: orbits a few degrees around its focus and glides sideways, never eased
+      const c = Math.cos(title.yaw), sn = Math.sin(title.yaw), n = Math.hypot(CAMERA_OFFSET.x, CAMERA_OFFSET.z);
+      const ox = CAMERA_OFFSET.x / n, oz = CAMERA_OFFSET.z / n; // along the screen's right axis (oz, -ox) and its up axis on the ground (-ox, -oz)
+      camLook.set(title.x + oz * title.slide - ox * title.lift, title.y, title.z - ox * title.slide - oz * title.lift);
+      camera.position.set(camLook.x + CAMERA_OFFSET.x * c + CAMERA_OFFSET.z * sn, camLook.y + CAMERA_OFFSET.y, camLook.z - CAMERA_OFFSET.x * sn + CAMERA_OFFSET.z * c);
+      camera.lookAt(camLook);
+      camInit = false; // a started game snaps the camera to its player
+    } else if (!camInit || camera.position.distanceTo(camTarget) > 40) { camera.position.copy(camTarget); camInit = true; }
     else {
       const kx = 1 - Math.exp(-dt * 6), ky = 1 - Math.exp(-dt * 2.6);
       camera.position.x += (camTarget.x - camera.position.x) * kx;
@@ -1352,8 +1367,10 @@ export function createRenderer(canvas) {
       camera.position.y += (camTarget.y - camera.position.y) * ky;
     }
     if (shake > 0) { camera.position.x += (Math.random() - 0.5) * 0.9 * shake; camera.position.z += (Math.random() - 0.5) * 0.9 * shake; camera.position.y += (Math.random() - 0.5) * 0.4 * shake; } // the camera eases back (a bear's strike)
-    camLook.copy(camera.position).sub(CAMERA_OFFSET);
-    camera.lookAt(camLook);
+    if (!title) {
+      camLook.copy(camera.position).sub(CAMERA_OFFSET);
+      camera.lookAt(camLook);
+    }
     {
       const L = lightBasis.dir.copy(sunDir).normalize();
       lightBasis.right.crossVectors(lightBasis.up.set(0, 1, 0), L).normalize();
@@ -1398,5 +1415,5 @@ export function createRenderer(canvas) {
   }
 
   resize();
-  return { hunt: huntView, render, resize, plop, pickGround, screenAxes, setProjects: state => projectsView.set(state), setWallboard, setTrophies, setCellar, setMilestones, setOwned, setKeepsakes, setHuntExhibit, secrets, renderer, camera, scene, env, lifeView };
+  return { hunt: huntView, render, resize, setTitleView, plop, pickGround, screenAxes, setProjects: state => projectsView.set(state), setWallboard, setTrophies, setCellar, setMilestones, setOwned, setKeepsakes, setHuntExhibit, secrets, renderer, camera, scene, env, lifeView };
 }
