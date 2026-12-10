@@ -16,6 +16,6 @@ No open Codex tasks. When handing work to Codex, put the tasks in `TODO.md`, add
 - Service worker: new files go into `PRECACHE`, bump `CACHE` once if a precached file changed, relative URLs only.
 - Saves: do not bump `SAVE_VERSION` unless the task says so; new fields get safe defaults in `deserialize()` and go into the rich save in `tools/save-check.mjs`. No balance or save-data changes unless the task says so.
 - Testing: isolated Playwright only, never the user's tab. Serve with `node tools/serve.mjs <port>`, clear service workers and caches first, use a fresh context and `?debug&nointro`.
-- Done means: no console errors, 1280x720 and 1440x900 fine (844x390 for touch UI), save/reload and offline reload work, dusk draw calls under 250 near the change, and the node checks pass (`check-precache`, `save-check`, `hunt-check`, `hunt-sim`, `clues-check`, `balance-sim`, `progression-sim`).
+- Done means: no console errors, 1280x720 and 1440x900 fine (844x390 for touch UI), save/reload and offline reload work, dusk draw calls under 250 near the change, and the node checks pass (`check-precache`, `save-check`, `hunt-check`, `hunt-sim`, `clues-check`, `life-check`, `talk-check`, `economy-check`, `balance-sim`, `progression-sim`).
 - Style: low-poly, soft and round, warm palette, shared palette materials, icons over text (`docs/ui-style.md`), no emojis.
 - Report briefly: branch and commits, what changed, how it was checked, screenshot paths (not committed), what is open.
