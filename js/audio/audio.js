@@ -7,16 +7,21 @@ import { createSfx } from "./sfx.js";
 import { soundscapeAt } from "../game/soundscape.js";
 
 const PREFS_KEY = "driftwood-cove-audio";
-// Slider 100% = VOLUME_RANGE of full output: the comfortable mix sits mid-slider (the default 50%).
-// Scale 3 (was 0.25): the old range left music near -32 LUFS and effects near -40 dBFS at the default sliders, far too quiet
-// on speakers; the tracks are now level-matched (TRACK_LEVEL) and a limiter on the output keeps the louder range from clipping.
-const VOLUME_RANGE = 3.2;
-// Extra per-bus level on top of the slider (music kept its 1.1; effects are short peaks and need more to be heard over it).
-const BUS_TRIM = { music: 1.1, sfx: 2, ambience: 1 };
-const OLD_RANGE = 0.25; // the range of PREFS_SCALE 2
-const PREFS_SCALE = 3; // bumped when the slider range changed; older saved sliders are converted
-const OLD_DEFAULT = 0.5; // the old default slider; a slider still sitting exactly there was never touched and follows the new default
-const DEFAULT_PREFS = { music: 0.7, sfx: 0.5, ambience: 0.5, muted: false, scale: PREFS_SCALE };
+// Slider value p (0..1) sets a bus gain of p^2 * VOLUME_RANGE * BUS_TRIM: the squared taper gives fine control at the quiet end.
+// Defaults are a modest mix: music about -18 LUFS, effects peaking around -15 dBFS (steps around -30), ambience well under the
+// music. The old scale-2 range (0.25, no taper) and the loud scale-3 build (3.2, sfx x2) are converted exactly, see loadPrefs.
+const VOLUME_RANGE = 3;
+const BUS_TRIM = { music: 1, sfx: 1.5, ambience: 0.8 };
+const PREFS_SCALE = 4; // bumped whenever the slider mapping changed; older saved sliders are converted
+const DEFAULT_PREFS = { music: 0.65, sfx: 0.7, ambience: 0.65, muted: false, scale: PREFS_SCALE };
+// Older slider mappings: the bus gain (before the per-track music level) a stored value produced.
+const OLD_GAIN = {
+  2: (k, v) => v * 0.25 * (k === "music" ? 1.1 : 1), // scale 2: linear, range 0.25
+  3: (k, v) => v * 3.2 * { music: 1.1, sfx: 2, ambience: 1 }[k], // scale 3: the loud build
+};
+const SCALE3_DEFAULTS = { music: 0.7, sfx: 0.5, ambience: 0.5 };
+// Recorded tracks now play level-matched (TRACK_LEVEL, mean about 0.72); old sliders were set against the unmatched files.
+const MEAN_TRACK_LEVEL = 0.72;
 
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 
@@ -53,12 +58,16 @@ function loadPrefs() {
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "null");
     if (!saved) return { ...DEFAULT_PREFS };
-    // Sliders saved on an older scale keep sounding the same on the new one; an untouched old default follows the new default.
+    // Sliders saved on an older scale keep sounding the same on the new one (an untouched value of the loud scale-3 build
+    // follows the new default).
     if (saved.scale !== PREFS_SCALE) {
+      const from = saved.scale === 3 ? 3 : 2;
       for (const k of ["music", "sfx", "ambience"]) {
         if (typeof saved[k] !== "number") continue;
-        if (saved.scale !== 2) saved[k] = Math.min(1, saved[k] / OLD_RANGE); // the first version stored the raw gain
-        saved[k] = saved[k] === OLD_DEFAULT ? DEFAULT_PREFS[k] : Math.min(1, saved[k] * OLD_RANGE * (k === "music" ? 1.1 : 1) / (VOLUME_RANGE * BUS_TRIM[k]));
+        if (!saved.scale) saved[k] = Math.min(1, saved[k] / 0.25); // the first version stored the raw gain
+        if (from === 3 && saved[k] === SCALE3_DEFAULTS[k]) { saved[k] = DEFAULT_PREFS[k]; continue; }
+        const gain = OLD_GAIN[from](k, saved[k]) / (k === "music" && from === 2 ? MEAN_TRACK_LEVEL : 1);
+        saved[k] = Math.min(1, Math.sqrt(gain / (VOLUME_RANGE * BUS_TRIM[k])));
       }
     }
     return { ...DEFAULT_PREFS, ...saved, scale: PREFS_SCALE };
@@ -120,13 +129,16 @@ export function createAudio() {
     // master -> gentle compressor -> brick-wall style limiter -> speakers, so the louder defaults never clip.
     const limiter = ctx.createDynamicsCompressor();
     limiter.threshold.value = -4; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.002; limiter.release.value = 0.15;
-    limiter.connect(ctx.destination);
+    // Chrome's compressor adds automatic make-up gain (+2.3 dB for these settings, measured): take it out again so the limiter
+    // changes no level below its threshold.
+    const limiterOut = gain(0.77, ctx.destination);
+    limiter.connect(limiterOut);
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 3;
     comp.connect(limiter);
     const master = gain(0.9, comp);
     meterNode = ctx.createAnalyser();
-    limiter.connect(meterNode);
+    limiterOut.connect(meterNode);
     reverb = ctx.createConvolver();
     reverb.buffer = impulse(2.6);
     reverb.connect(gain(0.5, master));
@@ -149,7 +161,7 @@ export function createAudio() {
   function applyVolumes() {
     if (!ctx) return;
     for (const name of ["music", "sfx", "ambience"]) {
-      bus[name].gain.setTargetAtTime(prefs.muted ? 0 : prefs[name] * VOLUME_RANGE * BUS_TRIM[name], ctx.currentTime, 0.05);
+      bus[name].gain.setTargetAtTime(prefs.muted ? 0 : prefs[name] * prefs[name] * VOLUME_RANGE * BUS_TRIM[name], ctx.currentTime, 0.05);
     }
   }
 
@@ -249,7 +261,7 @@ export function createAudio() {
     snap() { const t = ctx.currentTime; noise(S(), { t, peak: 0.25, type: "highpass", freq: 3000, decay: 0.05 }); tone(S(), { freq: 240, glide: 60, t, peak: 0.12, decay: 0.25, type: "sawtooth" }); SFX.lose(); },
     coin() { const t = ctx.currentTime; tone(S(), { freq: 1568, t, peak: 0.08, decay: 0.12 }); tone(S(), { freq: 2093, t: t + 0.07, peak: 0.08, decay: 0.3 }); tone(S(), { freq: 4186, t: t + 0.07, peak: 0.015, decay: 0.3 }); },
     buy() { SFX.coin(); const t = ctx.currentTime; [60, 64, 67, 72].forEach(n => tone(S(), { freq: midi(n), type: "triangle", t: t + 0.18, peak: 0.04, attack: 0.02, decay: 0.8 })); },
-    unlock() { const t = ctx.currentTime; for (let i = 0; i < 3; i++) { tone(S(), { freq: 180, glide: 120, t: t + i * 0.18, peak: 0.18, decay: 0.07 }); noise(S(), { t: t + i * 0.18, peak: 0.08, freq: 1800, decay: 0.04 }); } [72, 76, 79, 84, 88].forEach((n, i) => tone(S(), { freq: midi(n), type: "triangle", t: t + 0.6 + i * 0.08, peak: 0.07, decay: 0.45 })); },
+    unlock() { const t = ctx.currentTime; for (let i = 0; i < 3; i++) { tone(S(), { freq: 180, glide: 120, t: t + i * 0.18, peak: 0.13, decay: 0.07 }); noise(S(), { t: t + i * 0.18, peak: 0.08, freq: 1800, decay: 0.04 }); } [72, 76, 79, 84, 88].forEach((n, i) => tone(S(), { freq: midi(n), type: "triangle", t: t + 0.6 + i * 0.08, peak: 0.07, decay: 0.45 })); },
     levelup() { const t = ctx.currentTime; [60, 64, 67, 72, 76, 79].forEach((n, i) => tone(S(), { freq: midi(n), type: "triangle", t: t + i * 0.08, peak: 0.07, attack: 0.01, decay: 0.5 })); [84, 88].forEach((n, i) => tone(S(), { freq: midi(n), t: t + 0.52 + i * 0.1, peak: 0.04, decay: 0.9 })); },
     secondwind() { const t = ctx.currentTime; noise(S(), { t, peak: 0.1, freq: 400, sweep: 2400, q: 1, attack: 0.1, decay: 0.35 }); [67, 71, 74].forEach((n, i) => tone(S(), { freq: midi(n), type: "triangle", t: t + 0.12 + i * 0.07, peak: 0.07, decay: 0.35 })); },
     ui() { tone(S(), { freq: 880, peak: 0.04, decay: 0.04 }); },
