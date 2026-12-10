@@ -16,7 +16,7 @@ import { isWalkable } from "../game/world.js";
 import { MINE_DOOR } from "../game/mine.js";
 import { state, rng } from "../game/runtime.js";
 
-export function installDebug({ game, ui, audio, renderer, life, saveNow, getGameId, syncProjects, startReveal, showNote }) {
+export function installDebug({ game, ui, flyovers, audio, renderer, life, saveNow, getGameId, syncProjects, startReveal, showNote }) {
   // Test/debug hook, only with ?debug in the URL.
   window.cozy = {
     get state() { return state; }, get game() { return game; }, get rng() { return rng; },
@@ -37,6 +37,8 @@ export function installDebug({ game, ui, audio, renderer, life, saveNow, getGame
       startReveal({ letter, kind: letter.kind, location: letter.location, x, z, y: terrain.heightAt(x, z) });
       return letter.id;
     },
+    /** Starts an ambient fly-over by id right now (js/game/flyovers.js lists them); the layer only draws while the game is unpaused. */
+    flyover: (id, at) => flyovers.trigger(id, at), flyovers,
     renderInfo: () => ({ ...renderer.renderer.info.render, geometries: renderer.renderer.info.memory.geometries }),
     setTime(ms) { state.timeMs = ms; },
     teleport(x, z, area = "land") { Object.assign(state.player, { x, z, area }); },
