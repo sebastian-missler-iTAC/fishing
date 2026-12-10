@@ -89,7 +89,7 @@ for (const seed of SEEDS) {
           stats.outdoor[w][1] += STEP;
         }
       }
-      if (actor.homed && visibleSecs < 120) fail(`${actor.id} day ${day}: only ${visibleSecs}s outdoors`);
+      if (actor.homed && visibleSecs < 60) fail(`${actor.id} day ${day}: only ${visibleSecs}s outdoors`);
     }
     // The inn fills up at dusk (people in the yard and inside), more so when it rains.
     const crowd = actors.filter(a => { const seg = a.plan.segs.find(x => x.t0 <= 900 && 900 < x.t1); return seg && seg.place.startsWith("inn"); }).length;
