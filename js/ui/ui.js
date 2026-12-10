@@ -82,7 +82,7 @@ function moonSvg(phase) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="${r}" fill="#4a4f6e" stroke="#2e3250" stroke-width="1.2"/>${d ? `<path d="${d}" fill="#f6ecc4"/>` : ""}</svg>`;
 }
 const f1 = n => Math.round(n * 10) / 10;
-const coinHtml = n => `<span class="value"><span class="coin-icon" aria-hidden="true"></span>${n}</span>`;
+const coinHtml = n => `<span class="value"><span class="coin-icon" aria-hidden="true"></span>${typeof n === "number" ? n.toLocaleString("en") : n}</span>`;
 const rarityHtml = (r, size) => rarityIcon(r, size);
 
 /** Which villager model stands behind each counter (portrait in the shop header and line). */

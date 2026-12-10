@@ -5,8 +5,8 @@ Its own storm-swept area (`area: "trench"`, far out at `WORLD.trench`), reached 
 ## Getting there
 1. Own the small boat, then survey the trawler wreck on the old pier (`E`); this opens free harpoon practice (practice never awards catches or uses items).
 2. Sea trial: land the Abyssal King offshore in the first half of the night with at least a Master Rod, Pro Reel and Heavy Line, or log six different regular offshore fish.
-3. Pay 45,000 coins for the hull repairs; `E` at the floating trawler sails to the trench.
-4. Stern and bow need Master Rod, Pro Reel and Heavy Line or better. The Whaler's Harpoon (75,000) opens the bow spot.
+3. Pay 150,000 coins for the hull repairs; `E` at the floating trawler sails to the trench.
+4. Stern and bow need Master Rod, Pro Reel and Heavy Line or better. The Whaler's Harpoon (420,000) opens the bow spot.
 
 ## Rules
 - `LOCATION_FIGHT.trench` makes every non-legend fight harder (see `docs/balance.md`); big swells shove the zone aside every 3-5 s. `TRENCH_WAVES` is about twice the open sea and grows in storms (`TRENCH_GAIN`).

@@ -60,7 +60,7 @@ function richSave() {
   s.hero = "guy";
   s.look = { hero: "guy", skin: "brown", face: "beard", hair: "shag", hairColor: "teal", top: "jacket", topColor: "plum", bottom: "cargo", bottomColor: "pine", shoes: "deckBoots", shoeColor: "red", hat: "flatcap", hatColor: "sun" };
   s.nextFishUid = uid;
-  s.projects = { forestPier: { paid: 1500, handed: Array(5).fill("forestLake"), stage: 3, done: true }, oldMine: { paid: 2000, handed: ["highland", "big"], stage: 1, done: false }, islandBridge: { paid: 25000, handed: ["legend"], stage: 3, done: true }, lighthouse: { paid: 12000, handed: ["sea", "sea", "sea", "offshore"], stage: 4, done: true } };
+  s.projects = { forestPier: { paid: 6000, handed: Array(5).fill("forestLake"), stage: 3, done: true }, oldMine: { paid: 2000, handed: ["highland", "big"], stage: 1, done: false }, islandBridge: { paid: 400000, handed: ["legend"], stage: 3, done: true }, lighthouse: { paid: 80000, handed: ["sea", "sea", "sea", "offshore"], stage: 4, done: true } };
   s.projectPins = ["oldMine:coins", "oldMine:highland"]; // oldMine is open and unfinished here
   s.streak = 4; s.waypoint = { x: 10, z: -20 };
   return serialize(s, null);
@@ -170,11 +170,11 @@ check("rich save", rich);
 // (The open case carries the permit chain and level the project needs, or project validation rightly closes the mine.)
 {
   const inside = { version: 13, player: { x: 6000, z: 10, facing: 1, area: "mine" }, bundles: [{ id: "m1", x: 5990, z: 4, speciesId: "cave_bat", quality: "clean", left: 60 }] };
-  const open = deserialize({ ...inside, permits: ["forestLake", "river", "forestRiver", "mountainLake"], xp: 30000, projects: { oldMine: { paid: 6000, handed: ["highland", "highland", "big"], done: true } } });
+  const open = deserialize({ ...inside, permits: ["forestLake", "river", "forestRiver", "mountainLake"], xp: 30000, projects: { oldMine: { paid: 9000, handed: ["highland", "highland", "big"], done: true } } });
   if (open.player.area !== "mine" || open.player.x !== 6000) fail("a player in an open mine must stay in the mine", JSON.stringify(open.player));
   if (open.bundles.length !== 1) fail("a bundle in the mine must be kept");
   const inFalls = { x: 6052, z: -21.3, facing: 0, area: "mine" }; // the Seep Chamber behind the falls
-  const gate = { permits: ["forestLake", "river", "forestRiver", "mountainLake"], xp: 30000 }, mineDone = { oldMine: { paid: 6000, handed: ["highland", "highland", "big"], done: true } };
+  const gate = { permits: ["forestLake", "river", "forestRiver", "mountainLake"], xp: 30000 }, mineDone = { oldMine: { paid: 9000, handed: ["highland", "highland", "big"], done: true } };
   const seep = deserialize({ ...inside, ...gate, player: inFalls, projects: mineDone });
   if (seep.player.area !== "mine" || seep.player.x !== 6052 || seep.player.z !== -21.3) fail("a player saved in the Seep Chamber must stay there when the mine is open", JSON.stringify(seep.player));
   const seepShut = deserialize({ ...inside, player: inFalls });

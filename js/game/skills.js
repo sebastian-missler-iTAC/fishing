@@ -4,7 +4,12 @@ import {
   SKILLS, SKILLS_BY_ID, SKILL_BRANCHES, kindOf,
 } from "./content.js";
 
-export const xpToNext = level => LEVEL_XP.base + LEVEL_XP.perLevel * (level - 1) + LEVEL_XP.perLevelSq * (level - 1) ** 2;
+/** XP from `level` to the next one: the quadratic base, stretched above LEVEL_XP.stretchFrom (the long game: the cap lands around 28 h). */
+export const xpToNext = level => {
+  const base = LEVEL_XP.base + LEVEL_XP.perLevel * (level - 1) + LEVEL_XP.perLevelSq * (level - 1) ** 2;
+  const ramp = Math.min(1, Math.max(0, (level - LEVEL_XP.stretchFrom) / LEVEL_XP.stretchSpan));
+  return Math.round(base * (1 + LEVEL_XP.stretchMax * ramp));
+};
 
 /** Level progress for a total XP amount: { level, into, needed, maxed }. */
 export function levelInfo(xp) {

@@ -198,7 +198,7 @@ const average = runs => Object.fromEntries(Object.keys(runs[0]).map(k => [k, run
 export function fishingRate(loc, own = {}) {
   const state = createState(7);
   state.gear = gearAt(REFERENCE_TIER[loc]);
-  const r = perCast(state, loc, own);
+  const r = perCast(state, loc, own, "bot");
   return { coinsPerMin: r.value / r.secs * 60, xpPerMin: r.xp / r.secs * 60 };
 }
 

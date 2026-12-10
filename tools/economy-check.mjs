@@ -70,7 +70,7 @@ eq("Hugo pays 100% for game", itemRate(shop("hunter"), g), 1);
 }
 
 // --- Permit chain -------------------------------------------------------------------------------------------
-const chain = [["forestLake", 300, null], ["river", 500, "forestLake"], ["forestRiver", 1150, "river"], ["mountainLake", 2000, "forestRiver"], ["sea", 4800, "mountainLake"]];
+const chain = [["forestLake", 300, null], ["river", 1000, "forestLake"], ["forestRiver", 6500, "river"], ["mountainLake", 12000, "forestRiver"], ["sea", 14000, "mountainLake"]];
 eq("permit chain length", PERMITS.length, chain.length);
 chain.forEach(([id, price, requires], i) => {
   const p = PERMITS[i];
@@ -85,7 +85,7 @@ eq("the pond is free water", FREE_WATER, "lake");
   eq("no coins spent on failed buys", s.coins, 100000);
   let spent = 0;
   for (const [id, price] of chain) { const c = s.coins; eq(`buy ${id}`, buyPermit(s, id), true); spent += c - s.coins; eq(`${id} cost`, c - s.coins, price); }
-  eq("whole chain cost", spent, 300 + 500 + 1150 + 2000 + 4800);
+  eq("whole chain cost", spent, 300 + 1000 + 6500 + 12000 + 14000);
   eq("buying an owned permit fails", buyPermit(s, "sea"), false);
   const poor = fresh(); poor.coins = 299;
   eq("299 coins do not buy the 300 permit", buyPermit(poor, "forestLake"), false);
@@ -129,10 +129,10 @@ eq("truck cooler capacity", VEHICLES.truck.coolerSlots, 20);
 // --- Village projects (js/game/projects.js): prices, unlocks, paying, handing in, stages ------------------------
 {
   const P = PROJECT_BY_ID;
-  eq("Forest Lake Pier costs 1,500", P.forestPier.coins, 1500);
-  eq("Old Mine costs 6,000", P.oldMine.coins, 6000);
-  eq("Lighthouse costs 12,000", P.lighthouse.coins, 12000);
-  eq("Island Bridge costs 25,000", P.islandBridge.coins, 25000);
+  eq("Forest Lake Pier costs 6,000", P.forestPier.coins, 6000);
+  eq("Old Mine costs 9,000", P.oldMine.coins, 9000);
+  eq("Lighthouse costs 80,000", P.lighthouse.coins, 80000);
+  eq("Island Bridge costs 400,000", P.islandBridge.coins, 400000);
   check("no project is a later project any more", !P.lighthouse.later && !P.islandBridge.later);
   eq("lighthouse has one stage name more than it has stages", P.lighthouse.stageNames.length, P.lighthouse.stages.length + 2);
   const s = fresh();
@@ -145,9 +145,9 @@ eq("truck cooler capacity", VEHICLES.truck.coolerSlots, 20);
   eq("pay clamps to coins", pay(s, "forestPier", 99999).paid, 1000);
   eq("coins spent", s.coins, 0);
   eq("pay with no coins is refused", pay(s, "forestPier", 10), null);
-  s.coins = 5000;
-  eq("pay clamps to the remaining price", pay(s, "forestPier", 99999).paid, 500);
-  eq("leftover coins stay", s.coins, 4500);
+  s.coins = 10000;
+  eq("pay clamps to the remaining price", pay(s, "forestPier", 99999).paid, P.forestPier.coins - 1000);
+  eq("leftover coins stay", s.coins, 10000 - (P.forestPier.coins - 1000));
   eq("coins alone do not finish it", projectDone(s, "forestPier"), false);
   const f = (id, location) => ({ uid: id, speciesId: PROJECT_FISH[location], rarity: "common", sizeCm: 20, value: 50 });
   const PROJECT_FISH = { forestLake: FISH.find(x => x.location === "forestLake").id, sea: FISH.find(x => x.location === "sea").id };
@@ -179,7 +179,7 @@ eq("truck cooler capacity", VEHICLES.truck.coolerSlots, 20);
   check("highland animals fit", !!handIn(m, "oldMine", "highland", 1) && !!handIn(m, "oldMine", "highland", 2));
   eq("a third highland hand-in is refused", handIn(m, "oldMine", "highland", 4), null);
   check("any big animal fits the big slot", !!handIn(m, "oldMine", "big", 3));
-  m.coins = 6000; pay(m, "oldMine", 6000);
+  m.coins = P.oldMine.coins; pay(m, "oldMine", P.oldMine.coins);
   check("mine done once coins and catches are in", m.projects.oldMine.done === true && projectDone(m, "oldMine"));
   eq("lighthouse is locked without the boat", projectStatus(m, "lighthouse"), "locked");
   eq("lighthouse can not be paid without the boat", pay(m, "lighthouse", 100), null);
@@ -197,15 +197,15 @@ eq("truck cooler capacity", VEHICLES.truck.coolerSlots, 20);
     check("three sea fish fit", [2, 3, 4].every(uid => !!handIn(l, "lighthouse", "sea", uid)));
     eq("a fourth sea fish is refused", handIn(l, "lighthouse", "sea", 5), null);
     eq("stage 0 before any coins (the stump)", stageOf(fresh(), "lighthouse"), 0);
-    l.coins = 20000;
-    pay(l, "lighthouse", 6000);
+    l.coins = 200000;
+    pay(l, "lighthouse", P.lighthouse.coins / 2);
     check("half the coins and 3 of 4 catches show the tower rising or further", stageOf(l, "lighthouse") >= 2, stageOf(l, "lighthouse"));
     check("not done yet", !projectDone(l, "lighthouse") && castSite(l, LIGHTHOUSE.x + 9, LIGHTHOUSE.z, "sea") === null);
     check("an offshore fish completes the catches", !!handIn(l, "lighthouse", "offshore", 6));
     pay(l, "lighthouse", 99999);
     check("coins and catches finish the lighthouse", projectDone(l, "lighthouse"));
     eq("final stage is the fifth look", progressOf(l, "lighthouse").stage, 4);
-    eq("coins spent: exactly the price", 20000 - l.coins, 12000);
+    eq("coins spent: exactly the price", 200000 - l.coins, P.lighthouse.coins);
     // Lit water: a ring from the skerry's edge out to litR, on the sea only, only once finished.
     const ring = (r, a = 0) => [LIGHTHOUSE.x + Math.sin(a) * r, LIGHTHOUSE.z + Math.cos(a) * r];
     check("the skerry is rock, the ring starts at its edge", onSkerry(...ring(LIGHTHOUSE.rockR - 0.1)) && !onSkerry(...ring(LIGHTHOUSE.rockR + 0.1)) && inLitRing(...ring(LIGHTHOUSE.rockR + 0.1)));
@@ -254,9 +254,9 @@ eq("truck cooler capacity", VEHICLES.truck.coolerSlots, 20);
   s.trawlerOwned = true;
   eq("the trawler opens the bridge", projectStatus(s, "islandBridge"), "open");
   eq("no deck before it is started", projectDecks(s).filter(d => d.id.startsWith("islandSpan")).length, 0);
-  s.coins = 30000;
-  pay(s, "islandBridge", 25000);
-  eq("paid in full", s.projects.islandBridge.paid, 25000);
+  s.coins = P.coins + 5000;
+  pay(s, "islandBridge", P.coins);
+  eq("paid in full", s.projects.islandBridge.paid, P.coins);
   check("coins alone do not finish it", !projectDone(s, "islandBridge"));
   s.inventory = [{ uid: 1, speciesId: "bluegill", rarity: "common", sizeCm: 20, value: 50 }, { uid: 2, speciesId: "legend_coral_queen", rarity: "legendary", sizeCm: 60, value: 1600 }];
   eq("a common catch is not a legend", handIn(s, "islandBridge", "legend", 1), null);
@@ -286,7 +286,7 @@ eq("truck cooler capacity", VEHICLES.truck.coolerSlots, 20);
   eq("the beach is not the island", stand(x0, z0 - 6), null);
   eq("riding gives nothing", (s.riding = true, stand(...mid)), null);
   s.riding = false;
-  const half = fresh(); half.trawlerOwned = true; half.coins = 30000; pay(half, "islandBridge", 25000);
+  const half = fresh(); half.trawlerOwned = true; half.coins = P.coins + 5000; pay(half, "islandBridge", P.coins);
   half.player = { x: isle.x, z: isle.z + 3, area: "land" };
   eq("the islet is not the island before the bridge is done", pierStand(half), null);
   setExtraDecks([]);
@@ -358,7 +358,7 @@ function MAP_ISLE() { return MAP.islands.find(i => i.id === "ternIsle"); }
   // Hand-ins: cellar first, then the cooler (only when the truck is near), then the bag; never trophies.
   const lakeFish = (uidn, value) => ({ uid: uidn, speciesId: lake, rarity: "common", sizeCm: 20, value });
   const mk = () => {
-    const t = fresh(); t.permits = ["forestLake"]; t.cellar.tier = 1; t.vehicles.truck = true; t.coins = 5000;
+    const t = fresh(); t.permits = ["forestLake"]; t.cellar.tier = 1; t.vehicles.truck = true; t.coins = 50000;
     t.cellar.items = [lakeFish(101, 90), lakeFish(102, 40)];
     t.cooler = [lakeFish(201, 30), { ...lakeFish(202, 5), speciesId: sea }];
     t.inventory = [lakeFish(301, 20), lakeFish(302, 70)];
@@ -389,8 +389,8 @@ function MAP_ISLE() { return MAP.islands.find(i => i.id === "ternIsle"); }
   eq("without the truck the cooler stays untouched", t.cooler.length, 2);
   eq("auto-fill then reaches the bag", noTruck.items.map(x => x.source).join(), "cellar,cellar,bag,bag");
   eq("auto-fill with nothing fitting does nothing", autoHandIn(fresh(), "forestPier", "forestLake"), null);
-  // The projects still complete properly through mixed sources (the pier needs 5 lake fish and 1500 coins).
-  t = mk(); pay(t, "forestPier", 5000);
+  // The projects still complete properly through mixed sources (the pier needs 5 lake fish and its coins).
+  t = mk(); pay(t, "forestPier", PROJECT_BY_ID.forestPier.coins);
   autoHandIn(t, "forestPier", "forestLake", { cooler: true });
   check("coins plus mixed-source hand-ins finish the project", projectDone(t, "forestPier"));
   t = mk(); t.vehicles.truck = false; t.cooler = [];
