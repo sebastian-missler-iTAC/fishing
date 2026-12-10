@@ -243,6 +243,22 @@ check("rich save", rich);
   if (junkNew.face !== "smile" || junkNew.hat !== "none" || junkNew.hatColor !== defaultLook("guy").hatColor) fail("unknown face and hat ids must fall back", JSON.stringify(junkNew));
   const oldGuy = deserialize({ version: 13, look: { hero: "guy", hair: "surfer", top: "flannel", bottom: "overalls", shoes: "navy", hat: "cap" } }).look;
   if (oldGuy.hair !== "shag" || oldGuy.top !== "overalls" || oldGuy.bottom !== "trousers" || oldGuy.shoeColor !== "navy" || oldGuy.hat !== "flatcap") fail("legacy guy wardrobe did not migrate", JSON.stringify(oldGuy));
+  // Migration is idempotent (no version bump: new ids pass through), and every old catalogue id lands on a valid option of the saved body.
+  for (const hero of ["girl", "guy"]) {
+    for (let i = 0; i < 200; i++) {
+      const r = randomLook(Math.random, hero);
+      const once = deserialize({ version: 13, hero, look: r }).look;
+      if (JSON.stringify(once) !== JSON.stringify(r)) fail("a current look must load unchanged", JSON.stringify(r) + " -> " + JSON.stringify(once));
+    }
+    const OLD = { hair: ["crop", "short", "side", "tousled", "curly", "surfer", "pixie", "bob", "long", "braid", "pigtails", "ponytail", "bun"], face: ["none", "freckles", "rosy", "glasses", "stubble", "moustache", "beard"],
+      top: ["tee", "crop", "blouse", "cardigan", "dress", "henley", "flannel", "jacket", "vest", "sweater", "hoodie", "smock"], bottom: ["trousers", "cargo", "shorts", "skirt", "longskirt", "overalls"],
+      shoes: ["leather", "black", "white", "red", "navy"], hat: ["straw", "cap", "beanie", "bucket", "souwester"] };
+    for (const [key, ids] of Object.entries(OLD)) for (const id of ids) {
+      const l = deserialize({ version: 13, hero, look: { hero, [key]: id } }).look;
+      if (l.hero !== hero) fail("old look changed the body", `${hero} ${key} ${id}`);
+      for (const { key: k, list } of LOOK_ROWS) if (!optionsFor(list, hero).some(o => o.id === l[k])) fail("old look id left an invalid option", `${hero} ${key}=${id} -> ${k}=${l[k]}`);
+    }
+  }
   for (const { key, list } of LOOK_ROWS.filter(({ key, list }) => key !== "hero" && !list[0].color)) {
     const girlIds = optionsFor(list, "girl").map(o => o.id);
     if (optionsFor(list, "guy").some(o => o.id !== "none" && girlIds.includes(o.id))) fail("a style is shared across bodies", key);

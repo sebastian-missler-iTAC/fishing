@@ -1,7 +1,6 @@
 // This dialog edits a draft. New Game and the home mirror each decide how to apply it.
 import { LOOK_ROWS, sanitizeLook, defaultLook, randomLook, sameLook, fitLook, optionsFor, optionName,
-  bottomIsBuiltIn, toModelLook } from "../game/look.js";
-import { downloadTextFile } from "../persistence/saveFile.js";
+  bottomIsBuiltIn } from "../game/look.js";
 import { CREATOR_ICONS, styleIcon, bodyIcon } from "./creatorIcons.js";
 
 const APPEARANCE = ["hero", "hair", "hairColor", "skin", "face"];
@@ -25,14 +24,12 @@ export function createCreator(handlers = {}) {
   const poses = dialog.querySelector(".creator-poses");
   const noPreview = dialog.querySelector(".creator-no-preview");
   const dice = byId("creator-dice");
-  const exportButton = byId("creator-export");
   const spin = byId("creator-spin");
   const status = byId("creator-status");
   const turns = [...dialog.querySelectorAll("[data-turn]")];
   const poseButtons = [...poses.querySelectorAll("[data-pose]")];
   const viewButtons = [...dialog.querySelectorAll("[data-view]")];
   dice.insertAdjacentHTML("afterbegin", CREATOR_ICONS.dice);
-  exportButton.insertAdjacentHTML("afterbegin", CREATOR_ICONS.download);
   spin.innerHTML = CREATOR_ICONS.spin;
   for (const t of turns) t.innerHTML = Number(t.dataset.turn) < 0 ? CREATOR_ICONS.left : CREATOR_ICONS.right;
   for (const button of poseButtons) button.insertAdjacentHTML("afterbegin", CREATOR_ICONS[button.dataset.pose]);
@@ -138,11 +135,6 @@ export function createCreator(handlers = {}) {
     handlers.sound?.("creatorDice");
     look = randomLook(Math.random, look.hero);
     render();
-  });
-  exportButton.addEventListener("click", () => {
-    if (busy) return;
-    downloadTextFile("driftwood-look.json", JSON.stringify({ version: 1, ...toModelLook(look) }, null, 2) + "\n");
-    status.textContent = "Look exported.";
   });
   for (const button of viewButtons) button.addEventListener("click", () => {
     if (stage.dataset.viewMode !== button.dataset.view) {

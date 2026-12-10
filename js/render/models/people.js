@@ -1315,6 +1315,7 @@ function buildPersonMesh(rig, stationary, shadowlessParts = null) {
     const { geometry, material } = o;
     const P = geometry.attributes.position, N = geometry.attributes.normal;
     const index = geometry.index;
+    const own = material.vertexColors ? geometry.attributes.color : null; // painted meshes (hero hair and hats) keep their shading
     const start = points.length / 3;
     const boneId = bones.length;
     localMatrix.multiplyMatrices(localInverse, o.matrixWorld);
@@ -1331,7 +1332,8 @@ function buildPersonMesh(rig, stationary, shadowlessParts = null) {
       points.push(vertex.x, vertex.y, vertex.z);
       vertex.fromBufferAttribute(N, i).applyMatrix3(localNormal).normalize();
       normals.push(vertex.x, vertex.y, vertex.z);
-      colors.push(material.color.r, material.color.g, material.color.b);
+      if (own) colors.push(own.getX(i) * material.color.r, own.getY(i) * material.color.g, own.getZ(i) * material.color.b);
+      else colors.push(material.color.r, material.color.g, material.color.b);
       if (!stationary) {
         boneIds.push(boneId, 0, 0, 0);
         weights.push(1, 0, 0, 0);
