@@ -55,6 +55,7 @@ function richSave() {
   s.letters = LETTERS.slice(0, 10).map(l => l.id);
   s.secretsFound = [...SECRETS.slice(0, 3), ...SECRETS.filter(x => x.area === "mine")].map(x => x.id); // plus both Old Mine treasures (the journal also hands out its letter)
   s.clues = { [C.GAME_LEGENDS[0].id]: ["ground", "time"] };
+  s.leads = [{ n: 1, day: 2, speciesId: C.GAME_LEGENDS[0].id, keys: ["ground", "time"], src: "Hazel", kind: "person" }, { n: 2, day: 3, secretId: "secret_sunken_boat", letterId: "robin_rowboat_chart", src: "The Boat That Stayed", kind: "letter" }]; s.leadsSeen = 1;
   s.villagerTalk = { oldAbe: { days: [1, 2], count: 2, given: ["legend_old_whiskers:time+gear"], lastHint: 2, lastLine: 3 }, beachKiosk: { days: [2], count: 1, given: [], lastHint: -1, lastLine: 0 } };
   s.hero = "guy";
   s.look = { hero: "guy", hair: "surfer", hairColor: "teal", skin: "brown", face: "beard", top: "flannel", topColor: "plum", bottom: "cargo", bottomColor: "pine", shoes: "red", hat: "souwester", hatColor: "sun" };
@@ -146,7 +147,7 @@ check("rich save", rich);
   const s = deserialize(JSON.parse(JSON.stringify(rich)));
   // Letters may gain the ones the found secrets hand out; everything else must come back as it was.
   for (const id of rich.letters) if (!s.letters.includes(id)) fail("rich save lost a letter", id);
-  const keep = ["coins", "xp", "permits", "weapons", "tool", "huntLog", "legendSeen", "secretsFound", "milestonesClaimed", "discovered"];
+  const keep = ["coins", "xp", "permits", "weapons", "tool", "huntLog", "legendSeen", "secretsFound", "milestonesClaimed", "discovered", "leads", "leadsSeen"];
   for (const k of keep) if (JSON.stringify(s[k]) !== JSON.stringify(rich[k])) fail(`rich save lost ${k}`, `${JSON.stringify(rich[k])?.slice(0, 60)} -> ${JSON.stringify(s[k])?.slice(0, 60)}`);
   if (s.inventory.length !== rich.inventory.length) fail("rich save lost bag items", `${rich.inventory.length} -> ${s.inventory.length}`);
   if (s.cooler.length !== rich.cooler.length) fail("rich save lost cooler items", `${rich.cooler.length} -> ${s.cooler.length}`);

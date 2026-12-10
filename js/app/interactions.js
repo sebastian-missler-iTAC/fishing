@@ -309,7 +309,7 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
       case "villager": {
         const { line, clue } = life.talk(it.id, state, weatherNow());
         if (line) ui.openSpeech(it.name, line, it.outfit);
-        if (clue) learnClue(clues.speciesById(clue.speciesId), clue.facts, { queue: true });
+        if (clue) learnClue(clues.speciesById(clue.speciesId), clue.facts, { queue: true, source: { kind: "person", name: it.name } });
         break;
       }
       case "secret": openSecret(it); break;
