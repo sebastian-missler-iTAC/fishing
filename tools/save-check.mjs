@@ -15,7 +15,7 @@ import { priceOf, sellOne } from "../js/game/economy.js";
 import { stageOf as projectStage } from "../js/game/projects.js";
 import { goalOf, MAX_PINS } from "../js/game/projectPins.js";
 import { isWalkable } from "../js/game/world.js";
-import { sanitizeLook, defaultLook, LOOK_ROWS, LOOK_KEYS } from "../js/game/look.js";
+import { sanitizeLook, defaultLook, LOOK_ROWS, LOOK_KEYS, randomLook, fitLook, optionsFor } from "../js/game/look.js";
 import { pointsFree, pointsTotal, pointsAtLevel, levelOf } from "../js/game/skills.js";
 
 const CELLAR_BONUS_MAX = C.SKILLS_BY_ID.cellar_keeper.max * C.SKILLS_BY_ID.cellar_keeper.per;
@@ -58,7 +58,7 @@ function richSave() {
   s.leads = [{ n: 1, day: 2, speciesId: C.GAME_LEGENDS[0].id, keys: ["ground", "time"], src: "Hazel", kind: "person" }, { n: 2, day: 3, secretId: "secret_sunken_boat", letterId: "robin_rowboat_chart", src: "The Boat That Stayed", kind: "letter" }]; s.leadsSeen = 1;
   s.villagerTalk = { oldAbe: { days: [1, 2], count: 2, given: ["legend_old_whiskers:time+gear"], lastHint: 2, lastLine: 3 }, beachKiosk: { days: [2], count: 1, given: [], lastHint: -1, lastLine: 0 } };
   s.hero = "guy";
-  s.look = { hero: "guy", hair: "curly", hairColor: "teal", skin: "brown", top: "hoodie", topColor: "plum", bottom: "overalls", bottomColor: "pine", shoes: "red" };
+  s.look = { hero: "guy", hair: "surfer", hairColor: "teal", skin: "brown", face: "beard", top: "flannel", topColor: "plum", bottom: "cargo", bottomColor: "pine", shoes: "red", hat: "souwester", hatColor: "sun" };
   s.nextFishUid = uid;
   s.projects = { forestPier: { paid: 1500, handed: Array(5).fill("forestLake"), stage: 3, done: true }, oldMine: { paid: 2000, handed: ["highland", "big"], stage: 1, done: false }, islandBridge: { paid: 25000, handed: ["legend"], stage: 3, done: true }, lighthouse: { paid: 12000, handed: ["sea", "sea", "sea", "offshore"], stage: 4, done: true } };
   s.projectPins = ["oldMine:coins", "oldMine:highland"]; // oldMine is open and unfinished here
@@ -236,6 +236,24 @@ check("rich save", rich);
   if (JSON.stringify(girl.look) !== JSON.stringify(defaultLook("girl")) || girl.hero !== "girl") fail("an old save must get the girl default look");
   const odd = deserialize({ version: 13, hero: "guy", look: { hero: "girl", hair: "nope", hairColor: 5, skin: null, top: "smock", topColor: "tomato", bottom: {}, bottomColor: "pine", shoes: "red", extra: 1 } }).look;
   if (odd.hero !== "girl" || odd.hair !== defaultLook("girl").hair || odd.top !== "smock" || odd.topColor !== "tomato" || odd.bottom !== defaultLook("girl").bottom || odd.shoes !== "red" || "extra" in odd) fail("unknown look ids must fall back", JSON.stringify(odd));
+  // A look from before the face and hat rows keeps every field it had and gets "no extras, no hat".
+  const older = deserialize({ version: 13, hero: "girl", look: { hero: "girl", hair: "bob", hairColor: "pink", skin: "tan", top: "smock", topColor: "plum", bottom: "overalls", bottomColor: "pine", shoes: "red" } }).look;
+  if (older.hair !== "bob" || older.top !== "smock" || older.bottom !== "overalls" || older.shoes !== "red" || older.face !== "none" || older.hat !== "none") fail("an older look must keep its fields and get no hat", JSON.stringify(older));
+  const junkNew = deserialize({ version: 13, hero: "guy", look: { hero: "guy", face: "wings", hat: 7, hatColor: {} } }).look;
+  if (junkNew.face !== "none" || junkNew.hat !== "none" || junkNew.hatColor !== defaultLook("guy").hatColor) fail("unknown face and hat ids must fall back", JSON.stringify(junkNew));
+  // Body switching and the creator's helpers: every fitted look is valid for its body, random looks fit their body.
+  for (const hero of ["girl", "guy"]) {
+    const other = hero === "girl" ? "guy" : "girl";
+    for (let i = 0; i < 200; i++) {
+      const r = randomLook(Math.random, other), fitted = fitLook(r, hero);
+      for (const { key, list } of LOOK_ROWS) {
+        if (key === "hero") continue;
+        if (!optionsFor(list, other).some(o => o.id === r[key])) fail("randomLook gave an option its body lacks", `${other} ${key} ${r[key]}`);
+        if (!optionsFor(list, hero).some(o => o.id === fitted[key])) fail("fitLook left an option the body lacks", `${hero} ${key} ${fitted[key]}`);
+      }
+      if (fitted.hero !== hero || fitted.hairColor !== r.hairColor || fitted.topColor !== r.topColor || fitted.hat !== r.hat) fail("fitLook must keep colours and the hat", JSON.stringify(fitted));
+    }
+  }
   for (const bad of ["x", 5, [], null, true, { hero: 3 }]) {
     const look = sanitizeLook(bad); if (look.hero !== "girl" || Object.keys(look).length !== LOOK_KEYS.length) fail("a broken look must mean the default", JSON.stringify(bad));
   }

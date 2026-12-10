@@ -207,7 +207,8 @@ function addCarryBox(rig) {
 
 const proportions = {
   regular: [0.47, 0.275, 0.302, 0.262, 0.177, 0.803, 0.25, 0.27, 0.223, 1.67],
-  guy: [0.47, 0.28, 0.31, 0.285, 0.19, 0.803, 0.25, 0.268, 0.225, 1.67], // the "regular" frame with broader shoulders: same legs, stride and ride seat
+  girl: [0.47, 0.268, 0.29, 0.232, 0.162, 0.796, 0.245, 0.268, 0.222, 1.67], // the hero girl: narrow shoulders and slim limbs, same legs, stride and ride seat
+  guy: [0.47, 0.287, 0.318, 0.318, 0.192, 0.832, 0.262, 0.274, 0.236, 1.67], // the hero guy: broad shoulders, a little taller, thicker limbs
   round: [0.385, 0.299, 0.33, 0.321, 0.223, 0.845, 0.266, 0.285, 0.239, 1.46],
   lanky: [0.61, 0.226, 0.29, 0.237, 0.161, 0.724, 0.244, 0.254, 0.214, 1.81],
   sturdy: [0.414, 0.275, 0.3, 0.326, 0.217, 0.785, 0.264, 0.274, 0.234, 1.44],
