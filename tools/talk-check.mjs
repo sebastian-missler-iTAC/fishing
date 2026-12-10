@@ -5,6 +5,8 @@ import { KEEPER_CLUES, learnClues, unknownKeys } from "../js/game/clues.js";
 import { makeCast } from "../js/game/life.js";
 import { SMALL_TALK, hintGap, poolFor, talkTags, talkTurn } from "../js/game/talk.js";
 import { SHOPS } from "../js/game/content.js";
+import { TUTORIAL_STEPS, stepTip } from "../js/game/tutorial.js";
+import { weatherNews } from "../js/game/weather.js";
 
 let bad = 0;
 const fail = msg => { bad++; if (bad <= 40) console.error("FAIL", msg); };
@@ -78,6 +80,16 @@ for (const junk of [null, 5, [], { x: 5 }, { oldAbe: { days: "no", count: -3, gi
   const data = JSON.parse(JSON.stringify(serialize(fresh(1), null)));
   data.villagerTalk = junk;
   try { const s = deserialize(data); if (typeof s.villagerTalk !== "object" || Array.isArray(s.villagerTalk)) fail("broken talk data not dropped"); } catch (err) { fail(`broken talk data threw: ${err.message}`); }
+}
+
+// 6. Wren: the tour text knows when Nell's welcome order is already claimed; weather tips name only species of the water you are in.
+{
+  const orders = TUTORIAL_STEPS.find(s => s.id === "orders");
+  if (stepTip(orders, { orderClaimed: true }).includes("First order") || !stepTip(orders, {}).includes("First order")) fail("orders tip ignores a claimed welcome order");
+  const stormTrench = weatherNews("storm", ["trench"]);
+  if (/garfish|great white/i.test(stormTrench)) fail(`trench storm tip names sea species: ${stormTrench}`);
+  if (!/garfish/i.test(weatherNews("storm", ["sea"]))) fail("sea storm tip lost its species");
+  if (/garfish|great white|tench|grayling|moonfish/i.test(weatherNews("storm", ["mine"]) + weatherNews("rain", ["trench"]) + weatherNews("fog", ["trench"]))) fail("generic weather tips name species");
 }
 
 const lines = [...speakers.keys()].map(id => poolFor(id, speakers.get(id).roleLines, speakers.get(id).kid).length);

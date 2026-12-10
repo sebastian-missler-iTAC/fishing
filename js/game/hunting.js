@@ -576,7 +576,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     const gi = a.group.members.indexOf(a);
     if (gi >= 0) a.group.members.splice(gi, 1);
     if (!a.group.members.length) groups.splice(groups.indexOf(a.group), 1);
-    emit({ type: "despawn", id: a.id, speciesId: a.speciesId, reason, x: a.x, z: a.z, quality: a.quality });
+    emit({ type: "despawn", id: a.id, speciesId: a.speciesId, reason, x: a.x, z: a.z, quality: a.quality, drifted: !!a.drift });
   }
 
   function updateAnimal(a, dt) {
@@ -710,7 +710,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       if (shore) { a.drift = shore; a.timer = Math.min(40, Math.hypot(shore.x - a.x, shore.z - a.z) / DRIFT_SPEED + 0.8); }
     }
     hunt.stats.kills++;
-    emit({ type: "down", id: a.id, speciesId: a.speciesId, quality, value: a.sp.value, x: a.x, z: a.z, by });
+    emit({ type: "down", id: a.id, speciesId: a.speciesId, quality, value: a.sp.value, x: a.x, z: a.z, by, drifting: !!a.drift });
   }
 
   /** Resolve a shot where it stopped: hit = { animal, zone } for an eligible animal, blocked = the shot was stopped. */

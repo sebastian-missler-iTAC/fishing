@@ -93,9 +93,9 @@ export function createGuide({ onOpened, onClosed, onSkipRequest, npcPortrait }) 
     if (act === "skip") onSkip?.();
   }
 
-  function open(pages, { onFinish, onSkip, onReplay, hunter = false } = {}) {
+  function open(pages, { onFinish, onSkip, onReplay, hunter = false, orderClaimed = false } = {}) {
     if (el.dialog.open) return;
-    flow = { pages, index: 0, onFinish, onSkip, onReplay };
+    flow = { pages, index: 0, onFinish, onSkip, onReplay, orderClaimed };
     setPortrait(hunter);
     render();
     el.dialog.showModal();
@@ -110,7 +110,7 @@ export function createGuide({ onOpened, onClosed, onSkipRequest, npcPortrait }) 
     return {
       isSkip: true, title: "Skip the tour?",
       html: `<p class="guide-lead">No problem! You can explore on your own.</p>
-        <div class="guide-rows">${row("pin", `Nell's first order waits at the notice board: ${LAKE_ORDER.count} lake fish for ${coins(LAKE_ORDER.coins)}.`)}</div>`,
+        <div class="guide-rows">${row("pin", flow?.orderClaimed ? "Nell's notice board has fresh village orders every day." : `Nell's first order waits at the notice board: ${LAKE_ORDER.count} lake fish for ${coins(LAKE_ORDER.coins)}.`)}</div>`,
       secondary: { label: "Keep touring", act: flow?.resume ? "back" : "close" },
       primary: { label: "Skip tour", act: "skip" },
     };
@@ -201,10 +201,10 @@ export function createGuide({ onOpened, onClosed, onSkipRequest, npcPortrait }) 
         title: "You're all set!",
         html: `<p class="guide-lead">That's the cove! A few last tips:</p>
           <div class="guide-rows">
-            ${row("pin", `Nell's welcome order: ${LAKE_ORDER.count} lake fish for ${coins(LAKE_ORDER.coins)}.`)}
+            ${row("pin", handlers.orderClaimed ? "Nell's notice board posts fresh village orders every day." : `Nell's welcome order: ${LAKE_ORDER.count} lake fish for ${coins(LAKE_ORDER.coins)}.`)}
             ${row("bag", touch ? "Your bag and skills are in the buttons at the top right." : `${key("I")} opens your bag, ${key("K")} your skills.`)}
             ${row("house", "Sleep in your bed to skip to any time of day.")}
-            ${row("book", touch ? "Open the menu and choose Save Game." : `${key("Esc")} opens the menu. Choose Save Game to save.`)}
+            ${row("book", touch ? "The menu button opens the pause menu. Save Game writes the save." : `${key("Esc")} opens the menu. Choose Save Game to save.`)}
           </div>
           <p>Need me again? I'll be on the lake path with tips.</p>`,
         primary: { label: "Happy fishing!", act: "finish" },
