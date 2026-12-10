@@ -435,23 +435,70 @@
   </dialog>
 
   <dialog id="creator-dialog" class="panel game-menu-dialog creator-dialog" aria-labelledby="creator-title">
-    <header class="panel-head">
+    <header class="panel-head creator-head">
       <h2 id="creator-title">Who goes fishing?</h2>
+      <button type="button" class="secondary creator-tool" id="creator-export">Export JSON</button>
     </header>
-    <form class="panel-body creator-body" method="dialog">
-      <div class="creator-stage">
-        <canvas id="creator-canvas" aria-label="Preview of your character. Drag to turn." role="img"></canvas>
-        <button type="button" class="ui-icon-btn creator-turn" data-turn="-1" aria-label="Turn left"></button>
-        <button type="button" class="ui-icon-btn creator-turn" data-turn="1" aria-label="Turn right"></button>
-        <button type="button" class="ui-icon-btn creator-dice" id="creator-dice" aria-label="Randomise the look" title="Randomise"></button>
-      </div>
-      <div class="creator-side">
-        <div class="tabs creator-tabs" id="creator-tabs" role="tablist" aria-label="Look sections"></div>
-        <div class="creator-rows" id="creator-rows"></div>
-        <div class="game-confirm-actions creator-actions">
-          <button type="button" class="secondary" id="creator-cancel">Back</button>
-          <button type="submit" class="primary" id="creator-confirm" value="start">Start</button>
+    <form class="creator-form" method="dialog">
+      <div class="panel-body creator-body">
+        <section class="creator-preview" aria-label="Character preview">
+          <div class="creator-view-mode" role="group" aria-label="Preview mode">
+            <button type="button" class="ui-tab" data-view="model" aria-pressed="true">Character</button>
+            <button type="button" class="ui-tab" data-view="sheet" aria-pressed="false">Part sheet</button>
+          </div>
+          <div class="creator-stage" data-view-mode="model">
+            <svg class="creator-shore" aria-hidden="true" viewBox="0 0 640 520" preserveAspectRatio="xMidYMax slice">
+              <circle cx="442" cy="142" r="44" fill="#ffe1a3" opacity=".82"/>
+              <path d="M0 259 87 197 132 207 195 157 246 178 275 169 390 244 497 209 564 231 640 197v168H0Z" fill="#b88776"/>
+              <path d="m0 259 87-62 45 10 63-50-20 54 71-33 29-9-24 34 139 41v57H0Z" fill="#c89b83"/>
+              <path d="M0 282 67 255 117 266 173 294 248 282 315 305 421 274 499 274 577 243 640 257v112H0Z" fill="#879183"/>
+              <path d="M0 312q204-9 396 0t244-8v216H0Z" fill="#9ea08a"/>
+              <path d="m0 347 157 7-44 19h102l-60 21L0 384Zm640 7-112 6-59 20 85-5-26 20 112 8ZM0 429l141-18 83 16-83 25L0 446Zm640-6-94 16 15 21 79 11Z" fill="#d0b592" opacity=".65"/>
+              <path d="M49 334h44m51 3h37m292-6h36m39 24h48m-453 47h47m351 9h43M50 458h40m433 32h59" stroke="#f8dba6" stroke-width="2" opacity=".6" stroke-linecap="round"/>
+              <path d="m0 470 58 16 37 34H0Zm640 5-57 14-50 31h107Z" fill="#778270"/>
+            </svg>
+            <div class="creator-parts" id="creator-parts" aria-label="Character parts" hidden>
+              <div data-part="head">Head &amp; face</div>
+              <div data-part="hair">Hair</div>
+              <div data-part="hat">Hat</div>
+              <div data-part="torso">Torso &amp; neck</div>
+              <div data-part="arms">Arms &amp; hands</div>
+              <div data-part="legs">Legs</div>
+              <div data-part="top">Upper garment</div>
+              <div data-part="bottom">Lower garment</div>
+              <div data-part="shoes">Shoes</div>
+            </div>
+            <p class="creator-no-preview" hidden>3D preview is unavailable. You can still customise your character.</p>
+          </div>
+          <div class="creator-view-tools">
+            <div class="creator-poses" role="group" aria-label="Pose">
+              <button type="button" class="ui-tab" data-pose="idle" aria-pressed="true">Idle</button>
+              <button type="button" class="ui-tab" data-pose="walk" aria-pressed="false">Walk</button>
+              <button type="button" class="ui-tab" data-pose="wave" aria-pressed="false">Wave</button>
+            </div>
+            <div class="creator-turns" role="group" aria-label="Orbit">
+              <button type="button" class="ui-icon-btn creator-turn" data-turn="-1" aria-label="Turn left" title="Turn left"></button>
+              <button type="button" class="ui-icon-btn creator-turn" id="creator-spin" aria-pressed="false" aria-label="Auto-rotate" title="Auto-rotate"></button>
+              <button type="button" class="ui-icon-btn creator-turn" data-turn="1" aria-label="Turn right" title="Turn right"></button>
+            </div>
+          </div>
+        </section>
+        <div class="creator-side">
+          <div class="creator-editor-head">
+            <h3 id="creator-appearance">Appearance</h3>
+            <button type="button" class="secondary creator-tool" id="creator-dice">Randomise</button>
+          </div>
+          <div class="creator-rows" id="creator-appearance-rows" role="group" aria-labelledby="creator-appearance"></div>
+          <section class="creator-wardrobe" aria-labelledby="creator-wardrobe">
+            <h3 id="creator-wardrobe">Wardrobe</h3>
+            <div class="creator-rows" id="creator-wardrobe-rows"></div>
+          </section>
         </div>
+      </div>
+      <div class="panel-footer creator-actions">
+        <button type="button" class="secondary" id="creator-cancel">Back</button>
+        <output id="creator-status" role="status"></output>
+        <button type="submit" class="primary" id="creator-confirm" value="start">Start</button>
       </div>
     </form>
   </dialog>

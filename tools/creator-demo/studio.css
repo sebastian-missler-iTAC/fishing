@@ -136,3 +136,11 @@ h2 { font-size: 1.65rem; }
   .option-row { min-height: 39px; }
   .option-section + .option-section { margin-top: 13px; padding-top: 12px; }
 }
+@media (min-width: 761px) and (max-height: 799px) {
+  main { padding-top: 15px; }
+  .masthead { margin-bottom: 12px; }
+  .editor { padding-block: 12px; }
+  .option-row { min-height: 32px; }
+  .choice { width: 30px; height: 29px; }
+  .option-buttons { gap: 3px; }
+}

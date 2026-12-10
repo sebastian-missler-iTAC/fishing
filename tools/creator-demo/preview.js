@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { buildBody } from './body.js';
-import { buildHead, matte } from './head.js';
-import { buildHair, buildHat } from './hair.js';
+import { skirtedLook } from '../../js/game/look.js';
+import { buildBody } from '../../js/render/models/character/body.js';
+import { buildHead, matte } from '../../js/render/models/character/head.js';
+import { buildHair, buildHat } from '../../js/render/models/character/hair.js';
 
 function light(scene) {
   scene.add(new THREE.HemisphereLight('#fff6e9', '#c4b2ad', 1.85));
@@ -50,7 +51,7 @@ function assemble(look) {
   const head = new THREE.Group();
   head.position.y = look.body === 'girl' ? 2.79 : 2.81;
   head.add(portrait.head, hair, hat);
-  const root = new THREE.Group().add(head, body.torso, body.neck, ...body.arms, ...body.legs);
+  const root = new THREE.Group().add(head, body.torso, body.lower, body.neck, ...body.arms, ...body.legs);
   const rests = [body.arms, body.elbows, body.legs, body.knees, body.feet]
     .map(nodes => nodes.map(node => node.rotation.clone()));
   return { root, body, portrait, hair, hat, head, rests };
@@ -155,7 +156,6 @@ export function createPreview(canvas, parts, initialLook) {
 
   function buildSheet() {
     const anatomy = character.body.sheet();
-    anatomy.torso.add(character.body.neck.clone());
     const pieces = {
       ...anatomy, head: buildHead(look).head, hair: buildHair(look, false), hat: buildHat(look)
     };

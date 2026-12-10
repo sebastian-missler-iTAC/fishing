@@ -1,95 +1,201 @@
-// Live 3D preview of the hero for the character creator: the same builder as the world (models/hero.js) on a small turntable,
-// drawn into the dialog's canvas by its own short-lived renderer. Created when the creator opens, disposed when it closes.
+// A local WebGL view of the same assembled player, plus separate views of the selected parts.
 import * as THREE from "three";
-import { makeHero } from "./models/hero.js";
+import { disposeHero, makeHero } from "./models/hero.js";
 import { animatePerson } from "./models/people.js";
 import { disposeOwnGeometry } from "./kit.js";
+
+function light(scene) {
+  scene.add(new THREE.HemisphereLight("#fff6e9", "#c4b2ad", 1.85));
+  for (const [color, strength, x, y, z] of [
+    ["#ffddac", 1.7, -4, 6, 4], ["#ffd8a9", 1.3, 1, 4, -4], ["#fff0df", .56, 1, 1, 6],
+  ]) {
+    const lamp = new THREE.DirectionalLight(color, strength);
+    lamp.position.set(x, y, z);
+    scene.add(lamp);
+  }
+}
+
+function pedestal() {
+  const stand = new THREE.Group();
+  for (const [top, bottom, height, y, color] of [
+    [.61, .61, .047, -.058, "#63534a"],
+    [.64, .61, .023, -.031, "#a07857"],
+    [.61, .64, .02, -.01, "#c8996e"],
+  ]) {
+    const material = new THREE.MeshStandardMaterial({ color, roughness: .88 });
+    const deck = new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, height, 40), material);
+    deck.position.y = y;
+    stand.add(deck);
+  }
+  for (let i = 0; i < 7; i++) {
+    const material = new THREE.MeshBasicMaterial({ color: "#574035", transparent: true, opacity: .048, depthWrite: false });
+    const contact = new THREE.Mesh(new THREE.CircleGeometry(.29 - i * .023, 24), material);
+    contact.position.set(.03, .003 + i * .0003, -.012);
+    contact.rotation.x = -Math.PI / 2;
+    contact.scale.y = .7;
+    contact.renderOrder = i + 1;
+    stand.add(contact);
+  }
+  return stand;
+}
+
+function disposeArt(...roots) {
+  const materials = new Set();
+  for (const root of roots) {
+    disposeOwnGeometry(root);
+    root.traverse(node => { if (node.isMesh) materials.add(node.material); });
+  }
+  for (const material of materials) material.dispose();
+}
+
+function frameCamera(camera, width, height, span) {
+  const halfHeight = span / (2 * Math.min(1, width / height));
+  camera.left = -halfHeight * width / height;
+  camera.right = -camera.left;
+  camera.top = halfHeight;
+  camera.bottom = -halfHeight;
+  camera.updateProjectionMatrix();
+}
 
 export function createHeroPreview(canvas) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true }); }
-  catch { return null; } // no WebGL: the creator still works, it just has no picture
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  catch { return null; }
   renderer.setClearColor(0x000000, 0);
-  const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight("#fff6e2", "#8a7a5c", 1.75));
-  const sun = new THREE.DirectionalLight("#ffe9c4", 2.2);
-  sun.position.set(-2.5, 3.5, 4);
-  scene.add(sun);
-  const rim = new THREE.DirectionalLight("#bfd8ff", 0.5);
-  rim.position.set(3, 2, -3);
-  scene.add(rim);
-  // A soft round shadow under the feet.
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.62, 28), new THREE.MeshBasicMaterial({ color: 0x5a3d22, transparent: true, opacity: 0.22, depthWrite: false }));
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.005;
-  scene.add(shadow);
-  const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 40);
-  const stand = new THREE.Group();
-  scene.add(stand);
+  renderer.setPixelRatio(Math.min(1.7, window.devicePixelRatio || 1));
+  renderer.autoClear = false;
 
-  let rig = null, yaw = -0.5, spin = 0.35, time = 0, bounce = 0, raf = 0, last = 0, running = false, dragging = false;
-  const size = () => {
-    const w = Math.max(2, canvas.clientWidth), h = Math.max(2, canvas.clientHeight);
-    if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    // Frame the whole body with a little air above the head and below the feet, whatever the stage's shape.
-    const need = 1.95, dist = need / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    camera.fov = 24;
-    camera.position.set(0, 0.98, Math.max(dist, dist * 0.95 / Math.min(1, camera.aspect * 1.25)));
-    camera.lookAt(0, 0.8, 0);
-    camera.updateProjectionMatrix();
-  };
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  const model = new THREE.Scene();
+  const sheet = new THREE.Scene();
+  light(model);
+  light(sheet);
+  const stand = pedestal();
+  model.add(stand);
+  const portrait = new THREE.OrthographicCamera(-1, 1, 1, -1, .05, 40);
+  portrait.position.set(0, 2.71, 8);
+  portrait.lookAt(0, .8, 0);
+  const detail = new THREE.OrthographicCamera(-1, 1, 1, -1, .05, 40);
+  detail.position.set(0, 2.5, 9);
+  detail.lookAt(0, 0, 0);
+
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const cells = [...canvas.parentElement.querySelectorAll("[data-part]")];
+  let files = [];
+  let rig, raf = 0, last = 0, time = 0, running = false, rotation = -.39;
+  let mode = "model", pose = "idle", turning = false, drag;
+
+  function clearParts() {
+    disposeArt(...files.map(file => file.object));
+    for (const { object } of files) sheet.remove(object);
+    files = [];
+  }
+
+  function buildParts() {
+    const parts = rig.parts();
+    for (const cell of cells) {
+      const part = parts[cell.dataset.part];
+      const bounds = new THREE.Box3().setFromObject(part);
+      cell.classList.toggle("empty", bounds.isEmpty());
+      if (bounds.isEmpty()) continue;
+      const size = bounds.getSize(new THREE.Vector3());
+      part.position.sub(bounds.getCenter(new THREE.Vector3()));
+      const object = new THREE.Group().add(part);
+      object.visible = false;
+      sheet.add(object);
+      files.push({ cell, object, span: Math.max(size.y, Math.hypot(size.x, size.z) * .94) * 1.20 });
+    }
+  }
 
   function setLook(look) {
-    if (rig) { stand.remove(rig.root); disposeOwnGeometry(rig.root); }
+    if (rig) {
+      clearParts();
+      model.remove(rig.root);
+      disposeHero(rig);
+    }
     rig = makeHero(look);
-    stand.add(rig.root);
-    bounce = 1;
+    model.add(rig.root);
+    if (mode === "sheet") buildParts();
   }
 
   function frame(now) {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+    const dt = Math.min(.05, (now - last) / 1000);
     last = now;
+    if (!rig || !canvas.clientWidth || !canvas.clientHeight) return;
+    if (turning && !drag) rotation += dt * .55;
     time += dt;
-    if (!dragging) yaw += spin * dt;
-    bounce = Math.max(0, bounce - dt * 4.5);
-    if (rig) {
-      animatePerson(rig, time, "idle");
-      rig.rod.visible = false; // just the person
-      rig.root.rotation.y = yaw;
-      rig.root.scale.setScalar(1 + Math.sin(bounce * Math.PI) * 0.035); // a small pop when something changes
+    const { clientWidth: w, clientHeight: h } = canvas;
+    if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
+      renderer.setSize(w, h, false);
     }
-    size();
-    renderer.render(scene, camera);
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, w, h);
+    renderer.clear();
+    if (mode === "model") {
+      animatePerson(rig, reduced.matches ? (pose === "walk" ? .13 : 0) : time, pose);
+      rig.rod.visible = false;
+      rig.root.rotation.y = rotation;
+      // The stage can be a tall card or a small side panel on narrow screens.
+      frameCamera(portrait, w, h, 1.98);
+      renderer.render(model, portrait);
+      return;
+    }
+    const canvasRect = canvas.getBoundingClientRect();
+    renderer.setScissorTest(true);
+    for (const { cell, object, span } of files) {
+      const box = cell.getBoundingClientRect();
+      const width = box.width - 6, height = box.height - 19;
+      if (width <= 0 || height <= 0) continue;
+      const x = box.left - canvasRect.left + 3, y = canvasRect.bottom - box.bottom + 16;
+      renderer.setViewport(x, y, width, height);
+      renderer.setScissor(x, y, width, height);
+      frameCamera(detail, width, height, span);
+      object.rotation.y = rotation;
+      object.visible = true;
+      renderer.render(sheet, detail);
+      object.visible = false;
+    }
   }
 
-  // Drag to turn.
-  let lastX = 0;
-  const down = e => { dragging = true; lastX = e.clientX; canvas.setPointerCapture?.(e.pointerId); };
-  const move = e => { if (dragging) { yaw += (e.clientX - lastX) * 0.012; lastX = e.clientX; } };
-  const up = () => { dragging = false; };
+  const down = event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    drag = { id: event.pointerId, x: event.clientX };
+    canvas.setPointerCapture(event.pointerId);
+  };
+  const move = event => {
+    if (drag?.id !== event.pointerId) return;
+    rotation += (event.clientX - drag.x) * .012;
+    drag.x = event.clientX;
+  };
+  const up = () => { drag = null; };
   canvas.addEventListener("pointerdown", down);
   canvas.addEventListener("pointermove", move);
-  canvas.addEventListener("pointerup", up);
-  canvas.addEventListener("pointercancel", up);
+  canvas.addEventListener("lostpointercapture", up);
 
   return {
     setLook,
-    /** Turn by an angle (the arrow buttons); the slow spin pauses for a moment. */
-    turn(delta) { yaw += delta; },
-    start() { if (!running) { running = true; last = performance.now(); raf = requestAnimationFrame(frame); } },
+    turn(delta) { rotation += delta; },
+    setTurning(next) { turning = next; },
+    setPose(next) { pose = next; time = 0; },
+    setMode(next) {
+      mode = next;
+      if (rig && mode === "sheet" && !files.length) buildParts();
+    },
+    start() {
+      if (running) return;
+      running = true;
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    },
     dispose() {
       running = false;
       cancelAnimationFrame(raf);
       canvas.removeEventListener("pointerdown", down);
       canvas.removeEventListener("pointermove", move);
-      canvas.removeEventListener("pointerup", up);
-      canvas.removeEventListener("pointercancel", up);
-      if (rig) disposeOwnGeometry(rig.root);
-      shadow.geometry.dispose(); shadow.material.dispose();
+      canvas.removeEventListener("lostpointercapture", up);
+      clearParts();
+      if (rig) disposeHero(rig);
+      disposeArt(stand);
       renderer.dispose();
       renderer.forceContextLoss();
     },

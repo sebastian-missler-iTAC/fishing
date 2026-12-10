@@ -1,10 +1,10 @@
 # Driftwood Cove character creator
 
-Run `node tools/serve.mjs 8090` from the repository root and open [the demo](http://localhost:8090/tools/creator-demo/). Drag the preview (or focus it and use the arrow keys) to turn it. The round arrow starts a turntable. Part sheet lays out the current shapes and layers and rotates them together. Export JSON downloads the current look. The game’s saves are independent from this demo.
+Run `node tools/serve.mjs 8090` from the repository root and open [the demo](http://localhost:8090/tools/creator-demo/). Drag the preview (or focus it and use the arrow keys) to turn it. The round arrow starts a turntable. Part sheet lays out the current shapes and layers and rotates them together. Export JSON downloads the current look. The demo and the game share their catalogue and model builders. The demo keeps its edits in memory.
 
 ## Research notes
 
-1. Animal Crossing lets any starting style use any hairstyle. Both bodies share this demo’s entire wardrobe and hair catalogue. [Nintendo support](https://es-americas-support.nintendo.com/app/answers/detail/a_id/45743/)
+1. Animal Crossing lets any starting style use any hairstyle. The first prototype shared the catalogue. The integrated version gives each body its own shapes and uses the same colour palettes for both. [Nintendo support](https://es-americas-support.nintendo.com/app/answers/detail/a_id/45743/)
 2. Animal Crossing’s face and head choices still read at a tiny scale. The demo gives eyes strong outlines and uses a restrained set of freckles, smiles, and brows. [Character analysis](https://ojs.unikom.ac.id/index.php/artic/article/download/21321/6041)
 3. Stardew Valley picks a clothing shape separately from the farmer’s colour. The demo presents cuts and dyes on their own rows. [Stardew Valley Wiki](https://stardewvalleywiki.com/The_Player)
 4. Stardew Valley treats shirts, pants, and hats as distinct items. The demo exposes these slots and gives one-piece outfits control of the lower garment. [Tailoring reference](https://stardewvalleywiki.com/Tailoring)

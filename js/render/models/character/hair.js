@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { headRing, matte, ringPoint } from './head.js';
+import { headLevels, headRing, matte, ringPoint } from './head.js';
 
 const TAU = Math.PI * 2;
 
@@ -8,15 +8,22 @@ function coloredShell(parent, sections, color, shading) {
   const sides = sections[0].length;
   const base = new THREE.Color(color);
   const gold = new THREE.Color('#ffe2a5'), umber = new THREE.Color('#483029');
+  const same = (a, b) => [0, 1, 2].every(i => positions[a * 3 + i] === positions[b * 3 + i]);
+  function face(a, b, c) {
+    if (!same(a, b) && !same(a, c) && !same(b, c)) indices.push(a, b, c);
+  }
   for (const [row, section] of sections.entries()) {
     for (const [side, point] of section.entries()) {
       positions.push(...point);
       const value = shading(row, side);
       colors.push(...base.clone().lerp(value > 0 ? gold : umber, Math.abs(value)).toArray());
-      if (!row) continue;
+    }
+    if (!row) continue;
+    for (let side = 0; side < sides; side++) {
       const a = (row - 1) * sides + side;
       const b = (row - 1) * sides + (side + 1) % sides;
-      indices.push(a, b, b + sides, a, b + sides, a + sides);
+      face(a, b, b + sides);
+      face(a, b + sides, a + sides);
     }
   }
   const last = positions.length / 3 - sides;
@@ -36,27 +43,35 @@ function coloredShell(parent, sections, color, shading) {
 // The hairline is a curve around the skull. Extra width and length at the
 // sides make the bob read as one mass even when it turns away from the face.
 function scalp(group, look, { front, side, back, swell, uneven = 0 }) {
-  const sections = [];
-  for (let row = 0; row <= 6; row++) {
-    const t = row / 6;
-    const ring = [];
-    for (let i = 0; i < 20; i++) {
-      const angle = -i * TAU / 20;
-      const toward = Math.cos(angle);
-      const hem = toward > 0 ? side + (front - side) * toward ** 2.8 : side + (back - side) * -toward;
-      const y = THREE.MathUtils.lerp(.628, hem + Math.sin(angle * 4 + .6) * uneven, t);
-      const dims = headRing(look.body, y - .052 * (1 - t));
-      const extra = Math.sin(t * Math.PI / 2) * swell;
-      dims[0] += extra;
-      dims[1] += extra;
-      dims[2] += extra;
-      ring.push(ringPoint(dims, y, angle));
-    }
-    sections.push(ring);
-  }
-  // The final inset row turns the edge under the hairline.
-  sections.push(sections.at(-1).map(([x, y, z]) => [x * .91, y + .021, z * .91]));
+  const angles = Array.from({ length: 20 }, (_, i) => -i * TAU / 20);
+  const hems = angles.map(angle => {
+    const toward = Math.cos(angle);
+    const hem = toward > 0 ? side + (front - side) * toward ** 2.8 : side - (back - side) * toward;
+    return hem + Math.sin(angle * 4 + .6) * uneven;
+  });
+  // Match the skull's sections where the profile changes most. Roof facets
+  // built only from evenly spaced bands can cut across the temple or crown.
+  const breaks = headLevels(look.body);
+  const hatted = look.hat !== 'none';
+  const crown = hatted ? .618 : .641;
+  const lowestHem = Math.min(...hems);
+  const sections = [crown, ...breaks.filter(level => level > lowestHem), lowestHem].map(level =>
+    angles.map((angle, i) => {
+      const y = Math.max(level, hems[i]);
+      const dims = headRing(look.body, Math.max(hems[i], y - (hatted ? .018 : .042)));
+      const crownEase = THREE.MathUtils.smoothstep(y, .20, .52);
+      const clearance = hatted ? THREE.MathUtils.lerp(swell, .026, crownEase) : swell;
+      return ringPoint([dims[0] + clearance, dims[1] + clearance, dims[2] + clearance, dims[3]], y, angle);
+    })
+  );
+  sections.push(angles.map((angle, i) => {
+    const y = hems[i] + .019;
+    const [w, f, b, center] = headRing(look.body, y);
+    return ringPoint([w * .95, f * .94, b * .94, center], y, angle);
+  }));
+  const scalpIndex = group.children.length;
   coloredShell(group, sections, look.hairColor, (row, side) => Math.sin(side * .91 + row * .4) * .028 - .024);
+  group.children[scalpIndex].userData.scalp = true;
 }
 
 // Swept sections are [x, y, z, width, thickness]. Each profile has a broad
@@ -163,7 +178,7 @@ const styles = {
 // brim, including the braids and the free end of the ponytail.
 function tuckUnderHat(group) {
   group.traverse(object => {
-    if (!object.isMesh) return;
+    if (!object.isMesh || object.userData.scalp) return;
     const position = object.geometry.attributes.position;
     for (let i = 0; i < position.count; i++) {
       const y = position.getY(i);
@@ -197,7 +212,7 @@ function tuckUnderHat(group) {
 
 export function buildHair(look, showUnderHat = true) {
   const group = new THREE.Group();
-  styles[look.hair](group, look);
+  styles[look.hair](group, showUnderHat ? look : { ...look, hat: 'none' });
   if (showUnderHat && look.hat !== 'none') tuckUnderHat(group);
   return group;
 }
@@ -219,14 +234,27 @@ function hatRings(group, rings, color, ribs = false) {
 export function buildHat(look) {
   const group = new THREE.Group();
   if (look.hat === 'none') return group;
-  const tall = { quiff: .1, curls: .114, bun: .19 }[look.hair] ?? 0;
+  const color = look.hatColor ?? '#b6a36e';
+  const trim = new THREE.Color(color).lerp(new THREE.Color('#584d42'), .28);
   if (look.hat === 'beanie') {
-    hatRings(group, [[.306,.625,.495,-.007],[.456,.603,.468,-.025],[.585+tall*.4,.549,.431,-.035],[.712+tall,.396,.338,-.056],[.772+tall,.221,.208,-.078],[.796+tall,.023,.026,-.09]], '#a85f54', true);
-    hatRings(group, [[.268,.632,.505,.002],[.294,.651,.521,0],[.419,.631,.502,0],[.433,.612,.486,0]], '#bb7162', true);
+    hatRings(group, [[.306,.625,.495,-.007],[.456,.603,.468,-.025],[.585,.549,.431,-.035],
+      [.744,.396,.338,-.056],[.799,.221,.208,-.078],[.822,.023,.026,-.09]], color, true);
+    hatRings(group, [[.268,.632,.505,.002],[.294,.651,.521,0],[.419,.631,.502,0],[.433,.612,.486,0]], trim, true);
     lock(group, '#e6bb80', [[.30,.329,.453,.023,.011],[.36,.333,.434,.024,.016],[.424,.336,.401,.022,.013]], 0, 6);
-  } else {
-    hatRings(group, [[.245,.783,.637,-.013],[.279,.795,.649,-.014],[.407,.636,.494,-.012],[.652+tall,.527,.421,-.035],[.745+tall,.390,.331,-.048],[.750+tall,.027,.026,-.048]], '#b6a36e');
-    hatRings(group, [[.407,.653,.511,-.012],[.465,.640,.500,-.016],[.473,.634,.494,-.017]], '#55766e');
+  } else if (look.hat === 'flatcap') {
+    hatRings(group, [[.329,.632,.487,.025],[.422,.643,.540,.048],[.534,.584,.532,.035],
+      [.625,.472,.421,-.005],[.655,.26,.281,-.042],[.669,.024,.024,-.07]], color);
+    hatRings(group, [[.286,.432,.283,.331],[.306,.485,.31,.305],[.339,.503,.29,.26]], trim);
+    hatRings(group, [[.319,.626,.483,.012],[.342,.640,.491,.024],[.369,.636,.499,.024]], trim);
+  } else if (look.hat === 'sunhat') {
+    hatRings(group, [[.233,.934,.754,-.019],[.265,.954,.774,-.019],[.335,.641,.517,-.008],
+      [.433,.570,.449,-.013],[.589,.496,.410,-.038],[.701,.350,.304,-.057],[.726,.031,.035,-.058]], color);
+    hatRings(group, [[.339,.646,.515,-.01],[.399,.607,.478,-.015],[.418,.588,.459,-.017]], trim);
+    lock(group, '#b5785f', [[.596,.365,-.061,.012,.02],[.602,.401,-.081,.037,.034],[.589,.435,-.13,.027,.018]], 0, 7);
+  } else if (look.hat === 'bucket') {
+    hatRings(group, [[.245,.783,.637,-.013],[.279,.795,.649,-.014],[.407,.636,.494,-.012],
+      [.652,.527,.421,-.035],[.745,.390,.331,-.048],[.750,.027,.026,-.048]], color);
+    hatRings(group, [[.407,.653,.511,-.012],[.465,.640,.500,-.016],[.473,.634,.494,-.017]], trim);
   }
   return group;
 }

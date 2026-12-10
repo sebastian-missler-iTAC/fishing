@@ -1,35 +1,27 @@
-// The hero's look: a curated, palette-based set of options (no free colour picker). `state.look` holds one id per row;
-// the 3D builder (render/models/hero.js) and the character creator (ui/creator.js) both read these tables.
-// Plain data, no DOM or Three.js.
-//
-// An option carries `bodies` when it belongs to one body only (no `bodies` = unisex), `names` for a body-specific label and
-// `swap` for what it turns into when the player switches to the other body.
+// Saved looks store catalogue IDs. Resolved model looks contain hex colours.
 
 export const BODIES = [
   { id: "girl", name: "Girl" },
   { id: "guy", name: "Guy" },
 ];
 
-const G = ["girl"], B = ["guy"];
+function styles(girl, guy) {
+  return [girl, guy].flatMap((options, i) => options.map(([id, name], index) => {
+    const body = i ? "guy" : "girl";
+    const other = i ? "girl" : "guy";
+    const counterpart = (i ? girl : guy)[index]?.[0];
+    return { id, name, bodies: [body], swap: { [other]: counterpart } };
+  }));
+}
 
-export const HAIR_STYLES = [
-  { id: "crop", name: "Crop", bodies: B, swap: { girl: "pixie" } },
-  { id: "short", name: "Short" },
-  { id: "side", name: "Side part", bodies: B, swap: { girl: "bob" } },
-  { id: "tousled", name: "Tousled" },
-  { id: "curly", name: "Curly" },
-  { id: "surfer", name: "Wavy mid-length", bodies: B, swap: { girl: "long" } },
-  { id: "pixie", name: "Pixie", bodies: G, swap: { guy: "crop" } },
-  { id: "bob", name: "Bob", bodies: G, swap: { guy: "side" } },
-  { id: "long", name: "Long", bodies: G, swap: { guy: "surfer" } },
-  { id: "braid", name: "Braid", bodies: G, swap: { guy: "ponytail" } },
-  { id: "pigtails", name: "Pigtails", bodies: G, swap: { guy: "ponytail" } },
-  { id: "ponytail", name: "Ponytail" },
-  { id: "bun", name: "Bun" },
-];
+export const HAIR_STYLES = styles(
+  [["bob", "Side-swept bob"], ["braids", "Twin braids"], ["bun", "High bun"], ["ponytail", "Ponytail"]],
+  [["quiff", "Tide quiff"], ["shag", "Windblown shag"], ["crop", "Close crop"], ["curls", "Cloud curls"]]
+);
 
 export const HAIR_COLORS = [
-  { id: "blond", name: "Blond", color: "#e2b95f" },
+  { id: "blond", name: "Honey blond", color: "#e2b95f" },
+  { id: "sandy", name: "Sandy blond", color: "#d3a365" },
   { id: "lightBrown", name: "Light brown", color: "#9c6b3e" },
   { id: "darkBrown", name: "Dark brown", color: "#58392a" },
   { id: "black", name: "Black", color: "#2b2522" },
@@ -47,32 +39,19 @@ export const SKINS = [
   { id: "deep", name: "Deep", color: "#6b4330", blush: "#7a3e34" },
 ];
 
-export const FACES = [
-  { id: "none", name: "Plain" },
-  { id: "freckles", name: "Freckles" },
-  { id: "rosy", name: "Rosy cheeks", bodies: G, swap: { guy: "none" } },
-  { id: "glasses", name: "Round glasses" },
-  { id: "stubble", name: "Stubble", bodies: B, swap: { girl: "none" } },
-  { id: "moustache", name: "Moustache", bodies: B, swap: { girl: "none" } },
-  { id: "beard", name: "Beard", bodies: B, swap: { girl: "none" } },
-];
+export const FACES = styles(
+  [["freckles", "Freckles"], ["sleepy", "Sleepy eyes"], ["rosy", "Rosy cheeks"], ["glasses", "Round glasses"]],
+  [["smile", "Grin"], ["stubble", "Stubble"], ["moustache", "Moustache"], ["beard", "Beard"]]
+);
 
-export const TOP_STYLES = [
-  { id: "tee", name: "T-shirt" },
-  { id: "crop", name: "Cropped top", bodies: G, swap: { guy: "tee" } },
-  { id: "blouse", name: "Blouse", bodies: G, swap: { guy: "henley" } },
-  { id: "cardigan", name: "Cardigan", bodies: G, swap: { guy: "flannel" } },
-  { id: "dress", name: "Sundress", bodies: G, swap: { guy: "tee" } },
-  { id: "henley", name: "Henley", bodies: B, swap: { girl: "blouse" } },
-  { id: "flannel", name: "Flannel shirt", bodies: B, swap: { girl: "cardigan" } },
-  { id: "jacket", name: "Work jacket", bodies: B, swap: { girl: "cardigan" } },
-  { id: "vest", name: "Vest", bodies: B, swap: { girl: "tee" } },
-  { id: "sweater", name: "Sweater" },
-  { id: "hoodie", name: "Hoodie" },
-  { id: "smock", name: "Fisher's smock" },
-];
+export const TOP_STYLES = styles(
+  [["sweater", "Knit sweater"], ["dress", "Sundress"], ["blouse", "Puff-sleeve blouse"]],
+  [["jacket", "Work jacket"], ["overalls", "Overalls"], ["tee", "Pocket tee"]]
+);
 
 export const TOP_COLORS = [
+  { id: "clay", name: "Clay", color: "#bd6957" },
+  { id: "glass", name: "Sea glass", color: "#668478" },
   { id: "sea", name: "Sea blue", color: "#4a82b5" },
   { id: "leaf", name: "Leaf green", color: "#6f9a5a" },
   { id: "sun", name: "Sunny yellow", color: "#e3b341" },
@@ -83,16 +62,14 @@ export const TOP_COLORS = [
   { id: "slate", name: "Slate", color: "#4d5863" },
 ];
 
-export const BOTTOM_STYLES = [
-  { id: "trousers", name: "Trousers" },
-  { id: "cargo", name: "Work trousers", bodies: B, swap: { girl: "trousers" } },
-  { id: "shorts", name: "Shorts" },
-  { id: "skirt", name: "Skirt", bodies: G, swap: { guy: "trousers" } },
-  { id: "longskirt", name: "Long skirt", bodies: G, swap: { guy: "trousers" } },
-  { id: "overalls", name: "Overalls", names: { girl: "Dungarees" } },
-];
+export const BOTTOM_STYLES = styles(
+  [["skirt", "Skirt"], ["culottes", "Culottes"], ["longskirt", "Long skirt"]],
+  [["trousers", "Cuffed trousers"], ["shorts", "Deck shorts"], ["cargo", "Cargo trousers"]]
+);
 
 export const BOTTOM_COLORS = [
+  { id: "glass", name: "Sea glass", color: "#668478" },
+  { id: "marigold", name: "Marigold", color: "#e1ba76" },
   { id: "denim", name: "Denim", color: "#4d6a8f" },
   { id: "khaki", name: "Khaki", color: "#b99b69" },
   { id: "brown", name: "Brown", color: "#6d4b34" },
@@ -103,7 +80,13 @@ export const BOTTOM_COLORS = [
   { id: "pine", name: "Pine", color: "#2f6a64" },
 ];
 
+export const SHOE_STYLES = styles(
+  [["boots", "Lace-up boots"], ["loafers", "Loafers"]],
+  [["sneakers", "Sneakers"], ["deckBoots", "Deck boots"]]
+);
+
 export const SHOE_COLORS = [
+  { id: "glass", name: "Sea glass", color: "#668478" },
   { id: "leather", name: "Leather", color: "#6a4630" },
   { id: "black", name: "Black", color: "#2f2a27" },
   { id: "white", name: "White", color: "#ece6d8" },
@@ -113,11 +96,7 @@ export const SHOE_COLORS = [
 
 export const HATS = [
   { id: "none", name: "No hat" },
-  { id: "straw", name: "Straw sun hat" },
-  { id: "cap", name: "Flat cap" },
-  { id: "beanie", name: "Beanie" },
-  { id: "bucket", name: "Bucket hat" },
-  { id: "souwester", name: "Sou'wester" },
+  ...styles([["bucket", "Bucket hat"], ["sunhat", "Sun hat"]], [["beanie", "Beanie"], ["flatcap", "Flat cap"]]),
 ];
 
 export const HAT_COLORS = [
@@ -142,60 +121,97 @@ export const LOOK_ROWS = [
   { key: "topColor", label: "Top colour", list: TOP_COLORS, tab: "clothes" },
   { key: "bottom", label: "Bottom", list: BOTTOM_STYLES, tab: "clothes" },
   { key: "bottomColor", label: "Bottom colour", list: BOTTOM_COLORS, tab: "clothes" },
-  { key: "shoes", label: "Shoes", list: SHOE_COLORS, tab: "clothes" },
+  { key: "shoes", label: "Shoes", list: SHOE_STYLES, tab: "clothes" },
+  { key: "shoeColor", label: "Shoe colour", list: SHOE_COLORS, tab: "clothes" },
   { key: "hat", label: "Hat", list: HATS, tab: "hat" },
   { key: "hatColor", label: "Hat colour", list: HAT_COLORS, tab: "hat" },
 ];
 
 export const LOOK_KEYS = LOOK_ROWS.map(r => r.key);
 
-/** Normal girl and normal guy, both blond, in everyday clothes, no hat. */
 const DEFAULTS = {
-  girl: { hero: "girl", hair: "long", hairColor: "blond", skin: "light", face: "none", top: "blouse", topColor: "coral", bottom: "skirt", bottomColor: "denim", shoes: "leather", hat: "none", hatColor: "cream" },
-  guy: { hero: "guy", hair: "short", hairColor: "blond", skin: "light", face: "none", top: "sweater", topColor: "sea", bottom: "trousers", bottomColor: "brown", shoes: "leather", hat: "none", hatColor: "brown" },
+  girl: { hero: "girl", skin: "fair", face: "freckles", hair: "bob", hairColor: "blond", top: "sweater",
+    topColor: "clay", bottom: "skirt", bottomColor: "glass", shoes: "boots", shoeColor: "leather", hat: "none", hatColor: "cream" },
+  guy: { hero: "guy", skin: "light", face: "smile", hair: "quiff", hairColor: "sandy", top: "jacket",
+    topColor: "glass", bottom: "trousers", bottomColor: "marigold", shoes: "sneakers", shoeColor: "glass", hat: "none", hatColor: "brown" },
 };
 
 export const defaultLook = hero => ({ ...DEFAULTS[hero === "guy" ? "guy" : "girl"] });
+export const optionsFor = (list, hero) => list.filter(option => !option.bodies || option.bodies.includes(hero));
+export const optionName = option => option.name;
+export const pick = (list, id) => list.find(option => option.id === id) ?? list[0];
 
-const valid = (list, id) => list.some(o => o.id === id);
-
-/** A complete, valid look from anything: unknown or missing ids fall back to the default of the body (`fallbackHero` when the body is missing too). Every known id is kept, so an old save keeps its look. Never throws. */
-export function sanitizeLook(raw, fallbackHero = "girl") {
-  const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-  const hero = src.hero === "guy" || src.hero === "girl" ? src.hero : fallbackHero === "guy" ? "guy" : "girl";
+export function fitLook(raw, hero) {
   const look = defaultLook(hero);
-  for (const { key, list } of LOOK_ROWS) if (key !== "hero" && valid(list, src[key])) look[key] = src[key];
+  for (const { key, list } of LOOK_ROWS) {
+    if (key === "hero") continue;
+    const option = list.find(entry => entry.id === raw?.[key]);
+    if (option) look[key] = option.bodies && !option.bodies.includes(look.hero)
+      ? option.swap?.[look.hero] ?? look[key] : option.id;
+  }
   return look;
 }
 
-/** The options of a table that the creator offers a body: the unisex ones and that body's own. */
-export const optionsFor = (list, hero) => list.filter(o => !o.bodies || o.bodies.includes(hero));
-export const optionName = (option, hero) => option.names?.[hero] ?? option.name;
-
-/** The look turned into one of `hero`: ids that only fit the other body become their `swap` (or the body's default); colours stay. */
-export function fitLook(look, hero) {
-  const out = { ...sanitizeLook(look, hero), hero };
-  const base = defaultLook(hero);
-  for (const { key, list } of LOOK_ROWS) {
-    if (key === "hero") continue;
-    const option = list.find(o => o.id === out[key]);
-    if (option?.bodies && !option.bodies.includes(hero)) out[key] = option.swap?.[hero] ?? base[key];
-  }
-  return out;
+export function sanitizeLook(raw, fallbackHero = "girl") {
+  const hero = raw?.hero === "guy" || raw?.hero === "girl" ? raw.hero : fallbackHero;
+  return fitLook(raw, hero);
 }
 
-/** Table lookup by id (the first entry when unknown), for the renderers. */
-export const pick = (list, id) => list.find(o => o.id === id) ?? list[0];
+// Match the former catalogue to the nearest shape available on the saved body.
+const OLD_STYLES = {
+  girl: {
+    hair: { crop: "bob", short: "bob", side: "bob", pixie: "bob", tousled: "bob", curly: "bun", surfer: "ponytail",
+      long: "ponytail", braid: "braids", pigtails: "braids" },
+    face: { none: "rosy", stubble: "rosy", moustache: "rosy", beard: "rosy" },
+    top: { tee: "blouse", crop: "blouse", cardigan: "sweater", henley: "blouse", flannel: "sweater",
+      jacket: "sweater", vest: "blouse", hoodie: "sweater", smock: "blouse" },
+    bottom: { trousers: "culottes", cargo: "culottes", shorts: "culottes", overalls: "culottes" },
+    hat: { straw: "sunhat", cap: "bucket", beanie: "bucket", souwester: "bucket" },
+  },
+  guy: {
+    hair: { short: "crop", side: "quiff", tousled: "shag", curly: "curls", surfer: "shag",
+      pixie: "crop", bob: "quiff", long: "shag", braid: "shag", pigtails: "shag", ponytail: "shag", bun: "crop" },
+    face: { none: "smile", freckles: "smile", rosy: "smile", glasses: "smile" },
+    top: { crop: "tee", blouse: "tee", cardigan: "jacket", dress: "tee", henley: "tee", flannel: "jacket",
+      vest: "jacket", sweater: "jacket", hoodie: "jacket", smock: "jacket" },
+    bottom: { skirt: "shorts", longskirt: "trousers", overalls: "trousers" },
+    hat: { straw: "flatcap", cap: "flatcap", bucket: "flatcap", souwester: "flatcap" },
+  },
+};
 
-/** A random look that fits its body (`hero` when given, else a random one). `random` is any () => [0, 1) (Math.random in the UI). Hats and face extras are often left out. */
+export function migrateLook(raw, fallbackHero) {
+  const hero = raw?.hero === "guy" || raw?.hero === "girl" ? raw.hero : defaultLook(fallbackHero).hero;
+  const source = raw && typeof raw === "object" && !Array.isArray(raw) ? { ...raw, hero } : { hero };
+  for (const [key, replacements] of Object.entries(OLD_STYLES[hero])) {
+    if (typeof source[key] === "string" && Object.hasOwn(replacements, source[key])) source[key] = replacements[source[key]];
+  }
+  if (hero === "guy" && raw?.bottom === "overalls") source.top = "overalls";
+  if (SHOE_COLORS.some(option => option.id === source.shoes)) {
+    source.shoeColor = source.shoes;
+    source.shoes = hero === "girl" ? "boots" : "deckBoots";
+  }
+  return sanitizeLook(source, hero);
+}
+
+export const bottomIsBuiltIn = look => look.top === "dress" || look.top === "overalls";
+export const skirtedLook = look => look.top === "dress" || (look.top !== "overalls" && ["skirt", "longskirt"].includes(look.bottom));
+
+export function toModelLook(raw) {
+  const { hero, ...look } = sanitizeLook(raw);
+  for (const { key, list } of LOOK_ROWS) {
+    if (list[0].color) look[key] = pick(list, look[key]).color;
+  }
+  return { body: hero, ...look };
+}
+
 export function randomLook(random = Math.random, hero = null) {
   const body = hero ?? (random() < 0.5 ? "girl" : "guy");
-  const choose = list => list[Math.floor(random() * list.length) % list.length].id;
   const look = { hero: body };
   for (const { key, list } of LOOK_ROWS) {
     if (key === "hero") continue;
-    if ((key === "hat" || key === "face") && random() < (key === "hat" ? 0.6 : 0.5)) { look[key] = "none"; continue; }
-    look[key] = choose(optionsFor(list, body));
+    if (key === "hat" && random() < 0.6) { look[key] = "none"; continue; }
+    const choices = optionsFor(list, body);
+    look[key] = choices[Math.floor(random() * choices.length) % choices.length].id;
   }
   return look;
 }

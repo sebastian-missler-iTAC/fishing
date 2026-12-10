@@ -25,6 +25,8 @@ const PROFILES = {
 export const matte = color => new THREE.MeshStandardMaterial({ color, roughness: .88, flatShading: true });
 export const tint = (color, other, mix) => new THREE.Color(color).lerp(new THREE.Color(other), mix);
 
+export const headLevels = body => PROFILES[body].map(([y]) => y).reverse();
+
 export function headRing(body, y) {
   const profile = PROFILES[body];
   const high = profile.findIndex(row => row[0] >= y);
@@ -55,10 +57,10 @@ function faceZ(body, x, y) {
   return THREE.MathUtils.lerp(az, bz, (Math.abs(x) - ax) / (bx - ax)) + .005;
 }
 
-function skull(body, skin) {
+function skull(body, skin, rosy) {
   const positions = [], indices = [], colors = [];
   const complexion = new THREE.Color(skin);
-  const cheek = tint(skin, '#cb5360', .24);
+  const cheek = tint(skin, '#cb5360', rosy ? .68 : .24);
   for (const [y, ...ring] of PROFILES[body]) {
     for (let side = 0; side < SIDES; side++) {
       const point = ringPoint(ring, y, side * TAU / SIDES);
@@ -119,7 +121,9 @@ export function buildHead(look) {
   const whites = new THREE.MeshBasicMaterial({ color: '#fff1d2' });
   const freckles = matte(tint(skin, '#753629', .66));
   const lids = [], eyes = [];
-  head.add(skull(body, skin));
+  head.add(skull(body, skin, face === 'rosy'));
+
+  const frames = face === 'glasses' ? matte('#5a433d') : null;
 
   for (const side of [-1, 1]) {
     const ear = ellipsoid(head, skinTone, [side * .546, -.12, .0], [girl ? .126 : .112, girl ? .158 : .136, .09], 9, 6);
@@ -162,20 +166,34 @@ export function buildHead(look) {
         head.add(spot);
       }
     }
+    if (frames) {
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(.117, .011, 5, 16), frames);
+      rim.position.set(...atFace(x, y, .064));
+      rim.scale.y = .88;
+      rim.rotation.y = side * .23;
+      head.add(rim);
+      stroke(head, frames, [[x + side * .105, y + .021, rim.position.z - .021],
+        [side * .445, y + .027, .296], [side * .565, y + .021, .055]], .01);
+    }
   }
 
+  if (frames) {
+    stroke(head, frames, [[-.10, -.058, .458], [0, -.034, .48], [.10, -.058, .458]], .011);
+  }
   const noseY = girl ? -.165 : -.162;
   const noseWidth = girl ? .055 : .072;
   const nose = [atFace(-noseWidth, noseY - .045), atFace(0, noseY + .074),
     atFace(noseWidth, noseY - .045), atFace(0, noseY - .066), atFace(0, noseY - .025, girl ? .066 : .093)];
   surfacePatch(head, matte(tint(skin, '#ca7062', .27)), nose, [0, 4, 1, 1, 4, 2, 2, 4, 3, 3, 4, 0]);
 
-  if (face === 'beard') {
+  if (face === 'beard' || face === 'stubble') {
+    const full = face === 'beard';
     const points = [];
-    for (const [width, y, dip] of [[.368, -.277, .11], [.372, -.316, .086], [.308, -.412, .056], [.182, -.483, .035], [.08, -.524, .009]]) {
+    for (const [width, y, dip] of [[.368, full ? -.277 : -.363, .11], [.372, full ? -.316 : -.385, .086],
+      [.308, -.412, .056], [.182, -.483, .035], [.08, -.524, .009]]) {
       for (let column = 0; column <= 12; column++) {
         const t = (column - 6) / 6;
-        points.push(atFace(t * width, y + dip * t ** 2, .016));
+        points.push(atFace(t * width, y + dip * t ** 2, full ? .023 : .010));
       }
     }
     const indices = [];
@@ -185,7 +203,23 @@ export function buildHead(look) {
         indices.push(a, b, b + 1, a, b + 1, a + 1);
       }
     }
-    surfacePatch(head, matte(tint(hairColor, '#432b26', .51)), points, indices);
+    const pigment = tint(hairColor, '#432b26', .51);
+    surfacePatch(head, matte(full ? pigment : tint(skin, pigment, .40)), points, indices);
+    const flecks = matte(tint(full ? pigment : skin, '#432b26', .58));
+    for (const [x, y] of [[-.27, -.397], [-.186, -.427], [-.073, -.449], [.035, -.464], [.114, -.44], [.223, -.418], [.295, -.375]]) {
+      const fleck = new THREE.Mesh(new THREE.CircleGeometry(full ? .011 : .009, 5), flecks);
+      fleck.position.set(...atFace(x, y, full ? .037 : .021));
+      fleck.scale.y = .62;
+      fleck.rotation.y = x * 1.1;
+      head.add(fleck);
+    }
+  }
+  if (face === 'moustache') {
+    const bristle = matte(tint(hairColor, '#432b26', .57));
+    const outline = [[-.177, -.269], [-.107, -.247], [-.044, -.253], [0, -.27], [.044, -.253],
+      [.107, -.247], [.177, -.269], [.115, -.298], [.050, -.304], [0, -.284], [-.050, -.304], [-.115, -.298]];
+    const points = [...outline.map(([x, y]) => atFace(x, y, .019)), atFace(0, -.277, .057)];
+    surfacePatch(head, bristle, points, outline.flatMap((_, i) => [12, (i + 1) % outline.length, i]));
   }
 
   const mouthY = face === 'beard' ? -.352 : -.315;

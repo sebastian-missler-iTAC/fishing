@@ -17,7 +17,7 @@ import { sanitizeHuntTour } from "./huntTour.js";
 import { MAP } from "./map.js";
 import { sanitizeBait } from "./bait.js";
 import { emptyCellar, MAX_CELLAR_TIER } from "./cellar.js";
-import { defaultLook, sanitizeLook } from "./look.js";
+import { defaultLook, migrateLook, sanitizeLook } from "./look.js";
 import { defaultParking, isVehicleWalkable } from "./vehicles.js";
 import { sanitizeLetters, sanitizeSecrets, SECRETS } from "./letters.js";
 import { sanitizeClues } from "./clues.js";
@@ -34,7 +34,7 @@ import { cleanGame, sanitizeHuntLog, sanitizeLegendSeen, sanitizeBundles, saniti
 // v12: the open world (320 x 440 map, new coordinates, fishing permits instead of construction barriers). Older saves cannot be loaded: a New
 // Game is required. They are kept untouched in storage and listed as "Old version" (see isCurrentSave).
 // v13: rarity and sale records for hunted wildlife. Existing open-world saves still load.
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 export const TROPHY_SLOTS = 3;
 
 export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
@@ -292,7 +292,7 @@ export function deserialize(data) {
   s.leads = sanitizeLeads(data.leads); // older saves lack it: their clues show as legacy leads (allLeads)
   s.leadsSeen = sanitizeLeadsSeen(data.leadsSeen, s.leads);
   s.villagerTalk = sanitizeTalk(data.villagerTalk, s.day); // older v12/v13 saves lack it
-  s.look = sanitizeLook(data.look, data.hero); // older saves lack it: they keep their hero and get its default look
+  s.look = data.version < 14 ? migrateLook(data.look, data.hero) : sanitizeLook(data.look, data.hero);
   s.hero = s.look.hero;
   // Hunting fields: older v12 saves simply lack them.
   s.weapons = hunterOpen(s) ? sanitizeWeapons(data.weapons) : []; // Hugo only sells to Forest Lake permit holders
