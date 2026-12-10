@@ -254,7 +254,13 @@ export function createProjectsView(scene, M, secrets) {
   scene.add(lamp);
   const lit = { stage: 0, near: null, far: null }; // the live parts (beam rig, water glow) of the finished lighthouse, per copy
   const lighthousePost = key => (group, stage) => {
-    group.traverse(o => { if (o.isMesh && (NO_SHADOW.has(o.material) || o.material === M.foam)) o.castShadow = false; });
+    // Transparent parts draw after the sea in a fixed order (the sort by distance flipped as the player walked around): glass, foam, glow, beam.
+    group.traverse(o => {
+      if (!o.isMesh) return;
+      if (NO_SHADOW.has(o.material) || o.material === M.skerryFoam) o.castShadow = false;
+      if (o.material === LH.glass) o.renderOrder = 1;
+      else if (o.material === M.skerryFoam) o.renderOrder = 2;
+    });
     lit[key] = null;
     if (stage < 4) return;
     const rig = makeBeamRig(), glow = key === "near" ? makeLitWaterGlow() : null;

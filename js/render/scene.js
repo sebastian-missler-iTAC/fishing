@@ -1299,7 +1299,7 @@ export function createRenderer(canvas) {
     if (vane.visible) vane.userData.fish.rotation.y = Math.sin(elapsed * 0.4) * 0.8;
     if (carvedWhale.visible) carvedWhale.rotation.set(0, 0.5 + Math.sin(elapsed * 0.5) * 0.12, Math.sin(elapsed * 0.8) * 0.03);
     env.buoys.forEach((b, i) => { b.position.y = SEA_Y + waveHeight(b.position.x, b.position.z, elapsed); b.rotation.z = Math.sin(elapsed * 1.3 + i) * 0.18; });
-    M.foam.opacity = 0.35 + Math.sin(elapsed * 1.2) * 0.2;
+    M.foam.opacity = M.skerryFoam.opacity = 0.35 + Math.sin(elapsed * 1.2) * 0.2;
 
     // Ducks paddle around the lakes.
     ducks.forEach((d, i) => {

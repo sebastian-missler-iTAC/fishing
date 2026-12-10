@@ -273,6 +273,7 @@ function cairn(k, M, yaw) {
 }
 
 /** A fisher's hut: stone footing, vertical boards in mixed tones, a red pitched roof, a blue door and shutters, crab pots and a barrel. */
+const HUT_SCALE = 1.45;
 function hut(k, M, yaw) {
   k.push(0, 0, 0, yaw);
   const W = 2.5, D = 2.0, H = 1.55;
@@ -338,7 +339,7 @@ export function buildTernIsle(k, M, isle) {
     else if (kind === "windPine") tree(k, M, "windPine", s);
     else if (kind === "boulder") rock(k, M, s, x + z);
     else if (kind === "driftwood") { k.push(0, 0, 0, yaw, s); driftwood(k, M, round(x + z)); k.pop(); }
-    else if (kind === "hut") hut(k, M, yaw);
+    else if (kind === "hut") { k.push(0, 0, 0, 0, HUT_SCALE); hut(k, M, yaw); k.pop(); } // 1.45x so the door is about 1.9 high (the player is 1.7)
     else if (kind === "cairn") cairn(k, M, yaw);
     k.pop();
   }
