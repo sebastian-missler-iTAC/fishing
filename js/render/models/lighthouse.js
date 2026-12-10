@@ -189,24 +189,27 @@ function tempTop(k, M) {
 }
 
 // --- Scaffolding, hoist, piles --------------------------------------------------------------------------------------
-/** A square scaffold round the tower up to `top` above the platform. `sides` leaves one or more faces off (later stages). */
-function scaffold(k, M, top, { planks = true, open = false } = {}) {
+/** A square scaffold round the tower up to `top` above the platform. `open` leaves the east face off, `clear` also keeps the
+ *  camera-facing south face free of rails, planks and braces (only the corner posts stay) so the tower front stays readable. */
+function scaffold(k, M, top, { planks = true, open = false, clear = false } = {}) {
   const half = 2.95, x = TOWER.x, z = TOWER.z, levels = [];
   for (let y = 1.7; y < top; y += 1.9) levels.push(y);
   for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.part(G.cyl(0.07, 0.09, top, 6), (sx + sz) % 2 ? M.wood : M.woodDark, [x + sx * half, T + top / 2, z + sz * half]);
   levels.forEach((y, i) => {
     for (const s of [-1, 1]) {
-      box(k, M.woodDark, half * 2 + 0.2, 0.1, 0.1, x, T + y, z + s * half);
-      if (!(open && s > 0)) box(k, M.woodDark, 0.1, 0.1, half * 2 + 0.2, x + s * half, T + y, z);
+      if (!(clear && s > 0)) box(k, M.woodDark, half * 2 + 0.2, 0.1, 0.1, x, T + y, z + s * half);
+      if (!((open || clear) && s > 0)) box(k, M.woodDark, 0.1, 0.1, half * 2 + 0.2, x + s * half, T + y, z);
     }
     if (planks && i % 2 === 0) {
-      for (let p = 0; p < 4; p++) box(k, p % 2 ? M.plank : M.woodLight, half * 2 + 0.3, 0.07, 0.34, x, T + y + 0.09, z + half - 0.17 - p * 0.35);
-      box(k, M.woodDark, half * 2 + 0.3, 0.2, 0.05, x, T + y + 0.3, z + half + 0.1); // toe board
+      const side = clear ? -1 : 1; // the working deck sits on the back (north) side when `clear`
+      for (let p = 0; p < 4; p++) box(k, p % 2 ? M.plank : M.woodLight, half * 2 + 0.3, 0.07, 0.34, x, T + y + 0.09, z + side * (half - 0.17 - p * 0.35));
+      box(k, M.woodDark, half * 2 + 0.3, 0.2, 0.05, x, T + y + 0.3, z + side * (half + 0.1)); // toe board
     }
   });
   // Diagonal braces on the front and the east face, a ladder on the west face.
-  rod(k, M.wood, 0.035, [x - half, T + 0.2, z + half + 0.05], [x + half, T + Math.min(top, levels[levels.length - 1] ?? top), z + half + 0.05], 4);
-  if (!open) rod(k, M.wood, 0.035, [x + half + 0.05, T + 0.2, z + half], [x + half + 0.05, T + Math.min(top, levels[levels.length - 1] ?? top), z - half], 4);
+  if (!clear) rod(k, M.wood, 0.035, [x - half, T + 0.2, z + half + 0.05], [x + half, T + Math.min(top, levels[levels.length - 1] ?? top), z + half + 0.05], 4);
+  if (clear) rod(k, M.wood, 0.035, [x - half, T + 0.2, z - half - 0.05], [x + half, T + Math.min(top, levels[levels.length - 1] ?? top), z - half - 0.05], 4);
+  if (!open && !clear) rod(k, M.wood, 0.035, [x + half + 0.05, T + 0.2, z + half], [x + half + 0.05, T + Math.min(top, levels[levels.length - 1] ?? top), z - half], 4);
   const lx = x - half - 0.2, lz = z + 0.4;
   for (const s of [-0.22, 0.22]) rod(k, M.woodLight, 0.04, [lx, T, lz + s - 0.2], [lx - 0.1, T + top - 0.5, lz + s - 0.2], 4);
   for (let y = 0.4; y < top - 0.6; y += 0.45) box(k, M.woodLight, 0.06, 0.05, 0.5, lx - y * 0.02, T + y, lz - 0.2);
@@ -309,7 +312,7 @@ export function buildLighthouse(k, M, stage, { rocks = true } = {}) {
       gull(k, 0.2, T + TOWER.base + 2.9, 0.3, -0.5);
       gull(k, 2.4, T + 0.6, 0.1, 2.2);
     } else {
-      scaffold(k, M, 5.6);
+      scaffold(k, M, 5.6, { clear: true });
       hoist(k, M, 5.6);
       piles(k, M, 1);
       gull(k, 4.4, 1.35, -3.6, 2.0);

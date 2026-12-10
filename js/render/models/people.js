@@ -319,7 +319,7 @@ function vest(rig, pockets = true) {
   }
 }
 
-export function canvasVest(rig, trim = rig.trim, dark = rig.dark) {
+export function canvasVest(rig, trim = rig.trim, dark = rig.dark, grow = 1, reshape = null) {
   const { torso, shape } = rig;
   // Open from neck to hem. The curved sides join under both sleeves and across the back.
   const rings = 4;
@@ -335,11 +335,11 @@ export function canvasVest(rig, trim = rig.trim, dark = rig.dark) {
       const phi = Math.PI * 0.5 + neckline[ring] * 0.5 + (i / segments) * (TAU - neckline[ring]);
       const normal = [-Math.cos(phi) * radial, Math.cos(theta), Math.sin(phi) * radial];
       const index = ring * (segments + 1) + i;
-      position.setXYZ(index, ...normal);
+      position.setXYZ(index, ...(reshape ? reshape(...normal) : normal));
       normals.setXYZ(index, ...normal);
     }
   }
-  mesh(torso, trim, geometry, 0, shape.chest, 0).scale.set(shape.width * 1.078, shape.chestHeight * 1.046, shape.depth * 1.1);
+  mesh(torso, trim, geometry, 0, shape.chest, 0).scale.set(shape.width * 1.078 * grow, shape.chestHeight * 1.046, shape.depth * 1.1 * grow);
   egg(torso, dark, detail, shape.width * 0.55, shape.chest - 0.065, shape.depth * 0.93, 0.064, 0.041, 0.021);
 }
 
@@ -1062,8 +1062,14 @@ function villagerActivity(rig, state, t, { weight = 1 } = NO_POSE_OPTIONS) {
   }
 }
 
-/** Time is in seconds. Every pose resets its joint transforms before applying offsets. */
+/** Time is in seconds. Every pose resets its joint transforms before applying offsets. A style may hang a post-step on
+ *  `rig.afterPose(rig, state)` (the hero's split skirt follows the legs when seated). */
 export function animatePerson(rig, t, state = "idle", options = NO_POSE_OPTIONS) {
+  poseFigure(rig, t, state, options);
+  rig.afterPose?.(rig, state);
+}
+
+function poseFigure(rig, t, state, options) {
   const { shape, body, torso, head, arms, legs, shoes, rod, knees, bow, rifle } = rig;
   const walking = state === "walk" || state === "run";
   const running = state === "run";

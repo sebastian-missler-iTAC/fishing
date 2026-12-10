@@ -7,7 +7,7 @@ import { THREE, finish, mesh, egg, cord, small, detail } from "./softKit.js";
 import { person, addRod, addHuntingProps, addRideLegs, spool } from "./people.js";
 import { markShared } from "../kit.js";
 import { sanitizeLook, pick, SKINS, HAIR_COLORS, TOP_COLORS, BOTTOM_COLORS, SHOE_COLORS, HAT_COLORS } from "../../game/look.js";
-import { hex, darker, lighter, mixColor, headGeometry } from "./heroKit.js";
+import { hex, darker, lighter, mixColor, headGeometry, torsoGeometry } from "./heroKit.js";
 import { buildHair, buildHat } from "./heroHair.js";
 import { buildTop, buildBottoms } from "./heroClothes.js";
 
@@ -40,6 +40,9 @@ export function makeHero(rawLook) {
       straw: finish(0xe3c57c), strawDark: finish(0xc6a25a),
       belt: finish(0x5a3d2b), brass: finish(0xd0aa5c), wood: finish(0x9a6a47), cream: finish(0xf2e6c9), accent: finish(0xc9533f),
     };
+    rig.heroKind = look.hero;
+    const torsoGeo = torsoGeometry(look.hero); // the guy has a squarer block than the girl's egg
+    if (torsoGeo) rig.torso.children.find(c => c.isMesh).geometry = torsoGeo;
     const ctx = { look, guy, skin, hairC };
     buildHead(rig, ctx, mats);
     buildHair(rig, look, mats);

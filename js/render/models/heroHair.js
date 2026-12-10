@@ -230,9 +230,14 @@ function band(head, mat, y, rx, rz, tube) {
   return ring;
 }
 
+const HAT_TILT = { straw: -0.2, cap: -0.3, beanie: -0.26, bucket: -0.2, souwester: -0.14 };
+
 export function buildHat(rig, look, m) {
   if (look.hat === "none") return;
-  const { head } = rig;
+  // Every hat is worn pushed back a little on a pivot of its own: from the high game camera the crown and brim would
+  // otherwise cover the eyes (check any change with tools/hero-lab.html, view "zoom").
+  const head = pivot(rig.head);
+  head.rotation.x = HAT_TILT[look.hat] ?? -0.16;
   const [w, h, d] = rig.shape.face;
   const rimY = h * 0.3; // every hat sits on the forehead, above the brows
   /** A crown: the upper part of a sphere centred at `cy`, half-height `sy`, cut off at the rim height. */
@@ -244,8 +249,8 @@ export function buildHat(rig, look, m) {
   switch (look.hat) {
     case "straw": {
       crown(m.straw, h * 0.1, h * 1.1);
-      const brim = egg(head, m.straw, oval, 0, rimY, d * 0.04, w * 1.8, 0.02, d * 1.9);
-      brim.rotation.x = 0.07;
+      const brim = egg(head, m.straw, oval, 0, rimY, -d * 0.1, w * 1.8, 0.02, d * 1.46); // short in front, so the camera still sees the face
+      brim.rotation.x = -0.12;
       band(head, m.hat, rimY + h * 0.07, w * 1.15, d * 1.18, 0.018);
       const bow = egg(head, m.hat, small, 0, rimY + h * 0.08, -d * 1.17, 0.04, 0.03, 0.025);
       bow.castShadow = false;
@@ -254,8 +259,8 @@ export function buildHat(rig, look, m) {
     case "cap": {
       crown(m.hat, h * 0.45, h * 0.7, 1.2, 1.22);
       band(head, m.hatDark, rimY + h * 0.02, w * 1.13, d * 1.15, 0.012);
-      const visor = egg(head, m.hatDark, small, 0, rimY + h * 0.02, d * 1.12, w * 0.74, 0.016, d * 0.5);
-      visor.rotation.x = 0.22;
+      const visor = egg(head, m.hatDark, small, 0, rimY + h * 0.02, d * 1.03, w * 0.74, 0.016, d * 0.35);
+      visor.rotation.x = 0.1;
       egg(head, m.hatDark, detail, 0, h * 1.14, 0, 0.022, 0.014, 0.022).castShadow = false;
       break;
     }
@@ -268,15 +273,16 @@ export function buildHat(rig, look, m) {
     case "bucket": {
       const body = mesh(head, m.hat, frustum(0.9, 1, 1), 0, rimY + h * 0.36, 0);
       body.scale.set(w * 1.16, h * 0.72, d * 1.2);
-      const brim = mesh(head, m.hat, frustum(1, 1.7, 0.06, true), 0, rimY - 0.008, d * 0.02);
-      brim.scale.set(w * 1.15, 1, d * 1.2);
+      const brim = mesh(head, m.hat, frustum(1, 1.5, 0.06, true), 0, rimY - 0.004, -d * 0.1);
+      brim.rotation.x = -0.12;
+      brim.scale.set(w * 1.15, 1, d * 1.05);
       band(head, m.hatDark, rimY + h * 0.1, w * 1.14, d * 1.18, 0.016);
       break;
     }
     case "souwester": {
       crown(m.hat, h * 0.1, h * 1.05, 1.14, 1.16);
-      const front = egg(head, m.hat, oval, 0, rimY + 0.004, d * 0.98, w * 1.3, 0.016, d * 0.62);
-      front.rotation.x = 0.28;
+      const front = egg(head, m.hat, oval, 0, rimY + 0.004, d * 0.92, w * 1.3, 0.016, d * 0.4);
+      front.rotation.x = 0.1;
       const flap = egg(head, m.hat, oval, 0, rimY - h * 0.42, -d * 1.05, w * 1.2, h * 0.62, d * 0.3);
       flap.rotation.x = -0.34;
       band(head, m.hatDark, rimY + h * 0.06, w * 1.13, d * 1.15, 0.014);
