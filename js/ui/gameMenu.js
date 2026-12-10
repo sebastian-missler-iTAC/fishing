@@ -30,7 +30,7 @@ export function createGameMenu(handlers) {
   const rename = byId("rename-dialog");
   const renameInput = byId("rename-input");
   const renameCancel = byId("rename-cancel");
-  const creator = createCreator({ heroPreview: handlers.heroPreview });
+  const creator = createCreator({ heroPreview: handlers.heroPreview, sound: handlers.sound });
   const pauseStatus = byId("pause-save-status");
   const titleStatus = byId("title-menu-status");
   const loadStatus = byId("load-menu-status");

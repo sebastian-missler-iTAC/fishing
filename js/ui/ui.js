@@ -1185,6 +1185,7 @@ export function createUI(handlers) {
   function openBag() { bagSelection = null; renderBag(); showModal(el.bag); }
   function openGarage(s) { state = s; setHeadPortrait($("garage-dialog").querySelector(".panel-icon"), "rosa", ICONS.truck); renderGarage(); showModal(el.garage); }
   function openCooler(s) { state = s; renderCooler(); showModal(el.cooler); }
+  el.cellar.addEventListener("close", () => handlers.sound?.("hatchClose"));
   function openCellar(s) { state = s; cellarDialog.render(); showModal(el.cellar); }
   function openBoard(section = "fish") {
     boardTab = section;

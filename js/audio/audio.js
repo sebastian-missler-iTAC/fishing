@@ -3,6 +3,7 @@
 // effects. Volumes are tiny preferences in localStorage.
 
 import { createWorldAudio } from "./worldAudio.js";
+import { createSfx } from "./sfx.js";
 import { soundscapeAt } from "../game/soundscape.js";
 
 const PREFS_KEY = "driftwood-cove-audio";
@@ -51,7 +52,7 @@ export function createAudio() {
   let white, brown, reverb;
   let meterNode = null;
   const music = { key: null, deck: null, queue: {}, last: {} }; // queue: shuffled tracks left per key, last: track played last
-  const timers = { crackle: 0, tick: 0, creak: 0, drip: 0, hum: 0 };
+  const timers = { crackle: 0, tick: 0, bell: 0, creak: 0, drip: 0, hum: 0 };
   const nature = { biome: undefined, blend: 1, last: 0 };
 
   // --- Graph ------------------------------------------------------------------------------
@@ -202,18 +203,9 @@ export function createAudio() {
 
   // --- Sound effects -----------------------------------------------------------------------------------
   const S = () => bus.sfx;
+  const extra = createSfx({ tone, noise, S, now: () => ctx.currentTime, brown: () => brown });
   const SFX = {
-    step(surface) {
-      const t = ctx.currentTime, v = rand(0.85, 1.15);
-      // Audible on small speakers: energy sits in the 250 Hz – 3 kHz range, soft attack, no harsh highs.
-      const knock = (freq, peak) => tone(S(), { freq: freq * v, glide: freq * 0.7, type: "triangle", t, peak, attack: 0.006, decay: 0.06 });
-      const brush = (freq, q, peak, decay) => noise(S(), { t, peak, type: "bandpass", freq: freq * v, q, attack: 0.012, decay });
-      if (surface === "wood") { knock(320, 0.07); brush(1300, 1.2, 0.02, 0.04); }
-      else if (surface === "path") { brush(1900, 1.1, 0.1, 0.05); brush(2900, 2, 0.035, 0.03); knock(240, 0.035); }
-      else if (surface === "stone") { knock(270, 0.06); brush(2300, 1.4, 0.045, 0.035); }
-      else if (surface === "sand") { brush(1200, 0.7, 0.11, 0.1); knock(200, 0.02); }
-      else { brush(1500, 0.9, 0.09, 0.07); knock(220, 0.03); }
-    },
+    ...extra,
     cast() { const t = ctx.currentTime; noise(S(), { t, peak: 0.12, freq: 500, sweep: 2600, q: 1.2, attack: 0.08, decay: 0.3 }); },
     plop() { const t = ctx.currentTime; tone(S(), { freq: 700, glide: 170, t, peak: 0.16, decay: 0.12 }); noise(S(), { t, peak: 0.06, type: "lowpass", freq: 900, decay: 0.2 }); },
     nibble() { const t = ctx.currentTime; tone(S(), { freq: 980, glide: 620, t, peak: 0.05, decay: 0.05 }); },
@@ -290,6 +282,8 @@ export function createAudio() {
     /** Currently playing music file (for automated checks). */
     get track() { return music.deck ? music.deck.el.src.split("/").pop() : null; },
     setPref(name, value) { prefs[name] = value; savePrefs(prefs); applyVolumes(); },
+    /** Names of every sound effect (for tools/sfx.html). */
+    get sounds() { return Object.keys(SFX); },
     play(name, ...args) {
       if (!ctx || ctx.state !== "running" || prefs.muted || !prefs.sfx) return;
       try { SFX[name]?.(...args); } catch (err) { console.warn("sfx failed", name, err); }
@@ -333,6 +327,8 @@ export function createAudio() {
       world.setTimeOfDay(cave ? "night" : env.bucket);
       world.setWeather(cave ? "clear" : env.weather);
       world.setActive(!prefs.muted && prefs.ambience > 0);
+      // The lit lighthouse rings a soft bell now and then, louder the closer you are (env.lighthouse 0..1, 0 when far or dark).
+      if (env.lighthouse > 0.02 && now > timers.bell) { this.play("lighthouseBell", env.lighthouse); timers.bell = now + rand(7, 10); }
       if (prefs.muted || !prefs.ambience) return;
       if (cave) {
         // Underground: water drips in the dark, now and then a low shift of the rock. Nothing else.
