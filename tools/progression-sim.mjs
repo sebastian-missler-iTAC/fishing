@@ -16,14 +16,22 @@ import { handIn, reachableLocations } from "../js/game/orders.js";
 import { BAITS } from "../js/game/bait.js";
 import { projectDone, missingConditions } from "../js/game/projects.js";
 import { gearAt, REFERENCE_TIER, winRate } from "./balance-sim.mjs";
+import { rate as humanRate } from "./fight-sim.mjs";
 
+// Player model. "human" (default) uses the fight-sim human model: reaction 220-480 ms, tracking noise, attention lapses, a
+// missed hook or a nibble struck too early. The catch rate per cast comes out at about 70-90% at stage gear (it dips to 55-65%
+// at the Mountain Lake and in the far waters, where the stage gear is rough). On top of that every cast costs HUMAN_CAST_OVERHEAD_S
+// of aiming, charging, looking around and re-casting that a bot never spends, and the first minutes go into Wren's tour. Pass
+// model "bot" for the old machine-like best case (balance-sim bot, 220 ms, no overhead).
+export const HUMAN_CAST_OVERHEAD_S = 4;
+export const TOUR_S = 300; // Wren's tour, the first catch and the shop visit before the real fishing starts
 const HOOK_RATE = { lake: 0.95, forestLake: 0.93, river: 0.9, forestRiver: 0.89, mountainLake: 0.87, mine: 0.87, sea: 0.86, offshore: 0.82, trench: 0.78 }; // bites hooked (nibbles, reaction)
 const CARD_S = 3;
 
 // Vehicles. Mirror VEHICLES in content.js once merged (prices and speeds are defined here only for now).
 export const WALK_SPEED = 6.5; // units per second
-export const BIKE = { price: 700, speedMult: 1.6 }; // everywhere; buyable after the Forest Lake permit
-export const TRUCK = { price: 12000, roadMult: 2.25, trailMult: 2.25, coolerSlots: 20 }; // buyable after the Sea permit
+export const BIKE = { price: C.VEHICLES.bike.price, speedMult: C.VEHICLES.bike.speed }; // everywhere; buyable after the Forest Lake permit
+export const TRUCK = { price: C.VEHICLES.truck.price, roadMult: C.VEHICLES.truck.speed, trailMult: C.VEHICLES.truck.speed, coolerSlots: C.VEHICLES.truck.coolerSlots }; // buyable after the Sea permit
 import { KIOSK_RATE } from "../js/game/content.js"; // kiosks pay 90% of the price, Mira (any village shop) 100%
 export { KIOSK_RATE };
 export const KIOSK_MAX_WALK_S = 40; // village round trip longer than this (with the transport owned) -> sell at the local kiosk
@@ -71,13 +79,18 @@ export function buyVisit(loc, own = {}) {
 
 const cache = new Map();
 const tierKey = s => `${s.gear.rod}${s.gear.reel}${s.gear.line}|${JSON.stringify(s.skills)}`;
-function fight(state, loc) {
-  const k = `${loc}|${tierKey(state)}`;
-  if (!cache.has(k)) cache.set(k, winRate(state, loc, { n: 150 }));
+const ordinary = f => !f.legendary && !f.giant && !f.weather && !f.bait && !f.pier;
+/** { win: landed per cast, hook: share of bites hooked, time: seconds per hooked fight } for the player model. */
+function fight(state, loc, model = "human") {
+  const k = `${model}|${loc}|${tierKey(state)}`;
+  if (!cache.has(k)) {
+    if (model === "bot") { const r = winRate(state, loc, { n: 150 }); cache.set(k, { win: r.win * HOOK_RATE[loc], hook: HOOK_RATE[loc], time: r.time }); }
+    else { const r = humanRate(state, loc, C.FISH.filter(f => f.location === loc && ordinary(f)), 200); cache.set(k, { win: r.cast, hook: r.hook, time: r.time }); }
+  }
   return cache.get(k);
 }
 /** Expected coins, XP and seconds per cast at a place (averaged over times of day, clear weather). */
-export function perCast(state, loc, own = {}) {
+export function perCast(state, loc, own = {}, model = "human") {
   const stats = fishing.getStats(state, "day", "clear");
   const rareMult = stats.rareWeightMult * (1 + C.CAST.depthRare * AVG_DEPTH(state.gear.rod));
   let value = 0, xp = 0, n = 0;
@@ -94,33 +107,25 @@ export function perCast(state, loc, own = {}) {
     }
     n++;
   }
-  const fr = fight(state, loc), land = HOOK_RATE[loc] * fr.win;
-  const secs = 0.6 + 3.5 * stats.biteWaitMult + 0.4 + HOOK_RATE[loc] * fr.time + CARD_S;
+  const fr = fight(state, loc, model), land = fr.win;
+  const secs = 0.6 + 3.5 * stats.biteWaitMult + 0.4 + fr.hook * fr.time + CARD_S + (model === "bot" ? 0 : HUMAN_CAST_OVERHEAD_S);
   const trip = sellTrip(loc, own), cap = bagCapacity(state) + (own.truck ? TRUCK.coolerSlots : 0);
   const fullPrice = value / n; // coins per fish at the village price
   const coinsPerFish = fullPrice * trip.rate;
   const totalSecs = secs + land / cap * trip.secs;
-  return { value: coinsPerFish * land, xp: (xp / n) * land, secs: totalSecs, land, coinsPerFish, fullPrice, kiosk: trip.kiosk, cap };
+  return { value: coinsPerFish * land, xp: (xp / n) * land, secs: totalSecs, land, hook: fr.hook, coinsPerFish, fullPrice, kiosk: trip.kiosk, cap };
 }
 
-// Purchase order: the fishing permits in their fixed order (each needs the one before it), with the tier-1/2 tackle in
-// between (the river is fine at tier 0: ~97% wins). The bike comes with the Forest River (the long trips to the Forest River and the Mountain Lake are what it is for), the truck after the boat (its cooler and full-price
-// sales pay back offshore first).
+// Purchase order: the fishing permits in their fixed order (each needs the one before it), with the tier-1/2/3 tackle in
+// between (the river is fine at tier 0: ~97% wins). The bike comes right after the first permit (it makes the lake and
+// the river trips short), the first bag upgrade before the river, the truck after the boat (its cooler and full-price sales
+// pay back offshore first). The four restoration projects are bought on the way (coins only in the sim; the catches they ask
+// for are folded into PROJECT_EXTRA_S).
 export const PLAN = [
-  ["permit", "forestLake"], ["permit", "river"], ["permit", "forestRiver"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"],
-  ["permit", "mountainLake"], ["bike"], ["permit", "sea"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"],
-  ["bag"], ["boat"], ["truck"],
-  ["gear", "rod"], ["gear", "reel"], ["gear", "line"], ["bag"], ["trawler"],
-  ["harpoon"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"],
-];
-// The same plan with the first two restoration projects bought on the way (coins only in the sim; the catches they ask for
-// are folded into PROJECT_EXTRA_S). The pier comes after the bike, the mine after the boat (it also needs level 10), the lighthouse last (a late night-fishing bonus).
-export const PLAN_WITH_PROJECTS = [
-  ["permit", "forestLake"], ["permit", "river"], ["permit", "forestRiver"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"],
-  ["permit", "mountainLake"], ["bike"], ["project", "forestPier"], ["permit", "sea"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"],
-  ["bag"], ["boat"], ["project", "oldMine"], ["truck"],
-  ["gear", "rod"], ["gear", "reel"], ["gear", "line"], ["bag"], ["trawler"],
-  ["harpoon"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"], ["project", "lighthouse"],
+  ["permit", "forestLake"], ["bike"], ["bag"], ["permit", "river"], ["permit", "forestRiver"], ["gear", "rod"], ["gear", "reel"], ["gear", "line"],
+  ["gear", "rod"], ["gear", "reel"], ["gear", "line"], ["permit", "mountainLake"], ["project", "forestPier"], ["project", "oldMine"], ["permit", "sea"],
+  ["boat"], ["bag"], ["truck"], ["gear", "rod"], ["project", "lighthouse"], ["gear", "reel"], ["gear", "line"], ["trawler"],
+  ["harpoon"], ["gear", "rod"], ["gear", "reel"], ["project", "islandBridge"], ["gear", "line"],
 ];
 // Extra play time per project (s) for what the catches cost: 5 Forest Lake fish are a few casts, the mine wants 2 highland animals
 // (rifle country, sparse) plus one more big animal, ~4 min of hunting each.
@@ -129,21 +134,46 @@ const SKILL_ORDER = ["steady_hands", "strong_arm", "haggler", "iron_grip", "extr
   "quick_reflexes", "steady_hands", "strong_arm", "keen_eye", "second_wind", "haggler", "iron_grip", "extra_pockets", "good_neighbour", "fish_finder",
   "patience", "patience", "keen_eye", "trophy_hunter", "iron_grip", "keen_eye"];
 
-/** Play the purchase plan; returns the milestones [{ key, t (s), label }]. `log` prints each event. */
-export function simulate({ log = () => {}, plan = PLAN } = {}) {
+/** Design targets in minutes of active play: [step key, label, minutes]. Steps not listed here still happen in the plan. */
+export const TARGETS = [
+  ["permit:forestLake", "Forest Lake permit", 15], ["bike", "Bike", 25], ["permit:river", "Mountain River permit", 50],
+  ["permit:forestRiver", "Forest River permit", 105], ["permit:mountainLake", "Mountain Lake permit", 180], ["project:forestPier", "Forest Lake Pier", 215],
+  ["project:oldMine", "Old Mine", 255], ["permit:sea", "Sea Shore permit", 300], ["boat", "Boat", 420], ["truck", "Truck", 540],
+  ["project:lighthouse", "Lighthouse", 660], ["trawler", "Trawler", 780], ["harpoon", "Harpoon", 1020], ["project:islandBridge", "Island Bridge", 1350],
+  ["tier4", "Last tier-4 part", 1500],
+];
+export const TARGET_TOLERANCE = 0.15;
+
+/** The key of a plan step as it stands now (gear and bag steps carry their tier). */
+const stepKey = (state, [kind, what]) => kind === "gear" ? `gear:${what}:${state.gear[what] + 1}` : kind === "bag" ? `bag:${state.bag + 1}` : kind === "permit" || kind === "project" ? `${kind}:${what}` : kind;
+
+/** Play the purchase plan; returns the milestones [{ key, t (s), label }] and every purchase in `events` ({ key, t }).
+ *  `prices` overrides a step's price by its key (used when retuning); `log` prints each event. */
+export function simulate({ log = () => {}, plan = PLAN, model = "human", prices = {}, maxHours = 60 } = {}) {
   const state = createState(7);
   state.permits = [];
-  const own = {}, marks = [];
-  const priceOfStep = ([kind, what]) => {
-    if (kind === "gear") return C.GEAR[what][state.gear[what] + 1]?.price;
-    if (kind === "permit") return state.permits.includes(what) ? undefined : C.PERMIT_BY_ID[what].price;
-    if (kind === "bag") return C.BAGS[state.bag + 1]?.price;
-    if (kind === "boat") return state.boatOwned ? undefined : C.BOAT_PRICE;
-    if (kind === "trawler") return state.trawlerOwned ? undefined : C.TRAWLER.price;
-    if (kind === "harpoon") return state.harpoonOwned ? undefined : C.HARPOON.price;
-    if (kind === "bike") return own.bike ? undefined : BIKE.price;
-    if (kind === "truck") return own.truck ? undefined : TRUCK.price;
-    if (kind === "project") return projectDone(state, what) ? undefined : C.PROJECT_BY_ID[what].coins;
+  const own = {}, marks = [], events = [], levelAt = [];
+  const priceOfStep = step => {
+    const [kind, what] = step, key = stepKey(state, step);
+    if (kind === "gear" && !C.GEAR[what][state.gear[what] + 1]) return undefined;
+    if (kind === "bag" && !C.BAGS[state.bag + 1]) return undefined;
+    if (kind === "permit" && state.permits.includes(what)) return undefined;
+    if (kind === "boat" && state.boatOwned) return undefined;
+    if (kind === "trawler" && state.trawlerOwned) return undefined;
+    if (kind === "harpoon" && state.harpoonOwned) return undefined;
+    if (kind === "bike" && own.bike) return undefined;
+    if (kind === "truck" && own.truck) return undefined;
+    if (kind === "project" && projectDone(state, what)) return undefined;
+    if (prices[key] != null) return prices[key];
+    if (kind === "gear") return C.GEAR[what][state.gear[what] + 1].price;
+    if (kind === "permit") return C.PERMIT_BY_ID[what].price;
+    if (kind === "bag") return C.BAGS[state.bag + 1].price;
+    if (kind === "boat") return C.BOAT_PRICE;
+    if (kind === "trawler") return C.TRAWLER.price;
+    if (kind === "harpoon") return C.HARPOON.price;
+    if (kind === "bike") return BIKE.price;
+    if (kind === "truck") return TRUCK.price;
+    if (kind === "project") return C.PROJECT_BY_ID[what].coins;
   };
   const buy = ([kind, what]) => {
     if (kind === "gear") state.gear[what]++;
@@ -156,27 +186,30 @@ export function simulate({ log = () => {}, plan = PLAN } = {}) {
     if (kind === "truck") own.truck = true;
     if (kind === "project") { state.projects[what] = { paid: C.PROJECT_BY_ID[what].coins, handed: [], stage: 0, done: true }; t += PROJECT_EXTRA_S[what]; }
   };
-  let t = 0, step = 0, levelSeen = 1, skillIdx = 0, lakeCatches = 0, lastGearTier = 0, inVillage = false; // inVillage: purchases bought on the same visit share it
+  let t = model === "bot" ? 0 : TOUR_S, step = 0, levelSeen = 1, skillIdx = 0, lakeCatches = 0, inVillage = false; // inVillage: purchases bought on the same visit share it
   const say = msg => log(`${(t / 3600).toFixed(2).padStart(5)} h  lvl ${String(skills.levelOf(state.xp)).padStart(2)}  ${msg}`);
-  while (step < plan.length && t < 40 * 3600) {
+  const wantCap = plan === PLAN; // the full plan also plays on until the level cap (only when `plan` is the whole plan)
+  const capAt = () => levelAt.find(l => l.level === C.LEVEL_CAP)?.t;
+  while (t < maxHours * 3600 && (step < plan.length || (wantCap && skills.levelOf(state.xp) < C.LEVEL_CAP))) {
     while (step < plan.length && priceOfStep(plan[step]) === undefined) step++;
-    if (step >= plan.length) break;
-    const price = priceOfStep(plan[step]);
-    const gated = plan[step][0] === "project" && missingConditions(state, C.PROJECT_BY_ID[plan[step][1]]).length > 0; // e.g. level 10 for the mine
+    const price = step < plan.length ? priceOfStep(plan[step]) : Infinity;
+    const gated = step < plan.length && plan[step][0] === "project" && missingConditions(state, C.PROJECT_BY_ID[plan[step][1]]).length > 0; // e.g. level 10 for the mine
     if (state.coins >= price && !gated) {
+      const key = stepKey(state, plan[step]);
       state.coins -= price; buy(plan[step]);
       if (!inVillage) t += buyVisit(state.where, own);
       inVillage = true;
       const [kind, what] = plan[step];
       const label = kind === "gear" ? C.GEAR[what][state.gear[what]].name : plan[step].join(" ");
       say(`bought ${label} (${price})`);
-      if (kind === "permit" || kind === "boat" || kind === "trawler" || kind === "harpoon" || kind === "bike" || kind === "truck" || kind === "project") marks.push({ key: kind === "permit" || kind === "project" ? what : kind, t, label });
-      if (kind === "gear") { lastGearTier = state.gear[what]; if (lastGearTier === 4) { marks.splice(0, marks.length, ...marks.filter(m => m.key !== "tier4")); marks.push({ key: "tier4", t, label }); } }
+      events.push({ key, t, price, label });
+      if (kind === "permit" || kind === "boat" || kind === "trawler" || kind === "harpoon" || kind === "bike" || kind === "truck" || kind === "project") marks.push({ key: kind === "permit" || kind === "project" ? `${kind}:${what}` : kind, t, label });
+      if (kind === "gear" && state.gear[what] === 4) { marks.splice(0, marks.length, ...marks.filter(m => m.key !== "tier4")); marks.push({ key: "tier4", t, label }); }
       step++; continue;
     }
     inVillage = false;
-    // Fish at the place with the best coins per second (among places the player wins at least half its fights).
-    const opts = reachableLocations(state).map(loc => ({ loc, ...perCast(state, loc, own) })).filter(o => o.land / HOOK_RATE[o.loc] >= 0.5 || o.loc === "lake");
+    // Fish at the place with the best coins per second (among places the player lands at least half its bites at).
+    const opts = reachableLocations(state).map(loc => ({ loc, ...perCast(state, loc, own, model) })).filter(o => o.land / o.hook >= 0.5 || o.loc === "lake");
     const best = opts.sort((a, b) => b.value / b.secs - a.value / a.secs)[0];
     if (best.loc !== state.where) {
       const g = GEO[best.loc];
@@ -204,11 +237,12 @@ export function simulate({ log = () => {}, plan = PLAN } = {}) {
         const id = SKILL_ORDER[skillIdx++];
         if (skills.learn(state, id)) break;
       }
+      levelAt.push({ level: levelSeen, t });
       if (levelSeen % 5 === 0) say(`level ${levelSeen}`);
     }
   }
-  say(`done: current purchase plan complete (level ${skills.levelOf(state.xp)}, ${state.xp} XP)`);
-  return { marks, t, level: skills.levelOf(state.xp) };
+  say(`done: purchase plan${wantCap ? " and level cap" : ""} complete (level ${skills.levelOf(state.xp)}, ${state.xp} XP)`);
+  return { marks, events, t, level: skills.levelOf(state.xp), xp: state.xp, levelAt, capAt: capAt() };
 }
 
 const fmt = s => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; };
