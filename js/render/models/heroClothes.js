@@ -1,16 +1,19 @@
 // Tops and bottoms of the hero (look.top, look.bottom), built on the body's frame (people.js `proportions`). Some cuts belong to
 // one body: the girl has a cropped top, blouse, cardigan, sundress, a skirt and a long skirt, the guy a henley, flannel shirt, work
 // jacket, vest and work trousers; sweater, hoodie, smock, T-shirt, trousers, shorts and overalls are shared. The girl also gets
-// hips (an egg in the colour of her bottoms) so she has a waist, the guy a straight torso and rounded shoulders.
-import { THREE, pivot, mesh, egg, cord, oval, boot, small, detail } from "./softKit.js";
+// hips (an egg in the colour of her bottoms) so she has a waist, the guy a squared torso (heroKit.js `torsoGeometry`) with a belt line
+// and rounded shoulders. Skirts are two half cones hung on the legs (they follow the thighs when seated, see `skirt`).
+import { THREE, pivot, mesh, egg, cord, oval, small, detail } from "./softKit.js";
+import { markShared } from "../kit.js";
 import { canvasVest } from "./people.js";
+import { torsoK, squareTorso } from "./heroKit.js";
 
 const SHORT_SLEEVES = new Set(["tee", "crop", "dress"]);
 
 /** A thin ring around the torso at height y (follows the chest egg's width there). */
 function ring(rig, mat, y, thick = 0.014, grow = 1.02) {
   const { width: W, chest: C, chestHeight: H, depth: D } = rig.shape;
-  const k = Math.sqrt(Math.max(0.05, 1 - ((y - C) / H) ** 2)) * grow;
+  const k = Math.max(0.22, torsoK(rig.heroKind, (y - C) / H)) * grow;
   const part = egg(rig.torso, mat, oval, 0, y, 0, W * k, thick, D * k);
   part.castShadow = false;
   return part;
@@ -22,7 +25,7 @@ function surfaceCord(rig, mat, x, y0, y1, radius) {
   const points = [];
   for (let i = 0; i <= 5; i++) {
     const y = y0 + (y1 - y0) * i / 5;
-    points.push([x, y, D * Math.sqrt(Math.max(0.04, 1 - ((y - C) / H) ** 2 - (x / W) ** 2)) + 0.006]);
+    points.push([x, y, D * Math.sqrt(Math.max(0.04, torsoK(rig.heroKind, (y - C) / H) ** 2 - (x / W) ** 2)) + 0.006]);
   }
   const part = cord(rig.torso, mat, points, radius, 6, 3);
   part.castShadow = false;
@@ -68,7 +71,7 @@ export function buildTop(rig, look, m) {
     }
     if (guy) egg(part.arm, short ? m.top : sleeveMat, small, 0, -0.012, 0, aw * 1.28, aw * 1.2, aw * 1.24); // a rounded shoulder
   }
-  const front = (y, k = 0.96) => D * Math.sqrt(Math.max(0.1, 1 - ((y - C) / H) ** 2)) * k;
+  const front = (y, k = 0.96) => D * Math.max(0.32, torsoK(look.hero, (y - C) / H)) * k;
   const neckY = C + H * 0.8;
   const neck = (width = 0.28, lift = 0.04, rim = null) => {
     if (rim) egg(torso, rim, small, 0, neckY + 0.005, 0.014, W * 0.54, 0.055, D * 0.66);
@@ -172,7 +175,7 @@ export function buildTop(rig, look, m) {
       break;
     }
     case "vest":
-      canvasVest(rig, m.top, m.topDark);
+      canvasVest(rig, m.top, m.topDark, guy ? 1.04 : 1, guy ? squareTorso : null);
       egg(torso, m.shirt, small, 0, neckY + 0.005, 0.014, W * 0.52, 0.048, D * 0.64);
       egg(torso, m.skin, small, 0, neckY + 0.04, 0.03, W * 0.28, 0.04, D * 0.34).castShadow = false;
       for (const y of [C + H * 0.35, C - H * 0.1, C - H * 0.5]) egg(torso, m.brass, detail, 0, y, front(y) + 0.004, 0.02, 0.02, 0.012);
@@ -207,14 +210,82 @@ export function buildTop(rig, look, m) {
 
 // --- Bottoms -----------------------------------------------------------------------------------------------------------
 
-/** A skirt hanging from the waist on the body (not on the swinging legs): a cone `length` long, flaring to `hemR`. */
+const boxGeo = markShared(new THREE.BoxGeometry(1, 1, 1));
+
+/** A copy of `geo` with a second, inside-facing skin, so a skirt wedge shows its lining where the two halves part. */
+function lined(geo) {
+  const pos = geo.attributes.position, nor = geo.attributes.normal, index = geo.index, n = pos.count;
+  const out = new THREE.BufferGeometry();
+  out.setAttribute("position", new THREE.Float32BufferAttribute([...pos.array, ...pos.array], 3));
+  out.setAttribute("normal", new THREE.Float32BufferAttribute([...nor.array, ...Array.from(nor.array, v => -v)], 3));
+  const flipped = [];
+  for (let i = 0; i < index.count; i += 3) flipped.push(index.getX(i) + n, index.getX(i + 2) + n, index.getX(i + 1) + n);
+  out.setIndex([...index.array, ...flipped]);
+  return out;
+}
+
+/**
+ * A skirt of two flaring half cones, one hung on each leg (the left half covers x < 0, the right half x > 0), with a short
+ * hem band. Standing and walking the halves keep upright and meet in a closed bell; seated (bike, truck, bench) they follow the
+ * thighs part of the way (`afterPose`), so the legs stay inside instead of poking through a rigid cone.
+ */
 function skirt(rig, mat, hemMat, length, hemR, waistR = 0.175) {
-  const { body, shape } = rig;
-  const node = pivot(body, 0, shape.waist + 0.09, 0);
-  mesh(node, mat, new THREE.CylinderGeometry(waistR, hemR, length, 18, 1, false), 0, -length / 2, 0);
-  mesh(node, hemMat, new THREE.CylinderGeometry(hemR * 0.998, hemR * 1.01, 0.04, 18, 1, false), 0, -length + 0.02, 0);
-  rig.skirt = node;
-  return node;
+  const { legs, body, shape } = rig;
+  const halves = legs.map((leg, i) => {
+    const start = i === 0 ? Math.PI : 0; // sin(theta) < 0 is the left side
+    const node = pivot(leg);
+    const cone = lined(new THREE.CylinderGeometry(waistR, hemR, length, 12, 1, true, start, Math.PI));
+    mesh(node, mat, cone, 0, -length / 2, 0);
+    const hem = lined(new THREE.CylinderGeometry(hemR * 0.998, hemR * 1.012, 0.04, 12, 1, true, start, Math.PI));
+    mesh(node, hemMat, hem, 0, -length + 0.02, 0);
+    return node;
+  });
+  const hip = new THREE.Matrix4(), want = new THREE.Matrix4(), turn = new THREE.Quaternion(), axisX = new THREE.Vector3(1, 0, 0), one = new THREE.Vector3(1, 1, 1);
+  const place = new THREE.Vector3();
+  rig.skirt = halves;
+  rig.afterPose = (r, state) => {
+    const seated = state === "ride" || state === "sit";
+    legs.forEach((leg, i) => {
+      leg.updateMatrix();
+      hip.copy(leg.matrix).invert();
+      turn.setFromAxisAngle(axisX, seated ? leg.rotation.x * 0.55 : 0);
+      place.set(body.position.x, body.position.y + shape.waist + 0.09, body.position.z);
+      want.compose(place, turn, one);
+      hip.multiply(want).decompose(halves[i].position, halves[i].quaternion, halves[i].scale);
+    });
+  };
+  return halves;
+}
+
+/** A flat rectangular bib with straps, a pocket and buttons, tilted to lie on the front of the torso (dungarees, overalls). */
+function bib(rig, look, m) {
+  const { torso, shape } = rig;
+  const { width: W, chest: C, chestHeight: H, depth: D } = shape;
+  const K = u => Math.max(0.3, torsoK(look.hero, u));
+  const uTop = 0.36, uBot = -0.74, thick = 0.03;
+  const yTop = C + H * uTop, yBot = C + H * uBot, h = yTop - yBot, width = W * 0.66;
+  const zTop = D * K(uTop), zBot = D * K(uBot), tilt = Math.atan2(zTop - zBot, h);
+  const plate = mesh(torso, m.bottom, boxGeo, 0, (yTop + yBot) / 2, (zTop + zBot) / 2 + thick * 0.4);
+  plate.scale.set(width, h, thick);
+  plate.rotation.x = tilt;
+  plate.castShadow = false;
+  const onBib = (x, v, out) => { // a point on the bib's front face: v = 0 bottom .. 1 top
+    const y = yBot + h * v, z = zBot + (zTop - zBot) * v + thick * 0.4 + out;
+    return [x, y, z];
+  };
+  const pocket = mesh(torso, m.bottomDark, boxGeo, ...onBib(0, 0.4, thick * 0.55));
+  pocket.scale.set(width * 0.5, h * 0.3, 0.016);
+  pocket.rotation.x = tilt;
+  pocket.castShadow = false;
+  for (const side of [-1, 1]) {
+    // The strap climbs from the bib's top corner over the shoulder and down the back to the waistband.
+    const xs = side * W * 0.3, at = (u, cs) => [xs, C + H * u, D * K(u) * cs + (cs > 0 ? 0.012 : -0.012)];
+    const a = onBib(side * width * 0.4, 1, 0.006);
+    // (the guy's shoulder line is nearly flat at the top of the torso, so the strap runs up the front, over the top and down the back)
+    cord(torso, m.bottom, [a, at(0.6, 1), at(0.85, 1), at(0.96, 1), [xs, C + H + 0.012, 0], at(0.96, -1), at(0.85, -1), at(0.3, -1), at(-0.3, -1)], 0.022, 12, 4).castShadow = false;
+    egg(torso, m.brass, detail, ...onBib(side * width * 0.4, 0.9, 0.012), 0.024, 0.024, 0.012).castShadow = false;
+  }
+  rig.bib = plate;
 }
 
 export function buildBottoms(rig, look, m) {
@@ -242,27 +313,26 @@ export function buildBottoms(rig, look, m) {
       egg(leg, m.bottomDark, small, 0, -shoeY * 0.62, aw * 0.9, aw * 0.9, 0.045, 0.03); // a knee patch
     }
   }
+  const trousered = ["trousers", "shorts", "overalls", "cargo"].includes(style);
   // The girl's hips: a soft egg in the colour of her trousers, so the waist reads under the top.
   if (girl && ["trousers", "shorts", "overalls"].includes(style)) egg(torso, m.bottom, oval, 0, C - H * 0.9, 0, W * 1.17, 0.085, D * 1.14);
+  // The guy's trousers carry up to a straight waistband and a belt, so the block of the torso ends in a clear line.
+  if (!girl && trousered) ring(rig, m.bottom, C - H * 0.9, 0.11, 1.04);
   if (style === "trousers" || style === "cargo") {
-    egg(torso, m.belt, small, 0, C - H * 0.84, 0, W * 0.56, 0.03, D * 0.6).castShadow = false;
-    if (!girl) egg(torso, m.brass, detail, 0, C - H * 0.84, D * 0.6, 0.026, 0.018, 0.012).castShadow = false; // a buckle
-  } else if (style === "overalls") {
-    const bibY = C - H * 0.22;
-    const bib = egg(torso, m.bottom, boot, 0, bibY, D * 0.79, W * 0.62, H * 0.5, D * 0.42);
-    bib.rotation.x = -0.04;
-    egg(torso, m.bottomDark, small, 0, bibY - H * 0.22, D * 1.1, W * 0.34, 0.052, 0.014); // chest pocket
-    for (const side of [-1, 1]) {
-      cord(torso, m.bottom, [[side * W * 0.42, bibY + H * 0.34, D * 1.0], [side * W * 0.48, C + H * 0.62, D * 0.62], [side * W * 0.55, C + H * 0.8, D * 0.1], [side * W * 0.6, C + H * 0.78, -D * 0.6]], 0.026, 6);
-      egg(torso, m.brass, detail, side * W * 0.42, bibY + H * 0.3, D * 1.02, 0.026, 0.026, 0.012);
+    if (girl) egg(torso, m.belt, small, 0, C - H * 0.84, 0, W * 0.56, 0.03, D * 0.6).castShadow = false;
+    else {
+      ring(rig, m.belt, C - H * 0.8, 0.032, 1.06).castShadow = false;
+      egg(torso, m.brass, detail, 0, C - H * 0.8, D * Math.max(0.32, torsoK("guy", -0.8)) * 1.06, 0.03, 0.022, 0.014).castShadow = false; // a buckle
     }
-    egg(torso, m.bottom, oval, 0, C - H * 0.84, 0, W * 0.72, 0.1, D * 0.74);
+  } else if (style === "overalls") {
+    bib(rig, look, m);
+    ring(rig, m.bottom, C - H * 0.84, girl ? 0.1 : 0.12, 1.03); // the waistband under the bib
   } else if (style === "skirt") {
-    const node = skirt(rig, m.bottom, m.bottomDark, 0.3, 0.29);
-    egg(node, m.belt, small, 0, 0.0, 0, 0.18, 0.026, 0.165).castShadow = false;
+    skirt(rig, m.bottom, m.bottomDark, 0.3, 0.29);
+    ring(rig, m.belt, C - H * 0.88, 0.026, 1.05).castShadow = false;
   } else if (style === "longskirt") {
-    const node = skirt(rig, m.bottom, m.bottomDark, 0.44, 0.34);
-    egg(node, m.belt, small, 0, 0.0, 0, 0.18, 0.026, 0.165).castShadow = false;
+    skirt(rig, m.bottom, m.bottomDark, 0.44, 0.34);
+    ring(rig, m.belt, C - H * 0.88, 0.026, 1.05).castShadow = false;
   } else if (style === "dress") {
     skirt(rig, m.top, m.topDark, 0.4, 0.325, 0.18);
   }
