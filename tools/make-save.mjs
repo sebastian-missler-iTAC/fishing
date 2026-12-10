@@ -16,6 +16,7 @@ import { LETTERS, SECRETS } from "../js/game/letters.js";
 import { conditionsFor } from "../js/game/clues.js";
 import { gameValue } from "../js/game/hunt.js";
 import { salePrice } from "../js/game/fishing.js";
+import { defaultLook } from "../js/game/look.js";
 import { milestoneDone } from "../js/game/collection.js";
 
 const t0 = Date.now();
@@ -39,6 +40,7 @@ for (const id of Object.keys(C.VEHICLES)) s.parked[id] = defaultParking(s, id);
 s.weapons = Object.keys(C.WEAPONS);
 s.tool = "rod";
 s.hero = "girl";
+s.look = defaultLook("girl");
 s.tutorial = null;
 s.huntTour = null;
 
