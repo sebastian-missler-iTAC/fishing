@@ -25,9 +25,9 @@ export function createTours({ game, ui, audio, gameMenu, progressChanged, saveNo
     }
     const live = () => state === run && !game.menu && !!state.tutorial;
     const onSkip = () => { if (live()) skipTour(); };
-    if (step.id === "meet") ui.guide.intro({ onFinish: () => { if (live()) tourEvent("meet"); }, onSkip });
-    else if (step.id === "done") ui.guide.finish({ onFinish: () => { if (live()) finishTour(); } });
-    else ui.guide.talk(step, tourTip(step), { onSkip });
+    if (step.id === "meet") ui.guide.intro({ orderClaimed: state.lakeOrder?.done === true, onFinish: () => { if (live()) tourEvent("meet"); }, onSkip });
+    else if (step.id === "done") ui.guide.finish({ orderClaimed: state.lakeOrder?.done === true, onFinish: () => { if (live()) finishTour(); } });
+    else ui.guide.talk(step, tourTip(step), { onSkip, orderClaimed: state.lakeOrder?.done === true });
   }
 
   function askSkipTour() {
@@ -38,7 +38,7 @@ export function createTours({ game, ui, audio, gameMenu, progressChanged, saveNo
     }
     if (!state.tutorial || game.menu || game.travelling || game.session || ui.anyDialogOpen() || gameMenu.anyDialogOpen()) return;
     const run = state;
-    ui.guide.confirmSkip({ onSkip: () => { if (state === run && !game.menu) skipTour(); } });
+    ui.guide.confirmSkip({ orderClaimed: state.lakeOrder?.done === true, onSkip: () => { if (state === run && !game.menu) skipTour(); } });
   }
 
   function skipTour() {
@@ -70,7 +70,7 @@ export function createTours({ game, ui, audio, gameMenu, progressChanged, saveNo
 
   function tourTip(step) {
     const s = game.session && !game.session.practice && game.session.phase !== "done" ? game.session : null;
-    return tutorial.stepTip(step, { touch: document.body.classList.contains("touch"), phase: s?.phase, lost: game.tourLost });
+    return tutorial.stepTip(step, { touch: document.body.classList.contains("touch"), phase: s?.phase, lost: game.tourLost, orderClaimed: state.lakeOrder?.done === true });
   }
 
   // --- Hugo's hunting tour (after buying a weapon) ---------------------------------------------------------------

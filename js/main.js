@@ -16,6 +16,7 @@ import * as skills from "./game/skills.js";
 import * as orders from "./game/orders.js";
 import * as projectsLogic from "./game/projects.js";
 import * as projectPins from "./game/projectPins.js";
+import { LIGHTHOUSE } from "./game/lighthouse.js";
 import * as cellarLogic from "./game/cellar.js";
 import * as weather from "./game/weather.js";
 import * as tutorial from "./game/tutorial.js";
@@ -88,6 +89,7 @@ addEventListener("pointerdown", () => document.body.classList.remove("keyboard-n
 
 // --- UI handlers ------------------------------------------------------------
 const ui = createUI({
+  sound: name => audio.play(name),
   onAction: () => input.queueInteract(),
   // A closed dialog hands focus back to the button that opened it. The canvas is not
   // focusable, so drop that focus unless the player got there by tabbing (keyboard a11y).
@@ -194,7 +196,7 @@ const ui = createUI({
     if (!res) { audio.play("denied"); return; }
     const item = res.item, name = (item.kind === "game" ? content.GAME_BY_ID : content.FISH_BY_ID)[item.speciesId]?.name ?? "catch";
     ui.toast(`${content.PROJECT_BY_ID[id].name}: ${name} handed in from the ${HAND_SOURCE[res.source]}`);
-    audio.play("pickup");
+    audio.play("projectHandIn");
     projectEvents(res.events);
     afterChange();
   },
@@ -203,7 +205,7 @@ const ui = createUI({
     if (!res) { audio.play("denied"); return; }
     const from = [...new Set(res.items.map(x => HAND_SOURCE[x.source]))].join(", ");
     ui.toast(`${content.PROJECT_BY_ID[id].name}: ${res.items.length} handed in (${from})`);
-    audio.play("pickup");
+    audio.play("projectHandIn");
     projectEvents(res.events);
     afterChange();
   },
@@ -211,18 +213,18 @@ const ui = createUI({
     const res = projectPins.togglePin(state, key);
     if (!res) { audio.play("denied"); return; }
     if (res === "full") { ui.toast(`Only ${projectPins.MAX_PINS} goals can be pinned. Unpin one first.`); audio.play("denied"); return; }
-    audio.play("ui");
+    audio.play(res === "pinned" ? "pin" : "unpin");
     progressChanged();
     ui.refreshOpenPanels();
   },
   moveCellar(uid, toCellar) {
     if (!(toCellar ? cellarLogic.deposit(state, uid) : cellarLogic.withdraw(state, uid))) { audio.play("denied"); return; }
-    audio.play("ui");
+    audio.play("cellarMove");
     afterChange();
   },
   moveCellarGroup(group, toCellar) {
     if (!cellarLogic.moveGroup(state, group, toCellar)) { audio.play("denied"); return; }
-    audio.play("ui");
+    audio.play("cellarMove");
     afterChange();
   },
   upgradeCellar() { ui.closeCellar(); offerCellar(); },
@@ -295,7 +297,7 @@ function projectEvents(events) {
     if (ev.type === "stage" && !events.some(e => e.type === "done")) { ui.toast(`${project.name}: ${ev.name}`); setTimeout(() => audio.play("chime"), 160); }
     if (ev.type === "done") {
       ui.toast(`${project.name} is finished! The village thanks you.`);
-      audio.play("unlock"); setTimeout(() => audio.play("levelup"), 300);
+      audio.play("projectDone");
     }
   }
 }
@@ -351,6 +353,7 @@ intro.progress(0.25, "Loading…"); // scripts parsed and wired
 const gameMenu = createGameMenu({
   npcPortrait,
   heroPreview: createHeroPreview,
+  sound: name => audio.play(name),
   onNewGame: (...args) => newGame(...args),
   onRequestLoad: (...args) => showLoad(...args),
   onLoad: (...args) => loadGame(...args),
@@ -526,13 +529,13 @@ addEventListener("keydown", e => {
 
 // --- Weather -----------------------------------------------------------------
 const weatherNow = () => game.forcedWeather ?? weather.currentWeather(state);
-const WEATHER_NEWS = {
-  clear: "The skies clear up.",
-  rain: "Rain is falling — fish bite faster, and tench are about!",
-  fog: "Fog rolls in — rare fish rise, grayling and moonfish too.",
-  storm: "A storm! Wild fights, rare fish — garfish and great whites hunt.",
-};
-function announceWeather(wx) { ui.toast(WEATHER_NEWS[wx]); }
+/** Waters a weather tip may talk about: the area you are in (boat, trawler, mine), or any permitted land water. */
+function newsLocations() {
+  const area = state.player.area;
+  if (area === "offshore" || area === "trench" || area === "mine") return [area];
+  return content.LOCATIONS.filter(id => !["offshore", "trench", "mine"].includes(id) && economy.hasPermit(state, id));
+}
+function announceWeather(wx) { ui.toast(weather.weatherNews(wx, newsLocations())); }
 
 const { TOUCH, inMine, huntWind, armedWeapon, cycleTool, selectTool, updateBow, aimView, stepHunt, bundleNear, pickUpBundle, allBundles, bundleLabel, KNOCK_S } = createHuntSession({ game, ui, audio, input, renderer, afterChange, progressChanged, announceLevelUp, weatherNow, huntTourEvent, readLetter, showNote });
 
@@ -784,6 +787,14 @@ function cueLife(events) {
   }
 }
 
+/** 0..1 loudness of the lighthouse bell: only once it is relit, only on land, fading out over 25 units. */
+function lighthouseHearing() {
+  const p = state.player;
+  if (p.area !== "land" || !projectsLogic.projectDone(state, "lighthouse")) return 0;
+  const d = Math.hypot(p.x - LIGHTHOUSE.x, p.z - LIGHTHOUSE.z);
+  return d < 25 ? (1 - d / 25) ** 2 : 0;
+}
+
 function frame(now) {
   requestAnimationFrame(frame);
   const titleLive = titleScene.live();
@@ -969,7 +980,7 @@ function frame(now) {
   }
   if (titleCam) titleScene.drawn();
   if (view.lightning) audio.play("thunder");
-  if (view.footstep) audio.play("step", surfaceAt(state.player.x, state.player.z, state.player.area));
+  if (view.footstep) audio.play("step", state.player.area === "mine" ? "cave" : surfaceAt(state.player.x, state.player.z, state.player.area));
   if (view.lifeEvents.length) cueLife(view.lifeEvents);
   const fight = game.session?.phase === "fight" ? game.session.fight : null;
   const vehicle = free ? state.riding : null;
@@ -978,7 +989,7 @@ function frame(now) {
   audio.update({
     menu: game.menu, bucket, weather: wx, wind: lifeFrame ? lifeFrame.wind : 0.25, area: state.player.area, biome: biomeAt(state.player), x: state.player.x, z: state.player.z,
     fightHeld: !!(active && fight && game.session.reelHeld), tension: fight ? fight.tension / fight.tensionLimit : 0,
-    vehicle, vehicleSpeed, vehicleSurface: ground === "wood" || ground === "grass" ? ground : "gravel",
+    lighthouse: lighthouseHearing(), vehicle, vehicleSpeed, vehicleSurface: ground === "wood" || ground === "grass" ? ground : "gravel",
   });
 
   if (active && game.autosaveMs >= AUTOSAVE_MS) {

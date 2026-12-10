@@ -43,7 +43,7 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
     if (!cellar.buyCellar(state)) { audio.play("denied"); return; }
     const tier = content.CELLAR[state.cellar.tier];
     ui.toast(state.cellar.tier === 1 ? `The hatch is open: a ${tier.name} with ${tier.slots} slots.` : `The ${tier.name} now holds ${tier.slots} catches.`);
-    audio.play("buy");
+    audio.play("cellarBuy");
     renderer.setCellar(state.cellar.tier);
     afterChange();
     setTimeout(() => ui.openCellar(state), 0); // after the purchase dialog has closed
@@ -62,7 +62,7 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
   }
 
   function openCellar() {
-    if (cellar.cellarOwned(state)) ui.openCellar(state);
+    if (cellar.cellarOwned(state)) { ui.openCellar(state); audio.play("hatchOpen"); }
     else offerCellar();
   }
 
@@ -145,14 +145,13 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
   async function openMirror() {
     if (gameMenu.creatorOpen()) return;
     input.releaseAll();
-    audio.play("ui");
+    audio.play("mirrorOpen");
     const look = await gameMenu.openCreator({ look: state.look, mode: "mirror" });
     input.releaseAll();
     if (!look) return;
     state.look = look;
     state.hero = look.hero;
     progressChanged();
-    audio.play("open");
     ui.toast("A fresh look.");
   }
 
@@ -245,7 +244,7 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
     game.moveTarget = null;
     game.charge = null;
     if (id === "truck") audio.vehicleCue(id, "door");
-    else audio.play("ui");
+    else audio.play("mount");
     progressChanged();
   }
 
@@ -259,7 +258,7 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
     game.moveTarget = null;
     game.ride = { speed: 0, steer: 0 };
     if (riding === "truck") audio.vehicleCue(riding, "door");
-    else audio.play("ui");
+    else audio.play("mount");
     progressChanged();
   }
 

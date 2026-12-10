@@ -1138,6 +1138,15 @@ export function createUI(handlers) {
   }
   $("shop-clue").addEventListener("click", () => setShopBubble($("shop-bubble").hidden));
 
+  /** First tab to show: the sell tab, unless it is empty (or the hunter's lodge before a first weapon) and a buy tab has goods. */
+  function defaultShopTab(tabs, weapons) {
+    const order = Object.keys(tabs).filter(k => tabs[k]);
+    if (order[0] !== "market" || order.length < 2) return order[0];
+    const nothingToSell = !state.inventory.some(f => shopItemRate(f) > 0) && !(coolerNearby && state.cooler.some(f => shopItemRate(f) > 0));
+    const firstWeapon = weapons && state.weapons.length === 0;
+    return nothingToSell || firstWeapon ? order[1] : "market";
+  }
+
   function openShop(s, options = {}) {
     state = s;
     shop = SHOP_BY_ID[options.shop] ?? SHOP_BY_ID.store;
@@ -1156,7 +1165,7 @@ export function createUI(handlers) {
     renderMarket();
     renderGear();
     renderBait();
-    selectTab(Object.keys(tabs).find(k => tabs[k]));
+    selectTab(defaultShopTab(tabs, weapons));
     showModal(el.shop);
   }
   function openSpeech(name, line, outfit) {
@@ -1185,6 +1194,7 @@ export function createUI(handlers) {
   function openBag() { bagSelection = null; renderBag(); showModal(el.bag); }
   function openGarage(s) { state = s; setHeadPortrait($("garage-dialog").querySelector(".panel-icon"), "rosa", ICONS.truck); renderGarage(); showModal(el.garage); }
   function openCooler(s) { state = s; renderCooler(); showModal(el.cooler); }
+  el.cellar.addEventListener("close", () => handlers.sound?.("hatchClose"));
   function openCellar(s) { state = s; cellarDialog.render(); showModal(el.cellar); }
   function openBoard(section = "fish") {
     boardTab = section;

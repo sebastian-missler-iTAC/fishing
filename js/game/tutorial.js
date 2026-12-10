@@ -37,6 +37,7 @@ export const TUTORIAL_STEPS = [
   {
     id: "orders", icon: "pin", title: "Open the notice board",
     tip: { desk: `Nell posts village orders and rumours. Talk to her, or press O from anywhere. First order: ${LAKE_ORDER.count} pond fish.`, touch: `Nell posts village orders and rumours. Talk to her, or tap the orders button. First order: ${LAKE_ORDER.count} pond fish.` },
+    tipClaimed: { desk: "Nell posts village orders and rumours. Talk to her, or press O from anywhere. Your welcome order is already done.", touch: "Nell posts village orders and rumours. Talk to her, or tap the orders button. Your welcome order is already done." },
     guide: { x: 1.9, z: 0.6, facing: -0.5 }, target: at("notices"),
   },
   {
@@ -281,8 +282,8 @@ export function guideInteraction(state) {
 }
 
 /** Objective tip for the current step; the lake step follows the fishing session's phase. */
-export function stepTip(step, { touch = false, phase = null, lost = false } = {}) {
-  let tip = step.tip;
+export function stepTip(step, { touch = false, phase = null, lost = false, orderClaimed = false } = {}) {
+  let tip = orderClaimed && step.tipClaimed ? step.tipClaimed : step.tip;
   if (step.phaseTips) {
     if (phase && step.phaseTips[phase]) tip = step.phaseTips[phase];
     else if (!phase && lost) tip = step.phaseTips.lost;
