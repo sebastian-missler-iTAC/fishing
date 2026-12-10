@@ -374,7 +374,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     if (w.stuck < STUCK_GIVE_UP) return;
     w.stuck = 0;
     if (a.hits > 0 && a.dist < 30) { a.atBay = true; return; } // a wounded animal the player tracks: it stands at bay
-    if (a.dist > 28) { removeAnimal(a, "stuck"); return; }
+    if (a.dist > 28 && !inView(a)) { removeAnimal(a, "stuck"); return; }
     if (a.state === "walk" || a.state === "flee" || a.state === "trot") { a.state = "graze"; a.timer = rng.range(2, 4); a.home = { x: a.x, z: a.z }; a.calmUntil = hunt.time + 3; a.target = null; }
   }
 
@@ -453,7 +453,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       a.timer -= dt;
       const len = d || 1;
       if (!moveDir(a, -dx / len, -dz / len, dg.charge * 0.7 * dt, dt, false, true)) a.timer -= dt; // boxed in: leave sooner
-      if (a.timer <= 0 || d > 30) removeAnimal(a, "left");
+      if ((a.timer <= 0 || d > 30) && (!inView(a) || a.timer < -15)) removeAnimal(a, "left"); // keeps walking off until out of view
       return;
     }
     turnTo(a, Math.atan2(dx, dz), dt, a.state === "warn" ? 8 : 12);
@@ -501,7 +501,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     a.lit = false;
     if (player.safe) { a.state = "graze"; a.timer = rng.range(2, 5); a.home = { x: a.x, z: a.z }; a.calmUntil = hunt.time + 8; return; }
     if (S.t > st.maxTime) { retreat(a); return; }
-    if (d > st.lose) { removeAnimal(a, "far"); return; }
+    if (d > st.lose && !inView(a)) { removeAnimal(a, "far"); return; }
     const fx = Math.sin(player.facing), fz = Math.cos(player.facing);
     const cosA = (fx * -dx + fz * -dz) / len; // 1: the player looks straight at it, -1: it is right behind them
     const inBeam = player.flashlight && cosA > st.beamCos && d < st.beamRange && sees(a);
@@ -556,6 +556,20 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     return ((a.x - player.x) * w.dx + (a.z - player.z) * w.dz) / (d * wl) > 0.5;
   }
 
+  /**
+   * Is this animal where the player can see it (the screen's ground footprint `spawnView` plus VIEW_MARGIN, or within NEAR_KEEP
+   * of the player)? Nothing is ever removed while this is true: a chased animal keeps running until it is off screen.
+   */
+  const VIEW_MARGIN = 7, NEAR_KEEP = 10;
+  function inView(a) {
+    const dx = a.x - player.x, dz = a.z - player.z, d = Math.hypot(dx, dz);
+    if (d < NEAR_KEEP) return true;
+    const v = T.spawnView;
+    if (!v) return d < T.spawnDist + VIEW_MARGIN;
+    const along = dx * v.axis[0] + dz * v.axis[1], across = -dx * v.axis[1] + dz * v.axis[0];
+    return Math.abs(along) <= v.depth + VIEW_MARGIN && Math.abs(across) <= v.across + VIEW_MARGIN;
+  }
+
   function removeAnimal(a, reason) {
     const i = animals.indexOf(a);
     if (i >= 0) animals.splice(i, 1);
@@ -584,9 +598,9 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       if (a.timer <= 0) { if (a.drift) { a.x = a.drift.x; a.z = a.drift.z; } removeAnimal(a, "down"); }
       return;
     }
-    if (d > T.despawnDist) { removeAnimal(a, a.hits > 0 ? "escaped" : "far"); return; }
+    if (d > T.despawnDist && !inView(a)) { removeAnimal(a, a.hits > 0 ? "escaped" : "far"); return; }
     // Calm, unhurt animals left far behind give their place to new ones near the player (out of view, nobody sees it).
-    if (d > T.recycleDist && a.hits === 0 && !sp.danger && (a.state === "graze" || a.state === "walk")) { removeAnimal(a, "far"); return; }
+    if (d > T.recycleDist && a.hits === 0 && !sp.danger && (a.state === "graze" || a.state === "walk") && !inView(a)) { removeAnimal(a, "far"); return; }
     if (sp.danger && (mauling(a) || a.state === "retreat")) { updateMauler(a, dt, d, dx, dz); return; }
 
     if (a.state === "graze" || a.state === "walk") {
@@ -674,7 +688,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
       a.flyT += dt;
       moveDir(a, ux, uz, speed * dt, dt, true); // birds fly over trees but stay inside the map
       a.y = Math.min(3.2, a.flyT * 5);
-      if (a.flyT > 2.8) removeAnimal(a, "flew");
+      if (a.flyT > 2.8 && (!inView(a) || a.flyT > 14)) removeAnimal(a, "flew"); // flies on until off screen (14 s cap: pinned at the map edge)
       return;
     }
     if (a.atBay) turnTo(a, Math.atan2(player.x - a.x, player.z - a.z), dt, 6); // cornered and hurt: it stands and faces you
@@ -682,7 +696,7 @@ export function createHunt(rng, { bounds = { minX: -60, maxX: 60, minZ: -60, max
     if (a.state === "flee" && a.fleeT > 3.5 && d > sp.alertRadius * 2) {
       a.state = "graze"; a.timer = rng.range(2, 5); a.home = { x: a.x, z: a.z }; a.calmUntil = hunt.time + 4;
     }
-    if (a.state === "wounded" && a.fleeT > 40) removeAnimal(a, "escaped");
+    if (a.state === "wounded" && a.fleeT > 40 && !inView(a)) removeAnimal(a, "escaped"); // it runs out of the screen first
   }
 
   // ---- shots -----------------------------------------------------------------------------------------------
