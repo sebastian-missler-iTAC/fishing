@@ -238,7 +238,7 @@ check("rich save", rich);
   if (odd.hero !== "girl" || odd.hair !== defaultLook("girl").hair || odd.top !== "blouse" || odd.topColor !== "tomato" || odd.bottom !== defaultLook("girl").bottom || odd.shoes !== "boots" || odd.shoeColor !== "red" || "extra" in odd) fail("unknown look ids must fall back", JSON.stringify(odd));
   // Legacy shape and shoe IDs map to the closest new items while every dye stays intact.
   const older = deserialize({ version: 13, hero: "girl", look: { hero: "girl", hair: "bob", hairColor: "pink", skin: "tan", top: "smock", topColor: "plum", bottom: "overalls", bottomColor: "pine", shoes: "red" } }).look;
-  if (older.hair !== "bob" || older.top !== "blouse" || older.bottom !== "culottes" || older.shoes !== "boots" || older.shoeColor !== "red" || older.hairColor !== "pink" || older.topColor !== "plum" || older.bottomColor !== "pine" || older.hat !== "none") fail("an older look must keep its fields and get no hat", JSON.stringify(older));
+  if (older.hair !== "bob" || older.top !== "overalls" || older.bottom !== "culottes" || older.shoes !== "boots" || older.shoeColor !== "red" || older.hairColor !== "pink" || older.topColor !== "plum" || older.bottomColor !== "pine" || older.hat !== "none") fail("an older look must keep its fields and get no hat", JSON.stringify(older));
   const junkNew = deserialize({ version: 13, hero: "guy", look: { hero: "guy", face: "wings", hat: 7, hatColor: {} } }).look;
   if (junkNew.face !== "smile" || junkNew.hat !== "none" || junkNew.hatColor !== defaultLook("guy").hatColor) fail("unknown face and hat ids must fall back", JSON.stringify(junkNew));
   const oldGuy = deserialize({ version: 13, look: { hero: "guy", hair: "surfer", top: "flannel", bottom: "overalls", shoes: "navy", hat: "cap" } }).look;
@@ -259,9 +259,13 @@ check("rich save", rich);
       for (const { key: k, list } of LOOK_ROWS) if (!optionsFor(list, hero).some(o => o.id === l[k])) fail("old look id left an invalid option", `${hero} ${key}=${id} -> ${k}=${l[k]}`);
     }
   }
+  // A body-specific option must name what it becomes on the other body; unisex options keep their id.
   for (const { key, list } of LOOK_ROWS.filter(({ key, list }) => key !== "hero" && !list[0].color)) {
-    const girlIds = optionsFor(list, "girl").map(o => o.id);
-    if (optionsFor(list, "guy").some(o => o.id !== "none" && girlIds.includes(o.id))) fail("a style is shared across bodies", key);
+    for (const o of list.filter(o => o.bodies)) {
+      const other = o.bodies[0] === "girl" ? "guy" : "girl";
+      if (!optionsFor(list, other).some(x => x.id === o.swap?.[other])) fail("a body-specific option has no valid swap", `${key} ${o.id}`);
+    }
+    if (optionsFor(list, "girl").length < 2 || optionsFor(list, "guy").length < 2) fail("too few options for a body", key);
   }
   // Body switching and the creator's helpers: every fitted look is valid for its body, random looks fit their body.
   for (const hero of ["girl", "guy"]) {

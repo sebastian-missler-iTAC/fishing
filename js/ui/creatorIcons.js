@@ -53,6 +53,7 @@ function topIcon(id, color) {
   const cream = "#f4ead2";
   const designs = {
     sweater: path(longSleeve, color) + detail("M8.8 10.5q3.2 1.1 6.4 0m-6.4 2q3.2 1.1 6.4 0M9 18.4h6", shade(color, .85)),
+    hoodie: path(longSleeve, color) + path("M8.4 4.4c1.2 3.2 6 3.2 7.2 0l1 1.3c-1.5 4.3-7.5 4.3-9.2 0Z", shade(color, .8)) + detail("M10.6 8.2v3m2.8-3v3M9 14.6h6l.6 3.4H8.4Z", shade(color, .6)),
     blouse: path("M8.5 4 4 6l-1 5 3.2 1.2L8 9.8 7 20h10l-1-10.2 1.8 2.4L21 11l-1-5-4.5-2c-.5 2-6.5 2-7 0Z", color)
       + path("M8.7 6.1 12 9.5 15.3 6l-2.2-.4L12 7l-1.1-1.4Z", cream),
     dress: path("M9.2 3.5 7.5 8 9 11.5 4.5 21h15L15 11.5 16.5 8l-1.7-4.5c-.8 2-4.8 2-5.6 0Z", color)

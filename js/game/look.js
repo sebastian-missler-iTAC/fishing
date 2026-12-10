@@ -9,15 +9,17 @@ function styles(girl, guy) {
   return [girl, guy].flatMap((options, i) => options.map(([id, name], index) => {
     const body = i ? "guy" : "girl";
     const other = i ? "girl" : "guy";
-    const counterpart = (i ? girl : guy)[index]?.[0];
+    const counterpart = (i ? girl : guy)[index]?.[0] ?? (i ? girl : guy)[0][0];
     return { id, name, bodies: [body], swap: { [other]: counterpart } };
   }));
 }
 
-export const HAIR_STYLES = styles(
-  [["bob", "Side-swept bob"], ["braids", "Twin braids"], ["bun", "High bun"], ["ponytail", "Ponytail"]],
-  [["quiff", "Tide quiff"], ["shag", "Windblown shag"], ["crop", "Close crop"], ["curls", "Cloud curls"]]
-);
+// An option without `bodies` is offered to both bodies and keeps its id when the body is switched.
+export const HAIR_STYLES = [
+  ...styles([["bob", "Side-swept bob"], ["braids", "Twin braids"]], [["quiff", "Tide quiff"], ["shag", "Windblown shag"]]),
+  { id: "bun", name: "High bun" }, { id: "ponytail", name: "Ponytail" },
+  { id: "crop", name: "Close crop" }, { id: "curls", name: "Cloud curls" },
+];
 
 export const HAIR_COLORS = [
   { id: "blond", name: "Honey blond", color: "#e2b95f" },
@@ -44,10 +46,11 @@ export const FACES = styles(
   [["smile", "Grin"], ["stubble", "Stubble"], ["moustache", "Moustache"], ["beard", "Beard"]]
 );
 
-export const TOP_STYLES = styles(
-  [["sweater", "Knit sweater"], ["dress", "Sundress"], ["blouse", "Puff-sleeve blouse"]],
-  [["jacket", "Work jacket"], ["overalls", "Overalls"], ["tee", "Pocket tee"]]
-);
+export const TOP_STYLES = [
+  { id: "sweater", name: "Knit sweater" }, { id: "hoodie", name: "Hoodie" },
+  ...styles([["dress", "Sundress"], ["blouse", "Puff-sleeve blouse"]], [["jacket", "Work jacket"], ["tee", "Pocket tee"]]),
+  { id: "overalls", name: "Overalls" },
+];
 
 export const TOP_COLORS = [
   { id: "clay", name: "Clay", color: "#bd6957" },
@@ -62,10 +65,10 @@ export const TOP_COLORS = [
   { id: "slate", name: "Slate", color: "#4d5863" },
 ];
 
-export const BOTTOM_STYLES = styles(
-  [["skirt", "Skirt"], ["culottes", "Culottes"], ["longskirt", "Long skirt"]],
-  [["trousers", "Cuffed trousers"], ["shorts", "Deck shorts"], ["cargo", "Cargo trousers"]]
-);
+export const BOTTOM_STYLES = [
+  ...styles([["skirt", "Skirt"], ["culottes", "Culottes"], ["longskirt", "Long skirt"]], [["trousers", "Cuffed trousers"], ["cargo", "Cargo trousers"]]),
+  { id: "shorts", name: "Deck shorts" },
+];
 
 export const BOTTOM_COLORS = [
   { id: "glass", name: "Sea glass", color: "#668478" },
@@ -96,7 +99,7 @@ export const SHOE_COLORS = [
 
 export const HATS = [
   { id: "none", name: "No hat" },
-  ...styles([["bucket", "Bucket hat"], ["sunhat", "Sun hat"]], [["beanie", "Beanie"], ["flatcap", "Flat cap"]]),
+  { id: "beanie", name: "Beanie" }, { id: "flatcap", name: "Flat cap" }, { id: "bucket", name: "Bucket hat" }, { id: "sunhat", name: "Sun hat" },
 ];
 
 export const HAT_COLORS = [
@@ -160,22 +163,22 @@ export function sanitizeLook(raw, fallbackHero = "girl") {
 // Match the former catalogue to the nearest shape available on the saved body.
 const OLD_STYLES = {
   girl: {
-    hair: { crop: "bob", short: "bob", side: "bob", pixie: "bob", tousled: "bob", curly: "bun", surfer: "ponytail",
+    hair: { short: "crop", side: "bob", pixie: "crop", tousled: "bob", curly: "curls", surfer: "ponytail",
       long: "ponytail", braid: "braids", pigtails: "braids" },
     face: { none: "rosy", stubble: "rosy", moustache: "rosy", beard: "rosy" },
     top: { tee: "blouse", crop: "blouse", cardigan: "sweater", henley: "blouse", flannel: "sweater",
-      jacket: "sweater", vest: "blouse", hoodie: "sweater", smock: "blouse" },
-    bottom: { trousers: "culottes", cargo: "culottes", shorts: "culottes", overalls: "culottes" },
-    hat: { straw: "sunhat", cap: "bucket", beanie: "bucket", souwester: "bucket" },
+      jacket: "sweater", vest: "blouse", smock: "blouse" },
+    bottom: { trousers: "culottes", cargo: "culottes", overalls: "culottes" },
+    hat: { straw: "sunhat", cap: "flatcap", souwester: "bucket" },
   },
   guy: {
     hair: { short: "crop", side: "quiff", tousled: "shag", curly: "curls", surfer: "shag",
-      pixie: "crop", bob: "quiff", long: "shag", braid: "shag", pigtails: "shag", ponytail: "shag", bun: "crop" },
+      pixie: "crop", bob: "quiff", long: "shag", braid: "shag", pigtails: "ponytail" },
     face: { none: "smile", freckles: "smile", rosy: "smile", glasses: "smile" },
     top: { crop: "tee", blouse: "tee", cardigan: "jacket", dress: "tee", henley: "tee", flannel: "jacket",
-      vest: "jacket", sweater: "jacket", hoodie: "jacket", smock: "jacket" },
+      vest: "jacket", smock: "jacket" },
     bottom: { skirt: "shorts", longskirt: "trousers", overalls: "trousers" },
-    hat: { straw: "flatcap", cap: "flatcap", bucket: "flatcap", souwester: "flatcap" },
+    hat: { straw: "sunhat", cap: "flatcap", souwester: "bucket" },
   },
 };
 
@@ -185,7 +188,7 @@ export function migrateLook(raw, fallbackHero) {
   for (const [key, replacements] of Object.entries(OLD_STYLES[hero])) {
     if (typeof source[key] === "string" && Object.hasOwn(replacements, source[key])) source[key] = replacements[source[key]];
   }
-  if (hero === "guy" && raw?.bottom === "overalls") source.top = "overalls";
+  if (raw?.bottom === "overalls") source.top = "overalls"; // overalls are a top with a built-in bottom now
   if (SHOE_COLORS.some(option => option.id === source.shoes)) {
     source.shoeColor = source.shoes;
     source.shoes = hero === "girl" ? "boots" : "deckBoots";

@@ -89,7 +89,7 @@ function torso(add, look, d, bare = false) {
     return node;
   }
 
-  const knit = top === 'sweater';
+  const knit = top === 'sweater' || top === 'hoodie';
   const roomy = knit || top === 'jacket';
   const fabric = look.topColor;
   const shadow = tint(fabric, '#5c3533', .26);
@@ -132,6 +132,15 @@ function torso(add, look, d, bare = false) {
       }
     }
   }
+  if (top === 'hoodie') {
+    // The hood rests bunched on the back of the shoulders, with a kangaroo pocket and two cords in front.
+    bead(add, node, 0, collarY - .07, -d.depth * 1.02, d.shoulder * .60, .15, .13, fabric);
+    bead(add, node, 0, collarY - .13, -d.depth * 1.22, d.shoulder * .44, .095, .075, shadow);
+    patch([[-.15, 1.56], [.15, 1.56], [.17, 1.43], [-.17, 1.43]], shadow, .014);
+    for (const side of SIDES) {
+      bead(add, node, ...fit(side * .042, collarY - .085, .016), .011, .052, .011, COLORS.bone);
+    }
+  }
   if (top === 'jacket') {
     patch([[-.12, collarY + .03], [.143, collarY + .03], [.055, 1.86], [-.063, 1.86]], COLORS.linen);
     patch([[-.063, 1.86], [.055, 1.86], [.015, 1.365], [-.034, 1.365]], COLORS.linen);
@@ -168,7 +177,7 @@ function torso(add, look, d, bare = false) {
 
 function sleeve(add, parent, elbow, look, d, side) {
   const { top } = look;
-  const long = top === 'sweater' || top === 'jacket';
+  const long = top === 'sweater' || top === 'jacket' || top === 'hoodie';
   const color = look.topColor;
   const trim = tint(color, '#5c3533', .22);
   const width = d.arm + (long ? .032 : .025);
@@ -198,7 +207,7 @@ function arm(add, look, d, side, mode = 'full') {
   const hand = group(0, -.37, .054);
   shoulder.add(elbow);
   elbow.add(hand);
-  const longSleeves = look.top === 'sweater' || look.top === 'jacket';
+  const longSleeves = look.top === 'sweater' || look.top === 'jacket' || look.top === 'hoodie';
   if (mode !== 'clothes') {
     const { arm: a, hand: h } = d;
     if (mode === 'bare' || !longSleeves) {
