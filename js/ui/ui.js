@@ -280,6 +280,10 @@ export function createUI(handlers) {
   }
   setFpsMeter(handlers.getPrefs().showFps);
   fpsToggle.addEventListener("change", () => { setFpsMeter(fpsToggle.checked); handlers.setPref("showFps", fpsToggle.checked); });
+  // Ambient fly-overs (birds, balloon, fireflies ...): on by default, saved as the pref "flyovers".
+  const flyoverToggle = $("flyover-toggle");
+  flyoverToggle.checked = handlers.getPrefs().flyovers !== false;
+  flyoverToggle.addEventListener("change", () => handlers.setPref("flyovers", flyoverToggle.checked));
   // Fullscreen toggle: desktop shell only (window.desktop comes from desktop/preload.js).
   const fullscreenToggle = $("fullscreen-toggle");
   if (window.desktop) {

@@ -37,6 +37,7 @@ import { createIntro } from "./ui/intro.js";
 import { mountMenuLeaves } from "./ui/ambient.js";
 import { handleLetterKey } from "./ui/letterCard.js";
 import { createRenderer } from "./render/scene.js";
+import { createFlyovers } from "./render/flyovers.js";
 import { createAudio } from "./audio/audio.js";
 import { createSaves } from "./app/saves.js";
 import { createTitleScene } from "./app/titleScene.js";
@@ -244,7 +245,7 @@ const ui = createUI({
     if (skills.respec(state)) { ui.toast(`Skills refunded for ${cost} coins — spend your points again (press K)`); audio.play("unlock"); afterChange(); }
   },
   getPrefs: () => audio.prefs,
-  setPref: (name, value) => audio.setPref(name, value),
+  setPref: (name, value) => { audio.setPref(name, value); if (name === "flyovers") flyovers.setEnabled(value); },
   onDialogOpened: () => audio.play("open"),
   sleep: (...args) => goToSleep(...args),
   buyPermit: (...args) => buyPermit(...args),
@@ -327,6 +328,9 @@ const input = createInput({
   castButton: document.getElementById("cast-btn"),
 });
 const renderer = createRenderer(canvas);
+const flyovers = createFlyovers({ axes: renderer.screenAxes() }); // rare decorative screen-space events (js/render/flyovers.js)
+flyovers.setEnabled(audio.prefs.flyovers !== false);
+const flyFrame = { paused: true, bucket: "day", weather: "clear", area: "land", biome: "village", px: 0, pz: 0, day: 0, timeMs: 0 };
 const life = createLife(); // villager rounds and wildlife behaviour (drawn by render/life.js)
 const titleScene = createTitleScene({ game, renderer, syncProjects }); // the live world behind the title screen
 addEventListener("resize", () => renderer.resize());
@@ -979,6 +983,9 @@ function frame(now) {
     return;
   }
   if (titleCam) titleScene.drawn();
+  flyFrame.paused = !!titleCam || !free || !!game.reveal || game.secretBusy || knocked; flyFrame.bucket = bucket; flyFrame.weather = wx; flyFrame.area = state.player.area;
+  flyFrame.biome = biomeAt(state.player); flyFrame.px = state.player.x; flyFrame.pz = state.player.z; flyFrame.day = state.day; flyFrame.timeMs = state.timeMs;
+  flyovers.update(dt, flyFrame);
   if (view.lightning) audio.play("thunder");
   if (view.footstep) audio.play("step", state.player.area === "mine" ? "cave" : surfaceAt(state.player.x, state.player.z, state.player.area));
   if (view.lifeEvents.length) cueLife(view.lifeEvents);
@@ -1024,6 +1031,6 @@ async function boot() {
   setTimeout(() => intro.hideLoading(), 500); // the loading art gives way to the title (or the game)
 
   // Test/debug hook, only with ?debug in the URL.
-  if (params.has("debug")) installDebug({ game, ui, audio, renderer, life, saveNow, getGameId, syncProjects, startReveal, showNote });
+  if (params.has("debug")) installDebug({ game, ui, flyovers, audio, renderer, life, saveNow, getGameId, syncProjects, startReveal, showNote });
 }
 boot();

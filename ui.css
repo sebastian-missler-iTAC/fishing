@@ -275,3 +275,7 @@ body:not(.touch) .map-canvas { cursor: var(--cursor-cross); }
 
 /* Centre the small reward/unlock panel explicitly: older Chromium (Electron) resolves the auto margins of a zoomed dialog off-centre. */
 #reward-dialog { position: fixed; left: 0; right: 0; margin-inline: auto; }
+
+/* Ambient fly-overs (js/render/flyovers.js): a 2D layer between the world canvas and the HUD; it takes no pointer events. */
+#flyovers { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 1; pointer-events: none; display: block; }
+#flyovers[hidden] { display: none; }
