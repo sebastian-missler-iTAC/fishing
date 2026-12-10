@@ -1,8 +1,9 @@
-// Head-and-shoulders portraits of the village NPCs for the UI: each 3D model from models/people.js is photographed once on
+// Head-and-shoulders portraits of the village NPCs for the UI: each 3D model from models/npcs.js is photographed once on
 // a small offscreen canvas (its own short-lived WebGL context, released right after) and kept as a PNG data URL.
 import * as THREE from "three";
-import { WORLD_OUTFITS } from "./models/people.js";
+import { WORLD_OUTFITS } from "./models/npcs.js";
 
+const FRAME_UP = 1.55, FRAME_DOWN = 1.7; // in head heights above and below the face centre
 const SIZE = 128; // drawn at 46-64 CSS px in the UI, so this stays crisp on 2x screens
 let cache = null;
 
@@ -30,16 +31,15 @@ function renderAll() {
     rig.root.rotation.y = -0.6; // three-quarter view, face to the left
     scene.add(rig.root);
     rig.root.updateMatrixWorld(true);
-    head.setFromMatrixPosition(rig.head.matrixWorld);
-    top.setFromObject(rig.head); // head plus hat
-    const faceH = rig.shape.face[1];
-    // Down to the shoulders.
-    const upper = top.max.y, lower = head.y - faceH * 1.9;
+    rig.art.head.getWorldPosition(head);
+    top.setFromObject(rig.art.head); // hair, hat and all
+    // Every face is framed the same size: from the shoulders up to a fixed height above the skull, so a chef's toque is
+    // cropped rather than shrinking its wearer. A child's head is bigger, so the frame scales with it.
+    const faceH = rig.shape.face[1] * rig.art.head.scale.x / 0.455;
+    const upper = Math.min(top.max.y, head.y + faceH * FRAME_UP), lower = head.y - faceH * FRAME_DOWN;
     const height = upper - lower;
     const centerY = (upper + lower) / 2;
-    // Agnes has a taller swept hairstyle than the head bounds alone suggest.
-    const framing = id === "agnes" ? 1.2 : 1.08;
-    const distance = (height * framing) / 2 / Math.tan(THREE.MathUtils.degToRad(10));
+    const distance = (height * 1.04) / 2 / Math.tan(THREE.MathUtils.degToRad(10));
     camera.position.set(head.x, centerY + 0.02, head.z + distance);
     camera.lookAt(head.x, centerY, head.z);
     renderer.render(scene, camera);

@@ -25,17 +25,13 @@
 <p id="status"></p>
 <script type="module">
   import { npcPortrait, NPC_PORTRAIT_IDS } from "../js/render/npcPortraits.js";
-  const NAMES = {
-    shopkeeper: "Mira", courier: "Nell", sailor: "Captain Olsen", guide: "Wren", agnes: "Agnes", finn: "Finn", rosa: "Rosa",
-    birch: "Birch", tomas: "Tomas", ingrid: "Ingrid", kai: "Kai", hugo: "Hugo", pip: "Pip", martha: "Martha", otto: "Otto",
-    grandpaAbe: "Grandpa Abe", juniper: "Juniper", toby: "Toby", elsie: "Elsie", rowan: "Rowan", gus: "Gus", hazel: "Hazel",
-  };
+  import { NPC_LOOKS } from "../js/game/npcLooks.js";
   const t0 = performance.now();
   let missing = 0;
   document.getElementById("out").innerHTML = NPC_PORTRAIT_IDS.map(id => {
     const src = npcPortrait(id);
     if (!src) missing++;
-    return `<div class="cell"><div class="row">${src ? `<img src="${src}" width="96" height="96" alt=""><img src="${src}" width="48" height="48" alt="">` : "<span>no WebGL</span>"}</div><b>${NAMES[id] ?? id}</b><small>${id}</small></div>`;
+    return `<div class="cell"><div class="row">${src ? `<img src="${src}" width="96" height="96" alt=""><img src="${src}" width="48" height="48" alt="">` : "<span>no WebGL</span>"}</div><b>${NPC_LOOKS[id]?.name ?? id}</b><small>${id}</small></div>`;
   }).join("");
   document.getElementById("status").textContent = `${NPC_PORTRAIT_IDS.length - missing} of ${NPC_PORTRAIT_IDS.length} portraits in ${Math.round(performance.now() - t0)} ms`;
   document.body.dataset.ready = "1";

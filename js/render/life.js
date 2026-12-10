@@ -4,7 +4,8 @@
 import * as THREE from "three";
 import { G, WIND, bakeMeshes, skipTinyShadows } from "./kit.js";
 import * as models from "./models.js";
-import { animatePerson, batchCyclistLegs, batchPerson, freezePerson, makeWorldPerson, syncPerson } from "./models/people.js";
+import { animatePerson, batchCyclistLegs, batchPerson, freezePerson, syncPerson } from "./models/people.js";
+import { makeWorldPerson } from "./models/npcs.js";
 import { makeDragonfly, makeFishJumpSplash, makeFrog, makeSongbirdFlock } from "./models/fauna.js";
 import { animateVehicle, makeBike } from "./models/vehicles.js";
 import { MAP } from "../game/map.js";

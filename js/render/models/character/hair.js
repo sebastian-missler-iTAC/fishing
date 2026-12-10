@@ -76,7 +76,7 @@ function scalp(group, look, { front, side, back, swell, uneven = 0 }) {
 
 // Swept sections are [x, y, z, width, thickness]. Each profile has a broad
 // convex face and subtle longitudinal color variation, like a carved lock.
-function lock(group, color, profile, tone = 0, sides = 8, twist = 0) {
+export function lock(group, color, profile, tone = 0, sides = 8, twist = 0) {
   const points = profile.map(([x, y, z]) => new THREE.Vector3(x, y, z));
   const sections = profile.map(([, , , width, thickness], row) => {
     const point = points[row];
@@ -217,7 +217,7 @@ export function buildHair(look, showUnderHat = true) {
   return group;
 }
 
-function hatRings(group, rings, color, ribs = false) {
+export function hatRings(group, rings, color, ribs = false) {
   const sides = ribs ? 28 : 24;
   const sections = rings.map(([y, w, d, z], row) => Array.from({ length: sides }, (_, i) => {
     const angle = i * TAU / sides;
