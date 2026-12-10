@@ -291,7 +291,7 @@ export const GAME_SPECIES = [
   // around the islet as the player walks the bridge (the `hotspots` hook of createHunt, see huntPlaces in hunt.js).
   { id: "crested_tern", name: "Crested Tern", kind: "bird", size: "small", model: "tern", grounds: [], habitats: ["island"], value: 900, xp: 85, weightKg: [0.2, 0.4],
     weights: { dawn: 1.6, day: 2, dusk: 1.2, night: 0 }, walk: 0.8, flee: 9.5, alertRadius: 9, alertTime: 0.8, groupSize: [1, 2], bodyHits: 1, wander: 3,
-    body: { rx: 0.25, rz: 0.32, cz: 0 }, vital: { rx: 0.12, rz: 0.11, cz: 0.15 }, height: 0.6,
+    body: { rx: 0.12, rz: 0.28, cz: 0.03 }, vital: { rx: 0.09, rz: 0.1, cz: 0.15 }, height: 0.6,
     flavor: "A black-capped diver in white, shy of everything but the island it was born on." },
   // Bears: rare, heavy and dangerous (the brown bear is skittish like the rest of the slopes: it bolts when it notices you from
   // beyond a longbow's reach, so it is rifle game too). `danger`: they do not flee from a hit or a surprise. After a short warning (`warn`
