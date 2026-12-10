@@ -1832,3 +1832,20 @@ body:has(dialog.game-menu-dialog[open]) .leaves:not(.leaves-top) { display: none
 @keyframes fish-bob { from { transform: translateY(-1.5px) rotate(-4deg); } to { transform: translateY(1.5px) rotate(4deg); } }
 @media (prefers-reduced-motion: reduce) { .intro-fish { transition: none; } .intro-fish-body { animation: none; } }
 
+
+/* Rumours tab: leads heard from people and letters, and the collapsed Found section */
+.notice-tabs button { position: relative; }
+.new-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #e0553f; border: 2px solid #fff6de; box-shadow: 0 0 0 1px #b8402e; vertical-align: middle; }
+.notice-tabs button.has-new::after { content: ""; position: absolute; top: 4px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #e0553f; border: 2px solid #fff6de; box-shadow: 0 0 0 1px #b8402e; }
+.rumor.lead { background: linear-gradient(90deg, #fff0d6, #fff8e8); border-color: #e6cf9a; }
+.rumor.lead.caught { border-color: #e2b34a; }
+.rumor.lead.myth { background: linear-gradient(90deg, #dfe6fb, #f3eefe); border-color: #b9c4ec; }
+.lead-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.lead-chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px 1px 4px; border-radius: 999px; background: var(--paper-2); font-size: 12px; font-weight: 800; color: var(--ink-soft); }
+.lead-chip .ico { width: 18px; height: 18px; }
+.lead-source { display: flex; align-items: center; gap: 4px; font-size: 12px; }
+.lead-source .ico { width: 15px; height: 15px; flex: none; }
+.lead-place { display: grid; place-items: center; width: 96px; height: 56px; }
+.lead-place .ico { width: 40px; height: 40px; }
+.rumour-group summary .ico { width: 16px; height: 16px; vertical-align: -3px; }
+@media (max-width: 720px) { .lead-place { width: 60px; } }

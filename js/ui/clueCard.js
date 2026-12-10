@@ -1,7 +1,7 @@
 // Clue rows for the collection board tooltip and the "clue learned" toast. Icons over text; unknown facts show "?" and a
 // short hint where to learn them.
 import { SHOP_BY_ID, WEATHER, MOON } from "../game/content.js";
-import { KEEPER_CLUES, factsFor, factText } from "../game/clues.js";
+import { KEEPER_CLUES, conditionsFor, factsFor, factText } from "../game/clues.js";
 import { LETTERS } from "../game/letters.js";
 import { VILLAGER_CLUES } from "../game/life.js";
 import { ICONS } from "./icons.js";
@@ -76,6 +76,12 @@ export function clueRowsHtml(state, fish) {
       <span class="clue-val"><b>${UNKNOWN_LABEL[c.key]}</b><small>${esc(hintFor(fish, c.key))}</small></span></li>`;
   });
   return `<ul class="clue-rows" aria-label="What it takes">${rows.join("")}</ul>`;
+}
+
+/** Small icon + value chips for the given learned fact keys of a species (Rumours tab). */
+export function clueChipsHtml(speciesId, keys) {
+  return conditionsFor(speciesId).filter(c => keys.includes(c.key))
+    .map(c => `<span class="lead-chip" data-fact="${c.key}">${factIcon(c)}<span>${esc(factText(c))}</span></span>`).join("");
 }
 
 /** A toast with the creature's silhouette for a newly learned clue. */
