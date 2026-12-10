@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sound effects · Driftwood Cove</title>
+  <link rel="icon" href="../icons/icon-192.png">
+  <style>
+    :root { color-scheme: light; --paper: #fbf5e8; --surface: #fffcf4; --ink: #2e352a; --accent: #396047; --line: #dfd6bf; font: 16px system-ui, sans-serif; }
+    body { margin: 0; color: var(--ink); background: var(--paper); }
+    main { max-width: 62rem; margin: auto; padding: 1.5rem; }
+    h1 { font: 600 2.2rem Georgia, serif; margin: 0 0 0.6rem; }
+    h2 { font-size: 1rem; margin: 1.2rem 0 0.4rem; }
+    .row { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+    button { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 0.4rem; padding: 0.35rem 0.6rem; background: var(--surface); cursor: pointer; }
+    button:hover { background: #e7eddc; }
+    #start { background: var(--accent); color: white; }
+    input { accent-color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Sound effects</h1>
+    <p class="row"><button id="start" type="button">Start audio</button><span id="status" role="status">Idle</span>
+      <label>SFX volume <input id="vol" type="range" min="0" max="1" step="0.01" value="0.5"></label>
+      <label><input id="mute" type="checkbox"> Mute</label></p>
+    <h2>Footsteps by surface</h2><div class="row" id="steps"></div>
+    <h2>Creator option row (pitch rises)</h2><div class="row"><button type="button" id="ticks">Tick x 8</button></div>
+    <h2>Lighthouse bell by distance</h2><div class="row" id="bell"></div>
+    <h2>Every sound</h2><div class="row" id="all"></div>
+  </main>
+  <script type="module">
+    import { createAudio } from "../js/audio/audio.js";
+    const audio = createAudio();
+    const byId = id => document.getElementById(id);
+    const add = (parent, label, fn) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.addEventListener("click", fn); byId(parent).append(b); };
+    byId("start").addEventListener("click", () => {
+      audio.init();
+      byId("status").textContent = "Running";
+      audio.setPref("ambience", 0); audio.setPref("music", 0);
+      audio.setPref("sfx", Number(byId("vol").value));
+      for (const s of ["grass", "sand", "path", "wood", "stone", "cave"]) add("steps", s, () => audio.play("step", s));
+      for (const k of [1, 0.5, 0.15]) add("bell", `strength ${k}`, () => audio.play("lighthouseBell", k));
+      for (const name of audio.sounds) add("all", name, () => audio.play(name));
+    }, { once: true });
+    byId("vol").addEventListener("input", () => audio.setPref("sfx", Number(byId("vol").value)));
+    byId("mute").addEventListener("change", () => audio.setPref("muted", byId("mute").checked));
+    byId("ticks").addEventListener("click", () => { for (let i = 0; i < 8; i++) setTimeout(() => audio.play("creatorTick", i), i * 90); });
+  </script>
+</body>
+</html>

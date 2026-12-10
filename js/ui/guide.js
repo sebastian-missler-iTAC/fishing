@@ -204,7 +204,7 @@ export function createGuide({ onOpened, onClosed, onSkipRequest, npcPortrait }) 
             ${row("pin", `Nell's welcome order: ${LAKE_ORDER.count} lake fish for ${coins(LAKE_ORDER.coins)}.`)}
             ${row("bag", touch ? "Your bag and skills are in the buttons at the top right." : `${key("I")} opens your bag, ${key("K")} your skills.`)}
             ${row("house", "Sleep in your bed to skip to any time of day.")}
-            ${row("book", touch ? "The menu button saves your game." : `${key("Esc")} pauses and saves your game.`)}
+            ${row("book", touch ? "Open the menu and choose Save Game." : `${key("Esc")} opens the menu. Choose Save Game to save.`)}
           </div>
           <p>Need me again? I'll be on the lake path with tips.</p>`,
         primary: { label: "Happy fishing!", act: "finish" },

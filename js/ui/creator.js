@@ -66,8 +66,12 @@ export function createCreator(handlers = {}) {
     preview?.setLook(look);
   }
 
+  /** Place of an option within its row (the tick rises through the row). */
+  const optionIndex = (key, id) => [...rowsEl.querySelectorAll(`.creator-opt[data-key="${key}"]`)].findIndex(b => b.dataset.id === id);
+
   function choose(key, id) {
     if (key === "hero") {
+      handlers.sound?.("creatorTick", 0);
       // Changing the body keeps the colours and every choice that fits (the rest becomes its closest cut), unless the look is still the other body's untouched default.
       look = sameLook(look, defaultLook(look.hero)) ? defaultLook(id) : fitLook({ ...look, hero: id }, id);
       render();
@@ -75,6 +79,7 @@ export function createCreator(handlers = {}) {
       return;
     }
     look = { ...look, [key]: id };
+    handlers.sound?.("creatorTick", optionIndex(key, id));
     sync();
   }
 
@@ -84,6 +89,7 @@ export function createCreator(handlers = {}) {
     const btn = e.target.closest("[data-tab]");
     if (!btn || busy || btn.dataset.tab === tab) return;
     tab = btn.dataset.tab;
+    handlers.sound?.("creatorTab");
     render();
     tabsEl.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
   });
@@ -92,6 +98,7 @@ export function createCreator(handlers = {}) {
     e.preventDefault();
     const i = TABS.findIndex(t => t.id === tab);
     tab = TABS[(i + (e.key === "ArrowLeft" ? -1 : 1) + TABS.length) % TABS.length].id;
+    handlers.sound?.("creatorTab");
     render();
     tabsEl.querySelector('[aria-selected="true"]')?.focus();
   });
@@ -110,7 +117,7 @@ export function createCreator(handlers = {}) {
     choose(key, id);
     rowsEl.querySelector(`.creator-opt[data-key="${key}"][data-id="${id}"]`)?.focus();
   });
-  dice.addEventListener("click", () => { look = randomLook(Math.random, look.hero); render(); preview?.setLook(look); });
+  dice.addEventListener("click", () => { handlers.sound?.("creatorDice"); look = randomLook(Math.random, look.hero); render(); preview?.setLook(look); });
   for (const t of turns) t.addEventListener("click", () => preview?.turn(Number(t.dataset.turn) * 0.7));
   cancel.addEventListener("click", () => dialog.close("cancel"));
   dialog.addEventListener("cancel", e => { if (busy) e.preventDefault(); });
@@ -149,6 +156,7 @@ export function createCreator(handlers = {}) {
           preview?.dispose();
           preview = null;
           stage.querySelector("canvas")?.remove();
+          if (dialog.returnValue === "start") handlers.sound?.("creatorConfirm");
           resolve(dialog.returnValue === "start" ? sanitizeLook(look) : null);
         }, { once: true });
         dialog.showModal();
