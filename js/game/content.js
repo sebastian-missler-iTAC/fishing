@@ -45,10 +45,10 @@ export const ORDERS = { perDay: 3, rewardMult: 0.6, xpBase: 10, xpPerCoin: 0.65 
 export const LAKE_ORDER = { id: "lake-welcome", count: 3, coins: 80, xp: 20 };
 // Moon phase from the day counter: phase = day % cycle; full and new moons are what some mythics wait for.
 export const MOON = { cycle: 6, full: 3, new: 0, names: ["New moon", "Waxing crescent", "First quarter", "Full moon", "Last quarter", "Waning crescent"] };
-export const BOAT_PRICE = 14000;
+export const BOAT_PRICE = 45000;
 // Survey the wreck and prove yourself offshore before financing the storm-proof hull.
-export const TRAWLER = { name: "Ironhull Trawler", price: 45000, hunt: "legend_abyssal_king", speciesGoal: 6 };
-export const HARPOON = { name: "Whaler's Harpoon", price: 75000 };
+export const TRAWLER = { name: "Ironhull Trawler", price: 150000, hunt: "legend_abyssal_king", speciesGoal: 6 };
+export const HARPOON = { name: "Whaler's Harpoon", price: 420000 };
 // Each giant sets its baseline hits, speed and width. Shared adjustments leave time to react to the ready cue.
 export const HARPOON_GAME = {
   spare: 5, flight: 0.16, aimSpeed: 0.48, surface: [3.5, 4.7], dive: [0.8, 1.3], hitDive: 1,
@@ -62,10 +62,10 @@ export const HARPOON_GAME = {
 // Deep Trench the trawler. `icon` is the water's picture in the permit dialog.
 export const PERMITS = [
   { id: "forestLake", name: "Forest Lake", price: 300, requires: null, icon: "pine" },
-  { id: "river", name: "Mountain River", price: 500, requires: "forestLake", icon: "river" },
-  { id: "forestRiver", name: "Forest River", price: 1150, requires: "river", icon: "creek" },
-  { id: "mountainLake", name: "Mountain Lake", price: 2000, requires: "forestRiver", icon: "peak" },
-  { id: "sea", name: "Sea Shore", price: 4800, requires: "mountainLake", icon: "wave" },
+  { id: "river", name: "Mountain River", price: 1000, requires: "forestLake", icon: "river" },
+  { id: "forestRiver", name: "Forest River", price: 6500, requires: "river", icon: "creek" },
+  { id: "mountainLake", name: "Mountain Lake", price: 12000, requires: "forestRiver", icon: "peak" },
+  { id: "sea", name: "Sea Shore", price: 14000, requires: "mountainLake", icon: "wave" },
 ];
 // Shops. The id is also the point of interest (and bait `sold` id) on the map. stock: "fish" = buys your catch, "bags" + "refund" =
 // bag upgrades and the skill refund, "gear" = rods/reels/lines, "bait" = the baits whose `sold` list names this shop (js/game/bait.js).
@@ -101,23 +101,23 @@ export const PERMIT_BY_ID = Object.fromEntries(PERMITS.map(p => [p.id, p]));
 // Legendary rarity), count }. `stages`: completion fractions (coins and catches count half each) at which the next visible
 // stage starts; stage 0 is untouched and the last one (stages.length + 1) is "done". `deck`: the walkable pier it builds (see pierRects in projects.js).
 export const PROJECTS = [
-  { id: "forestPier", name: "Forest Lake Pier", icon: "pier", coins: 1500, need: { permit: "forestLake" }, stages: [0.01, 0.5],
+  { id: "forestPier", name: "Forest Lake Pier", icon: "pier", coins: 6000, need: { permit: "forestLake" }, stages: [0.01, 0.5],
     blurb: "A long pier out into the Forest Lake, with a casting spot over deep water.",
     stageNames: ["Not started", "Stakes in the water", "Half the deck", "Finished"],
     reqs: [{ id: "forestLake", kind: "fish", location: "forestLake", count: 5 }],
     // From the north shore (6 units south of the lake trail) in a gentle angle to the lake centre (-100.9, -84.8), ending in a square platform. y = lake surface 2.6 + 0.9.
     deck: { id: "lakePier", from: [-94, -104], to: [-99.5, -88.5], w: 2.6, y: 3.5, platform: { w: 5, d: 4 } } },
-  { id: "oldMine", name: "Reopen the Old Mine", icon: "pickaxe", coins: 6000, need: { permit: "mountainLake", level: 10 }, stages: [0.34, 0.67],
+  { id: "oldMine", name: "Reopen the Old Mine", icon: "pickaxe", coins: 9000, need: { permit: "mountainLake", level: 10 }, stages: [0.34, 0.67],
     blurb: "Pull the boards off the mine door in the western mountains.",
     stageNames: ["Boarded up", "Boards loosened", "Scaffolding up", "Door open"],
     reqs: [{ id: "highland", kind: "game", ground: "highlands", count: 2 }, { id: "big", kind: "bigGame", count: 1 }] },
   // The lighthouse stands on a skerry off the Sea Shore (LIGHTHOUSE in js/game/lighthouse.js). Five visible stages: a ruined stump,
   // scaffolding, the tower rising, the lamp room fitted (dark), relit. Finished, the water around it is lit at night (its own species).
-  { id: "lighthouse", name: "Relight the Lighthouse", icon: "lighthouse", coins: 12000, need: { boat: true }, stages: [0.01, 0.4, 0.75],
+  { id: "lighthouse", name: "Relight the Lighthouse", icon: "lighthouse", coins: 80000, need: { boat: true }, stages: [0.01, 0.4, 0.75],
     blurb: "Rebuild the old lighthouse on the skerry off the Sea Shore. Its lamp lights the water for night fishing.",
     stageNames: ["Ruined stump", "Scaffolding up", "Tower rising", "Lamp room fitted", "Relit"],
     reqs: [{ id: "sea", kind: "fish", location: "sea", count: 3 }, { id: "offshore", kind: "fish", location: "offshore", count: 1 }] },
-  { id: "islandBridge", name: "The Island Bridge", icon: "bridgeArch", coins: 25000, need: { trawler: true }, stages: [0.01, 0.5],
+  { id: "islandBridge", name: "The Island Bridge", icon: "bridgeArch", coins: 400000, need: { trawler: true }, stages: [0.01, 0.5],
     blurb: "A timber bridge from the east beach to Tern Isle, with island waters of its own and a shy shore bird.",
     stageNames: ["Open water", "Piers in the surf", "Deck being laid", "Open"],
     reqs: [{ id: "legend", kind: "legend", count: 1 }],
@@ -129,7 +129,7 @@ export const FREE_WATER = "lake";
 
 export const VEHICLES = {
   bike: { name: "Bike", price: 700, requires: "forestLake", speed: 1.6 },
-  truck: { name: "Truck", price: 12000, requires: "sea", speed: 2.25, coolerSlots: 20 },
+  truck: { name: "Truck", price: 95000, requires: "sea", speed: 2.25, coolerSlots: 20 },
 };
 
 // --- Hunting (js/game/hunting.js has the rules, js/game/hunt.js wires them to the world) ----------------------------
@@ -138,8 +138,8 @@ export const VEHICLES = {
 export const WEAPONS = {
   bow: { id: "bow", name: "Hunting Bow", kind: "bow", price: 200, range: 12, falloff: 16, speed: 22, drift: 1, baseSpread: 2.2, minSpread: 0.35, aimTime: 1.1, noise: 6, loud: false, arc: 0.14, reload: 0.7 },
   // The longbow replaces the bow in hand (Q cycles rod -> best bow -> rifle): farther, tighter and a little quicker.
-  longbow: { id: "longbow", name: "Longbow", kind: "bow", price: 1800, range: 15, falloff: 18, speed: 26, drift: 0.85, baseSpread: 2.0, minSpread: 0.28, aimTime: 1.0, noise: 6, loud: false, arc: 0.12, reload: 0.7 },
-  rifle: { id: "rifle", name: "Hunting Rifle", kind: "rifle", price: 6000, level: 12, range: 25, falloff: 32, speed: 140, drift: 0.1, baseSpread: 1.6, minSpread: 0.2, aimTime: 0.8, noise: 40, loud: true, arc: 0, reload: 1.1 },
+  longbow: { id: "longbow", name: "Longbow", kind: "bow", price: 3000, range: 15, falloff: 18, speed: 26, drift: 0.85, baseSpread: 2.0, minSpread: 0.28, aimTime: 1.0, noise: 6, loud: false, arc: 0.12, reload: 0.7 },
+  rifle: { id: "rifle", name: "Hunting Rifle", kind: "rifle", price: 12000, level: 12, range: 25, falloff: 32, speed: 140, drift: 0.1, baseSpread: 1.6, minSpread: 0.2, aimTime: 0.8, noise: 40, loud: true, arc: 0, reload: 1.1 },
 };
 export const HUNTER_UNLOCK = "forestLake"; // permit that opens the Hunter's Lodge
 // Agnes' permits also cover these land regions. The village is a no-shooting area.
@@ -376,7 +376,7 @@ export const CAST = {
 export const BAGS = [
   { id: "bag_pouch", name: "Canvas Pouch", price: 0, slots: 8 },
   { id: "bag_basket", name: "Fishing Basket", price: 900, slots: 14 },
-  { id: "bag_creel", name: "Big Creel", price: 5000, slots: 20 },
+  { id: "bag_creel", name: "Big Creel", price: 15000, slots: 20 },
 ];
 
 // Home cellar (cold storage under the house): tier 0 = no cellar yet. Cheap on purpose, well below a rod tier and the bags;
@@ -741,23 +741,23 @@ export const GEAR = {
   rod: [
     { id: "rod_starter", name: "Starter Rod", price: 0, zoneWidth: 0.14 },
     { id: "rod_fiberglass", name: "Fiberglass Rod", price: 160, zoneWidth: 0.2 },
-    { id: "rod_carbon", name: "Carbon Rod", price: 1000, zoneWidth: 0.228 },
-    { id: "rod_master", name: "Master Rod", price: 6000, zoneWidth: 0.236 },
-    { id: "rod_leviathan", name: "Leviathan Rod", price: 54000, zoneWidth: 0.24 },
+    { id: "rod_carbon", name: "Carbon Rod", price: 1800, zoneWidth: 0.228 },
+    { id: "rod_master", name: "Master Rod", price: 24000, zoneWidth: 0.236 },
+    { id: "rod_leviathan", name: "Leviathan Rod", price: 170000, zoneWidth: 0.24 },
   ],
   reel: [
     { id: "reel_starter", name: "Starter Reel", price: 0, speed: 1.0, recovery: 1.0 },
     { id: "reel_smooth", name: "Smooth Reel", price: 145, speed: 1.36, recovery: 1.26 },
-    { id: "reel_quick", name: "Quick Reel", price: 900, speed: 1.5, recovery: 1.39 },
-    { id: "reel_pro", name: "Pro Reel", price: 5500, speed: 1.54, recovery: 1.43 },
-    { id: "reel_abyss", name: "Abyss Reel", price: 52000, speed: 1.56, recovery: 1.45 },
+    { id: "reel_quick", name: "Quick Reel", price: 1600, speed: 1.5, recovery: 1.39 },
+    { id: "reel_pro", name: "Pro Reel", price: 22000, speed: 1.54, recovery: 1.43 },
+    { id: "reel_abyss", name: "Abyss Reel", price: 160000, speed: 1.56, recovery: 1.45 },
   ],
   line: [
     { id: "line_starter", name: "Starter Line", price: 0, tensionLimit: 100 },
     { id: "line_strong", name: "Strong Line", price: 145, tensionLimit: 140 },
-    { id: "line_braided", name: "Braided Line", price: 900, tensionLimit: 160 },
-    { id: "line_heavy", name: "Heavy Line", price: 5500, tensionLimit: 167 },
-    { id: "line_titan", name: "Titan Line", price: 50000, tensionLimit: 170 },
+    { id: "line_braided", name: "Braided Line", price: 1600, tensionLimit: 160 },
+    { id: "line_heavy", name: "Heavy Line", price: 22000, tensionLimit: 167 },
+    { id: "line_titan", name: "Titan Line", price: 160000, tensionLimit: 170 },
   ],
 };
 
@@ -767,11 +767,12 @@ export const GEAR_LABELS = { rod: "Rod", reel: "Reel", line: "Line" };
 // Leveling: XP from catches, orders and first finds. XP needed from level L to L+1 grows with the level
 // (see skills.xpToNext), so levels come quickly at the lake and slow down to one every hour or so at the end.
 // One skill point per level gained plus a bonus point on every fifth level (SKILL_BONUS_EVERY), so the bigger tree (four
-// branches) is not out of reach: 23 points at level 20 (the end of the purchase plan), 29 at 25 and 41 at the cap.
-// The XP curve is unchanged up to level 25, so progression pacing is the same. XP per catch depends on the place, not the price.
+// branches) is not out of reach: 23 points at level 20, 29 at 25 and 41 at the cap (a bonus point every fifth level).
+// Levels 1-12 follow the quadratic base curve (the first hours are as quick as ever); above level 12 every step is stretched
+// by up to +33% (full at level 32), so the cap of 35 lands around 28 hours of play (docs/balance.md). XP per catch depends on the place, not the price.
 export const LEVEL_CAP = 35;
 export const SKILL_BONUS_EVERY = 5;
-export const LEVEL_XP = { base: 150, perLevel: 80, perLevelSq: 6 };
+export const LEVEL_XP = { base: 150, perLevel: 80, perLevelSq: 6, stretchFrom: 12, stretchSpan: 20, stretchMax: 0.33 };
 export const LOCATION_XP = { lake: 5, forestLake: 6, river: 8, forestRiver: 10, mountainLake: 12, sea: 14, offshore: 19, trench: 26, mine: 12 };
 export const RARITY_XP = { common: 1, rare: 2.5, legendary: 6 };
 // Extra XP factor for odd catches, giants, legends and myths (on top of their place's XP).

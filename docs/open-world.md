@@ -54,7 +54,7 @@ Walk 6.5 u/s; the game uses bike x1.6 and truck x2.25 everywhere (the plan said 
 
 ## Decisions
 
-- Bike 700 coins right after the Forest Lake permit; truck 12,000 after the Sea Shore permit.
+- Bike 700 coins right after the Forest Lake permit; truck 95,000 after the Sea Shore permit.
 - Kiosks buy at 90% (`KIOSK_RATE`) and sell local bait; Hook & Reel buys no fish; village shops pay full price, so driving the truck cooler home pays off.
 - The old map's saves (v11 and older) are not migrated; New Game is required.
 - The home interior, the offshore deck, the trench and the mine sit at coordinates far outside the map.
