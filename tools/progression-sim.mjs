@@ -1,6 +1,7 @@
-// Rough playtime check: a simulated player fishes the best place it can handle, sells when the bag is full and buys
-// upgrades in a sensible order. Win rates come from the minigame bot (balance-sim.mjs); times are estimates of a
-// human's pace (walking, catch cards, selling). Survey and offshore trial completion are assumed by the
+// Playtime check: a simulated player fishes the best place it can handle, sells when the bag is full and buys
+// upgrades in a sensible order. Catch rates come from the human model of fight-sim.mjs (model "human", the default; "bot" is
+// the old machine-like best case) and times include aiming/casting overhead, walking, catch cards and selling. The milestone
+// table at the end compares each purchase with its design target (TARGETS) and flags deviations over 15%. Survey and offshore trial completion are assumed by the
 // time the trawler repair is affordable. Usage: node tools/progression-sim.mjs
 //
 // The open world matters: fish are sold at Mira's store in the village (full price) or, when the village is far away,
@@ -247,16 +248,16 @@ export function simulate({ log = () => {}, plan = PLAN, model = "human", prices 
 
 const fmt = s => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; };
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  console.log("Open-world income in clear weather at reference tackle (no skills or streak), on foot / with bike / with truck:");
+  console.log("Open-world income of the machine-like bot (the hunt-sim yardstick) in clear weather at reference tackle (no skills or streak), on foot / with bike / with truck:");
   for (const loc of C.LOCATIONS) {
     const reference = createState(7);
     const tier = REFERENCE_TIER[loc];
     reference.gear = gearAt(tier);
     const row = [{}, { bike: true }, { bike: true, truck: true }].map(own => {
-      const income = perCast(reference, loc, own);
+      const income = perCast(reference, loc, own, "bot");
       return `${(income.value / income.secs * 60).toFixed(0).padStart(5)}${income.kiosk ? "k" : " "}`;
     });
-    const income = perCast(reference, loc, {});
+    const income = perCast(reference, loc, {}, "bot");
     console.log(`${C.LOCATION_LABELS[loc].padEnd(15)} T${tier}  ${income.fullPrice.toFixed(2)} coins/fish  ${row.join(" ")} coins/min  (k = sells at the kiosk)`);
   }
   console.log("\nBait is optional (the sim plays with worms). Cheapest pack that suits each water, one bait per bite, against the average fish price:");
@@ -265,17 +266,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (!options.length) continue;
     const reference = createState(7);
     reference.gear = gearAt(REFERENCE_TIER[loc]);
-    const fish = perCast(reference, loc, {}).fullPrice, bait = options[0];
+    const fish = perCast(reference, loc, {}, "bot").fullPrice, bait = options[0];
     console.log(`${C.LOCATION_LABELS[loc].padEnd(15)} ${bait.name.padEnd(10)} ${(bait.price / bait.stack).toFixed(1).padStart(5)} coins/bite vs ${fish.toFixed(1).padStart(6)} coins/fish  (${(100 * bait.price / bait.stack / fish).toFixed(0)}% of a fish)`);
   }
   console.log();
-  const { marks } = simulate({ log: console.log });
-  console.log("\nTimeline:");
-  for (const m of marks) console.log(`${m.key.padEnd(14)} ${fmt(m.t)}`);
-  const withProjects = simulate({ plan: PLAN_WITH_PROJECTS }).marks;
-  console.log("\nTimeline with the Forest Lake Pier (1,500) and the Old Mine (6,000, level 10) bought on the way:");
-  for (const m of withProjects) {
-    const before = marks.find(x => x.key === m.key);
-    console.log(`${m.key.padEnd(14)} ${fmt(m.t)}${before ? `  (${m.t >= before.t ? "+" : "-"}${fmt(Math.abs(m.t - before.t))})` : ""}`);
+  const { marks, events, level, xp, capAt } = simulate({ log: console.log });
+  const at = new Map([...marks.map(m => [m.key, m.t]), ...events.map(e => [e.key, e.t])]);
+  console.log(`\nMilestones (human model: fight-sim catch rates, +${HUMAN_CAST_OVERHEAD_S} s per cast, ${TOUR_S / 60} min tour; tolerance ${TARGET_TOLERANCE * 100}%):`);
+  console.log("step".padEnd(24) + "price".padStart(9) + "time".padStart(10) + "target".padStart(10) + "dev".padStart(7));
+  let off = 0;
+  for (const [key, label, minutes] of TARGETS) {
+    const t = at.get(key), ev = events.find(e => e.key === key);
+    const dev = t == null ? null : t / 60 / minutes - 1, bad = dev == null || Math.abs(dev) > TARGET_TOLERANCE;
+    off += bad;
+    console.log(label.padEnd(24) + (ev ? ev.price.toLocaleString("en") : "").padStart(9) + (t == null ? "never" : fmt(t)).padStart(10) + fmt(minutes * 60).padStart(10) + (dev == null ? "" : `${dev >= 0 ? "+" : ""}${(dev * 100).toFixed(0)}%`).padStart(7) + (bad ? "  <-- off" : ""));
   }
+  console.log(`\nLevel cap ${C.LEVEL_CAP} at ${capAt == null ? "never" : fmt(capAt)} (target 25-30 h), final level ${level}, ${xp.toLocaleString("en")} XP. ${off} milestone(s) off target.`);
 }
