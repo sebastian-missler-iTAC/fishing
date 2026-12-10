@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e9dcc1">
+  <title>Character Creator | Driftwood Cove</title>
+  <link rel="icon" href="../../icons/icon-192.png">
+  <link rel="stylesheet" href="./studio.css">
+  <script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.js" } }</script>
+  <script type="module" src="./studio.js"></script>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <div class="brand">
+        <svg aria-hidden="true" viewBox="0 0 42 42" fill="none">
+          <circle cx="21" cy="21" r="20" stroke="currentColor"/>
+          <path d="M7 25h28M11 30c5 0 6-2 10-2s5 2 10 2M21 9v3m-9 3 2 2m16-2-2 2m-14 8a7 7 0 0 1 14 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <div><p>Driftwood Cove</p><h1>Character Creator</h1></div>
+      </div>
+      <button class="primary" id="export" type="button">Export JSON</button>
+    </header>
+    <div class="workspace">
+      <section class="view" aria-label="Character preview">
+        <div class="stage" id="stage">
+          <div class="shore" aria-hidden="true">
+            <svg viewBox="0 0 740 690" preserveAspectRatio="xMidYMax slice">
+              <circle cx="516" cy="209" r="53" fill="#ffe1a3" opacity=".8"/>
+              <path d="M0 315 89 251 139 257 230 193 280 218 319 211 461 302 562 257 653 281 740 244v212H0Z" fill="#bd8874"/>
+              <path d="M0 315 89 251 139 257 110 279 230 193 205 250 280 218 319 211 285 257 461 302v69H0Z" fill="#c99983"/>
+              <path d="m368 354 192-96 94 23 86-37v137H368Z" fill="#ac786e"/>
+              <path d="M0 349 83 310 139 321 210 359 294 349 359 363 477 326 569 339 674 298 740 316v148H0Z" fill="#7e887b"/>
+              <path d="m0 349 83-39 56 11 71 38 84-10 65 14-99 19H0Zm477-23 92 13 105-41-68 44-103 29-78-7Z" fill="#929485"/>
+              <path d="M0 376 Q268 367 497 377T740 368v322H0Z" fill="#a5a08a"/>
+              <path d="M0 442 153 455 93 480 235 480 163 510 0 493Zm740 12-133 4-70 24 95-5-26 21 134 12ZM0 541l157-14 95 18-96 27L0 562Zm740-15-134 21 9 23 125 15Z" fill="#c6ae8c" opacity=".65"/>
+              <path d="M45 409h72m59 4h47m329-18h55m29 37h70m-552 80h65m420 29h65M27 573h56m549 36h93" stroke="#f8dba6" stroke-width="2" opacity=".55" stroke-linecap="round"/>
+              <path d="M0 578 46 596 70 621 145 640 157 690H0Zm740 10-72 23-26 28-86 12-13 39h197Z" fill="#737e6c"/>
+              <path d="M0 646 93 662 121 690H0Zm740-13-84 23-33 34h117Z" fill="#616f61"/>
+            </svg>
+          </div>
+          <div class="view-switch" role="group" aria-label="Preview mode">
+            <button type="button" data-mode="model" aria-pressed="true">Character</button>
+            <button type="button" data-mode="sheet" aria-pressed="false">Part sheet</button>
+          </div>
+          <canvas id="preview" tabindex="0" aria-label="3D preview. Drag or use arrow keys to rotate."></canvas>
+          <div id="parts" aria-label="Character parts" hidden></div>
+          <p id="unavailable" hidden>WebGL is unavailable. You can still customise and export a look.</p>
+          <div class="view-footer">
+            <small class="preview-help">Drag to rotate</small>
+            <div class="poses" role="group" aria-label="Pose"></div>
+            <button class="icon-button" id="turn" type="button" aria-label="Auto-rotate" aria-pressed="false" title="Auto-rotate"></button>
+          </div>
+        </div>
+      </section>
+      <section class="editor" aria-label="Customisation">
+        <div class="editor-head">
+          <h2>Make it yours</h2>
+          <button class="secondary" id="random" type="button">Randomise</button>
+        </div>
+        <div id="options"></div>
+        <p id="status" role="status"></p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,40 @@
+const drawings = {
+  girl: '<circle cx="12" cy="8" r="5"/><path d="M12 13v8m-3-3h6"/>',
+  guy: '<circle cx="9.5" cy="14.5" r="5"/><path d="m13 11 7-7m-6 0h6v6"/>',
+  bob: '<path d="M4 19C0 7 5 3 12 3s11 5 8 16h-5l1-8C11 12 8 9 8 8l1 11Z"/>',
+  quiff: '<path d="M4 17c-2-9 4-6 5-11l7-3-1 4 5-1c2 4 1 7 0 11l-2-5c-5 3-8-2-11 0Z"/>',
+  braids: '<path d="M5 12C3 4 9 3 12 3s9 1 7 9m-7-8c0 3-3 5-6 7m6-7c0 3 3 5 6 7M7 11 4 13l1 2-2 2 1 3 3-2-1-2 2-2Zm10 0 3 2-1 2 2 2-1 3-3-2 1-2-2-2Z"/>',
+  bun: '<path d="M9 7C5 4 8 1 12 1s7 3 3 6m-10 9C1 7 9 6 12 6s11 1 7 10l-2-5c-4 2-7 0-8-2Z"/>',
+  crop: '<path d="M5 15C2 4 11 3 15 5c5 1 6 6 4 10l-3-5-7 1Z"/><path d="m8 7 2-1m3 1 2-1"/>',
+  curls: '<path d="M4 17C0 16 1 11 4 10 2 6 6 3 9 5c1-5 7-4 8-1 4 0 6 3 4 6 3 3 2 6-1 7l-4-7c-2 2-5 2-7 0Z"/>',
+  shag: '<path d="M3 19 5 14 2 13l4-3-2-2 6-1 3-4 2 4h5l-1 3 3 3-3 1 2 5-6-4-2-4-4 3-1 4Z"/>',
+  ponytail: '<path d="M17 7c7-3 6 4 4 8l1 5c-6-1-4-6-4-9M4 15C2 8 6 4 12 4c6 0 7 6 5 10l-2-4-8 2Z"/>',
+  freckles: '<path d="M3 9a9 9 0 0 1 18 0v5a9 7 0 0 1-18 0Zm4 1v2m10-2v2m-7 4q2 2 4 0M5.5 14h.3m2 0h.3m7.8 0h.3m2 0h.3"/>',
+  smile: '<path d="M3 9a9 9 0 0 1 18 0v5a9 7 0 0 1-18 0Zm4 1 2 1m6 0 2-1m-8 5h6q-3 5-6 0Z"/>',
+  sleepy: '<path d="M3 9a9 9 0 0 1 18 0v5a9 7 0 0 1-18 0Zm3 3 3 1m6 0 3-1m-7 5h2"/>',
+  beard: '<path d="M3 9a9 9 0 0 1 18 0v5a9 7 0 0 1-18 0Zm4 1v2m10-2v2m-13 3 5-1 3 1 3-1 5 1m-10 3h4"/>',
+  tee: '<path d="m8 4-5 2-2 6 4 2 2-3v9h10v-9l2 3 4-2-2-6-5-2q-4 5-8 0Z"/>',
+  sweater: '<path d="m8 4-5 2-2 13 4 1 2-9v9h10v-9l2 9 4-1-2-13-5-2q-4 4-8 0ZM8 17h8"/>',
+  jacket: '<path d="m8 4-5 2-2 13 4 1 2-9v9h10v-9l2 9 4-1-2-13-5-2-4 4Zm4 4v12m2-7h2"/>',
+  dress: '<path d="m7 4 3-1 2 3 2-3 3 1-1 6 4 10H4l4-10Zm1 6h8m-6 3-1 5m5-5 1 5"/>',
+  overalls: '<path d="M6 3h3v5h6V3h3v8l2 10h-6l-2-5-2 5H4l2-10Zm4 7h4v3h-4Z"/>',
+  trousers: '<path d="M5 3h14l1 18h-6l-2-12-2 12H4Zm0 3h14"/>',
+  shorts: '<path d="M5 5h14l2 14h-7l-2-6-2 6H3Zm0 3h14m-7 0v4"/>',
+  skirt: '<path d="M8 5h8l5 14H3Zm-1 3h10m-7 2-2 7m6-7 2 7"/>',
+  boots: '<path d="M5 4h9v9l6 2 1 5H4Zm0 13h16m-14-9h5m-5 3h5"/>',
+  sneakers: '<path d="M3 11h5l3-4 3 5 5 2 2 3v3H3Zm0 6h18m-12-5 3 1m0 1 2 1"/>',
+  loafers: '<path d="M3 14c2-3 5-1 7-3s4-1 5 1l4 2c3 2 2 4 2 5H3Zm0 3h18m-12-4h5"/>',
+  none: '<circle cx="12" cy="12" r="7"/><path d="m7 17 10-10"/>',
+  beanie: '<path d="M4 15C4 4 8 4 12 4s8 0 8 11m-17 0h18v4H3Zm5-1c0-4 1-7 2-9m4 0c1 2 2 5 2 9"/>',
+  bucket: '<path d="M6 12 8 5h8l2 7 4 5q-10 3-20 0Zm0 0q6 2 12 0"/>',
+  idle: '<circle cx="12" cy="5" r="2"/><path d="M8 13v-2l2-2h4l2 2v2m-4-4v7m0-1-3 5m3-5 3 5"/>',
+  walk: '<circle cx="13" cy="5" r="2"/><path d="m7 13 4-4 4 2 3 1m-7-3-1 6-4 5m4-5 5 1 3 4"/>',
+  wave: '<circle cx="12" cy="5" r="2"/><path d="m6 5 1 5 3 2h4l3 5m-5-5v4m0-1-3 5m3-5 3 5"/>',
+  turn: '<path d="M19 11a7 7 0 1 1-3-5l3 2m0-5v5h-5"/>',
+  export: '<path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/>',
+  random: '<path d="M4 7h3l10 10h3m-4-13 4 3-4 3m0 4 4 3-4 3m-12-3h3l3-3m4-4 3-3h3"/>'
+};
+
+export function icon(name, className = '') {
+  return `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${drawings[name]}</svg>`;
+}
