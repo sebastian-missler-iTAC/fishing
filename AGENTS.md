@@ -55,6 +55,7 @@ Project skills live in `.claude/skills/`:
 - **Intro:** `assets/art/loading.webp` is painted before scripts run (`js/ui/intro.js`); `startGame` plays a skippable slideshow (`slide-*.webp`, listed in `SLIDES` and `PRECACHE`). `?nointro` skips it (use it in tests).
 - **HUD:** bottom hotbar (`#hotbar`, slots `1`-`6`, `ui.activateSlot`), key chips (`data-key`), day tracker and weather dial, wind arrow with a bow, UI size slider (`--ui-scale`). Dialogs have one way out (`docs/ui-style.md`). Custom cursors at the end of `ui.css` beat `style.css` on purpose.
 - Vehicle lights and the flashlight (`js/render/flashlight.js`, runtime only, not saved) keep lights in the scene and only change intensity (adding or removing a light recompiles every material).
+- **Extra sound effects:** `js/audio/sfx.js` (`createSfx`, fed with the voice helpers of `audio.js`) holds the surface footsteps (`step(surface)`, 3 variants each, plus `cave` for the mine), cellar hatch and moves, project pin/hand-in/finish, creator and mirror sounds (UI modules call `handlers.sound(name)`), the vehicle hit and bike mount, and the lit lighthouse's bell (`env.lighthouse` 0..1 from `lighthouseHearing` in `main.js`). All go through `audio.play` (SFX slider and mute); `tools/sfx.html` plays every sound.
 - **Shadow budget:** scenery casts shadows only near the player (`SHADOW_RANGE`), glass never casts, tiny separate meshes skip casting (`skipTinyShadows`). Keep dusk draw calls (`cozy.renderInfo().calls`, shadow pass included) under 250 in the busiest views.
 
 ## Run & test
