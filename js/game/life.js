@@ -17,6 +17,41 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const within = (a, b, r = RANGE) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 <= r * r;
 const point = ([x, z]) => ({ x, z });
 const daySeconds = DAY_LENGTH_MS / 1000;
+/** What the screen may ever see (units per second): a walker never moves faster than this, a bike never faster than the bike cap. */
+export const WALK_CAP = 2.2;
+export const RIDE_CAP = 6.2;
+const TURN_WALK = 6, TURN_RIDE = 3.2; // fastest turn of the body (radians per second)
+const SNAP_GAP = 8; // a pose this far from where the person was drawn is a time skip, not a walk
+const turnToward = (from, to, step) => {
+  const d = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  return from + clamp(d, -step, step);
+};
+
+/**
+ * The drawn pose follows the scheduled one without ever outrunning the speed cap or snapping its heading: a lagging walker
+ * catches up at most at the cap, bodies turn at a bounded rate, and only a real time skip (sleeping, setTime) moves them at once.
+ */
+export function follow(actor, target, dt, cycling) {
+  const cap = cycling ? RIDE_CAP : WALK_CAP;
+  const seen = actor.shown;
+  const out = { x: target.x, z: target.z, facing: target.facing, moving: target.moving, activity: target.activity, speed: target.speed };
+  if (!seen || Math.hypot(target.x - seen.x, target.z - seen.z) > SNAP_GAP) {
+    actor.shown = { x: out.x, z: out.z, facing: out.facing };
+    return out;
+  }
+  const gap = Math.hypot(target.x - seen.x, target.z - seen.z);
+  const reach = cap * dt;
+  let heading = target.facing;
+  if (gap > reach) {
+    out.x = seen.x + (target.x - seen.x) * reach / gap;
+    out.z = seen.z + (target.z - seen.z) * reach / gap;
+    // Scheduled to stand but still catching up: it walks, facing where it goes.
+    if (!target.moving && dt > 0) { out.moving = true; out.activity = cycling ? "ride" : "walk"; out.speed = cap; heading = Math.atan2(target.x - seen.x, target.z - seen.z); }
+  }
+  out.facing = turnToward(seen.facing, heading, (cycling ? TURN_RIDE : TURN_WALK) * dt);
+  actor.shown = { x: out.x, z: out.z, facing: out.facing };
+  return out;
+}
 
 const VILLAGER_ROLES = {
   baker: {
@@ -435,20 +470,24 @@ export function createLife() {
           ensurePlan(actor, state.day, seed);
         }
         const inRange = scheduledPose(actor, seconds, desired) && within(player, desired, RANGE + 4);
-        if (!inRange) { actor.clock = null; continue; }
+        if (!inRange) { actor.clock = null; actor.shown = null; continue; }
         if (timeJump || !previouslyLand || actor.clock === null) {
           actor.clock = seconds;
           actor.hold = actor.avoidance = 0;
+          actor.rate = 1;
         }
         actor.hold = Math.max(0, actor.hold - dt);
         // Give the player space. Pauses borrow time from the next stationary period.
         if (seconds < actor.clock) actor.clock = seconds;
         const cycling = Boolean(actor.role.vehicle);
         const slowing = cycling && within(player, actor.pose, 5);
-        const rate = slowing && seconds - actor.clock < 6 ? 0.28 : 1.25;
-        const next = Math.min(seconds, actor.clock + timeDelta * rate);
+        // A rider near the player eases down to a crawl and back up (the rate follows, it never jumps), and a lagging clock
+        // catches up only a little faster than real time, so nobody ever visibly speeds up.
+        const wanted = slowing && seconds - actor.clock < 6 ? 0.35 : 1.12;
+        actor.rate = (actor.rate ?? 1) + (wanted - (actor.rate ?? 1)) * Math.min(1, dt * 1.6);
+        const next = Math.min(seconds, actor.clock + timeDelta * actor.rate);
         const visible = scheduledPose(actor, next, current);
-        if (!visible) continue;
+        if (!visible) { actor.shown = null; continue; }
         const blocked = !cycling && current.moving && within(player, current, 1.48);
         const idle = current.moving && (blocked || actor.hold > 0);
         const speed = timeDelta && !idle ? (current.pace ?? actor.speed) * (next - actor.clock) / timeDelta : 0;
@@ -463,12 +502,16 @@ export function createLife() {
         const canSidestep = Math.abs(actor.avoidance) > 0.05 && isLandWalkable(x, z) && roadEdgeAt(x, z) < 0.45;
         const pose = actor.pose;
         pose.id = actor.id; pose.name = actor.name; pose.outfit = actor.outfit;
-        pose.x = canSidestep ? x : current.x;
-        pose.z = canSidestep ? z : current.z;
-        pose.facing = current.facing;
-        pose.moving = current.moving && !idle;
-        pose.activity = idle ? "idle" : current.activity;
-        pose.speed = current.moving ? speed : 0;
+        const drawn = follow(actor, {
+          x: canSidestep ? x : current.x, z: canSidestep ? z : current.z, facing: current.facing,
+          moving: current.moving && !idle, activity: idle ? "idle" : current.activity, speed: current.moving ? speed : 0,
+        }, dt, cycling);
+        pose.x = drawn.x;
+        pose.z = drawn.z;
+        pose.facing = drawn.facing;
+        pose.moving = drawn.moving;
+        pose.activity = drawn.activity;
+        pose.speed = drawn.speed;
         actor.pose.y = standHeight(actor.pose.x, actor.pose.z) + 0.02;
         if (within(player, actor.pose)) frame.villagers.push(actor.pose);
       }
