@@ -79,10 +79,94 @@ function idlePose(actor, elapsed) {
   return { x: actor.x, y: actor.y, z: actor.z, facing: actor.facing, state: actor.state };
 }
 
+const FLEE_RUN = 3.2;      // the farthest an animal bolts from its spot
+const RETURN_SPEED = 1.15; // a little faster than the idle stroll, so it catches up with its spot
+const HOLD_SECONDS = 2.5;
+const ROAM = 5; // never farther than this from its home spot
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+/** How far a straight run from (x, z) towards `facing` stays on dry, walkable ground (steps of 0.3, at most `max`). */
+function clearRun(x, z, facing, max) {
+  let run = 0;
+  while (run < max && dry(x + Math.sin(facing) * (run + 0.3), z + Math.cos(facing) * (run + 0.3))) run += 0.3;
+  return run;
+}
+
+/** The way to run: away from the player, bent aside when a wall, fence or the water is in the way. */
+function fleeDirection(from, player, home) {
+  const away = Math.atan2(from.x - player.x, from.z - player.z);
+  let best = { facing: away, travel: 0, score: -Infinity };
+  for (const k of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
+    const facing = away + k * Math.PI / 8;
+    let travel = clearRun(from.x, from.z, facing, FLEE_RUN);
+    // Stay within reach of home, however often the player startles it.
+    while (travel > 0 && Math.hypot(from.x + Math.sin(facing) * travel - home.x, from.z + Math.cos(facing) * travel - home.z) > ROAM) travel -= 0.3;
+    const score = travel - Math.abs(k) * 0.25;
+    if (travel >= 0.6 && score > best.score) best = { facing, travel, score };
+  }
+  return best;
+}
+
+/** One step towards (tx, tz), sliding along an obstacle when the straight step is blocked. Returns false when it cannot move. */
+function stepToward(pos, tx, tz, step) {
+  const dx = tx - pos.x, dz = tz - pos.z, d = Math.hypot(dx, dz);
+  if (d < 1e-6) return true;
+  const k = Math.min(1, step / d);
+  const options = [[dx * k, dz * k], [dx * k, 0], [0, dz * k]];
+  for (const [mx, mz] of options) {
+    if ((mx || mz) && dry(pos.x + mx, pos.z + mz)) { pos.x += mx; pos.z += mz; return true; }
+  }
+  return false;
+}
+
+/**
+ * A ground animal startled by the player: it runs a short way along a clear line (never into a wall or the water), stands for a
+ * moment and walks back to its spot, which it reaches without a jump. `target` is where it would be at ease right now.
+ */
+function groundRetreat(actor, target, player, elapsed, retreats) {
+  let r = retreats.get(actor.id);
+  const toPlayer = Math.hypot(target.x - player.x, target.z - player.z);
+  if (!r && toPlayer < actor.shy) {
+    const run = fleeDirection(target, player, actor);
+    r = { x: target.x, z: target.z, last: elapsed, mode: run.travel > 0 ? "flee" : "hold", facing: run.facing, travel: run.travel, walked: 0, holdUntil: elapsed + HOLD_SECONDS, stuck: 0 };
+    retreats.set(actor.id, r);
+    r.anim = target.state;
+  }
+  if (!r) return null;
+  const dt = clamp(elapsed - r.last, 0, 0.1);
+  r.last = elapsed;
+  const near = Math.hypot(r.x - player.x, r.z - player.z);
+  if (r.mode !== "flee" && near < actor.shy * 0.8) {
+    // The player walked up again: bolt again from here.
+    const run = fleeDirection(r, player, actor);
+    Object.assign(r, { mode: run.travel > 0 ? "flee" : "hold", facing: run.facing, travel: run.travel, walked: 0, holdUntil: elapsed + HOLD_SECONDS });
+  }
+  if (r.mode === "flee") {
+    const step = Math.min(r.travel - r.walked, actor.fleeSpeed * dt);
+    r.x += Math.sin(r.facing) * step;
+    r.z += Math.cos(r.facing) * step;
+    r.walked += step;
+    r.anim = actor.fleeState;
+    if (r.walked >= r.travel - 1e-6) { r.mode = "hold"; r.holdUntil = elapsed + HOLD_SECONDS; }
+  } else if (r.mode === "hold") {
+    r.anim = actor.kind === "dog" ? "idle" : actor.state === "walk" ? "idle" : actor.state;
+    if (elapsed >= r.holdUntil && near > actor.shy + 1.5) r.mode = "return";
+  }
+  if (r.mode === "return") {
+    r.anim = "walk";
+    const step = RETURN_SPEED * dt, dx = target.x - r.x, dz = target.z - r.z, d = Math.hypot(dx, dz);
+    if (d <= step + 1e-6) { retreats.delete(actor.id); return null; }
+    r.facing = Math.atan2(dx, dz);
+    // Blocked on the straight way back: head for the home spot (always dry) before giving up and standing.
+    if (stepToward(r, r.stuck > 2 ? actor.x : target.x, r.stuck > 2 ? actor.z : target.z, step)) r.stuck = Math.max(0, r.stuck - dt);
+    else r.stuck += dt;
+  }
+  return { x: r.x, z: r.z, y: heightAt(r.x, r.z), facing: r.facing, state: r.anim };
+}
+
 /** Advance local wildlife without mutating save state or registering game, interactions or colliders. */
 export function createFauna() {
   let actors;
-  let lastBucket;
   const retreats = new Map();
   return function sample(player, timeMs, weather, elapsed) {
     if (player.area !== "land") {
@@ -91,8 +175,6 @@ export function createFauna() {
     }
     actors ??= habitats();
     const bucket = timeBucket(timeMs);
-    if (bucket !== lastBucket) retreats.clear();
-    lastBucket = bucket;
     const candidates = [];
     for (const actor of actors) {
       if (!actor.times.includes(bucket) || weather === "storm" && actor.height) continue;
@@ -101,6 +183,12 @@ export function createFauna() {
         continue;
       }
       const pose = idlePose(actor, elapsed);
+      if (actor.retreat === "ground") {
+        const moved = groundRetreat(actor, pose, player, elapsed, retreats);
+        if (moved) Object.assign(pose, moved);
+        candidates.push({ ...pose, id: actor.id, kind: actor.kind, phase: actor.phase, distance: Math.hypot(pose.x - player.x, pose.z - player.z) });
+        continue;
+      }
       let retreat = retreats.get(actor.id);
       const distance = Math.hypot(pose.x - player.x, pose.z - player.z);
       if (retreat && elapsed - retreat.start > 5 && distance > actor.shy + 3) {
@@ -108,12 +196,7 @@ export function createFauna() {
         retreat = null;
       }
       if (!retreat && distance < actor.shy) {
-        const facing = Math.atan2(pose.x - player.x, pose.z - player.z);
-        let travel = 0;
-        if (actor.retreat === "ground") {
-          while (travel < 2.8 && dry(pose.x + Math.sin(facing) * (travel + 0.35), pose.z + Math.cos(facing) * (travel + 0.35))) travel += 0.35;
-        }
-        retreat = { ...pose, start: elapsed, facing, travel };
+        retreat = { ...pose, start: elapsed, facing: Math.atan2(pose.x - player.x, pose.z - player.z), travel: 0 };
         retreats.set(actor.id, retreat);
       }
       if (retreat) {
@@ -121,13 +204,7 @@ export function createFauna() {
         if (age > 1.05) continue;
         Object.assign(pose, retreat);
         const { facing } = retreat;
-        if (actor.retreat === "ground") {
-          const stride = Math.min(retreat.travel, age * actor.fleeSpeed);
-          pose.x += Math.sin(facing) * stride;
-          pose.z += Math.cos(facing) * stride;
-          pose.y = heightAt(pose.x, pose.z);
-          pose.state = actor.fleeState;
-        } else if (actor.retreat === "climb") {
+        if (actor.retreat === "climb") {
           pose.facing = actor.facing;
           pose.y += age * 1.5;
         } else if (actor.retreat === "dive") {

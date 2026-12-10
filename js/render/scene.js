@@ -5,7 +5,8 @@ import { mantelDeer } from "../game/collection.js";
 import { FISH_BY_ID, BOAT_PRICE, TRAWLER, HARPOON_GAME, NIBBLE, WEAPONS } from "../game/content.js";
 import { dayFraction, bucketProgress } from "../game/time.js";
 import { createFauna } from "../game/fauna.js";
-import { GUIDE, guideRoute } from "../game/tutorial.js";
+import { GUIDE } from "../game/tutorial.js";
+import { createGuideWalker } from "../game/guideWalk.js";
 import { makeBait } from "./models/bait.js";
 import { makePondDucks } from "./models/fauna.js";
 import { animatePerson, batchPerson, freezePerson, makeWorldPerson, syncPerson } from "./models/people.js";
@@ -337,7 +338,7 @@ export function createRenderer(canvas) {
   // Wren, the new-game guide: walks ahead to each stop of the tour. A beacon floats over the current objective and a
   // chevron at the player's feet points towards it.
   const guide = {
-    rig: batchPerson(makeWorldPerson(GUIDE.outfit)), pos: new THREE.Vector3(), facing: 0, route: [], stand: null,
+    rig: batchPerson(makeWorldPerson(GUIDE.outfit)), pos: new THREE.Vector3(), facing: 0, walker: createGuideWalker(), stand: null,
     state: null, walkPhase: 0, look: 0, near: false, waveUntil: 0,
   };
   guide.rig.root.name = "Wren";
@@ -373,7 +374,6 @@ export function createRenderer(canvas) {
     scene.add(m);
     return m;
   })();
-  const GUIDE_SPEED = 4.2;
 
   /** Wren walks her route to the current stand, then idles there: looks at the player and waves hello. */
   function updateGuide(tour, state, dt, t) {
@@ -382,28 +382,17 @@ export function createRenderer(canvas) {
     rig.root.visible = !!tour?.spot && state.player.area === "land";
     if (!tour?.spot) { guide.stand = null; return; }
     const stand = tour.spot;
-    if (guide.state !== state || !guide.stand) { guide.pos.set(stand.x, 0, stand.z); guide.route = []; guide.facing = stand.facing; guide.state = state; }
-    else if (stand.x !== guide.stand.x || stand.z !== guide.stand.z) {
-      // Mid-walk she heads on from where she is; a stop at the same place keeps her current route.
-      guide.route = guideRoute(guide.route.length ? { x: guide.pos.x, z: guide.pos.z } : guide.stand, stand);
-    }
+    const { walker } = guide;
+    if (guide.state !== state || !guide.stand) { walker.place(stand.x, stand.z, stand.facing); guide.state = state; }
+    else if (stand.x !== guide.stand.x || stand.z !== guide.stand.z) walker.retarget(stand); // mid-walk she heads on from where she is
     guide.stand = stand;
-    let walking = false;
-    // She hurries when the player gets to the next stop before her (talking to her uses her stop, not her body).
-    const leading = p.area !== "land" || Math.hypot(p.x - stand.x, p.z - stand.z) < Math.hypot(guide.pos.x - stand.x, guide.pos.z - stand.z);
-    const speed = leading ? GUIDE_SPEED : GUIDE_SPEED * 2.4;
-    while (guide.route.length) {
-      const [tx, tz] = guide.route[0];
-      const dx = tx - guide.pos.x, dz = tz - guide.pos.z, d = Math.hypot(dx, dz);
-      if (d < 0.05) { guide.route.shift(); continue; }
-      const step = Math.min(d, speed * dt);
-      guide.pos.x += (dx / d) * step; guide.pos.z += (dz / d) * step;
-      guide.facing = Math.atan2(dx, dz);
-      walking = true;
-      break;
-    }
+    // She walks at a calm pace, brisker when the player is already at the next stop, and only really hurries far off screen.
+    const leading = p.area !== "land" || Math.hypot(p.x - stand.x, p.z - stand.z) < Math.hypot(walker.x - stand.x, walker.z - stand.z);
+    const playerDist = p.area === "land" ? Math.hypot(p.x - walker.x, p.z - walker.z) : Infinity;
+    const walking = walker.step(dt, playerDist, leading, stand);
+    guide.pos.set(walker.x, 0, walker.z);
+    guide.facing = walker.facing;
     const k = 1 - Math.exp(-dt * 8);
-    if (!walking) { let df = stand.facing - guide.facing; df = Math.atan2(Math.sin(df), Math.cos(df)); guide.facing += df * k * 0.5; }
     rig.root.position.set(guide.pos.x, standHeight(guide.pos.x, guide.pos.z) + 0.02, guide.pos.z);
     let dr = guide.facing - rig.root.rotation.y;
     dr = Math.atan2(Math.sin(dr), Math.cos(dr));
@@ -415,7 +404,7 @@ export function createRenderer(canvas) {
     let yaw = 0;
     if (dist < 8 && !walking) { yaw = Math.atan2(dx, dz) - rig.root.rotation.y; yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); yaw = Math.max(-1.1, Math.min(1.1, yaw)); }
     guide.look += (yaw - guide.look) * k;
-    if (walking) guide.walkPhase += dt * 9;
+    if (walking) guide.walkPhase += dt * Math.PI * 2 * rig.shape.pace * Math.max(0.5, Math.min(1.5, walker.speed / 1.5));
     const waving = !walking && t < guide.waveUntil;
     const phase = walking ? guide.walkPhase / (Math.PI * 2 * rig.shape.pace) : t;
     animatePerson(rig, phase, walking ? "walk" : waving ? "wave" : "idle");
