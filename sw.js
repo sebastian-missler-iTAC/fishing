@@ -41,6 +41,7 @@ const PRECACHE = [
   "js/main.js",
   "js/app/debug.js",
   "js/app/discoveries.js",
+  "js/app/titleScene.js",
   "js/app/tours.js",
   "js/app/huntSession.js",
   "js/app/interactions.js",

@@ -39,6 +39,7 @@ import { handleLetterKey } from "./ui/letterCard.js";
 import { createRenderer } from "./render/scene.js";
 import { createAudio } from "./audio/audio.js";
 import { createSaves } from "./app/saves.js";
+import { createTitleScene } from "./app/titleScene.js";
 import { createDiscoveries } from "./app/discoveries.js";
 import { createTours } from "./app/tours.js";
 import { createHuntSession } from "./app/huntSession.js";
@@ -58,6 +59,7 @@ const game = {
   elapsed: 0,
   menu: !params.has("debug") || params.has("title"),
   menuBusy: false,
+  starting: false, // a game is starting behind the slideshow (the live title scene has stopped)
   autosaveMs: 0,
   charge: null, // { value 0..1, mouse, byMouse } while a cast is charging
   speedMult: 1, // walking speed factor (sneaking with a weapon)
@@ -326,6 +328,7 @@ const input = createInput({
 });
 const renderer = createRenderer(canvas);
 const life = createLife(); // villager rounds and wildlife behaviour (drawn by render/life.js)
+const titleScene = createTitleScene({ game, renderer, syncProjects }); // the live world behind the title screen
 addEventListener("resize", () => renderer.resize());
 
 const markTouch = () => document.body.classList.add("touch");
@@ -367,7 +370,7 @@ const gameMenu = createGameMenu({
 });
 
 const { AUTOSAVE_MS, progressChanged, saveNow, saveOnLeave, addPlayMs, setGameState, newGame, showLoad, loadGame, exportGameFile, importGameFile, editGameName, removeGame, pauseGame, saveManually, quitGame, returnToTitle,
-  loadSavedGames, hasSaves, latestGame, getGameId } = createSaves({ game, ui, audio, input, renderer, gameMenu, intro, syncProjects, clearQueuedToasts: () => clearQueuedToasts() });
+  loadSavedGames, hasSaves, latestGame, getGameId } = createSaves({ game, ui, audio, input, renderer, gameMenu, intro, syncProjects, titleScene, clearQueuedToasts: () => clearQueuedToasts() });
 const { queueToast, flushQueuedToasts, clearQueuedToasts, learnClue, readLetter, rollLetterCatch, startReveal, endReveal, openSecret, keeperLine, keeperHintDue, showNote } = createDiscoveries({ game, ui, audio, input, renderer, afterChange, progressChanged, weatherNow: () => weatherNow() });
 
 const { tourEvent, talkToGuide, askSkipTour, tourTip, gameCount, soldGame, huntTourEvent, showHuntIntro, huntTourTip, nearestAnimal, observeHuntTour } = createTours({ game, ui, audio, gameMenu, progressChanged, saveNow, queueToast });
@@ -794,10 +797,14 @@ function lighthouseHearing() {
 
 function frame(now) {
   requestAnimationFrame(frame);
+  const titleLive = titleScene.live();
+  if (titleLive && now - lastT < 32) return; // the live title runs at about 30 fps
   const elapsedMs = Math.max(0, now - lastT);
   const dt = Math.min(0.05, elapsedMs / 1000);
   lastT = now;
   game.elapsed += dt;
+  const titleCam = titleLive ? titleScene.frame(dt, game.elapsed) : null; // the title's drifting camera (null in the game)
+  if (!titleLive) titleScene.leave();
 
   const actions = input.poll();
   if (game.closeCatchWhenReady && (!ui.catchVisible() || ui.catchReady())) {
@@ -830,7 +837,7 @@ function frame(now) {
     game.flashlight = false;
     flashlightButton.setAttribute("aria-pressed", "false");
   }
-  const wx = weatherNow();
+  const wx = titleCam ? "clear" : weatherNow();
   if (game.weather !== wx) {
     if (game.weather && state.player.area !== "home") announceWeather(wx);
     game.weather = wx;
@@ -953,7 +960,7 @@ function frame(now) {
   const waypointTarget = state.waypoint && state.player.area === "land" ? state.waypoint : null;
   const tour = game.menu ? null : { spot: tutorial.guideSpot(state), target: game.session || game.travelling ? null : tutorial.guideTarget(state) ?? (huntStep ? huntTour.huntTourTarget(state, { animal: nearestAnimal()?.animal, bundle: bundleNear(Infinity) }) : null) ?? waypointTarget };
   // Villagers and animals stand still while a dialog or the menu is open.
-  const lifeFrame = game.menu ? null : life.update(active && !dialogOpen && !game.travelling ? dt : 0, state, { weather: wx, vehicle: !!state.riding });
+  const lifeFrame = game.menu && !titleCam ? null : life.update(titleCam || (active && !dialogOpen && !game.travelling) ? dt : 0, state, { weather: wx, vehicle: !!state.riding });
   game.lastLifeFrame = lifeFrame;
   const hunting = game.menu ? null : {
     hunt: game.hunt, events: huntEvents, bundles: allBundles(), aim: bowAim, tool: state.tool,
@@ -963,7 +970,15 @@ function frame(now) {
   const hoverOn = free && !weapon && !state.riding && state.player.area !== "home" && !game.charge && !game.reveal && !TOUCH()
     && actions.pointer.over && performance.now() - actions.pointer.at < 2500 && document.body.classList.contains("cursor-rod");
   const hover = hoverOn ? actions.pointer : null;
-  const view = renderer.render({ life: lifeFrame, state, flashlightOn: game.flashlight, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result: game.reveal ? "caught" : result, reveal: game.reveal, questReady, ordersNew, weather: wx, tour, aim: game.charge ? { ...aim, charge: game.charge.value } : null, hover, hunting, shake: knocked ? Math.min(1, game.knock / (KNOCK_S * 0.6)) : 0 });
+  let view;
+  try {
+    view = renderer.render({ title: titleCam, life: lifeFrame, state, flashlightOn: game.flashlight, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result: game.reveal ? "caught" : result, reveal: game.reveal, questReady, ordersNew, weather: wx, tour, aim: game.charge ? { ...aim, charge: game.charge.value } : null, hover, hunting, shake: knocked ? Math.min(1, game.knock / (KNOCK_S * 0.6)) : 0 });
+  } catch (err) {
+    if (!titleCam) throw err;
+    titleScene.fail(err); // the painted still stays
+    return;
+  }
+  if (titleCam) titleScene.drawn();
   if (view.lightning) audio.play("thunder");
   if (view.footstep) audio.play("step", state.player.area === "mine" ? "cave" : surfaceAt(state.player.x, state.player.z, state.player.area));
   if (view.lifeEvents.length) cueLife(view.lifeEvents);
@@ -996,6 +1011,7 @@ async function boot() {
   const error = await loadSavedGames();
   if (game.menu) {
     setGameState();
+    titleScene.prepare();
     gameMenu.showTitle({ hasSaves: hasSaves() });
     if (error) gameMenu.setTitleStatus(error, true);
   } else {
