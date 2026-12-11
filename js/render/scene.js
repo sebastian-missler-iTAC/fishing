@@ -405,6 +405,7 @@ export function createRenderer(canvas) {
     let yaw = 0;
     if (dist < 8 && !walking) { yaw = Math.atan2(dx, dz) - rig.root.rotation.y; yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); yaw = Math.max(-1.1, Math.min(1.1, yaw)); }
     guide.look += (yaw - guide.look) * k;
+    guide.walking = walking;
     if (walking) guide.walkPhase += dt * Math.PI * 2 * rig.shape.pace * Math.max(0.5, Math.min(1.5, walker.speed / 1.5));
     const waving = !walking && t < guide.waveUntil;
     const phase = walking ? guide.walkPhase / (Math.PI * 2 * rig.shape.pace) : t;
@@ -1177,7 +1178,7 @@ export function createRenderer(canvas) {
     for (const t of [trawler, mooredTrawler]) t.userData.harpoonGun.visible = !!state.harpoonOwned;
   }
 
-  function render({ state, session, walking, dt, elapsed, result, questReady = false, ordersNew = false, weather = "clear", tour = null, aim = null, hover = null, ride = null, life = null, reveal = null, hunting = null, flashlightOn = false, shake = 0, title = null }) {
+  function render({ state, session, walking, dt, elapsed, result, questReady = false, ordersNew = false, weather = "clear", tour = null, aim = null, hover = null, ride = null, life = null, reveal = null, hunting = null, flashlightOn = false, shake = 0, title = null, cine = null }) {
     TIME.value = elapsed;
     footstep = false;
     setLook(state.look);
@@ -1342,10 +1343,11 @@ export function createRenderer(canvas) {
     // Camera follows the player with gentle easing (snaps when changing areas); height eases more slowly than the ground plane.
     vehicles.leadCamera(camTarget.set(p.x, p.area === "land" ? P.root.position.y : 0, p.z).add(CAMERA_OFFSET));
     if (session?.mode === "harpoon" && session.phase !== "done") camTarget.add(hv.c.set(Math.sin(session.spot.facing) * 6.5, 0, Math.cos(session.spot.facing) * 6.5));
-    if (title) { // the title's drifting camera: orbits a few degrees around its focus and glides sideways, never eased
-      const c = Math.cos(title.yaw), sn = Math.sin(title.yaw), n = Math.hypot(CAMERA_OFFSET.x, CAMERA_OFFSET.z);
+    const v = title ?? cine; // the title's drifting camera or a cutscene's (js/app/cutscene.js): a scripted view instead of the follow camera
+    if (v) { // orbits a few degrees around its focus and glides sideways, never eased
+      const c = Math.cos(v.yaw), sn = Math.sin(v.yaw), n = Math.hypot(CAMERA_OFFSET.x, CAMERA_OFFSET.z);
       const ox = CAMERA_OFFSET.x / n, oz = CAMERA_OFFSET.z / n; // along the screen's right axis (oz, -ox) and its up axis on the ground (-ox, -oz)
-      camLook.set(title.x + oz * title.slide - ox * title.lift, title.y, title.z - ox * title.slide - oz * title.lift);
+      camLook.set(v.x + oz * v.slide - ox * v.lift, v.y, v.z - ox * v.slide - oz * v.lift);
       camera.position.set(camLook.x + CAMERA_OFFSET.x * c + CAMERA_OFFSET.z * sn, camLook.y + CAMERA_OFFSET.y, camLook.z - CAMERA_OFFSET.x * sn + CAMERA_OFFSET.z * c);
       camera.lookAt(camLook);
       camInit = false; // a started game snaps the camera to its player
@@ -1357,7 +1359,7 @@ export function createRenderer(canvas) {
       camera.position.y += (camTarget.y - camera.position.y) * ky;
     }
     if (shake > 0) { camera.position.x += (Math.random() - 0.5) * 0.9 * shake; camera.position.z += (Math.random() - 0.5) * 0.9 * shake; camera.position.y += (Math.random() - 0.5) * 0.4 * shake; } // the camera eases back (a bear's strike)
-    if (!title) {
+    if (!v) {
       camLook.copy(camera.position).sub(CAMERA_OFFSET);
       camera.lookAt(camLook);
     }
@@ -1392,7 +1394,7 @@ export function createRenderer(canvas) {
     }
     if (!inTrench) trench.beacon.intensity = trench.floodlight.intensity = 0; // lights stay in the scene: no shader recompiles
     projectsView.update({ elapsed, lamps, area: p.area });
-    env.update({ p, area: p.area, dt, elapsed, shadowRange, daylight: 1 - lamps, wind: (1 + wx.storm * 2.5 + wx.rain * 0.6) * (0.7 + 0.9 * (life?.wind ?? 0.3)) });
+    env.update({ p: cine ? { x: cine.x, z: cine.z } : p, area: p.area, dt, elapsed, shadowRange, daylight: 1 - lamps, wind: (1 + wx.storm * 2.5 + wx.rain * 0.6) * (0.7 + 0.9 * (life?.wind ?? 0.3)) });
     camera.updateMatrixWorld();
     updateHover(active || aim ? null : hover, dt, elapsed);
     env.farSea.visible = !inTrench && (p.area === "offshore" || (p.area === "land" && p.z > 88));
@@ -1401,7 +1403,7 @@ export function createRenderer(canvas) {
     syncPerson(P);
     ambience.update(state, camLook, elapsed, dt, weather, life?.wind ?? 0.3, lamps);
     renderer.render(scene, camera);
-    return { footstep, lightning, lifeEvents: lifeView.events };
+    return { footstep, lightning, lifeEvents: lifeView.events, guide: { x: guide.pos.x, z: guide.pos.z, walking: guide.walking } };
   }
 
   resize();

@@ -29,6 +29,7 @@ import { allLeads, unseenLeads } from "../game/leads.js";
 import { createProjectsTab } from "./projects.js";
 import { pinnedGoals, stockFor } from "../game/projectPins.js";
 import { createCellarDialog } from "./cellar.js";
+import { createCutsceneView } from "./cutscene.js";
 
 const pct = v => `${Math.round(v * 100)}%`;
 const mult = v => `${+v.toFixed(2)}×`;
@@ -140,6 +141,13 @@ export function createUI(handlers) {
     onClosed: () => handlers.onDialogClosed?.(),
     onSkipRequest: () => handlers.onTourSkip?.(),
     npcPortrait: handlers.npcPortrait,
+  });
+  // Cutscenes (the welcome story, Wren's talk, the tour beats): one modal dialog, scripted by js/app/cutscene.js.
+  const cine = createCutsceneView({
+    npcPortrait: handlers.npcPortrait,
+    onOpened: () => { last.dialogOpenedAt = performance.now(); handlers.onDialogOpened?.(); },
+    onClosed: () => handlers.onDialogClosed?.(),
+    onAdvance: () => handlers.sound?.("ui"),
   });
 
   /** An NPC's 3D-model photo as an <img>, or "" when there is none (no WebGL). */
@@ -1315,8 +1323,9 @@ export function createUI(handlers) {
     keyPanelOpen: () => ["bag", "skills", "orders", "cooler"].find(name => el[name].open) ?? null,
     closeCellar() { if (el.cellar.open) el.cellar.close(); },
     closeKeyPanel() { for (const name of ["bag", "skills", "orders", "cooler"]) if (el[name].open) el[name].close(); },
-    anyDialogOpen: () => dialogs.some(dialog => dialog.open) || guide.dialogOpen() || letterDialog.open,
+    anyDialogOpen: () => dialogs.some(dialog => dialog.open) || guide.dialogOpen() || cine.dialogOpen() || letterDialog.open,
     guide,
+    cine,
     /** Opens the letter paper (E or Esc closes it, see handleLetterKey in letterCard.js). */
     openLetter(letter, onClose) { handlers.onDialogOpened?.(); return showLetter(letter, { onClose: () => { handlers.onDialogClosed?.(); onClose?.(); } }); },
     /** A toast with the creature's silhouette: a clue was learned. */
@@ -1666,6 +1675,7 @@ export function createUI(handlers) {
     catchReady: () => !el.catchOk.disabled,
     /** E inside a dialog: confirm a purchase (after a short guard), otherwise close the dialog. */
     dialogPrimary() {
+      if (cine.dialogOpen()) { cine.primary(); return; }
       if (guide.dialogOpen()) { guide.primary(); return; }
       const open = dialogs.find(d => d.open);
       if (!open) return;

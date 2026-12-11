@@ -41,7 +41,7 @@ jobs:
       - name: Assemble the site
         run: |
           mkdir _site
-          cp -r index.html style.css ui.css sw.js manifest.webmanifest icons js vendor assets _site/
+          cp -r index.html style.css ui.css cutscene.css sw.js manifest.webmanifest icons js vendor assets _site/
           # A new cache name per deploy, so installed copies pick up every commit.
           sed -i -E "s/const CACHE = \"driftwood-cove-[^\"]*\"/const CACHE = \"driftwood-cove-${GITHUB_SHA::10}\"/" _site/sw.js
           grep -q "driftwood-cove-${GITHUB_SHA::10}" _site/sw.js

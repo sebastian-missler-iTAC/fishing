@@ -1,7 +1,9 @@
-// New-game tutorial: Wren, the village guide, explains the journey and walks the player through a short map tour.
+// New-game tutorial: a short story cutscene, then Wren, the village guide, welcomes the player and walks them through a map tour.
 // Plain data + pure rules. state.tutorial is { done: [step ids] } while the tour runs and null otherwise
-// (finished, skipped, or a save from before the tour existed).
-import { INTERACTIONS } from "./world.js";
+// (finished, skipped, or a save from before the tour existed). `intro: false` is kept in it until the welcome talk with Wren
+// has happened (only a New Game starts that way): until then doors and shops are gated (see gateReason). Any other state means
+// the talk is done, so older saves never get the gate.
+import { INTERACTIONS, WORLD } from "./world.js";
 import { MAP } from "./map.js";
 import { LAKE_ORDER, PERMITS, PERMIT_BY_ID, BOAT_PRICE, TRAWLER, FISH } from "./content.js";
 import { activeOrders, canHandIn } from "./orders.js";
@@ -25,24 +27,18 @@ const POND_SHORE = { x: -31.4, z: 13.4, area: "land" };
  */
 export const TUTORIAL_STEPS = [
   {
-    id: "meet", icon: "chat", title: `Say hello to ${GUIDE.name}`,
-    tip: { desk: "Walk over (WASD) and press E.", touch: "Walk over with the joystick and tap the action button." },
-    guide: { x: -21.4, z: -8.6, facing: 0.2 }, target: "guide",
+    id: "meet", icon: "chat", title: `Talk to ${GUIDE.name}`,
+    tip: { desk: "Wren waits on the pond path. Walk over (WASD) and press E when you want the tour.", touch: "Wren waits on the pond path. Walk over with the joystick and tap the action button when you want the tour." },
+    guide: { x: GUIDE_HOME.x, z: GUIDE_HOME.z, facing: GUIDE_HOME.facing }, target: "guide",
   },
   {
     id: "hotbar", icon: "bag", title: "Try your quick slots",
-    tip: { desk: "The bar at the bottom holds your rod, bait and bag. Click a slot, or press 1, B (bait) or I (bag).", touch: "The bar at the bottom holds your rod, bait and bag. Tap a slot to try it." },
-    guide: { x: -21.4, z: -8.6, facing: 0.2 }, target: "guide",
-  },
-  {
-    id: "orders", icon: "pin", title: "Open the notice board",
-    tip: { desk: `Nell posts village orders and rumours. Talk to her, or press O from anywhere. First order: ${LAKE_ORDER.count} pond fish.`, touch: `Nell posts village orders and rumours. Talk to her, or tap the orders button. First order: ${LAKE_ORDER.count} pond fish.` },
-    tipClaimed: { desk: "Nell posts village orders and rumours. Talk to her, or press O from anywhere. Your welcome order is already done.", touch: "Nell posts village orders and rumours. Talk to her, or tap the orders button. Your welcome order is already done." },
-    guide: { x: 1.9, z: 0.6, facing: -0.5 }, target: at("notices"),
+    tip: { desk: "Follow Wren to the pond. The bar at the bottom holds your rod, bait and bag: click a slot, or press 1, B (bait) or I (bag).", touch: "Follow Wren to the pond. The bar at the bottom holds your rod, bait and bag: tap a slot to try it." },
+    guide: { x: -29.4, z: 12.0, facing: -1.2 }, target: "guide",
   },
   {
     id: "lake", icon: "rod", title: "Catch a fish at the Village Pond",
-    tip: { desk: "Walk to the pond bank, aim the mouse at the water, hold the mouse button (or Space) to cast and let go to throw!", touch: "Walk to the pond bank, face the water, hold the cast button and let go to throw!" },
+    tip: { desk: "Aim the mouse at the water, hold the mouse button (or Space) to cast and let go to throw!", touch: "Face the water, hold the cast button and let go to throw!" },
     phaseTips: {
       cast: "Casting…",
       wait: { desk: "Wait for the bobber to dip. Only a real bite counts!", touch: "Wait for the bobber to dip. Only a real bite counts!" },
@@ -53,8 +49,14 @@ export const TUTORIAL_STEPS = [
     guide: { x: -29.4, z: 12.0, facing: -1.2 }, target: POND_SHORE,
   },
   {
+    id: "orders", icon: "pin", title: "Read Nell's notice board",
+    tip: { desk: `Nell on the village green posts orders and rumours. Her welcome order: ${LAKE_ORDER.count} pond fish. Talk to her, or press O from anywhere.`, touch: `Nell on the village green posts orders and rumours. Her welcome order: ${LAKE_ORDER.count} pond fish. Talk to her, or tap the orders button.` },
+    tipClaimed: { desk: "Nell on the village green posts orders and rumours. Your welcome order is already done. Talk to her, or press O from anywhere.", touch: "Nell on the village green posts orders and rumours. Your welcome order is already done. Talk to her, or tap the orders button." },
+    guide: { x: 1.9, z: 0.6, facing: -0.5 }, target: at("notices"),
+  },
+  {
     id: "shop", icon: "coin", title: "Sell your catch to Mira",
-    tip: "Open the shop and sell. Mira sells bags; rods, reels, lines and bait are at Hook & Reel.",
+    tip: "Mira buys fish at full price and sells bags. Rods, reels, lines and bait are at Hook & Reel.",
     guide: { x: 22.4, z: -9.2, facing: 0.6 }, target: at("shop"),
   },
   {
@@ -73,13 +75,13 @@ export const TUTORIAL_STEPS = [
     guide: { x: -7.4, z: -17.2, facing: -1.9 }, target: "guide",
   },
   {
-    id: "kiosk", icon: "coin", title: "Visit the Beach Kiosk",
+    id: "kiosk", icon: "coin", title: "Walk to the Beach Kiosk",
     tip: "Kiosks out in the wild buy fish at 90% and sell the bait that suits the water. Follow the road south.",
     guide: { x: -21.6, z: 82.4, facing: 0.8 }, target: at("shop_beachKiosk"),
   },
   {
-    id: "done", icon: "chat", title: `Talk to ${GUIDE.name}`,
-    tip: "One last word before you go fishing.",
+    id: "done", icon: "chat", title: `Meet ${GUIDE.name} one last time`,
+    tip: "She has a last word before you go fishing.",
     guide: { x: -7.4, z: -17.2, facing: -1.9 }, target: "guide",
   },
 ];
@@ -95,13 +97,14 @@ export const JOURNEY = [
 ];
 export const SPECIES_COUNT = FISH.length;
 
-export function startTutorial() { return { done: [] }; }
+export function startTutorial() { return { done: [], intro: false }; }
 
 /** Saves: keep only known step ids, in tour order. Anything malformed means no tour (never throws). */
 export function sanitizeTutorial(data) {
   if (!data || typeof data !== "object" || !Array.isArray(data.done)) return null;
   const done = STEP_IDS.filter(id => data.done.includes(id));
-  return done.length >= STEP_IDS.length ? null : { done };
+  if (done.length >= STEP_IDS.length) return null;
+  return data.intro === false && !done.length ? { done, intro: false } : { done }; // the welcome talk is only pending at the very start
 }
 
 /** The first step not yet done, or null when no tour runs. */
@@ -128,6 +131,105 @@ export function skipTutorial(state) {
   state.tutorial = null;
   return true;
 }
+
+// --- The welcome: story cutscene, Wren's talk and the gate until it has happened ----------------------------------
+
+/** The welcome talk is still to come (a New Game): doors and shops are gated and Wren walks up to talk. */
+export const introPending = state => state.tutorial?.intro === false;
+
+/** The welcome talk happened (or was never owed): the gate opens. */
+export function completeIntro(state) {
+  if (!introPending(state)) return false;
+  delete state.tutorial.intro;
+  return true;
+}
+
+/** Interaction types the gate holds back until the welcome talk happened. */
+export const GATED_TYPES = ["enter", "shop", "garage", "permits", "quests", "dock", "trawler", "harpoon", "cellar", "enterMine", "enterFalls"];
+/** How far from where the game starts the player may go before the welcome talk (world units). */
+export const LEASH_RADIUS = 30;
+
+/** Why the welcome talk interrupts this interaction ("home" for the house door, "shop" for any other), or null when it is free. */
+export function gateReason(state, it) {
+  if (!introPending(state) || !it || !GATED_TYPES.includes(it.type)) return null;
+  return it.type === "enter" ? "home" : "shop";
+}
+
+/** Walked too far before the welcome talk: Wren calls out. */
+export function leashed(state) {
+  const p = state.player;
+  return introPending(state) && p.area === "land" && Math.hypot(p.x - WORLD.spawn.x, p.z - WORLD.spawn.z) > LEASH_RADIUS;
+}
+
+/**
+ * The opening story, one card per beat (25-35 words each). `shot` is the camera while the card shows: it glides from `from` to `to`
+ * (ground points, `lift` moves the view along the ground's up axis, `slide` sideways) at the wide view `zoom`. The last card
+ * returns to where the player stands.
+ */
+export const STORY_CARDS = [
+  { text: "You came down the old coast road with a bag on your back and no real plan. Below lay Driftwood Cove: crooked rooftops, chimney smoke, and a harbour quiet enough to hear the gulls.",
+    shot: { zoom: 2, from: { x: -40, z: -2, y: 0.6 }, to: { x: -8, z: -2, y: 0.6 }, ms: 17000 } },
+  { text: "The cove was busy once. Now the pier leans and the sheds stand shut, yet the water still teems with fish: ponds, a forest lake, rivers, the sea. Later, the woods call too.",
+    shot: { zoom: 2, from: { x: -8, z: 88, y: 0.4 }, to: { x: -26, z: 96, y: 0.4 }, ms: 17000 } },
+  { text: "Out on the skerry the lighthouse stands dark, and an old mine door in the mountains is nailed shut. Nobody will say why. The cove only says it could use a helping hand.",
+    shot: { zoom: 1.7, from: { x: 30, z: 106, y: 0.4, lift: -2 }, to: { x: 36, z: 102, y: 0.4, lift: -2 }, ms: 17000 } },
+  { text: "So you start small: a rod, a few coins, a pond by the road. Catch fish, sell them, earn your living. The cove rewards anyone who looks around.",
+    shot: { zoom: 1.5, from: { x: -42, z: 16, y: 0.4 }, to: { x: -26, z: -6, y: 0.4 }, ms: 17000 } },
+];
+
+/** Wren's welcome. Short lines, one screen each; the last one asks whether to start the tour. */
+export function introLines() {
+  return [
+    { text: "Hello there! You must be new. I'm Wren, and I look after newcomers in Driftwood Cove." },
+    { text: "Welcome to town. It's quiet, but it has a good heart, and the water around here is full of fish." },
+    { text: "Most folks earn their living with a rod. Catch fish, sell them to Mira at her shop, and the coins add up." },
+    { text: `Nell keeps the notice board on the village green. She has a welcome order for you: ${LAKE_ORDER.count} fish from the village pond.` },
+    { text: "Agnes sells fishing permits at the Permit Office. Each one opens new water, one after the other, all the way out to the deep sea.", journey: true },
+    { text: "Coins buy bikes and trucks from Rosa, and later a bow from Hugo. The woods and the mountains are full of wildlife." },
+    { text: "And the cove itself needs mending: the pier, the old mine, the island bridge, the lighthouse. Fish and explore, and it comes back to life." },
+    { text: "No rush, though. Shall I show you around? I'll lead you to the pond and show you how to cast." },
+  ];
+}
+export const INTRO_CHOICES = [{ id: "tour", label: "Show me around" }, { id: "later", label: "I'll explore, tell me later" }];
+
+/** What Wren says first when she stops you at a door, a counter or the edge of her patch. */
+export function gateLines(reason) {
+  if (reason === "home") return [{ text: "Oh, wait! Before you go in, let me welcome you properly." }];
+  if (reason === "far") return [{ text: "Hey, wait! Don't wander off yet. Come, let me welcome you properly." }];
+  return [{ text: "Hold on a moment! Before you go in, let me welcome you properly." }];
+}
+export const LATER_LINES = [{ text: "Of course. Have a look around. I'll be on the pond path whenever you want the tour." }];
+export const TOUR_LINES = [{ text: "This way! The pond is just down the path." }];
+export const MEET_AGAIN_LINES = [{ text: "Ready for the tour? I'll walk you to the pond first." }];
+export const MEET_CHOICES = [{ id: "tour", label: "Show me around" }, { id: "later", label: "Not yet" }];
+
+/** The three short cutscene beats of the tour: id -> { camera shot, Wren's lines }. */
+export const BEATS = {
+  pond: {
+    shot: { zoom: 1.15, from: { x: -29.4, z: 11.8, y: 0.3 }, to: { x: -33.5, z: 14.5, y: 0.3 }, ms: 7000 },
+    lines: touch => [
+      { text: "This is the village pond. Small fish bite all day long." },
+      { text: touch ? "Face the water, hold the cast button and let go to throw. A longer hold throws farther." : "Aim the mouse at the water, hold the button (or Space) to charge, then let go to throw. A longer hold throws farther." },
+      { text: "When the bobber dips, press quickly and keep the fish in the zone. I'll watch." },
+    ],
+  },
+  lake: {
+    shot: { zoom: 1.5, from: { x: -84, z: -76, y: 2.6 }, to: { x: -104, z: -88, y: 2.6 }, ms: 9000 },
+    lines: () => [
+      { text: `That's the Forest Lake, beyond the hills to the north-west. A permit costs ${PERMIT_BY_ID.forestLake.price} coins.` },
+      { text: "Bigger fish live there, and the hunting grounds start behind it. Worth saving for." },
+    ],
+  },
+  farewell: {
+    shot: { zoom: 1.7, from: { x: 30, z: 106, y: 0.4, lift: -2 }, to: { x: 36, z: 102, y: 0.4, lift: -2 }, ms: 12000 },
+    lines: touch => [
+      { text: "That's the whole tour. You know the village, the shops, the pond and the permits." },
+      { text: touch ? "Your bag and skills are in the buttons at the top right. The menu button saves your game." : "I opens your bag, K your skills, and Esc the menu where you can save." },
+      { text: "I'll be on the pond path if you want tips, or the tour again." },
+      { text: "See that lighthouse out on the skerry? It has been dark for years. The cove will wake up when it shines again. Welcome home." },
+    ],
+  },
+};
 
 /** Where Wren stands: at the current step's stop, otherwise at her own spot. */
 export function guideSpot(state) {

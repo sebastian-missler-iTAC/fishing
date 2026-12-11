@@ -133,7 +133,7 @@ export function serialize(state, rng) {
     rumour: state.rumour ? { ...state.rumour } : null,
     weatherSeed: state.weatherSeed,
     milestonesClaimed: [...state.milestonesClaimed],
-    tutorial: state.tutorial ? { done: [...state.tutorial.done] } : null,
+    tutorial: state.tutorial ? { ...state.tutorial, done: [...state.tutorial.done] } : null, // `intro: false` while Wren's welcome talk is owed
     projects: Object.fromEntries(Object.entries(state.projects).map(([id, e]) => [id, { paid: e.paid, handed: [...e.handed], stage: e.stage, done: e.done }])),
     projectPins: [...(state.projectPins ?? [])],
     letters: [...state.letters],

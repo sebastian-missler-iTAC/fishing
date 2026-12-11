@@ -17,7 +17,7 @@ import * as huntLogic from "../game/hunt.js";
 import { claimable } from "../game/collection.js";
 
 export function createInteractions({ game, ui, audio, input, renderer, life, gameMenu, mapView, flashlightButton, afterChange, progressChanged,
-  tourEvent, talkToGuide, learnClue, keeperLine, keeperHintDue, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow }) {
+  tourEvent, talkToGuide, introGate, learnClue, keeperLine, keeperHintDue, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow }) {
   function buyBoat() {
     if (!economy.buyBoat(state)) return;
     ui.toast("The boat is yours! Sail offshore or survey the wreck at the old pier.");
@@ -280,6 +280,7 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
   }
 
   function interact(it) {
+    if (introGate(it)) return; // before Wren's welcome talk doors and shops open that talk instead
     switch (it.type) {
       case "fish": // the harpoon spot at the trawler's bow (rod fishing is free casting)
         if (!fishing.locationOpen(state, it.location)) ui.toast(content.LOCATION_GATES[it.location].hint);

@@ -5,7 +5,8 @@ import { KEEPER_CLUES, learnClues, unknownKeys } from "../js/game/clues.js";
 import { makeCast } from "../js/game/life.js";
 import { SMALL_TALK, hintGap, poolFor, talkTags, talkTurn } from "../js/game/talk.js";
 import { SHOPS } from "../js/game/content.js";
-import { TUTORIAL_STEPS, stepTip } from "../js/game/tutorial.js";
+import { TUTORIAL_STEPS, STEP_IDS, stepTip, startTutorial, introPending, completeIntro, gateReason, leashed, GATED_TYPES, LEASH_RADIUS, STORY_CARDS, introLines, gateLines, BEATS, INTRO_CHOICES, completeStep, currentStep, replayTutorial, sanitizeTutorial } from "../js/game/tutorial.js";
+import { INTERACTIONS, WORLD } from "../js/game/world.js";
 import { weatherNews } from "../js/game/weather.js";
 
 let bad = 0;
@@ -85,11 +86,55 @@ for (const junk of [null, 5, [], { x: 5 }, { oldAbe: { days: "no", count: -3, gi
 // 6. Wren: the tour text knows when Nell's welcome order is already claimed; weather tips name only species of the water you are in.
 {
   const orders = TUTORIAL_STEPS.find(s => s.id === "orders");
-  if (stepTip(orders, { orderClaimed: true }).includes("First order") || !stepTip(orders, {}).includes("First order")) fail("orders tip ignores a claimed welcome order");
+  if (stepTip(orders, { orderClaimed: true }).includes("pond fish") || !stepTip(orders, {}).includes("pond fish")) fail("orders tip ignores a claimed welcome order");
   const stormTrench = weatherNews("storm", ["trench"]);
   if (/garfish|great white/i.test(stormTrench)) fail(`trench storm tip names sea species: ${stormTrench}`);
   if (!/garfish/i.test(weatherNews("storm", ["sea"]))) fail("sea storm tip lost its species");
   if (/garfish|great white|tench|grayling|moonfish/i.test(weatherNews("storm", ["mine"]) + weatherNews("rain", ["trench"]) + weatherNews("fog", ["trench"]))) fail("generic weather tips name species");
+}
+
+// 7. Wren's welcome: the story, the talk and the gate until it happened (pure rules in tutorial.js).
+{
+  const words = t => t.trim().split(/\s+/).length;
+  if (STORY_CARDS.length < 3 || STORY_CARDS.length > 4) fail(`the story should have 3-4 cards, has ${STORY_CARDS.length}`);
+  STORY_CARDS.forEach((c, i) => { const n = words(c.text); if (n < 25 || n > 35) fail(`story card ${i + 1} has ${n} words (25-35)`); if (!c.shot?.from || !c.shot?.to) fail(`story card ${i + 1} has no camera shot`); });
+  const lines = introLines();
+  if (lines.some(l => words(l.text) > 32 || l.text.length > 190)) fail("a welcome line is too long for one screen");
+  if (INTRO_CHOICES.map(c => c.id).join() !== "tour,later") fail("the welcome offers tour / later");
+  for (const r of ["home", "shop", "far"]) if (!gateLines(r).length) fail(`no gate line for ${r}`);
+  for (const [id, b] of Object.entries(BEATS)) if (!b.lines(false).length || !b.lines(true).length || !b.shot?.from) fail(`beat ${id} is incomplete`);
+  if (Object.keys(BEATS).length > 3) fail("at most three cutscene beats");
+  const types = new Set(INTERACTIONS.map(i => i.type));
+  for (const t of GATED_TYPES) if (!types.has(t) && !["enterMine", "enterFalls"].includes(t)) fail(`gated interaction type ${t} does not exist`);
+
+  const fresh = () => ({ tutorial: startTutorial(), player: { x: WORLD.spawn.x, z: WORLD.spawn.z, area: "land" }, permits: [], lakeOrder: { done: false } });
+  const s = fresh();
+  if (!introPending(s)) fail("a New Game owes the welcome talk");
+  for (const t of GATED_TYPES) if (!gateReason(s, { type: t })) fail(`${t} is not gated before the welcome`);
+  if (gateReason(s, { type: "enter" }) !== "home" || gateReason(s, { type: "shop" }) !== "shop") fail("gate reasons are home for the door, shop otherwise");
+  for (const t of ["fish", "villager", "guide", "secret", "bundle", "exit"]) if (gateReason(s, { type: t })) fail(`${t} must stay free before the welcome`);
+  if (leashed(s)) fail("the spawn is inside the leash");
+  s.player.x += LEASH_RADIUS + 1;
+  if (!leashed(s)) fail("walking past the leash must call Wren");
+  s.player.area = "home";
+  if (leashed(s)) fail("indoors is never leashed");
+  s.player.area = "land";
+  if (!completeIntro(s) || introPending(s)) fail("completeIntro must lift the gate");
+  if (completeIntro(s)) fail("completeIntro twice must be a no-op");
+  for (const t of GATED_TYPES) if (gateReason(s, { type: t })) fail(`${t} still gated after the welcome`);
+  if (leashed({ ...s, player: { x: 999, z: 999, area: "land" } })) fail("no leash after the welcome");
+  // Never for saves without the flag, and never when no tour runs.
+  for (const t of [null, { done: [] }, { done: ["meet"] }]) if (introPending({ tutorial: t })) fail("only a fresh New Game owes the welcome");
+  if (JSON.stringify(sanitizeTutorial({ done: [], intro: false })) !== JSON.stringify({ done: [], intro: false })) fail("sanitize keeps the pending welcome");
+  if (introPending({ tutorial: sanitizeTutorial({ done: ["meet"], intro: false }) })) fail("sanitize drops a stale welcome flag");
+  // The tour steps themselves: every id is known, in order, and events still complete in any order.
+  if (STEP_IDS.length !== 10 || STEP_IDS[0] !== "meet" || STEP_IDS.at(-1) !== "done") fail("the tour keeps its 10 steps from meet to done");
+  const run = { ...fresh(), tutorial: { done: [] } };
+  for (const id of [...STEP_IDS].slice(0, -1).reverse()) completeStep(run, id);
+  if (currentStep(run)?.id !== "done") fail("steps must complete in any order");
+  if (completeStep(run, "done") !== "done" || run.tutorial !== null) fail("the goodbye ends the tour");
+  const again = { ...fresh(), tutorial: null }; replayTutorial(again);
+  if (introPending(again) || !again.tutorial.done.includes("meet")) fail("a replay never gates and starts after the meeting");
 }
 
 const lines = [...speakers.keys()].map(id => poolFor(id, speakers.get(id).roleLines, speakers.get(id).kid).length);
