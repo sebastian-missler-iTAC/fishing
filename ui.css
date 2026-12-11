@@ -242,9 +242,58 @@ dialog::backdrop { background: rgb(40 32 26 / 0.35); }
 .panel-footer .primary, .panel-footer .secondary { min-height: 32px; padding: 3px 16px; font-size: 14px; }
 body.touch .panel-footer .primary, body.touch .panel-footer .secondary { min-height: 44px; }
 
-/* NPC portraits: 3D-model photos in dialog heads (the icon slot keeps its icon when no portrait exists). */
-.panel-icon.npc-portrait, .permit-head-ico.npc-portrait { display: grid; flex: none; width: 46px; height: 46px; margin: -4px 0; }
-.npc-portrait img, .shop-keeper-face img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 2px rgb(40 28 18 / 0.18)); pointer-events: none; user-select: none; }
+/* Dialogs: one look for everything an NPC says (the tutorial's talk box). A round framed portrait (3D-model photo from
+   npcPortraits.js), a name plate, the UI font at 1.05rem semi-bold, typed lines, an E chip (or choice buttons) to go on.
+   Used by the cutscene box, villager speech, Wren's guide, the shops' greeting and the purchase dialog; heads of utility
+   panels (shop, garage, permits, orders) borrow the portrait and the name plate. */
+:root { --dlg-face: 72px; --dlg-name-bg: var(--paper-2); }
+.dlg { display: flex; align-items: flex-start; gap: 14px; padding: 12px 16px 12px 12px; color: var(--ink); font-family: var(--font); }
+.dlg-portrait {
+  flex: none; display: grid; place-items: center; width: var(--dlg-face); height: var(--dlg-face); border-radius: 50%;
+  background: var(--paper-2); border: 2px solid var(--ui-border); overflow: hidden;
+}
+.dlg-portrait[hidden], .dlg-portrait:empty { display: none; }
+.dlg-portrait img, .dlg-portrait svg { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; }
+.dlg-portrait > .ico { width: 55%; height: 55%; }
+.dlg-main { flex: 1; min-width: 0; }
+.dlg-name {
+  display: inline-block; margin-bottom: 2px; padding: 1px 10px; border-radius: 999px; background: var(--dlg-name-bg);
+  border: 1px solid var(--ui-border); color: var(--ink); font-size: 0.85rem; font-weight: 800; line-height: 1.4;
+}
+.dlg-name[hidden] { display: none; }
+.dlg-text { margin: 4px 0 0; font-size: 1.05rem; line-height: 1.5; font-weight: 600; }
+.dlg-main > .dlg-text { min-height: 3.1em; }
+.dlg-title { margin: 4px 0 0; font-size: 1.05rem; line-height: 1.3; font-weight: 800; }
+.dlg-title:empty { display: none; }
+.dlg-title + .dlg-text { margin-top: 2px; min-height: 0; }
+.dlg-choices, .dlg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+.dlg-choices:empty { display: none; }
+.dlg-actions { justify-content: space-between; }
+.dlg-more { flex: none; align-self: flex-end; opacity: 0.8; animation: dlg-bob 1s ease-in-out infinite; }
+button.dlg-more { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 800; }
+button.dlg-more:hover, button.dlg-more:focus-visible { opacity: 1; }
+body.touch button.dlg-more { min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--leaf); color: #fff; opacity: 1; animation: none; }
+body.touch button.dlg-more::before { content: "Continue"; }
+body.touch button.dlg-more .key { display: none; }
+@keyframes dlg-bob { 50% { transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .dlg-more { animation: none; } }
+/* A dialog that is a talk box on its own: bottom of the screen, framed like every panel. */
+dialog.dlg-dialog {
+  position: fixed; inset: auto 0 max(12px, env(safe-area-inset-bottom)); margin-inline: auto; zoom: var(--ui-scale);
+  width: min(720px, (100vw - 28px) / var(--ui-scale)); max-height: calc((100dvh - 24px) / var(--ui-scale)); overflow-y: auto; box-sizing: border-box;
+  background: var(--ui-frame-surface); border: 2px solid var(--ui-frame-edge); border-radius: var(--radius); box-shadow: var(--ui-frame-shadow);
+}
+dialog.dlg-dialog:not([open]) { display: none; }
+dialog.dlg-dialog[open] { display: flex; }
+dialog.dlg-dialog::backdrop { background: rgb(40 32 26 / 0.18); }
+/* A panel head with an NPC: the portrait and name plate sit where the icon and the keeper's tag were. */
+.panel-head .dlg-portrait { --dlg-face: 46px; margin: -4px 0; }
+.panel-head h2 .dlg-name { margin: 0 0 0 10px; vertical-align: middle; font-size: 0.8rem; }
+@media (max-height: 520px) {
+  :root { --dlg-face: 52px; }
+  .dlg-text, .dlg-title { font-size: 0.95rem; }
+  .panel-head .dlg-portrait { --dlg-face: 40px; }
+}
 
 /* Custom cursors: warm brown arrow with a light outline (readable on forest and sand), hand over clickables,
    thin crosshair with a weapon, small ring with the rod. Inline SVG, 32px max; touch is unaffected. */

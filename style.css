@@ -355,6 +355,8 @@ body.fishing .joystick { display: none; }
 .unlock-art { display: grid; place-items: center; margin-bottom: 8px; }
 .unlock-art:empty { display: none; }
 .unlock-art .ico { width: 72px; height: 72px; }
+.unlock-say { padding: 0; margin-bottom: 12px; }
+.unlock-say .dlg-main > .dlg-text { margin: 4px 0 0; min-height: 0; }
 
 /* Settings ----------------------------------------------------------------- */
 .settings-body { display: grid; gap: 14px; }
@@ -1078,11 +1080,10 @@ body.at-title :is(.hud, .hotbar, .hud-buttons, .action-btn, .joystick, .toasts, 
 .tour-skip .ico { width: 15px; height: 15px; }
 body.fishing .tour-skip { display: none; }
 
-.guide-dialog .panel-head { gap: 10px; }
-.guide-portrait { display: grid; place-items: center; width: 46px; height: 46px; margin: -4px 0; flex: none; }
-.guide-portrait svg { width: 100%; height: 100%; filter: drop-shadow(0 2px 2px rgb(40 28 18 / 0.18)); }
-.guide-body p { margin: 0 0 10px; line-height: 1.45; }
-.guide-body .guide-lead { font-weight: 800; font-size: 16px; }
+/* Wren's and Hugo's guide dialog is a .dlg-dialog (ui.css); these are its rows, dots and buttons. */
+.guide-body { margin: 0; }
+.guide-body p { margin: 0 0 8px; }
+.guide-body .guide-lead { font-weight: 800; }
 .guide-rows { display: grid; gap: 6px; margin: 0 0 10px; }
 .guide-row { display: grid; grid-template-columns: 26px 1fr; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 12px; background: var(--ui-cell); border: 2px solid var(--paper-2); font-size: 14px; line-height: 1.35; }
 .guide-row .ico { width: 24px; height: 24px; }
@@ -1095,14 +1096,12 @@ body.fishing .tour-skip { display: none; }
 .journey-stop small { color: var(--leaf-dark); font-weight: 800; }
 .journey-stop .value { font-size: 12px; }
 .journey-stop .value .coin-icon { width: 12px; height: 12px; }
-.guide-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .guide-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
 .guide-dots { display: inline-flex; gap: 6px; }
 .guide-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--ui-border); }
 .guide-dots i.on { background: var(--leaf); }
 
 @media (orientation: landscape) and (max-height: 500px) {
-  .guide-body { padding-top: 8px; padding-bottom: 8px; }
   .guide-body p { margin-bottom: 6px; }
   .guide-row { padding: 5px 9px; }
   .guide-actions .primary, .guide-actions .secondary { min-height: 44px; }
@@ -1571,7 +1570,6 @@ body.at-title :is(.cast-btn, .cast-meter) { visibility: hidden; }
 body.touch .cast-btn .key { display: none; }
 
 /* Shops, kiosks and bait ---------------------------------------------------------------------------------- */
-.shop-keeper { margin-left: 10px; padding: 2px 10px; border-radius: 999px; background: var(--paper-2); color: var(--ink-soft); font-size: 13px; font-weight: 800; vertical-align: middle; }
 .rate-note { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; padding: 6px 12px; border-radius: 12px; background: #fff1c8; border: 2px solid #e2b84a; color: #8a5a10; font-size: 13px; font-weight: 700; }
 .rate-note .ico { width: 20px; height: 20px; flex: none; }
 .rate-note b { font-size: 15px; color: #6a4208; }
@@ -1653,17 +1651,20 @@ body.touch .cast-meter { right: max(12px, env(safe-area-inset-right)); bottom: c
 .toast-clue-text b { display: flex; align-items: center; gap: 5px; font-size: 15px; text-transform: uppercase; letter-spacing: 0.06em; color: #bfe3a0; }
 .toast-clue-text b svg { width: 20px; height: 20px; }
 .toast-clue-text small { color: var(--paper-2); font-size: 15px; }
+/* The keeper's greeting: a .dlg strip above the tabs. */
 .shop-bubble {
-  flex: none; max-height: min(120px, 24dvh); overflow-y: auto; position: relative;
-  margin: 10px 14px 0; padding: 6px 12px; background: var(--ui-cell); border: 1px solid var(--ui-border); border-radius: 12px;
+  --dlg-face: 56px;
+  flex: none; max-height: min(150px, 28dvh); overflow-y: auto; position: relative; align-items: center;
+  margin: 10px 14px 0; padding: 8px 14px 8px 8px; background: var(--ui-cell); border: 1px solid var(--ui-border); border-radius: 12px;
   box-shadow: 0 2px 0 rgb(40 28 18 / 0.12);
 }
+.shop-bubble[hidden] { display: none; }
+.shop-bubble .dlg-main > .dlg-text { min-height: 0; margin-top: 0; }
 #shop-clue { flex: none; position: relative; background: #e2ecd4; cursor: pointer; font: inherit; color: inherit; border: 1px solid var(--ui-border); }
 #shop-clue[aria-pressed="true"] { background: #cfdcb9; box-shadow: inset 0 2px 3px rgb(40 28 18 / 0.25); }
 #shop-clue .clue-dot { position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border-radius: 50%; background: #d8602e; border: 2px solid var(--paper-2); }
 #shop-clue .ico { width: 18px; height: 18px; }
-.shop-bubble :is(blockquote, p) { margin: 0; }
-.shop-fact { color: var(--leaf-dark); font-size: var(--ui-small); font-weight: 700; }
+.shop-fact { margin: 2px 0 0; color: var(--leaf-dark); font-size: var(--ui-small); font-weight: 700; }
 
 @media (max-height: 640px) {
   .clue-row { min-height: 26px; padding-top: 1px; padding-bottom: 1px; }
@@ -1694,29 +1695,11 @@ body.touch .cast-meter { right: max(12px, env(safe-area-inset-right)); bottom: c
 .reward-grid { --ui-cell-width: 135px; }
 #reward-text { margin-top: 0; }
 
-.speech-dialog { --panel-width: 620px; inset: auto 0 max(12px, env(safe-area-inset-bottom)); margin-inline: auto; }
-.speech-dialog::backdrop { background: rgb(40 32 26 / 0.18); }
-.speech-dialog .panel-head { padding-block: 5px; }
-.speech-dialog .panel-body { padding-block: 10px 6px; }
-.speech-dialog .panel-body.speech-line, .guide-body { padding-top: 10px; }
-.speech-line, .guide-body { font-family: var(--letter-hand); font-size: 1.12rem; line-height: 1.5; }
-.guide-body .guide-lead { font: inherit; font-weight: 700; }
 .guide-row { font-size: var(--ui-base); }
-.guide-actions { align-items: center; justify-content: space-between; }
 .letter-dialog { zoom: var(--ui-scale); max-width: calc((100vw - 20px) / var(--ui-scale)); max-height: calc((100dvh - 20px) / var(--ui-scale)); }
 .letter-dialog.ui-frame { background: var(--ui-frame-surface); border-color: var(--ui-frame-edge); }
 dialog.map-dialog { zoom: var(--ui-scale); max-width: calc((100vw - 20px) / var(--ui-scale)); max-height: calc((100dvh - 20px) / var(--ui-scale)); }
 
-/* Portrait slots (img from js/render/npcPortraits.js) */
-.guide-portrait img { width: 100%; height: 100%; display: block; object-fit: contain; filter: drop-shadow(0 2px 2px rgb(40 28 18 / 0.18)); pointer-events: none; }
-.shop-bubble { display: flex; align-items: center; gap: 10px; }
-.shop-bubble[hidden] { display: none; }
-.shop-line-text { min-width: 0; flex: 1; }
-.shop-keeper-face { flex: none; width: 52px; height: 52px; }
-.shop-keeper-face:empty { display: none; }
-.unlock-art.npc-portrait { width: 96px; height: 96px; margin-inline: auto; }
-.unlock-art.npc-portrait img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 3px 3px rgb(40 28 18 / 0.2)); }
-@media (max-height: 500px) { .shop-keeper-face { width: 40px; height: 40px; } .unlock-art.npc-portrait { width: 72px; height: 72px; } }
 
 /* Loading screen and start-of-game slideshow (js/ui/intro.js) --------------------------------------------------------- */
 .intro {
