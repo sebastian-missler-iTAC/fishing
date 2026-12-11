@@ -3,8 +3,8 @@
 // one walker and draws it; tools/life-check.mjs drives the same walker through the whole tour.
 import { hopRoute, roadWalk, routeAt } from "./lifeRoutes.js";
 
-export const GUIDE_SPEED = 1.5; // a calm walk (villagers walk 1.2-1.6)
-export const GUIDE_HURRY = 2.2; // when the player has got to the next stop first: a brisk walk, never a run
+export const GUIDE_SPEED = 2.1; // a purposeful walk (villagers walk 1.2-1.6; the player walks 6.5, so she is never a blur)
+export const GUIDE_HURRY = 2.8; // when the player has got to the next stop first: a brisk walk, never a run (well under the player walk speed + 0.3)
 export const GUIDE_UNSEEN_SPEED = 8; // beyond FAR from the player (well off screen) she catches up quickly
 export const GUIDE_FAR = 60; // beyond this she is far outside the picture (the camera sees about 30 units)
 export const GUIDE_VISIBLE = 35;

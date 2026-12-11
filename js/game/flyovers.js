@@ -1,4 +1,4 @@
-// Ambient fly-overs: rare decorative events that cross the screen (a flock of birds, a balloon, fireflies ...). Pure rules, no DOM:
+// Ambient fly-overs: rare decorative events that cross the screen (a balloon, butterflies, fireflies ...; no birds on purpose). Pure rules, no DOM:
 // which events fit a moment (time of day, weather, area, place) and when the next one is due. The drawing is js/render/flyovers.js.
 // They never touch gameplay. Nothing happens in the Old Mine, at home, in the trench or while the player is busy (the renderer pauses).
 
@@ -20,33 +20,22 @@ const FRESH = ["pond", "lake", "river"]; // water kinds of inland water
  */
 export const FLYOVERS = [
   // Day and light
-  { id: "birdFlock", layer: "far", buckets: ["dawn", "day"], weather: ["clear", "fog"], weight: 3, dur: [26, 36] },
-  { id: "birdGlide", layer: "near", buckets: ["dawn", "day"], weather: CALM, weight: 2, dur: [5, 7] },
   { id: "balloon", layer: "far", buckets: ["day"], weather: CALM, biomes: GREEN.concat("mountain", "beach"), weight: 1.2, dur: [60, 80] },
-  { id: "cloudShadow", layer: "far", buckets: ["day"], weather: CALM, weight: 2, dur: [40, 56] },
   { id: "seeds", layer: "mid", buckets: ["dawn", "day"], weather: CALM, biomes: GREEN, weight: 2, dur: [16, 22] },
   { id: "butterflies", layer: "near", buckets: ["day"], weather: CALM, biomes: GREEN, weight: 2, dur: [12, 16] },
   { id: "dragonflies", layer: "near", buckets: ["day"], weather: CALM, water: FRESH, weight: 3, dur: [9, 12] },
   // Dawn and dusk
-  { id: "geese", layer: "mid", buckets: ["dawn", "dusk"], weather: CALM, weight: 3, dur: [20, 28] },
-  { id: "swallows", layer: "mid", buckets: ["dawn", "dusk"], weather: CALM, weight: 2, dur: [8, 11] },
-  { id: "bats", layer: "mid", buckets: ["dusk"], weather: CALM, weight: 3, dur: [9, 13] },
   { id: "lightShafts", layer: "far", buckets: ["dawn", "dusk"], weather: ["clear", "fog"], weight: 2, dur: [30, 42] },
   // Night
   { id: "fireflies", layer: "near", buckets: ["night"], weather: CALM, biomes: GREEN.concat("mountain"), weight: 4, dur: [20, 28] },
   { id: "shootingStar", layer: "far", buckets: ["night"], weather: CALM, weight: 1, dur: [1.4, 1.8] },
-  { id: "owl", layer: "near", buckets: ["night"], weather: ["clear", "fog"], biomes: ["forest", "meadow", "village", "mountain"], weight: 2, dur: [8, 11] },
   // Weather
   { id: "fogWisps", layer: "mid", buckets: ALL, weather: ["fog"], weight: 4, dur: [30, 44] },
   { id: "windLeaves", layer: "mid", buckets: LIGHT, weather: ["rain", "storm"], biomes: GREEN.concat("mountain"), weight: 4, dur: [6, 9] },
-  { id: "gulls", layer: "mid", buckets: LIGHT, weather: ["clear", "rain", "storm"], biomes: ["beach", "sea"], weight: 4, dur: [10, 14] },
   // Place
   { id: "sailboat", layer: "far", buckets: LIGHT, weather: ["clear", "fog"], biomes: ["beach", "sea"], weight: 3, dur: [70, 90] },
   { id: "fallingLeaves", layer: "mid", buckets: LIGHT, weather: ["clear", "fog"], biomes: ["forest"], weight: 4, dur: [18, 26] },
-  { id: "eagle", layer: "far", buckets: ["day"], weather: CALM, biomes: ["mountain"], weight: 4, dur: [34, 46] },
-  { id: "ducks", layer: "mid", buckets: ["dawn", "day"], weather: CALM, water: FRESH, weight: 4, dur: [12, 16] },
   // Rare surprises (about one event in six)
-  { id: "scatterFlock", layer: "mid", rare: true, buckets: LIGHT, weather: CALM, weight: 1, dur: [8, 10] },
   { id: "lantern", layer: "mid", rare: true, buckets: ["dusk", "night"], weather: CALM, weight: 1, dur: [22, 30] },
   { id: "kite", layer: "mid", rare: true, buckets: ["day"], weather: CALM, biomes: ["meadow", "village", "beach", "mountain"], weight: 1, dur: [18, 24] },
   { id: "flyingFish", layer: "near", rare: true, buckets: ["day", "dusk"], weather: CALM, water: ["lake", "sea", "river"], weight: 1, dur: [2.4, 3] },

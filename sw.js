@@ -1,6 +1,6 @@
 // Hand-written service worker: precache the app shell, cache-first for precached same-origin GETs. Music beyond the
 // title track is cached the first time it plays (MUSIC, its own cache), so a first visit doesn't download every track.
-const CACHE = "driftwood-cove-v222";
+const CACHE = "driftwood-cove-v223";
 // Music lives in its own cache that survives app updates; rename a file when its content changes.
 const MUSIC_CACHE = "driftwood-cove-music-v1";
 const MUSIC = [
@@ -120,6 +120,7 @@ const PRECACHE = [
   "js/audio/worldAudio.js",
   "js/render/scene.js",
   "js/render/ambience.js",
+  "js/render/cloudShadows.js",
   "js/render/flashlight.js",
   "js/render/flyoverArt.js",
   "js/render/flyovers.js",

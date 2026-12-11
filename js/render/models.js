@@ -175,17 +175,36 @@ export function prop(k, M, type, i) {
       k.part(G.cyl(0.17, 0.17, 0.5, 10), M.red, [0, 1.25, 0], [PI / 2, 0, 0]);
       k.part(G.box(0.04, 0.2, 0.06), M.yellow, [0.19, 1.3, -0.1]);
       break;
-    case "well":
-      k.part(G.cyl(0.95, 1.0, 0.8, 12), M.stone, [0, 0.4, 0]);
-      k.part(G.cyl(1.02, 1.02, 0.12, 12), M.stoneLight, [0, 0.82, 0]);
-      k.part(G.cyl(0.8, 0.8, 0.05, 12), M.lake, [0, 0.72, 0]);
-      for (const x of [-0.85, 0.85]) k.part(G.box(0.14, 1.6, 0.14), M.woodDark, [x, 1.5, 0]);
-      k.part(G.cyl(0.08, 0.08, 1.8, 6), M.wood, [0, 2.1, 0], [0, 0, PI / 2]);
-      k.part(G.box(2.2, 0.08, 1.0), M.roofRed, [0, 2.55, 0.3], [0.55, 0, 0]);
-      k.part(G.box(2.2, 0.08, 1.0), M.roofRedDark, [0, 2.55, -0.3], [-0.55, 0, 0]);
-      k.part(G.cyl(0.18, 0.15, 0.25, 8), M.wood, [0.2, 1.5, 0]);
-      k.part(G.cyl(0.01, 0.01, 0.5, 3), M.rope, [0.2, 1.85, 0]);
+    case "well": {
+      // A village spring well: a stone ring on a flagstone apron, a mossy rim, an open frame with windlass and bucket, and a trickle from a
+      // stone spout into the basin (the water shaders move on their own).
+      k.part(G.cyl(1.12, 1.18, 0.07, 10), M.stoneDark, [0, 0.035, 0]);
+      for (let i = 0; i < 6; i++) { // flagstones around the basin
+        const a = i * 1.047 + 0.3, r = 1.0;
+        k.part(G.box(0.5, 0.05, 0.38), i % 2 ? M.stone : M.stoneLight, [Math.cos(a) * r, 0.08, Math.sin(a) * r], [0, -a + 0.4, 0]);
+      }
+      k.part(G.cyl(0.93, 0.99, 0.62, 10), M.stone, [0, 0.38, 0]);
+      for (let i = 0; i < 10; i++) { // a course of lighter stones on the ring
+        const a = (i / 10) * PI * 2;
+        k.part(G.box(0.44, 0.2, 0.2), i % 3 ? M.stoneLight : M.stoneDark, [Math.cos(a) * 0.97, 0.52 + (i % 2) * 0.05, Math.sin(a) * 0.97], [0, -a - PI / 2, 0]);
+      }
+      k.part(G.torus(0.93, 0.11, 5, 10), M.stoneLight, [0, 0.79, 0], [PI / 2, 0, 0]);
+      k.part(G.cyl(0.8, 0.8, 0.04, 12), M.lake, [0, 0.74, 0]);
+      k.part(G.ico(0.2, 0), M.moss, [0.78, 0.9, 0.62], [0, 0.3, 0], [1.6, 0.4, 1.2]);
+      k.part(G.ico(0.17, 0), M.moss, [-0.9, 0.9, -0.3], [0, 0.9, 0], [1.4, 0.4, 1.3]);
+      k.part(G.ico(0.14, 0), M.moss, [0.2, 0.2, 1.0], [0, 0, 0], [2, 0.6, 1.2]);
+      // The spout: a stone pillar behind the basin with a pipe and a thin ribbon of falling water.
+      k.part(G.box(0.34, 1.6, 0.3), M.stone, [0, 0.9, -1.02]);
+      k.part(G.box(0.42, 0.1, 0.38), M.stoneLight, [0, 1.75, -1.02]);
+      k.part(G.cyl(0.06, 0.06, 0.34, 6), M.metal, [0, 1.4, -0.82], [PI / 2, 0, 0]);
+      k.part(G.box(0.08, 0.62, 0.05), M.falls, [0, 1.08, -0.66], [0, 0, PI]);
+      k.part(G.cyl(0.14, 0.14, 0.012, 8), M.lake, [0, 0.77, -0.64]); // the splash ring where it lands
+      for (const x of [-0.88, 0.88]) k.part(G.box(0.14, 1.4, 0.14), M.woodDark, [x, 1.5, 0.15]);
+      k.part(G.cyl(0.08, 0.08, 1.8, 6), M.wood, [0, 2.15, 0.15], [0, 0, PI / 2]);
+      k.part(G.cyl(0.18, 0.15, 0.25, 8), M.wood, [0.25, 1.5, 0.15]);
+      k.part(G.cyl(0.01, 0.01, 0.5, 3), M.rope, [0.25, 1.85, 0.15]);
       break;
+    }
     case "stump":
       k.part(G.cyl(0.45, 0.55, 0.5, 9), M.trunk, [0, 0.25, 0]);
       k.part(G.cyl(0.42, 0.42, 0.02, 9), M.woodLight, [0, 0.51, 0]);
