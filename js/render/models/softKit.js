@@ -34,6 +34,23 @@ export function finish(name) {
   return finishes.get(key);
 }
 
+const facetedFinishes = new Map();
+
+/**
+ * A flat-shaded palette finish for the wildlife: its meshes use the faceted icosphere shapes below (see `mesh`) and bake into
+ * vertex colours, so birds read like the painted low-poly trees and rocks instead of smooth blobs.
+ */
+export function faceted(name) {
+  const color = typeof name === "number" ? name : palette[name];
+  if (color === undefined) throw new RangeError(`Unknown wildlife material: ${name}`);
+  if (!facetedFinishes.has(color)) facetedFinishes.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.95, flatShading: true }));
+  return facetedFinishes.get(color);
+}
+
+const ico1 = markShared(new THREE.IcosahedronGeometry(1, 1));
+const ico0 = markShared(new THREE.IcosahedronGeometry(1, 0));
+const facetOf = new Map([[sphere, ico1], [oval, ico1], [accessory, ico1], [boot, ico1], [small, ico1], [detail, ico0]]);
+
 export function pivot(parent, x = 0, y = 0, z = 0) {
   const part = new THREE.Group();
   part.position.set(x, y, z);
@@ -42,7 +59,7 @@ export function pivot(parent, x = 0, y = 0, z = 0) {
 }
 
 export function mesh(parent, material, geometry, x = 0, y = 0, z = 0) {
-  const part = new THREE.Mesh(geometry, material);
+  const part = new THREE.Mesh(material.flatShading ? facetOf.get(geometry) ?? geometry : geometry, material);
   part.position.set(x, y, z);
   part.castShadow = true;
   parent.add(part);

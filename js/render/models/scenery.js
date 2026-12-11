@@ -1,6 +1,8 @@
 // Small scenery uses the same palette and batch kit as the buildings and trees.
 import { G } from "../kit.js";
 import { flower, prop } from "../models.js";
+import { pebbleStones, timber } from "./sceneryShapes.js";
+import { produceBasket } from "./props.js";
 
 const { PI, sin, cos } = Math;
 const box = (k, m, w, h, d, x, y, z, rotation) => k.part(G.box(w, h, d), m, [x, y, z], rotation);
@@ -46,9 +48,8 @@ export function fallenLeaves(k, M, variant) {
 
 export function bankStones(k, M, variant) {
   for (let j = 0; j < 3; j++) {
-    const x = (j - 1) * 0.28, z = (j % 2 - 0.5) * 0.35, s = j === 1 ? 0.29 : 0.19;
-    k.part(G.dodeca(1), j % 2 ? M.stone : M.stoneDark, [x, s * 0.22, z], [0.1, variant + j, 0], [s, s * 0.55, s * 0.77]);
-    k.part(G.ico(1, 0), M.moss, [x, s * 0.62, z], [0.2, variant + j, 0], [s * 0.75, s * 0.22, s * 0.51]);
+    const x = (j - 1) * 0.3, z = (j % 2 - 0.5) * 0.38, big = j === 1 ? 0.3 : 0.2;
+    k.part(pebbleStones[(variant + j) % 5], j % 2 ? M.stone : M.stoneDark, [x, -0.01, z], [0, variant + j, 0], [big * 1.2, big * 0.9, big]);
   }
 }
 
@@ -115,20 +116,19 @@ function choppingBlock(k, M) {
 }
 
 function marketStall(k, M, variant) {
-  for (const x of [-1.06, 1.06]) for (const z of [-0.63, 0.63]) post(k, M.woodDark, x, z, z < 0 ? 2.65 : 2.24, 0.11);
-  box(k, M.woodLight, 2.44, 0.14, 1.38, 0, 0.91, 0);
-  box(k, M.wood, 2.17, 0.57, 0.11, 0, 0.52, 0.61);
+  for (const x of [-1.06, 1.06]) for (const z of [-0.63, 0.63]) k.part(timber(0.12, z < 0 ? 2.65 : 2.24, 0.12, x > 0 ? 1 : 2), M.woodDark, [x, (z < 0 ? 2.65 : 2.24) / 2, z]);
+  for (let j = 0; j < 4; j++) k.part(timber(2.46, 0.06, 0.34, j), j % 2 ? M.woodLight : M.plank, [0, 0.97, -0.5 + j * 0.34]);
+  box(k, M.woodDark, 2.4, 0.1, 1.3, 0, 0.88, 0);
+  for (let j = 0; j < 9; j++) k.part(timber(0.24, 0.55, 0.1, j), j % 2 ? M.wood : M.woodLight, [-1.0 + j * 0.25, 0.52, 0.61]);
   for (let i = 0; i < 8; i++) {
     const x = (i - 3.5) * 0.32;
     const paint = i % 2 ? M.cream : variant % 2 ? M.roofHome : M.terracotta;
     fabric(k, M, paint, "back", 0.325, 0.07, 1.62, x, 2.47, 0, [0.3, 0, 0]);
     box(k, paint, 0.325, 0.22 - (i % 2) * 0.035, 0.055, x, 2.14, 0.79);
+    k.part(G.cone(0.16, 0.14, 3), paint, [x, 2.0, 0.8], [PI, 0, 0], [1, 1, 0.25]);
   }
-  for (const x of [-0.64, 0.63]) {
-    box(k, M.woodDark, 0.78, 0.11, 0.57, x, 1.04, 0.08);
-    for (let j = 0; j < 6; j++) k.part(G.ico(0.10, 0), x < 0 ? M.roofRed : M.moss,
-      [x + (j % 3 - 1) * 0.2, 1.16, j < 3 ? -0.04 : 0.17]);
-  }
+  for (const x of [-0.64, 0.63]) produceBasket(k, M, x - 0.17, 1.0, 0.1, variant + (x < 0 ? 0 : 1)), produceBasket(k, M, x + 0.2, 1.0, -0.12, variant + (x < 0 ? 2 : 3));
+  k.part(G.cyl(0.07, 0.07, 0.12, 5), M.lampGlass, [1.02, 2.5, 0.62], [0, 0, 0]);
 }
 
 function fishingHut(k, M) {

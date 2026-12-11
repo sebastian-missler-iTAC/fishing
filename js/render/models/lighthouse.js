@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import { G, markShared, rideSea } from "../kit.js";
 import { LIGHTHOUSE } from "../../game/lighthouse.js";
+import { bareChunks, painted } from "./sceneryShapes.js";
 
 const { PI, sin, cos } = Math;
 const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.88, ...extra });
@@ -20,7 +21,7 @@ export const LH = {
   paintWhite: mat("#e9dfc7"), paintRed: mat("#b46551"), paintRedDark: mat("#955345"),
   verdigris: mat("#648d81"), verdigrisDark: mat("#50776d"),
   iron: mat("#3a3f46", { metalness: 0.3, roughness: 0.6 }), rust: mat("#8d5434"), windowDark: mat("#3c4a58", { roughness: 0.4 }),
-  gullGrey: mat("#a9b4bb"), gullWhite: mat("#f4f1ea"), beak: mat("#e8a23a"), sand: mat("#d8c9a0"),
+  gullGrey: mat("#a9b4bb"), gullDark: mat("#4d5258"), gullRed: mat("#d4503c"), legs: mat("#d98b6a"), gullWhite: mat("#f4f1ea"), beak: mat("#e8a23a"), sand: mat("#d8c9a0"),
   // The lantern glass is see-through; its emissive intensity is driven per frame (projects view). The core is the lamp itself.
   glass: new THREE.MeshStandardMaterial({ color: "#bfe3e6", emissive: "#ffd27a", emissiveIntensity: 0, roughness: 0.25, transparent: true, opacity: 0.62, depthWrite: false, flatShading: true }),
   core: new THREE.MeshStandardMaterial({ color: "#fff4d0", emissive: "#ffd27a", emissiveIntensity: 0.1, roughness: 0.5 }),
@@ -47,7 +48,7 @@ function rod(k, m, radius, from, to, sides = 5) {
   const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize()));
   k.part(G.cyl(1, 1, 1, sides), m, a.addScaledVector(d, len / 2).toArray(), [e.x, e.y, e.z], [radius, len, radius]);
 }
-const rock = (k, x, y, z, s, sy, m, seed) => k.part(G.ico(1, 0), m, [x, y, z], [0.3 + seed, seed * 2.1 + x * 3, 0.15], [s, s * sy, s * 0.9]);
+const rock = (k, x, y, z, s, sy, m, seed) => k.part(bareChunks[Math.abs(Math.floor(x * 3 + seed * 5)) % 6], m, [x, y, z], [0.3 + seed, seed * 2.1 + x * 3, 0.15], [s, s * sy, s * 0.9]);
 
 // --- The skerry ----------------------------------------------------------------------------------------------------
 function skerry(k, M, stage) {
@@ -277,15 +278,26 @@ function landing(k, M, stage) {
   k.pop();
 }
 
+const GULL_BODY = painted(new THREE.IcosahedronGeometry(1, 1), ({ y }) => [0.95 + y * 0.1, 0.95 + y * 0.1, 0.94 + y * 0.08]);
+
 // --- Gulls -----------------------------------------------------------------------------------------------------------
 function gull(k, x, y, z, ry) {
+  // A perched gull: faceted white body, grey saddle and folded wings, dark wing tips, yellow bill with a red spot, pink legs.
   k.push(x, y, z, ry);
-  k.part(G.sphere(0.2, 7, 5), LH.gullWhite, [0, 0.2, 0], [0, 0, 0], [0.75, 0.68, 1.3]);
-  for (const s of [-1, 1]) box(k, LH.gullGrey, 0.07, 0.07, 0.4, s * 0.15, 0.27, -0.06, [0.1, 0, s * 0.18]);
-  k.part(G.sphere(0.1, 6, 5), LH.gullWhite, [0, 0.4, 0.22]);
-  k.part(G.cone(0.035, 0.12, 4), LH.beak, [0, 0.38, 0.35], [PI / 2, 0, 0]);
-  box(k, LH.gullGrey, 0.13, 0.04, 0.2, 0, 0.22, -0.32, [0.2, 0, 0]);
-  for (const s of [-1, 1]) box(k, LH.beak, 0.025, 0.12, 0.025, s * 0.06, 0.05, 0.02);
+  k.part(GULL_BODY, LH.gullWhite, [0, 0.2, 0], [-0.1, 0, 0], [0.16, 0.15, 0.27]);
+  k.part(GULL_BODY, LH.gullGrey, [0, 0.27, -0.03], [-0.1, 0, 0], [0.15, 0.09, 0.24]);
+  for (const s of [-1, 1]) {
+    k.part(GULL_BODY, LH.gullGrey, [s * 0.13, 0.25, -0.07], [0.1, 0, s * 0.18], [0.05, 0.08, 0.26]);
+    k.part(GULL_BODY, LH.gullDark, [s * 0.14, 0.24, -0.3], [0.12, 0, s * 0.18], [0.04, 0.04, 0.09]);
+  }
+  k.part(GULL_BODY, LH.gullWhite, [0, 0.4, 0.2], [0, 0, 0], [0.095, 0.09, 0.1]);
+  k.part(G.cone(0.035, 0.13, 4), LH.beak, [0, 0.38, 0.32], [PI / 2, 0, 0]);
+  k.part(G.cone(0.036, 0.03, 4), LH.gullRed, [0, 0.355, 0.35], [PI / 2, 0, 0]);
+  k.part(GULL_BODY, LH.gullWhite, [0, 0.2, -0.3], [0.5, 0, 0], [0.07, 0.03, 0.14]);
+  for (const s of [-1, 1]) {
+    k.part(GULL_BODY, LH.gullDark, [s * 0.05, 0.43, 0.27], [0, 0, 0], [0.012, 0.012, 0.012]);
+    box(k, LH.legs, 0.022, 0.12, 0.022, s * 0.06, 0.06, 0.02);
+  }
   k.pop();
 }
 

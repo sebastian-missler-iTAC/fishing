@@ -10,6 +10,7 @@ import { G, Kit, Batch, ChunkedBatch, bakeMeshes } from "./kit.js";
 import * as models from "./models.js";
 import { bankStones, bracken, clover, fallenLeaves, sceneryProps } from "./models/scenery.js";
 import { buildBuilding } from "./models/buildings.js";
+import { pebbleStones } from "./models/sceneryShapes.js";
 import { NXC, NZC, CHUNK, chunkOf, chunkBox, terrainChunk, groundHeight, shoreDistance, roadSamples } from "./terrainChunks.js";
 import { buildWater, SEA_Y } from "./waterBodies.js";
 import { createCobbleTexture, createSignTexture } from "./textures.js";
@@ -200,6 +201,8 @@ function chunkDetail(key, k, batch, M, oaks) {
   }
 }
 
+const stoneAt = n => ((Math.floor(n) % 5) + 5) % 5;
+
 /** Little stones along both edges of the village paths and roads (sparser along trails), like the old village. */
 function queueEdging(queue, M) {
   const shadowless = { shadow: false };
@@ -217,13 +220,15 @@ function queueEdging(queue, M) {
         queue.place(x, z, (k, batch) => {
           const y = heightAt(x, z) + 0.02;
           batch.ground = y;
-          k.part(G.dodeca(0.16), big ? M.stone : M.stoneLight, [x, y, z], [0, ry, 0], [1.2, 0.42, 1]);
+          const stone = pebbleStones[stoneAt(ry * 1.7 + x)];
+          k.part(stone, big ? M.stone : M.stoneLight, [x, y - 0.03, z], [0, ry, 0], big ? [0.2, 0.14, 0.15] : [0.15, 0.1, 0.12]);
+          if (big && ry > 1.6) k.part(pebbleStones[stoneAt(ry * 3 + 2)], M.stoneDark, [x + 0.19, y - 0.03, z + 0.1], [0, ry * 2, 0], [0.09, 0.07, 0.08]);
         }, shadowless);
       }
       // A few loose pebbles on the village paths.
       if (road.kind === "path" && rng() < 0.3) {
         const o = (rng() - 0.5) * road.width * 0.7, x = c.x + c.nx * o, z = c.z + c.nz * o;
-        if (!waterAt(x, z) && !deckAt(x, z)) queue.place(x, z, (k, batch) => { const y = heightAt(x, z) + 0.1; batch.ground = y; k.part(G.dodeca(0.08), M.pathEdge, [x, y, z], [0, 0, 0], [1, 0.4, 1]); }, shadowless);
+        if (!waterAt(x, z) && !deckAt(x, z)) queue.place(x, z, (k, batch) => { const y = heightAt(x, z) + 0.1; batch.ground = y; k.part(pebbleStones[stoneAt(x * 7 + z * 3)], M.pathEdge, [x, y - 0.06, z], [0, x, 0], [0.07, 0.05, 0.06]); }, shadowless);
       }
     }
   }

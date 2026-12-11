@@ -5,6 +5,7 @@
 // Sea Shore (five stages, models/lighthouse.js; finished it sweeps a beam at night and lights the water).
 import * as THREE from "three";
 import { G, Kit, GroupSink, bakeMeshes } from "./kit.js";
+import { rockChunks } from "./models/sceneryShapes.js";
 import { buildBuilding } from "./models/buildings.js";
 import { buildIslandBridge, buildTernIsle } from "./models/islandBridge.js";
 import { buildLighthouse, makeBeamRig, makeLitWaterGlow, LH, NO_SHADOW, BEAM_MATERIAL, LAMP } from "./models/lighthouse.js";
@@ -101,7 +102,7 @@ export function createProjectsView(scene, M, secrets) {
   const mc = cos(SECRET_YAW), ms = sin(SECRET_YAW);
   /** Ground height at a local point, relative to the portal's floor. */
   const gy = (lx, lz) => (mineSpot ? heightAt(mineSpot.x + lx * mc + lz * ms, mineSpot.z - lx * ms + lz * mc) - baseY : 0);
-  const rock = (k, x, y, z, s, sy = 0.8, m = M.stone, seed = 0) => k.part(G.ico(1, 0), m, [x, y, z], [0.3 + seed, x * 3 + z * 5 + seed, 0.15], [s, s * sy, s * 0.9]);
+  const rock = (k, x, y, z, s, sy = 0.8, m = M.stone, seed = 0) => k.part(rockChunks[Math.abs(Math.floor(x * 3 + z * 5 + seed * 7)) % 6], m, [x, y, z], [0.3 + seed, x * 3 + z * 5 + seed, 0.15], [s, s * sy, s * 0.9]);
 
   // --- The way into the mine behind Skyfall Falls: a timber-propped opening in a rock mound east of the falls' lip (shown once the mine is open) ---
   const fallsRoot = new THREE.Group();

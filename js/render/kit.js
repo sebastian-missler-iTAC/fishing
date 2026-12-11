@@ -431,13 +431,13 @@ export function bakeMeshes(root, keep = new Set(), { skip = [] } = {}) {
     let o = 0;
     for (const [g, m, color] of flat) {
       normalMatrix.getNormalMatrix(m);
-      const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+      const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, T = g.attributes.artTint;
       for (let i = 0; i < P.count; i++, o++) {
         v.fromBufferAttribute(P, i).applyMatrix4(m);
         pos[o * 3] = v.x; pos[o * 3 + 1] = v.y; pos[o * 3 + 2] = v.z;
         if (N) v.fromBufferAttribute(N, i).applyMatrix3(normalMatrix).normalize(); else v.set(0, 1, 0);
         nor[o * 3] = v.x; nor[o * 3 + 1] = v.y; nor[o * 3 + 2] = v.z;
-        if (col) { col[o * 3] = color.r; col[o * 3 + 1] = color.g; col[o * 3 + 2] = color.b; }
+        if (col) { col[o * 3] = color.r * (T ? T.getX(i) : 1); col[o * 3 + 1] = color.g * (T ? T.getY(i) : 1); col[o * 3 + 2] = color.b * (T ? T.getZ(i) : 1); }
         if (uv && U) { uv[o * 2] = U.getX(i); uv[o * 2 + 1] = U.getY(i); }
       }
     }
