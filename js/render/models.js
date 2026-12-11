@@ -1,6 +1,7 @@
 // Low-poly model kit. Static builders write into a Kit (merged later); dynamic builders return Groups.
 import * as THREE from "three";
 import { G, Kit, GroupSink } from "./kit.js";
+import { foliageCrowns, firBough, fieldStones } from "./models/sceneryShapes.js";
 
 const PI = Math.PI;
 
@@ -12,20 +13,20 @@ export function tree(k, M, kind, s) {
   if (kind === "pine") {
     k.part(G.cyl(0.15, 0.26, 1.4, 7), M.trunk, [0, 0.7, 0]);
     [[1.35, 1.7, 1.55], [1.05, 1.5, 2.35], [0.72, 1.3, 3.05], [0.38, 0.8, 3.6]].forEach(([r, h, y], i) =>
-      k.part(G.cone(r, h, 7), M.pine[i % 2], [0, y, 0], [0, i * 0.7, 0]));
+      k.part(firBough, M.pine[i % 2], [0, y, 0], [0, i * 0.7, 0], [r, h, r]));
   } else if (kind === "birch") {
     k.part(G.cyl(0.12, 0.17, 2.8, 7), M.birch, [0, 1.4, 0]);
     for (let i = 0; i < 5; i++) k.part(G.box(0.2, 0.05, 0.08), M.birchMark, [Math.cos(i * 2) * 0.1, 0.5 + i * 0.45, Math.sin(i * 2) * 0.1], [0, i * 1.3, 0.2]);
     k.part(G.cyl(0.04, 0.05, 0.9, 5), M.birch, [0.3, 2.3, 0], [0, 0, -0.8]);
     [[0, 3.1, 0, 0.95], [0.55, 2.65, 0.2, 0.7], [-0.45, 2.7, -0.2, 0.72], [0.1, 3.7, 0.1, 0.6]].forEach(([x, y, z, r], i) =>
-      k.part(G.ico(1, 0), M.leaf[3 - (i % 2)], [x, y, z], [i, i * 2, 0], [r, r * 0.9, r]));
+      k.part(foliageCrowns[i % foliageCrowns.length], M.leaf[3 - (i % 2)], [x, y, z], [i, i * 2, 0], [r, r * 0.9, r]));
   } else if (kind === "willow") {
     k.part(G.cyl(0.21, 0.39, 2.45, 7), M.trunk, [0.08, 1.15, 0], [0, 0, -0.07]);
     k.part(G.cyl(0.08, 0.19, 1.8, 6), M.trunk, [-0.39, 1.8, 0], [0, 0, 0.62]);
-    k.part(G.ico(1, 0), M.leaf[1], [0, 3.2, 0], [0.4, 0, 0], [1.32, 0.9, 1.2]);
+    k.part(foliageCrowns[1], M.leaf[1], [0, 3.2, 0], [0.4, 0, 0], [1.32, 0.9, 1.2]);
     for (let i = 0; i < 6; i++) {
       const a = i * PI / 3;
-      k.part(G.ico(1, 0), M.leaf[i % 3], [Math.cos(a) * 1.05, 2.25 + (i % 3) * 0.13, Math.sin(a) * 0.91],
+      k.part(foliageCrowns[i % foliageCrowns.length], M.leaf[i % 3], [Math.cos(a) * 1.05, 2.25 + (i % 3) * 0.13, Math.sin(a) * 0.91],
         [0.16 * Math.sin(a), a, -0.24 * Math.cos(a)], [0.56, 1.19 + (i % 2) * 0.22, 0.58]);
     }
   } else if (kind === "snag") {
@@ -39,14 +40,14 @@ export function tree(k, M, kind, s) {
     k.part(G.cyl(0.06, 0.17, 1.6, 6), M.trunk, [0, 0.8, 0], [0, 0, -0.09]);
     for (let i = 0; i < 4; i++) {
       const angle = i * 2.4;
-      k.part(G.ico(1, 0), M.leaf[1 + i % 3], [Math.cos(angle) * 0.45, 0.85 + i * 0.34, Math.sin(angle) * 0.45],
+      k.part(foliageCrowns[i % foliageCrowns.length], M.leaf[1 + i % 3], [Math.cos(angle) * 0.45, 0.85 + i * 0.34, Math.sin(angle) * 0.45],
         [angle, i, 0.6], [0.35, 0.57, 0.34]);
     }
   } else if (kind === "fruit") {
     k.part(G.cyl(0.13, 0.26, 1.7, 7), M.trunk, [0, 0.82, 0], [0, 0, -0.09]);
     k.part(G.cyl(0.07, 0.11, 0.9, 6), M.trunk, [-0.34, 1.3, 0], [0, 0, 0.9]);
     for (const [i, x, y, z, r] of [[0, 0, 2.25, 0, 0.96], [1, -0.55, 1.77, -0.11, 0.72], [2, 0.62, 1.85, 0.17, 0.72]]) {
-      k.part(G.ico(1, 0), M.leaf[i], [x, y, z], [0.2, i, 0.4], [r, r * 0.85, r]);
+      k.part(foliageCrowns[i % foliageCrowns.length], M.leaf[i], [x, y, z], [0.2, i, 0.4], [r, r * 0.85, r]);
     }
     for (let i = 0; i < 9; i++) {
       const a = i * 2.4;
@@ -56,7 +57,7 @@ export function tree(k, M, kind, s) {
     const autumn = [M.terracotta, M.roofRed, M.orange];
     k.part(G.cyl(0.16, 0.27, 2.0, 7), M.trunk, [0, 0.97, 0]);
     for (const [i, x, y, z, r] of [[0, 0, 3.35, 0, 0.98], [1, 0.6, 2.7, 0.24, 0.81], [2, -0.72, 2.72, -0.14, 0.88], [3, 0.05, 2.16, 0.67, 0.75], [4, -0.12, 2.56, -0.64, 0.8]]) {
-      k.part(G.ico(1, 0), autumn[i % 3], [x, y, z], [0.2 + i * 0.5, i, 0.4], [r, r * 0.88, r]);
+      k.part(foliageCrowns[i % foliageCrowns.length], autumn[i % 3], [x, y, z], [0.2 + i * 0.5, i, 0.4], [r, r * 0.88, r]);
     }
   } else if (kind === "oldOak") {
     k.part(G.cyl(0.3, 0.54, 2.7, 8), M.woodDark, [0, 1.31, 0], [0, 0, 0.06]);
@@ -65,41 +66,41 @@ export function tree(k, M, kind, s) {
       k.push(0, 0, 0, a);
       k.part(G.cyl(0.16, 0.19, 0.92, 5), M.trunk, [0.35, 0.17, 0], [0, 0, 1.16]);
       k.part(G.cyl(0.1, 0.22, 1.65, 6), M.trunk, [0.58, 2.35 + i * 0.17, 0], [0, 0, -0.85]);
-      k.part(G.ico(1, 0), M.leaf[i % 3], [1.09, 3.17 + i * 0.16, 0.08], [0.2, i, 0.3], [1.35, 0.93, 1.05]);
+      k.part(foliageCrowns[i % foliageCrowns.length], M.leaf[i % 3], [1.09, 3.17 + i * 0.16, 0.08], [0.2, i, 0.3], [1.35, 0.93, 1.05]);
       k.pop();
     }
-    k.part(G.ico(1, 0), M.leaf[2], [0, 4.1, -0.22], [0.2, 0.3, 0], [1.38, 0.9, 1.2]);
+    k.part(foliageCrowns[2], M.leaf[2], [0, 4.1, -0.22], [0.2, 0.3, 0], [1.38, 0.9, 1.2]);
     k.part(G.ico(1, 0), M.moss, [0.35, 0.31, 0.22], [0.2, 0, 0.55], [0.33, 0.4, 0.28]);
   } else if (kind === "spruce") {
     // Tall, narrow and dark: six thin tiers under a slim spire.
     k.part(G.cyl(0.14, 0.27, 1.2, 7), M.trunk, [0, 0.6, 0]);
     [[1.2, 1.4, 1.35], [1.02, 1.35, 2.0], [0.86, 1.3, 2.65], [0.68, 1.2, 3.3], [0.5, 1.1, 3.9], [0.3, 1.0, 4.45]].forEach(([r, h, y], i) =>
-      k.part(G.cone(r, h, 7), M.pineDark[i % 2], [0, y, 0], [0, i * 0.8, 0]));
+      k.part(firBough, M.pineDark[i % 2], [0, y, 0], [0, i * 0.8, 0], [r, h, r]));
   } else if (kind === "poplar") {
     // Slim and upright, so a row of them lines a road like a hedge of green flames.
     k.part(G.cyl(0.1, 0.18, 1.5, 6), M.birch, [0, 0.75, 0]);
     [[0, 2.0, 0.62, 1.15], [0.05, 2.9, 0.58, 1.15], [-0.04, 3.8, 0.5, 1.05], [0.02, 4.55, 0.34, 0.8]].forEach(([x, y, r, h], i) =>
-      k.part(G.ico(1, 0), M.leaf[2 + (i % 2)], [x, y, 0], [i * 0.9, i, 0], [r, h, r * 0.9]));
+      k.part(foliageCrowns[i % foliageCrowns.length], M.leaf[2 + (i % 2)], [x, y, 0], [i * 0.9, i, 0], [r, h, r * 0.9]));
   } else if (kind === "blossom") {
     // A cherry-like tree in full flower: pink and white puffs on a dark crooked trunk.
     k.part(G.cyl(0.14, 0.27, 1.5, 7), M.woodDark, [0, 0.72, 0], [0, 0, -0.1]);
     k.part(G.cyl(0.07, 0.12, 0.95, 5), M.woodDark, [0.36, 1.45, 0], [0, 0, -0.85]);
     k.part(G.cyl(0.07, 0.12, 0.85, 5), M.woodDark, [-0.34, 1.4, 0.05], [0, 0, 0.8]);
     [[0, 2.55, 0, 1.0, 0], [0.8, 2.15, 0.2, 0.74, 1], [-0.78, 2.15, -0.1, 0.78, 2], [0.1, 2.0, 0.78, 0.66, 1], [-0.1, 3.05, -0.3, 0.62, 2], [0.1, 1.95, -0.75, 0.6, 0]].forEach(([x, y, z, r, c], i) =>
-      k.part(G.ico(1, 0), [M.pink, M.petalWhite, M.pink][c], [x, y, z], [i * 0.6, i, 0.2], [r, r * 0.82, r]));
+      k.part(foliageCrowns[i % foliageCrowns.length], [M.pink, M.petalWhite, M.pink][c], [x, y, z], [i * 0.6, i, 0.2], [r, r * 0.82, r]));
   } else if (kind === "windPine") {
     // A coastal pine bent by the sea wind: leaning trunk, flat tiers swept to one side.
     k.part(G.cyl(0.13, 0.25, 2.8, 7), M.woodDark, [0.3, 1.38, 0], [0, 0, -0.22]);
     [[0.95, 0.55, 2.7, 0.45], [0.8, 0.5, 3.25, 0.7], [0.55, 0.42, 3.7, 0.95]].forEach(([r, h, y, x], i) =>
-      k.part(G.cone(r, h, 6), M.pine[i % 2], [x, y, 0.05 * i], [0, i, -0.5 - i * 0.05], [1.5, 1, 0.85]));
-    k.part(G.cone(0.6, 0.5, 6), M.pine[1], [-0.25, 2.2, 0.2], [0.1, 1, 0.5], [1.25, 0.8, 0.9]);
+      k.part(foliageCrowns[i], M.pine[i % 2], [x, y, 0.05 * i], [0, i, -0.23 - i * 0.05], [1.5 * r, h * 0.75, 0.85 * r]));
+    k.part(foliageCrowns[3], M.pine[1], [-0.25, 2.33, 0.2], [0.1, 1, 0.3], [0.75, 0.35, 0.54]);
   } else {
     // Oak: flared roots, a side branch and a clustered canopy.
     k.part(G.cyl(0.2, 0.34, 1.7, 7), M.trunk, [0, 0.85, 0]);
     for (let i = 0; i < 3; i++) k.part(G.box(0.16, 0.2, 0.5), M.trunk, [Math.sin(i * 2.1) * 0.28, 0.1, Math.cos(i * 2.1) * 0.28], [0.3, i * 2.1, 0]);
     k.part(G.cyl(0.07, 0.1, 0.9, 5), M.trunk, [0.35, 1.6, 0], [0, 0, -0.9]);
     [[0, 2.5, 0, 1.3], [0.9, 2.15, 0.35, 0.9], [-0.8, 2.25, -0.3, 0.95], [0.15, 3.25, -0.1, 0.85], [-0.3, 2.1, 0.8, 0.75]].forEach(([x, y, z, r], i) =>
-      k.part(G.ico(1, 0), M.leaf[i % 3], [x, y, z], [i * 0.7, i * 1.3, 0], [r, r * 0.88, r]));
+      k.part(foliageCrowns[i % foliageCrowns.length], M.leaf[i % 3], [x, y, z], [i * 0.7, i * 1.3, 0], [r, r * 0.88, r]));
   }
   k.pop();
 }
@@ -107,17 +108,16 @@ export function tree(k, M, kind, s) {
 export function bush(k, M, s, i = 0) {
   k.push(0, 0, 0, i, s);
   [[0, 0.45, 0, 0.62], [0.45, 0.35, 0.15, 0.45], [-0.4, 0.35, -0.1, 0.48], [0.05, 0.75, -0.05, 0.4]].forEach(([x, y, z, r], j) =>
-    k.part(G.ico(1, 0), M.leaf[(i + j) % 3], [x, y, z], [j, j, 0], r));
+    k.part(foliageCrowns[j], M.leaf[(i + j) % 3], [x, y, z], [j, j, 0], r));
   if (i % 2 === 0) for (let j = 0; j < 5; j++) k.part(G.sphere(0.07, 6, 4), M.red, [Math.cos(j * 1.3) * 0.5, 0.5 + (j % 2) * 0.25, Math.sin(j * 1.3) * 0.5]);
   k.pop();
 }
 
 export function rock(k, M, s, i = 0) {
   k.push(0, 0, 0, i * 1.7, s);
-  k.part(G.dodeca(1), M.stone, [0, 0.35, 0], [i, 0, 0.2], [1, 0.7, 0.9]);
-  k.part(G.dodeca(0.55), M.stoneDark, [0.75, 0.2, 0.35], [0, i, 0], [1, 0.8, 1]);
-  k.part(G.dodeca(0.4), M.stoneLight, [-0.6, 0.15, 0.4], [i, 0, 0]);
-  k.part(G.dodeca(0.7), M.moss, [0, 0.72, -0.05], [0, i, 0], [1, 0.25, 0.85]);
+  k.part(fieldStones[i % fieldStones.length], M.stone, [0, 0.37, 0], [i, 0, 0.18], [1, 0.73, 0.9]);
+  k.part(fieldStones[(i + 2) % fieldStones.length], M.stoneDark, [0.68, 0.2, 0.28], [0, i, 0], [0.55, 0.48, 0.58]);
+  k.part(fieldStones[(i + 4) % fieldStones.length], M.stoneLight, [-0.59, 0.15, 0.37], [0.12, i, -0.09], [0.39, 0.31, 0.39]);
   k.pop();
 }
 
@@ -158,9 +158,9 @@ export function prop(k, M, type, i) {
       for (let j = 0; j < 2; j++) k.part(G.box(1.7, 0.12, 0.05), M.woodLight, [0, 0.72 + j * 0.2, -0.25], [-0.15, 0, 0]);
       break;
     case "barrel":
-      k.part(G.cyl(0.36, 0.36, 0.9, 10), M.wood, [0, 0.45, 0]);
-      k.part(G.cyl(0.4, 0.4, 0.16, 10), M.wood, [0, 0.45, 0]);
-      for (const y of [0.12, 0.78]) k.part(G.cyl(0.375, 0.375, 0.06, 10), M.metal, [0, y, 0]);
+      k.part(G.cyl(0.4, 0.34, 0.45, 10), M.wood, [0, 0.225, 0]);
+      k.part(G.cyl(0.34, 0.4, 0.45, 10), M.wood, [0, 0.675, 0]);
+      for (const y of [0.12, 0.78]) k.part(G.cyl(0.371, 0.371, 0.06, 10), M.metal, [0, y, 0]);
       k.part(G.cyl(0.33, 0.33, 0.02, 10), M.woodDark, [0, 0.905, 0]);
       break;
     case "crate":
@@ -771,9 +771,9 @@ export function makeGiant(art) {
 /** The held-up catch (and trophy): a tiny low-poly model per body type, coloured from art.color / art.fin. Head = +x. */
 export function makeHeldFish(art) {
   const g = new THREE.Group();
-  const body = new THREE.MeshStandardMaterial({ color: art.color, roughness: 0.4, flatShading: true });
-  const fin = new THREE.MeshStandardMaterial({ color: art.fin, roughness: 0.6, flatShading: true });
-  const limb = art.limb ? new THREE.MeshStandardMaterial({ color: art.limb, roughness: 0.5, flatShading: true }) : body;
+  const body = new THREE.MeshStandardMaterial({ color: art.color, roughness: 0.69, flatShading: true });
+  const fin = new THREE.MeshStandardMaterial({ color: art.fin, roughness: 0.76, flatShading: true });
+  const limb = art.limb ? new THREE.MeshStandardMaterial({ color: art.limb, roughness: 0.70, flatShading: true }) : body;
   const eyeMat = new THREE.MeshStandardMaterial({ color: "#1d1a18" });
   const eye = (x, y, z = 0.08, r = 0.035) => { g.add(mesh(G.sphere(r, 6, 4), eyeMat, x, y, z)); g.add(mesh(G.sphere(r, 6, 4), eyeMat, x, y, -z)); };
   const add = (...a) => g.add(mesh(...a));
@@ -978,14 +978,14 @@ export function alpinePine(k, M, s) {
   k.push(0, 0, 0, 0, s);
   k.part(G.cyl(0.12, 0.2, 1.2, 6), M.trunk, [0, 0.6, 0]);
   [[1.0, 1.6, 1.45], [0.8, 1.45, 2.2], [0.58, 1.3, 2.95], [0.34, 1.0, 3.6]].forEach(([r, h, y], i) =>
-    k.part(G.cone(r, h, 6), M.pineDark[i % 2], [0, y, 0], [0, i * 0.6, 0]));
+    k.part(firBough, M.pineDark[i % 2], [0, y, 0], [0, i * 0.6, 0], [r, h, r]));
   k.pop();
 }
 
 /** A low alpine shrub, sometimes with heather blossoms. */
 export function shrub(k, M, i = 0) {
   [[0, 0.18, 0, 0.42], [0.32, 0.13, 0.12, 0.3], [-0.28, 0.12, -0.1, 0.32]].forEach(([x, y, z, r], j) =>
-    k.part(G.ico(1, 0), M.shrub, [x, y, z], [j, i + j, 0], [r, r * 0.6, r]));
+    k.part(foliageCrowns[j], M.shrub, [x, y, z], [j, i + j, 0], [r, r * 0.6, r]));
   if (i % 2) for (let j = 0; j < 4; j++) k.part(G.ico(0.07, 0), M.heather, [Math.cos(j * 1.6) * 0.3, 0.32, Math.sin(j * 1.6) * 0.25]);
 }
 
@@ -1030,7 +1030,7 @@ export function flowerCluster(k, M, i = 0, biome) {
 /** A heather mound: low dark shrub dotted with purple blossoms. */
 export function heather(k, M, i = 0) {
   [[0, 0.1, 0, 0.36], [0.28, 0.08, 0.14, 0.26], [-0.24, 0.07, -0.12, 0.28]].forEach(([x, y, z, r], j) =>
-    k.part(G.ico(1, 0), M.shrub, [x, y, z], [j, i + j, 0], [r, r * 0.5, r]));
+    k.part(foliageCrowns[j], M.shrub, [x, y, z], [j, i + j, 0], [r, r * 0.5, r]));
   for (let j = 0; j < 7; j++) {
     const a = j * 2.2 + i, r = 0.1 + (j % 3) * 0.12;
     k.part(G.ico(0.065, 0), j % 3 ? M.heather : M.lilac, [Math.cos(a) * r, 0.2 + (j % 2) * 0.04, Math.sin(a) * r]);

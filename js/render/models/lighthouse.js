@@ -17,8 +17,8 @@ const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, flatShadin
 
 // Materials of this model; stone, wood, grass, plaster and so on come from the shared palette (M).
 export const LH = {
-  paintWhite: mat("#f0e8d4"), paintRed: mat("#bf5845"), paintRedDark: mat("#9c4636"),
-  verdigris: mat("#5c9488"), verdigrisDark: mat("#497a70"),
+  paintWhite: mat("#e9dfc7"), paintRed: mat("#b46551"), paintRedDark: mat("#955345"),
+  verdigris: mat("#648d81"), verdigrisDark: mat("#50776d"),
   iron: mat("#3a3f46", { metalness: 0.3, roughness: 0.6 }), rust: mat("#8d5434"), windowDark: mat("#3c4a58", { roughness: 0.4 }),
   gullGrey: mat("#a9b4bb"), gullWhite: mat("#f4f1ea"), beak: mat("#e8a23a"), sand: mat("#d8c9a0"),
   // The lantern glass is see-through; its emissive intensity is driven per frame (projects view). The core is the lamp itself.

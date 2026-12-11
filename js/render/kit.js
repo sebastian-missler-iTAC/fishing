@@ -1,6 +1,7 @@
 // Shared low-poly kit: palette materials, cached geometries, a transform-stack builder, and a static
 // batcher that merges many small parts into one mesh per material (keeps draw calls low).
 import * as THREE from "three";
+import { WATER_MARKS, WATER_DEPTH, setWaterPalette, stillWater } from "./waterStyle.js";
 
 // Shared time uniform for shader-animated materials (water waves, wind sway).
 export const TIME = { value: 0 };
@@ -106,61 +107,88 @@ export function rideSea(mat, key) {
   return mat;
 }
 
-/** Low-poly animated water: layered swells, faceted shading (flatShading) and white crests on the peaks. */
-function water(color, { freq, near, far = near, z0 = 0, z1 = 1, crest = 0, gain = null, deep = 0 }) {
-  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.25, metalness: 0.05, flatShading: true, transparent: true, opacity: 0.94 });
+/** Animated sea and trench water. The swell modifiers stay identical to waveHeight() and the deck/bobber physics. */
+function water(color, { freq, near, far = near, z0 = 0, z1 = 1, crest = 0, gain = null, deep = 0, shore = false }) {
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: crest ? 0.62 : 0.25, metalness: 0.02, flatShading: true, transparent: true, opacity: 0.94 });
   const n = v => v.toFixed(3);
-  mat.customProgramCacheKey = () => `water:${freq}:${near}:${far}:${z0}:${z1}:${crest}:${deep}`;
+  mat.customProgramCacheKey = () => `world-wave:${freq}:${near}:${far}:${z0}:${z1}:${crest}:${deep}:${shore}`;
   mat.onBeforeCompile = shader => {
     shader.uniforms.uTime = TIME;
     shader.uniforms.uWaveGain = gain ?? (crest ? WAVE_GAIN : { value: 1 });
+    if (shore) setWaterPalette(shader, "sea");
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uWaveGain;\nvarying float vWave;\nvarying vec2 vXZ;")
+      .replace("#include <common>", `#include <common>
+        uniform float uTime, uWaveGain;
+        varying float vWave;
+        varying vec2 vXZ;
+        ${shore ? "attribute float aWaterDepth; varying float vWaterDepth;" : ""}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         vec4 wp = modelMatrix * vec4(position, 1.0);
         float amp = mix(${n(near)}, ${n(far)}, smoothstep(${n(z0)}, ${n(z1)}, wp.z)) * uWaveGain;
         float w = sin(wp.x * ${n(freq)} + uTime * 1.2) * 0.5 + sin(wp.z * ${n(freq * 0.8)} - uTime * 0.9) * 0.35
                 + sin((wp.x + wp.z) * ${n(freq * 1.7)} + uTime * 1.9) * 0.15;
         transformed.z += w * amp;
-        vWave = w * smoothstep(0.05, 0.3, amp); // normalized swell phase, only where the sea is rough
-        vXZ = wp.xz;`);
+        vWave = w * smoothstep(0.05, 0.3, amp);
+        vXZ = wp.xz;
+        ${shore ? "vWaterDepth = aWaterDepth;" : ""}`);
     if (crest) {
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform float uTime;\nvarying float vWave;\nvarying vec2 vXZ;")
+        .replace("#include <common>", `#include <common>
+          uniform float uTime;
+          varying float vWave;
+          varying vec2 vXZ;
+          ${WATER_MARKS}
+          ${shore ? `varying float vWaterDepth; ${WATER_DEPTH}` : ""}`)
         .replace("#include <color_fragment>", `#include <color_fragment>
-          // Whitecaps: only near swell peaks, broken up by a finer moving ripple pattern.
-          float ripple = sin(vXZ.x * 2.3 + uTime * 2.1) * sin(vXZ.y * 2.7 - uTime * 1.6) + 0.5 * sin((vXZ.x - vXZ.y) * 4.1 + uTime * 3.0);
-          float capMask = smoothstep(0.6, 0.85, vWave) * smoothstep(0.55, 1.1, ripple);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.97, 1.0), capMask * ${n(crest)});
-          diffuseColor.rgb *= 1.0 + vWave * ${n(0.08 + deep * 0.25)};`);
+          vec2 uv = vec2((vXZ.x + vXZ.y * 0.37) * 0.44, vXZ.y * 0.76 - vXZ.x * 0.095);
+          uv += vec2(uTime * 0.10, uTime * -0.07);
+          float mark = waterMark(uv, length(fwidth(vXZ)) * 0.23, uTime);
+          float ripple = sin(vXZ.x * 2.3 + uTime * 2.1) * sin(vXZ.y * 2.7 - uTime * 1.6)
+            + 0.5 * sin((vXZ.x - vXZ.y) * 4.1 + uTime * 3.0);
+          float capMask = smoothstep(0.6, 0.85, vWave) * smoothstep(0.50, 1.12, ripple);
+          ${shore ? "vec3 paint = waterPigment(vXZ, vWaterDepth, 3.1);" : "vec3 paint = diffuseColor.rgb;"}
+          paint *= 1.0 + vWave * ${n(0.10 + deep * 0.22)};
+          float glint = mark * ${shore ? "smoothstep(0.13, 0.95, vWaterDepth) * 0.24" : n(deep ? 0.08 : 0.20)};
+          ${shore ? "paint = mix(paint, uWaterGlint, glint);" : "paint = mix(paint, vec3(0.39, 0.63, 0.64), glint);"}
+          diffuseColor.rgb = mix(paint, vec3(0.88, 0.91, 0.84), capMask * ${n(crest)});`);
     }
   };
   return mat;
 }
 
 /**
- * Flowing river water: streaks scroll downstream (uv.y = metres along the path, uv.x = -1..1 across), a gentle ripple
- * pattern and foam. Per-vertex `aFlow` = (speed, foam amount, opacity).
+ * Flowing river water: painted strokes track the channel; rapids and springs carry their own foam intensity.
+ * Per-vertex aFlow gives speed, foam amount and opacity.
  */
 function flowWater(color) {
-  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.3, metalness: 0.05, transparent: true, opacity: 0.92, depthWrite: false });
-  mat.customProgramCacheKey = () => "flowWater";
+  const mat = new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.94, depthWrite: false });
+  mat.customProgramCacheKey = () => "world-painted-river";
   mat.onBeforeCompile = shader => {
     shader.uniforms.uTime = TIME;
+    shader.uniforms.uRiverEdge = { value: new THREE.Color("#91b6a1") };
+    shader.uniforms.uRiverFoam = { value: new THREE.Color("#e9f1d7") };
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec3 aFlow;\nvarying vec3 vFlow;\nvarying vec2 vRiverUV;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\n vFlow = aFlow; vRiverUV = uv;");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uTime;\nvarying vec3 vFlow;\nvarying vec2 vRiverUV;")
+      .replace("#include <common>", `#include <common>
+        uniform float uTime;
+        uniform vec3 uRiverEdge, uRiverFoam;
+        varying vec3 vFlow;
+        varying vec2 vRiverUV;
+        ${WATER_MARKS}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
-        float fv = vRiverUV.y, fu = vRiverUV.x, ft = uTime * vFlow.x;
-        float s1 = sin(fv * 1.9 - ft * 2.0 + sin(fu * 4.0 + fv * 0.35) * 1.6) * 0.5 + 0.5;
-        float s2 = sin(fv * 3.4 - ft * 2.9 + fu * 6.0) * 0.5 + 0.5;
-        float ripple = s1 * s2;
-        float bank = smoothstep(0.62, 1.0, abs(fu));
-        float foamAmt = clamp(vFlow.y * (0.25 + 0.75 * smoothstep(0.35, 0.8, ripple + sin(fu * 9.0 - fv * 1.3) * 0.18)) + bank * (0.22 + 0.5 * ripple) * (0.4 + vFlow.y), 0.0, 1.0);
-        diffuseColor.rgb = mix(diffuseColor.rgb * (0.9 + 0.2 * ripple), vec3(0.95, 0.98, 1.0), foamAmt);
-        diffuseColor.a = mix(diffuseColor.a, 1.0, foamAmt * 0.7) * vFlow.z * (1.0 - smoothstep(0.82, 1.0, abs(fu)) * 0.55);`);
+        float run = vRiverUV.y, crossBank = vRiverUV.x, time = uTime * vFlow.x;
+        vec2 uv = vec2(run * 0.53 - time * 0.67 + crossBank * 0.86, crossBank * 3.5 + run * 0.086);
+        float mark = waterMark(uv, length(fwidth(vRiverUV)) * 0.25, time);
+        float ripple = sin(run * 1.86 - time * 2.0 + sin(crossBank * 4.0 + run * 0.35) * 1.6);
+        float bank = smoothstep(0.46, 1.0, abs(crossBank));
+        float lace = smoothstep(-0.36, 0.78, sin(run * 1.5 - time * 1.12) + 0.45 * cos(run * 3.84 + crossBank * 5.2));
+        float foam = vFlow.y * (0.25 + 0.56 * smoothstep(0.24, 0.86, ripple) + 0.28 * mark)
+          + bank * bank * (0.14 + 0.35 * vFlow.y) * lace;
+        vec3 paint = mix(diffuseColor.rgb, uRiverEdge, bank * 0.77) * (1.0 + ripple * 0.052);
+        diffuseColor.rgb = mix(paint, uRiverFoam, min(0.86, foam + mark * 0.32));
+        diffuseColor.a = mix(diffuseColor.a, 1.0, foam * 0.66) * vFlow.z * (1.0 - smoothstep(0.84, 1.0, abs(crossBank)) * 0.46);`);
   };
   return mat;
 }
@@ -180,8 +208,8 @@ function fallsWater() {
         float col = floor(vFallUV.x * 16.0);
         float h = fract(sin(col * 12.9898) * 43758.5453);
         float band = fract(vFallUV.y * 2.2 - uTime * (0.9 + h * 0.8) + h * 5.0);
-        float streak = smoothstep(0.0, 0.25, band) * smoothstep(1.0, 0.45, band);
-        float edge = smoothstep(0.0, 0.12, vFallUV.x) * smoothstep(1.0, 0.88, vFallUV.x);
+        float streak = smoothstep(0.0, 0.25, band) * (1.0 - smoothstep(0.45, 1.0, band));
+        float edge = smoothstep(0.0, 0.12, vFallUV.x) * (1.0 - smoothstep(0.88, 1.0, vFallUV.x));
         float splash = smoothstep(0.78, 1.0, vFallUV.y);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.96, 0.99, 1.0), 0.28 + 0.55 * streak + splash * 0.45);
         diffuseColor.a *= edge * (0.78 + 0.22 * streak);`);
@@ -195,7 +223,7 @@ function fallsWater() {
  */
 function shoreFoam(surf, rides = false) {
   const mat = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  mat.customProgramCacheKey = () => `shoreFoam:${surf}`;
+  mat.customProgramCacheKey = () => `world-painted-shore:${surf}`;
   mat.onBeforeCompile = shader => {
     shader.uniforms.uTime = TIME;
     shader.vertexShader = shader.vertexShader
@@ -205,12 +233,15 @@ function shoreFoam(surf, rides = false) {
       .replace("#include <common>", "#include <common>\nuniform float uTime;\nvarying vec3 vFoamW;")
       .replace("#include <color_fragment>", `#include <color_fragment>
         float edgeV = 1.0 - vColor.a;
-        float lap = 0.55 + 0.45 * sin(uTime * 1.1 + vFoamW.x * 0.35 + vFoamW.z * 0.2);
-        ${surf > 0 ? `float roll = fract(edgeV * 1.6 - uTime * 0.16 + sin(vFoamW.x * 0.11) * 0.3);
-        float band = smoothstep(0.0, 0.15, roll) * smoothstep(0.7, 0.2, roll);
-        lap = mix(lap, band, 0.7);` : ""}
-        float lace = 0.6 + 0.4 * sin(vFoamW.x * 2.3 + vFoamW.z * 1.7 + uTime * 0.8) * sin(vFoamW.z * 3.1 - vFoamW.x * 1.1);
-        diffuseColor.a *= lap * lace;`);
+        float q = vFoamW.x * 0.76 + vFoamW.z * 0.62;
+        float tide = uTime * 0.69;
+        float lap = 0.26 + 0.55 * smoothstep(-0.74, 0.61, sin(q * 1.15 - tide) + 0.41 * cos(q * 2.92 + tide * 0.61));
+        float center = 0.2 + 0.065 * sin(q * 1.37 + tide) + 0.05 * cos(q * 3.26);
+        float dist = abs(edgeV - center);
+        float crest = 1.0 - smoothstep(0.01, 0.16 + fwidth(edgeV), dist);
+        ${surf > 0 ? `float second = abs(edgeV - 0.57 - 0.13 * sin(q * 0.64 - tide));
+        crest += (1.0 - smoothstep(0.013, 0.10 + fwidth(edgeV), second)) * 0.75;` : ""}
+        diffuseColor.a *= lap * (0.25 + 0.8 * crest);`);
   };
   return rides ? rideSea(mat, `shoreFoam:${surf}`) : mat;
 }
@@ -246,27 +277,29 @@ function stripeTexture(a, b, n = 6) {
 export const mistSprite = mistTexture;
 export function createMaterials() {
   const M = {
-    grass: std("#8fb56a"), grassDark: std("#7aa35c"), grassLight: std("#a3c476"), sand: std("#e8d3a2"), sandWet: std("#d6bd88"),
+    grass: std("#829c58"), grassDark: std("#6c8c50"), grassLight: std("#a0b772"), sand: std("#dec295"), sandWet: std("#b69a72"),
     path: std("#d8bf8e"), pathEdge: std("#c4a676"), soil: std("#7a5a3e"),
-    wood: std("#a8784e"), woodDark: std("#7a5638"), woodLight: std("#c9a274"), plank: std("#c49a68"), plankDark: std("#a98252"),
-    stone: std("#a9a59b"), stoneDark: std("#8a867d"), stoneLight: std("#c2beb3"), moss: std("#7f9b55"),
-    cream: std("#f2e6cc"), plaster: std("#ece0c6"), terracotta: std("#c8704f"), roofRed: std("#b8664a"), roofRedDark: std("#9c5038"),
-    roofGreen: std("#5f7f5a"), roofHome: std("#4f7fa6"), roofHomeDark: std("#3d6586"), roofGreenDark: std("#4c6a48"), trunk: std("#8a6242"), birch: std("#ece7dc"), birchMark: std("#3f3a35"),
-    leaf: [std("#6f9d58"), std("#88ad5c"), std("#5f8c55"), std("#98b865")],
-    leafStill: std("#6f9d58"), // for greenery on buildings: must not sway
-    pine: [std("#4f7d52"), std("#5c8a58")],
-    pineDark: [std("#3d6648"), std("#486f50")], // alpine pines on the plateau
+    wood: std("#a07955"), woodDark: std("#6e513c"), woodLight: std("#bf9c70"), plank: std("#c0986e"), plankDark: std("#a2825d"),
+    stone: std("#a39a88"), stoneDark: std("#827a6e"), stoneLight: std("#c0b9a3"), moss: std("#7d914e"),
+    cream: std("#eee0c2"), plaster: std("#e8d9bc"), terracotta: std("#be775c"), roofRed: std("#aa674f"), roofRedDark: std("#90594a"),
+    roofGreen: std("#788352"), roofHome: std("#647e7c"), roofHomeDark: std("#536865"), roofGreenDark: std("#596348"), trunk: std("#785943"), birch: std("#ded8c4"), birchMark: std("#3f3a35"),
+    leaf: [std("#779458"), std("#8ba65e"), std("#608250"), std("#a2b468")],
+    leafStill: std("#779458"), // for greenery on buildings: must not sway
+    pine: [std("#507565"), std("#628567")],
+    pineDark: [std("#3d6252"), std("#52765a")], // alpine pines on the plateau
     fern: std("#5f8f4a"), beachGrass: std("#aab46c"), shrub: std("#5d7b4c"), heather: std("#a985b9"),
-    mushroomTan: std("#c49a68"), driftwood: std("#cbbba0"),
+    mushroomTan: std("#c0986e"), driftwood: std("#cbbba0"),
     white: std("#f6f1e6"), red: std("#c9463d"), orange: std("#e8872e"), yellow: std("#f2cf5b"), blue: std("#4f7fb0"), black: std("#2e2925"),
     metal: std("#7d8288", { metalness: 0.4, roughness: 0.5 }), rope: std("#cdb58a"),
-    pink: std("#e8a0b4"), lilac: std("#b69ad8"), petalWhite: std("#f7f2e8"), petalYellow: std("#f2d06b"),
-    lily: std("#5f9a58"), reed: std("#7e9a4a"), reedTop: std("#8a6242"),
+    pink: std("#dfa393"), lilac: std("#b69ad8"), petalWhite: std("#f4e8d3"), petalYellow: std("#f2d06b"),
+    lily: std("#5f9a58"), reed: std("#7e9a4a"), reedTop: std("#785943"),
     window: new THREE.MeshStandardMaterial({ color: "#46586a", emissive: "#ffc46b", emissiveIntensity: 0, roughness: 0.3, flatShading: true }),
     lampGlass: new THREE.MeshStandardMaterial({ color: "#fff1c9", emissive: "#ffcf7a", emissiveIntensity: 0.2, roughness: 0.4 }),
-    boatHull: std("#e9e1cf"), boatTrim: std("#3f6e8c"), sail: std("#f5ecd8", { side: THREE.DoubleSide }),
-    lake: water("#5aa7b3", { freq: 0.9, near: 0.035 }), lakeDeep: water("#428ea0", { freq: 0.9, near: 0.03 }),
-    river: flowWater("#62afbc"), falls: fallsWater(), shoreFoam: shoreFoam(0), surfFoam: shoreFoam(1), isletShoreFoam: shoreFoam(0, true), isletSurfFoam: shoreFoam(1, true), sea: water("#4a9ab4", { ...SEA_WAVES, crest: 0.85 }),
+    boatHull: std("#e6d9bb"), boatTrim: std("#517c7d"), sail: std("#f5ecd8", { side: THREE.DoubleSide }),
+    lake: water("#5aa7b3", { freq: 0.9, near: 0.035 }),
+    worldPond: stillWater("pond", TIME), worldLake: stillWater("lake", TIME),
+    shoreSea: water("#407f92", { ...SEA_WAVES, crest: 0.85, shore: true }),
+    river: flowWater("#5b9798"), falls: fallsWater(), shoreFoam: shoreFoam(0), surfFoam: shoreFoam(1), isletShoreFoam: shoreFoam(0, true), isletSurfFoam: shoreFoam(1, true), sea: water("#407f92", { ...SEA_WAVES, crest: 0.85 }),
     trenchSea: water("#1b3a50", { ...TRENCH_WAVES, crest: 1, deep: 1 }),
     trenchRock: std("#34383f"), trenchRockLight: std("#4c525a"), trenchRockWet: std("#262a30", { roughness: 0.5 }),
     steel: std("#8a3a30", { roughness: 0.6, metalness: 0.2 }), steelDark: std("#2a2c30", { roughness: 0.6, metalness: 0.3 }), steelLight: std("#d8d2c4", { roughness: 0.7 }),
@@ -536,14 +569,18 @@ export class Batch {
       let o = 0;
       for (const [g, m, ground, color, sway] of flat) {
         normalMatrix.getNormalMatrix(m);
-        const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, cloth = g.attributes.clothWeight;
+        const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, cloth = g.attributes.clothWeight, tint = g.attributes.artTint;
         for (let i = 0; i < P.count; i++, o++) {
           v.fromBufferAttribute(P, i).applyMatrix4(m);
           pos[o * 3] = v.x; pos[o * 3 + 1] = v.y; pos[o * 3 + 2] = v.z;
           v.fromBufferAttribute(N, i).applyMatrix3(normalMatrix).normalize();
           nor[o * 3] = v.x; nor[o * 3 + 1] = v.y; nor[o * 3 + 2] = v.z;
           if (uv && U) { uv[o * 2] = U.getX(i); uv[o * 2 + 1] = U.getY(i); }
-          if (col) { col[o * 3] = color.r; col[o * 3 + 1] = color.g; col[o * 3 + 2] = color.b; }
+          if (col) {
+            col[o * 3] = color.r * (tint ? tint.getX(i) : 1);
+            col[o * 3 + 1] = color.g * (tint ? tint.getY(i) : 1);
+            col[o * 3 + 2] = color.b * (tint ? tint.getZ(i) : 1);
+          }
           if (gnd) gnd[o] = cloth ? pos[o * 3 + 1] - 0.02 - cloth.getX(i) : ground;
           if (sway) swayData.set(sway, o * 3);
         }

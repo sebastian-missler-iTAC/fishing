@@ -21,8 +21,8 @@ import { heightAt, PIER_DECK_Y } from "../game/terrain.js";
 const { PI, sin, cos } = Math;
 const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.88, ...extra });
 const P = {
-  plank: mat("#b07a4a"), plankPale: mat("#c9a274"), plankGrey: mat("#a89a84"), warn: mat("#b0584c"), iron: mat("#4d5258", { metalness: 0.3, roughness: 0.6 }),
-  ore: mat("#8a7a58"), slab: mat("#d3c8ac"), slabInk: mat("#8d8268"),
+  plank: mat("#a67f56"), plankPale: mat("#c4a172"), plankGrey: mat("#ab9f87"), warn: mat("#b0584c"), iron: mat("#4d5258", { metalness: 0.3, roughness: 0.6 }),
+  ore: mat("#91805d"), slab: mat("#d3c8ac"), slabInk: mat("#8d8268"),
   // The tunnel: near-black faces that get darker with depth, so the opening reads as a hole.
   dark1: mat("#211a15", { roughness: 1 }), dark2: mat("#120e0b", { roughness: 1 }), dark3: mat("#050403", { roughness: 1 }),
   timberDark: mat("#3a281c"), timber: mat("#6b4529"), timberLight: mat("#8a5e38"),

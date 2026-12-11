@@ -22,6 +22,7 @@ import * as models from "./models.js";
 import { createBoardTexture, createSignTexture } from "./textures.js";
 import { createVehicleView } from "./vehicles.js";
 import { createFlashlightView } from "./flashlight.js";
+import { createWorldGrass } from "./worldGrass.js";
 import { animateAt, createLifeView } from "./life.js";
 import { createSecretsView } from "./secrets.js";
 import { createProjectsView } from "./projects.js";
@@ -108,7 +109,8 @@ export function createRenderer(canvas) {
 
   const M = createMaterials();
   const env = buildEnvironment(M);
-  scene.add(env.root, env.farSea, env.offshoreSea);
+  const worldGrass = createWorldGrass();
+  scene.add(env.root, env.farSea, env.offshoreSea, worldGrass.root);
 
   // Home interior: collection board with real portraits and the trophy shelf.
   const home = buildHome(M);
@@ -637,11 +639,33 @@ export function createRenderer(canvas) {
 
   let shadowRange = 34; // chunks this close to the player cast shadows (set from the view size in resize)
   let viewScale = 1;
-  /** The title's live scene: a wider shot (`scale` times the game's view height, 1 = the game) at a lighter pixel ratio; the footprint, shadows and chunk range follow in resize. */
+  const mobile = matchMedia("(hover: none) and (pointer: coarse)").matches;
+  let sceneryDetail = mobile ? "low" : "high";
+
+  function updatePixelRatio() {
+    const cap = viewScale > 1 || sceneryDetail !== "high" ? 1.25 : 2;
+    const ratio = Math.min(devicePixelRatio, cap);
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+  }
+
+  function setSceneryDetail(value) {
+    const detail = value === "off" || value === "low" || value === "high" ? value : mobile ? "low" : "high";
+    const shadowSize = detail === "high" ? 2048 : 1024;
+    if (sun.shadow.mapSize.x !== shadowSize) {
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+      sun.shadow.mapSize.set(shadowSize, shadowSize);
+    }
+    sceneryDetail = detail;
+    updatePixelRatio();
+    resize();
+  }
+
+  // The title and scripted cameras use a wider view and a lighter pixel ratio.
   function setTitleView(scale) {
     if (scale === viewScale) return;
     viewScale = scale;
-    renderer.setPixelRatio(scale > 1 ? Math.min(devicePixelRatio, 1.25) : Math.min(devicePixelRatio, 2));
+    updatePixelRatio();
     resize();
   }
   function resize() {
@@ -659,7 +683,9 @@ export function createRenderer(canvas) {
     const half = Math.min(48, Math.max(28, Math.ceil((footprint + 12) / 4) * 4));
     Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half });
     sun.shadow.camera.updateProjectionMatrix();
-    shadowRange = Math.max(34, Math.ceil(footprint + 20));
+    shadowRange = sceneryDetail === "high"
+      ? Math.max(34, Math.ceil(footprint + 20))
+      : Math.max(28, Math.ceil(footprint + 10));
   }
 
   function applyLighting(f) {
@@ -1394,8 +1420,14 @@ export function createRenderer(canvas) {
     }
     if (!inTrench) trench.beacon.intensity = trench.floodlight.intensity = 0; // lights stay in the scene: no shader recompiles
     projectsView.update({ elapsed, lamps, area: p.area });
-    env.update({ p: cine ? { x: cine.x, z: cine.z } : p, area: p.area, dt, elapsed, shadowRange, daylight: 1 - lamps, wind: (1 + wx.storm * 2.5 + wx.rain * 0.6) * (0.7 + 0.9 * (life?.wind ?? 0.3)) });
+    const wind = (1 + wx.storm * 2.5 + wx.rain * 0.6) * (0.7 + 0.9 * (life?.wind ?? 0.3));
+    env.update({ p: cine ?? p, area: p.area, dt, elapsed, shadowRange, daylight: 1 - lamps, wind });
     camera.updateMatrixWorld();
+    worldGrass.update({
+      p: title || cine ? null : p, center: title ? camLook : cine ?? p,
+      camera, elapsed, dt, wind, outdoors: p.area === "land",
+      quality: title && sceneryDetail === "high" ? "low" : sceneryDetail,
+    });
     updateHover(active || aim ? null : hover, dt, elapsed);
     env.farSea.visible = !inTrench && (p.area === "offshore" || (p.area === "land" && p.z > 88));
     env.farSea.position.set(p.x, SEA_Y - 0.9, p.z);
@@ -1407,5 +1439,5 @@ export function createRenderer(canvas) {
   }
 
   resize();
-  return { hunt: huntView, render, resize, setTitleView, plop, pickGround, screenAxes, setProjects: state => projectsView.set(state), setWallboard, setTrophies, setCellar, setMilestones, setOwned, setKeepsakes, setHuntExhibit, secrets, renderer, camera, scene, env, lifeView };
+  return { hunt: huntView, render, resize, setTitleView, setSceneryDetail, plop, pickGround, screenAxes, setProjects: state => projectsView.set(state), setWallboard, setTrophies, setCellar, setMilestones, setOwned, setKeepsakes, setHuntExhibit, secrets, renderer, camera, scene, env, lifeView };
 }

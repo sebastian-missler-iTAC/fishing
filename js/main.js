@@ -250,7 +250,7 @@ const ui = createUI({
     if (skills.respec(state)) { ui.toast(`Skills refunded for ${cost} coins — spend your points again (press K)`); audio.play("unlock"); afterChange(); }
   },
   getPrefs: () => audio.prefs,
-  setPref: (name, value) => { audio.setPref(name, value); if (name === "flyovers") flyovers.setEnabled(value); },
+  setPref: (name, value) => { audio.setPref(name, value); if (name === "flyovers") flyovers.setEnabled(value); if (name === "sceneryDetail") renderer.setSceneryDetail(value); },
   onDialogOpened: () => audio.play("open"),
   sleep: (...args) => goToSleep(...args),
   buyPermit: (...args) => buyPermit(...args),
@@ -343,6 +343,7 @@ const input = createInput({
   castButton: document.getElementById("cast-btn"),
 });
 const renderer = createRenderer(canvas);
+renderer.setSceneryDetail(audio.prefs.sceneryDetail);
 const flyovers = createFlyovers({ axes: renderer.screenAxes() }); // rare decorative screen-space events (js/render/flyovers.js)
 flyovers.setEnabled(audio.prefs.flyovers !== false);
 const flyFrame = { paused: true, bucket: "day", weather: "clear", area: "land", biome: "village", px: 0, pz: 0, day: 0, timeMs: 0 };

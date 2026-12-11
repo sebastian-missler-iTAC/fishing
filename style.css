@@ -365,6 +365,7 @@ body.fishing .joystick { display: none; }
 .setting-ico { display: grid; place-items: center; color: var(--wood-dark); }
 .setting-ico .ico { width: 24px; height: 24px; }
 .setting input[type="range"] { width: 100%; accent-color: var(--leaf); }
+.setting select { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--wood); border-radius: 6px; padding: 4px 8px; }
 .setting input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--leaf); }
 .setting output { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 

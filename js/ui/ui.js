@@ -296,6 +296,10 @@ export function createUI(handlers) {
   }
   setFpsMeter(handlers.getPrefs().showFps);
   fpsToggle.addEventListener("change", () => { setFpsMeter(fpsToggle.checked); handlers.setPref("showFps", fpsToggle.checked); });
+  const sceneryDetail = $("scenery-detail");
+  sceneryDetail.value = handlers.getPrefs().sceneryDetail ?? "auto";
+  if (sceneryDetail.selectedIndex < 0) sceneryDetail.value = "auto";
+  sceneryDetail.addEventListener("change", () => handlers.setPref("sceneryDetail", sceneryDetail.value));
   // Ambient fly-overs (birds, balloon, fireflies ...): on by default, saved as the pref "flyovers".
   const flyoverToggle = $("flyover-toggle");
   flyoverToggle.checked = handlers.getPrefs().flyovers !== false;
