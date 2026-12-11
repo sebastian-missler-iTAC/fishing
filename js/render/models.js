@@ -575,6 +575,19 @@ function mesh(geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = null) {
 }
 
 export { makeBoat, BOAT_DECK } from "./models/boat.js";
+// A band along the hull outline. Different radii at its top and bottom give the bow and keel a cut, tapering profile.
+function hullBand(outline, y0, y1, inner, outer) {
+  const positions = [];
+  for (let i = 0; i < outline.length; i++) {
+    const [x0, z0] = outline[i], [x1, z1] = outline[(i + 1) % outline.length];
+    const a = [x0 * inner, y0, z0 * inner], b = [x1 * inner, y0, z1 * inner];
+    const c = [x1 * outer, y1, z1 * outer], d = [x0 * outer, y1, z0 * outer];
+    positions.push(...a, ...d, ...b, ...b, ...d, ...c);
+  }
+  const geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
 
 /**
  * The Ironhull Trawler: a steel storm boat with a wheelhouse, fenders and a harpoon gun on the bow (shown once
@@ -595,6 +608,7 @@ export function makeTrawler(M, scale = 1) {
   k.part(hullGeo(1, 1.2), M.steel, [0, -0.3, 0]); // red steel hull
   k.part(hullGeo(1.012, 0.12), M.steelLight, [0, 0.52, 0]); // white band
   k.part(hullGeo(1.015, 0.08), M.steelDark, [0, -0.32, 0]); // boot top
+  k.part(hullBand(outline, 0.43, 0.46, 1.003, 1.003), M.rust, [0, 0, 0]);
   k.part(hullGeo(1.0, 0.42, 0.9), M.steel, [0, 0.9, 0]); // bulwark
   k.part(hullGeo(1.02, 0.07, 0.88), M.steelLight, [0, 1.3, 0]); // capping rail
   k.part(hullGeo(0.92, 0.06), M.deckSteel, [0, 0.9, 0]); // deck
@@ -603,12 +617,19 @@ export function makeTrawler(M, scale = 1) {
   for (const sx of [-1, 1]) {
     for (let j = 0; j < 6; j++) k.part(G.box(0.07, 1.25, 0.12), M.steel, [sx * 2.17, 0.3, -4.2 + j * 1.5]);
     for (const z of [-2.4, -0.2, 2]) k.part(G.torus(0.26, 0.11, 6, 10), M.tyre, [sx * 2.28, 0.25, z], [0, PI / 2, 0]);
+    for (const z of [-1.5, 0.75, 2.8]) {
+      k.part(G.box(0.072, 0.19, 0.49), M.rust, [sx * 2.12, 1.015, z], [0, 0.07 * sx, 0]);
+      k.part(G.cyl(0.038, 0.038, 0.10, 5), M.steelDark, [sx * 2.14, 1.07, z - 0.14], [0, 0, PI / 2]);
+    }
   }
   // Wheelhouse with a window band, roof, mast, radar and lamps.
   k.part(G.box(2.2, 1.75, 2.0), M.steelLight, [0, 0.96 + 0.875, -3.6]);
   k.part(G.box(2.24, 0.55, 2.04), M.window, [0, 2.2, -3.6]);
   for (const x of [-0.55, 0, 0.55]) k.part(G.box(0.06, 0.57, 2.06), M.steelLight, [x, 2.2, -3.6]);
   k.part(G.box(2.5, 0.14, 2.3), M.steel, [0, 2.78, -3.6]);
+  for (const z of [-4.33, -3.92, -3.51, -3.10, -2.69]) {
+    k.part(G.box(2.44, 0.038, 0.047), M.steelDark, [0, 2.852, z], [0, 0.011 * Math.sin(z), 0]);
+  }
   k.part(G.box(0.7, 1.1, 0.06), M.steelDark, [0.55, 1.5, -2.58]); // door
   k.part(G.torus(0.26, 0.07, 6, 12), M.red, [-0.55, 1.5, -2.55]); // life ring
   k.part(G.torus(0.26, 0.072, 2, 4), M.white, [-0.55, 1.5, -2.54], [0, 0, PI / 4]);
@@ -622,6 +643,7 @@ export function makeTrawler(M, scale = 1) {
   for (const sx of [-1, 1]) k.part(G.cyl(0.12, 0.14, 0.35, 6), M.steelDark, [sx * 1.4, 1.14, 3.6]);
   // Stern: a winch drum, net and crates behind the wheelhouse.
   k.part(G.box(0.7, 0.5, 0.6), M.woodDark, [1.55, 1.2, -1.9]);
+  for (const z of [-2.11, -1.7]) k.part(G.box(0.72, 0.045, 0.10), M.plank, [1.55, 1.46, z]);
   k.part(G.torus(0.3, 0.1, 5, 10), M.rope, [-1.55, 1.02, -2.0], [PI / 2, 0, 0]);
   const lights = [];
   for (const [x, y, z] of [[0.62, 4.62, -3.9], [-0.62, 4.62, -3.9], [0, 1.55, 6.2]]) {

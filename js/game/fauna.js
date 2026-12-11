@@ -143,10 +143,18 @@ function groundRetreat(actor, target, player, elapsed, retreats) {
   }
   if (r.mode === "flee") {
     const step = Math.min(r.travel - r.walked, actor.fleeSpeed * dt);
-    r.x += Math.sin(r.facing) * step;
-    r.z += Math.cos(r.facing) * step;
-    r.walked += step;
-    r.anim = actor.fleeState;
+    const x = r.x + Math.sin(r.facing) * step;
+    const z = r.z + Math.cos(r.facing) * step;
+    // The flight preview samples farther apart than a frame. A narrow corner
+    // of a garden or doorway can sit between two clear preview samples.
+    if (dry(x, z)) {
+      r.x = x;
+      r.z = z;
+      r.walked += step;
+      r.anim = actor.fleeState;
+    } else {
+      r.walked = r.travel;
+    }
     if (r.walked >= r.travel - 1e-6) { r.mode = "hold"; r.holdUntil = elapsed + HOLD_SECONDS; }
   } else if (r.mode === "hold") {
     r.anim = actor.kind === "dog" ? "idle" : actor.state === "walk" ? "idle" : actor.state;

@@ -40,7 +40,9 @@ Key coordinates: spawn (-24, -10), plaza/board (0, -2), Permit Office (-10, -26)
 
 ## Roads and travel
 
-Truck roads (5 wide): `road_plaza`, `road_mountain` (plaza north, creek bridge, five switchbacks, hut), `road_forest`, `road_east` (garage, stone bridge, camp), `road_south`, `road_coast`. Trails (2.5) loop the lakes and follow the rivers; village footpaths (1.8) reach every door. Players may cut across open ground.
+Truck roads (5 wide): `road_plaza`, `road_mountain` (plaza north, creek bridge, five switchbacks, hut), `road_forest`, `road_east` (garage, stone bridge, camp), `road_south`, `road_coast`. Trails (2.5) loop the lakes and follow the rivers; village footpaths and doorstep walks connect the front and back entrances to the road network. Players may cut across open ground.
+
+Eleven small houses fill the gaps at Hearth Lane, North Lane, Market Lane, Baker Lane and Store Yard. Market customers gather near the fish counter, and the map uses separate symbols for fish sales and Hook & Reel. Paths marked `courtyard` dress approaches and yards while the existing through-streets keep their villager and cyclist centrelines. Run `node tools/entrance-check.mjs` after moving a building or a path to verify entrance connectivity and village wall clearance.
 
 Walk 6.5 u/s; the game uses bike x1.6 and truck x2.25 everywhere (the plan said more, play-testing halved it). Targets met: village to ocean 17 s on foot, village to the Mountain Hut about 50 s walking, 14 s by truck (accepted; no switchback removed). On trails the bike beats the truck, a reason to own both.
 

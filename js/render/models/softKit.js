@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { markShared } from "../kit.js";
+import { painted } from "./sceneryShapes.js";
 
 export { THREE };
 
@@ -47,8 +48,13 @@ export function faceted(name) {
   return facetedFinishes.get(color);
 }
 
-const ico1 = markShared(new THREE.IcosahedronGeometry(1, 1));
-const ico0 = markShared(new THREE.IcosahedronGeometry(1, 0));
+function coatTint({ x, y, z }, i) {
+  const tone = 0.96 + y * 0.11 + Math.sin(i * 2.4 + z) * 0.027;
+  const warmth = (x + z) * 0.022 + Math.max(0, y) * 0.022;
+  return [tone + warmth, tone, tone - warmth * 0.7];
+}
+const ico1 = painted(new THREE.IcosahedronGeometry(1, 1), coatTint);
+const ico0 = painted(new THREE.IcosahedronGeometry(1, 0), coatTint);
 const facetOf = new Map([[sphere, ico1], [oval, ico1], [accessory, ico1], [boot, ico1], [small, ico1], [detail, ico0]]);
 
 export function pivot(parent, x = 0, y = 0, z = 0) {

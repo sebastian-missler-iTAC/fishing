@@ -278,7 +278,8 @@ function nearestOnSegment(x, z, a, b) {
 }
 
 function buildGraph() {
-  const lines = MAP.roads.map(r => r.points);
+  // Courtyards are paved approaches around doors, with no through-traffic centreline.
+  const lines = MAP.roads.filter(r => !r.courtyard).map(r => r.points);
   const inserts = lines.map(() => []); // points where another line's vertex meets a segment
   const links = []; // vertex -> point on another line
   lines.forEach((a, ai) => a.forEach(v => lines.forEach((b, bi) => {

@@ -71,8 +71,8 @@ export function makeMammal(spec) {
   const [hx, hy, hz, headY, headZ] = face;
   const [stance, axle, hip, ankle, pawHeight] = leg;
   const [erx, ery, erz, taper] = earSize;
-  const coat = finish(base);
-  const light = finish(accent);
+  const coat = faceted(base);
+  const light = faceted(accent);
   const ink = finish(dark);
 
   const root = new THREE.Group();
@@ -160,11 +160,13 @@ export function makeMammal(spec) {
     );
     tail.rotation.set(moving ? 0.13 * Math.cos(beat) : 0.035 * breath,
       down ? 0.52 : Math.sin(moving ? beat - 0.65 : t * 2.45) * (resting ? 0.04 : 0.20), 0);
-    eyes.forEach(eye => { eye.scale.y = hx * 0.11 * (down || state === "sleep" ? 0.36 : 1.22); });
+    const blink = !moving && !down && Math.sin(t * 1.35) > 0.992;
+    eyes.forEach(eye => { eye.scale.y = hx * 0.11 * (down || state === "sleep" || blink ? 0.36 : 1.22); });
     ears.forEach((ear, i) => {
       const side = i * 2 - 1;
+      const twitch = !moving && !resting && !down ? Math.max(0, Math.sin(t * 1.4 + side * 0.63)) ** 16 * 0.12 : 0;
       ear.rotation.set(alert ? -0.16 : (resting || down ? 0.45 : grazing ? -0.22 : 0.024 * breath),
-        0, -side * (alert ? 0.14 : resting || down ? 0.42 : 0.27 + 0.08 * breath));
+        0, -side * (alert ? 0.14 : resting || down ? 0.42 : 0.27 + 0.08 * breath + twitch));
     });
     for (const { knee, paw, side, end } of legs) {
       const foot = hop && running ? Math.sin(beat + (end === 1 ? 0 : 1.7)) : stride * side * end;
