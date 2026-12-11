@@ -138,6 +138,13 @@ const NECKS = {
     stroke(add, g, [-.014, -.05, .02], [.014, -.01, .02], .006, '#b5483a');
     stroke(add, g, [.014, -.01, .02], [.022, -.002, .02], .006, '#3b3f47');
   },
+  ternFeather(add, node, d, grow) {
+    const g = charm(node, chain(add, node, d, '#6a4630', grow), .012);
+    bead(add, g, 0, -.04, 0, .018, .09, .006, '#f6f2e8').rotation.z = .25;
+    bead(add, g, .012, -.085, 0, .014, .03, .006, '#2f3338').rotation.z = .25;
+    stroke(add, g, [0, .008, 0], [-.01, -.07, 0], .004, '#c9c2b0');
+    bead(add, g, 0, .01, 0, .014, .014, .014, COLORS.brass);
+  },
   nuggetPendant(add, node, d, grow) {
     const g = charm(node, chain(add, node, d, GOLD_DEEP, grow), .014);
     bead(add, g, 0, -.03, 0, .056, .05, .045, GOLD).rotation.set(.2, .5, .3);
@@ -166,6 +173,13 @@ const WRISTS = {
     ring(add, e, w, ...CUFF, '#b0a590');
     bead(add, e, -w * 1.03, -.312, .046, .02, .05, .07, '#5f574b');
     stroke(add, e, [-w * 1.07, -.332, .02], [-w * 1.07, -.292, .072], .007, '#b0a590');
+  },
+  keeperCuff(add, e, look, d) {
+    const w = wristRadius(look, d) + .006;
+    ring(add, e, w, ...CUFF, COLORS.brass);
+    ring(add, e, w * 1.02, -.286, -.294, '#e9d08a');
+    ring(add, e, w * 1.02, -.331, -.339, '#e9d08a');
+    bead(add, e, -w * 1.03, -.312, .046, .026, .05, .05, '#f1c862'); // a little lamp-glass bead on the outside of the wrist
   },
   shellBand(add, e, look, d) {
     const w = wristRadius(look, d);

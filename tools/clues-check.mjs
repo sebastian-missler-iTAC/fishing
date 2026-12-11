@@ -8,6 +8,13 @@ import { MAP } from "../js/game/map.js";
 import { MINE, MINE_SPOTS, FALLS_DOOR, FALLS_INSIDE, mineWalkable, mineZoneAt, minePlaces, mineSpawnPoints, mineSafeAt } from "../js/game/mine.js";
 import { TRAVEL, isWalkable } from "../js/game/world.js";
 import { createRng } from "../js/game/rng.js";
+import { PROJECTS, PROJECT_BY_ID } from "../js/game/content.js";
+import { projectDecks, castSite, pierStand, placeAt, PLACES, sanitizePlaces } from "../js/game/projects.js";
+import { projectRewards } from "../js/game/wardrobe.js";
+import { setExtraDecks, islandAt } from "../js/game/terrain.js";
+import { createState } from "../js/game/state.js";
+import { LIGHTHOUSE, keeperTip, atDoor } from "../js/game/lighthouse.js";
+import { secretStatus } from "../js/game/letters.js";
 
 let bad = 0;
 const fail = msg => { bad++; console.error("FAIL", msg); };
@@ -48,6 +55,7 @@ for (const [shop, lines] of Object.entries(KEEPER_CLUES)) {
 for (const c of VILLAGER_CLUES) check(`villager ${c.villager}`, c);
 for (const s of SECRETS) {
   if (s.area === "mine") { if (!MINE_SPOTS[s.id] || !mineWalkable(MINE_SPOTS[s.id].x, MINE_SPOTS[s.id].z + 1.4) || mineZoneAt(MINE_SPOTS[s.id].x, MINE_SPOTS[s.id].z) === "entrance") fail(`secret ${s.id}: mine spot missing or not reachable floor`); }
+  else if (s.project) { if (!PROJECT_BY_ID[s.project]) fail(`secret ${s.id}: unknown project`); } // a project's own place has no spot on the map (its door is an interaction)
   else if (!MAP.pois.some(p => p.id === s.id && p.kind === "secret")) fail(`secret ${s.id}: no poi`);
 }
 // A secret legend (hunt.secret) names a real secret and a letter of it teaches how to catch it.
@@ -110,6 +118,57 @@ for (const g of GAME_LEGENDS) {
   if (d <= FALLS_DOOR.reach) fail("leaving through the falls would immediately offer the way in again");
   if (d > 3) fail("the falls exit lands too far from the door");
   console.log(`mine floor: ${seen.size} cells reachable, falls door ok`);
+}
+// Project payoffs: every project tells the player what it gives, and the two places (lighthouse, Tern Isle) can be walked to.
+{
+  for (const p of PROJECTS) if (!p.later && projectRewards(p.id).length < 2) fail(`project ${p.id}: fewer than two reward lines`);
+  const done = createState(7);
+  for (const p of PROJECTS) done.projects[p.id] = { paid: p.coins, handed: p.reqs.flatMap(r => Array(r.count).fill(r.id)), stage: 0, done: true };
+  setExtraDecks(projectDecks(done));
+  const STEP = 0.5, key = (x, z) => `${Math.round(x / STEP)},${Math.round(z / STEP)}`;
+  const flood = (sx, sz) => {
+    const seen = new Set([key(sx, sz)]), queue = [[sx, sz]];
+    while (queue.length) {
+      const [x, z] = queue.shift();
+      for (const [dx, dz] of [[STEP, 0], [-STEP, 0], [0, STEP], [0, -STEP]]) {
+        const nx = x + dx, nz = z + dz;
+        if (seen.has(key(nx, nz)) || nx < 0 || nx > 120 || nz < 70 || nz > 140 || !isWalkable(nx, nz, "land")) continue;
+        seen.add(key(nx, nz));
+        queue.push([nx, nz]);
+      }
+    }
+    return (x, z) => seen.has(key(x, z));
+  };
+  const reach = flood(36, 86); // the east end of the Sea Shore beach
+  const door = LIGHTHOUSE.door;
+  if (!isWalkable(door.x, door.z, "land") || !reach(door.x, door.z)) fail("the finished lighthouse's door cannot be walked to from the beach");
+  const isle = MAP.islands.find(i => i.id === "ternIsle");
+  const bridgeStart = flood(PROJECT_BY_ID.islandBridge.deck.from[0], PROJECT_BY_ID.islandBridge.deck.from[1] - 3);
+  for (const [name, s] of Object.entries(isle.spots)) if (!bridgeStart(s.x, s.z)) fail(`Tern Isle ${name} cannot be walked to over the bridge`);
+  const nest = MAP.pois.find(p => p.id === "secret_tern_nest");
+  if (!nest || !islandAt(nest.x, nest.z)) fail("the tern nest is not on Tern Isle");
+  else if (![[-1.6, 0], [1.6, 0], [0, 1.6], [0, -1.6]].some(([dx, dz]) => bridgeStart(nest.x + dx, nest.z + dz))) fail("the tern nest cannot be reached over the bridge");
+  // The lit ring casts belong to the lighthouse site, and standing on its landing alone does not (only the ring does).
+  const lit = { x: LIGHTHOUSE.x + LIGHTHOUSE.rockR + 3, z: LIGHTHOUSE.z };
+  done.player.area = "land"; done.player.x = LIGHTHOUSE.x + 3; done.player.z = LIGHTHOUSE.z + 3;
+  if (pierStand(done) === "lighthouse") fail("standing on the lighthouse landing must not make every cast a site cast");
+  if (castSite(done, lit.x, lit.z, "sea") !== "lighthouse") fail("a cast into the lit ring from the landing does not belong to the lighthouse");
+  if (castSite(done, LIGHTHOUSE.x, LIGHTHOUSE.z + 40, "sea") === "lighthouse") fail("a cast outside the lit ring belongs to the lighthouse");
+  // The keeper's log is open once the project is done and not before.
+  const log = SECRETS.find(s => s.id === "secret_keepers_log");
+  if (secretStatus(log, done) !== "open" || secretStatus(log, createState(7)) === "open") fail("the keeper's log must open exactly when the lighthouse is finished");
+  if (!atDoor(door.x, door.z) || atDoor(door.x + 10, door.z)) fail("atDoor is wrong");
+  const tips = new Set();
+  for (let day = 0; day < 40; day++) for (const w of ["clear", "rain", "storm"]) for (const moon of [0, 3, 1]) { const t = keeperTip(day, w, moon).text; if (!t) fail("empty keeper tip"); tips.add(t); }
+  if (tips.size < 8) fail(`only ${tips.size} different keeper tips`);
+  if (keeperTip(5, "clear", 1).text !== keeperTip(5, "clear", 1).text) fail("keeper tip is not deterministic");
+  done.player.x = LIGHTHOUSE.x + 3; done.player.z = LIGHTHOUSE.z + 3;
+  if (placeAt(done) !== "lighthouse" || !PLACES.lighthouse.toast) fail("the lighthouse place is not detected");
+  done.player.x = isle.x; done.player.z = isle.z;
+  if (placeAt(done) !== "ternIsle") fail("Tern Isle is not detected as a place");
+  if (sanitizePlaces(["ternIsle", "bogus", "ternIsle"]).join() !== "ternIsle" || sanitizePlaces(5).length) fail("sanitizePlaces is wrong");
+  setExtraDecks([]);
+  console.log(`project payoffs ok: ${PROJECTS.filter(p => !p.later).map(p => `${p.id} ${projectRewards(p.id).length}`).join(", ")} reward lines; lighthouse door and Tern Isle reachable on foot`);
 }
 console.log(`${GAME_LEGENDS.length} game legends, ${LETTERS.filter(l => l.kind === "note").length} sighting notes`);
 process.exit(bad ? 1 : 0);

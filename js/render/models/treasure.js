@@ -292,6 +292,14 @@ export function makeSecretProp(type) {
         for (let a = 0; a < 5; a++) k.part(G.cone(0.05, 0.22, 4), P.star, [x + Math.cos(a * 1.257) * 0.1, 0.07, z + Math.sin(a * 1.257) * 0.1], [PI / 2, 0, a * 1.257 + PI / 2]);
       }
       break;
+    case "nest": // a ring of driftwood in the sand with three speckled eggs
+      for (let i = 0; i < 9; i++) {
+        const a = i * (2 * PI / 9);
+        k.part(G.box(0.46, 0.09, 0.1), i % 2 ? P.woodLight : P.woodDark, [Math.cos(a) * 0.5, 0.06, Math.sin(a) * 0.5], [0, -a + PI / 2, 0.1 * (i % 3 - 1)]);
+      }
+      k.part(G.cyl(0.4, 0.42, 0.06, 10), P.parchment, [0, 0.05, 0]);
+      for (const [x, z] of [[-0.12, 0.06], [0.12, 0.08], [0, -0.12]]) k.part(G.sphere(0.085, 7, 5), P.white, [x, 0.12, z], [0, 0, 0], [1, 1.25, 1]);
+      break;
     case "mushroom":
       for (let i = 0; i < 8; i++) {
         const a = i * (2 * PI / 8), r = 0.95, s = 0.7 + (i % 3) * 0.2;

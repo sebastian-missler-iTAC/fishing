@@ -8,6 +8,7 @@ import { reqText as reqLabel, pinKey, isPinned, MAX_PINS } from "../game/project
 import { fishSvg } from "./fishArt.js";
 import { gameSvg } from "./gameArt.js";
 import { ICONS } from "./icons.js";
+import { projectRewards } from "../game/wardrobe.js";
 
 const coin = n => `<span class="value"><span class="coin-icon" aria-hidden="true"></span>${n.toLocaleString("en-US")}</span>`;
 const PAY_STEPS = [100, 1000];
@@ -74,6 +75,12 @@ export function createProjectsTab({ root, getState, handlers }) {
       ${btn(`${ICONS.gift} ${can ? coin(rest) : "All"}`, rest || 1)}</div>`;
   }
 
+  /** The payoff of a project in a few lines (what it opens, which fish and outfits come with it). */
+  function rewardsHtml(project, status) {
+    const lines = projectRewards(project.id);
+    return lines.length ? `<div class="proj-rewards"><b>${ICONS.gift} ${status === "done" ? "What it gave" : "Rewards"}</b><ul>${lines.map(l => `<li>${l}</li>`).join("")}</ul></div>` : "";
+  }
+
   function cardHtml(state, p) {
     const { project, status } = p;
     const chip = status === "done" ? `<span class="ui-chip proj-chip done">${ICONS.check} Finished</span>`
@@ -91,7 +98,7 @@ export function createProjectsTab({ root, getState, handlers }) {
     return `<article class="proj-card ${status}" data-project="${project.id}">
       <div class="proj-icon" aria-hidden="true">${ICONS[project.icon]}</div>
       <div class="proj-main"><header><strong>${project.name}</strong>${chip}</header>
-        <span class="meta">${status === "done" ? project.stageNames.at(-1) : project.blurb}</span>${body}</div></article>`;
+        <span class="meta">${status === "done" ? project.stageNames.at(-1) : project.blurb}</span>${rewardsHtml(project, status)}${body}</div></article>`;
   }
 
   function render() {

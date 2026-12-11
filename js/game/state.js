@@ -4,7 +4,7 @@ import { STARTING_COINS, DAY_LENGTH_MS, FISH_BY_ID, GEAR, GEAR_SLOTS, RARITIES, 
 // Most slots Big Cooler and Cold Storage can add, so a save made with the skill keeps its items when it is loaded.
 const COOLER_BONUS_MAX = SKILLS_BY_ID.cooler_master.max * SKILLS_BY_ID.cooler_master.per;
 const CELLAR_BONUS_MAX = SKILLS_BY_ID.cellar_keeper.max * SKILLS_BY_ID.cellar_keeper.per;
-import { sanitizeProjects, missingConditions } from "./projects.js";
+import { sanitizeProjects, sanitizePlaces, missingConditions } from "./projects.js";
 import { sanitizePins } from "./projectPins.js";
 import { WORLD, isWalkable, TRAVEL } from "./world.js";
 import { mineOpen } from "./mine.js";
@@ -87,6 +87,7 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     dropped: [], // bag items a bear knocked out of the player's hands: [{ id, x, z, item }], picked up from the ground (hunt.js dropBagItem)
     huntLog: {}, // per-species hunt totals, rarity counts and heaviest documented specimen
     legendSeen: {}, // { legendId: game day } a game legend shows up at most once a day
+    placesSeen: [], // project places the player has walked onto ("lighthouse", "ternIsle"): their welcome message shows once (js/game/projects.js PLACES)
     huntTour: null, // { weapon, done: [step ids] } while Hugo's hunting tour runs (js/game/huntTour.js)
     waypoint: null, // { x, z } map pin that drives the ground arrow and beacon, or null
     projects: {}, // village restoration projects: { [id]: { paid, handed: [requirement ids], stage, done } } (js/game/projects.js)
@@ -153,6 +154,7 @@ export function serialize(state, rng) {
     dropped: state.dropped.map(d => ({ x: d.x, z: d.z, item: { ...d.item } })),
     huntLog: structuredClone(state.huntLog),
     legendSeen: { ...state.legendSeen },
+    placesSeen: [...state.placesSeen],
     huntTour: state.huntTour ? { weapon: state.huntTour.weapon, done: [...state.huntTour.done] } : null,
     waypoint: state.waypoint ? { x: state.waypoint.x, z: state.waypoint.z } : null,
     rngSeed: rng ? rng.seed : state.rngSeed,
@@ -303,6 +305,7 @@ export function deserialize(data) {
   s.huntLog = sanitizeHuntLog(data.huntLog, legacyHunting);
   s.bundles = sanitizeBundles(data.bundles);
   s.legendSeen = sanitizeLegendSeen(data.legendSeen);
+  s.placesSeen = sanitizePlaces(data.placesSeen);
   s.huntTour = sanitizeHuntTour(data.huntTour, s.weapons);
   // After discovered and huntLog: a claim only stays if its milestone is still reached (game milestones read huntLog).
   if (Array.isArray(data.milestonesClaimed)) s.milestonesClaimed = MILESTONES.filter(m => data.milestonesClaimed.includes(m.id) && milestoneDone(s, m)).map(m => m.id);

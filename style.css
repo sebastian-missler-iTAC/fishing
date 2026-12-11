@@ -771,6 +771,12 @@ body.touch .finder { left: auto; right: 16px; bottom: 120px; transform: none; }
 .proj-pay-ico .ico { width: 22px; height: 22px; }
 .proj-pay { display: inline-flex; align-items: center; gap: 5px; }
 .proj-pay .ico { width: 16px; height: 16px; }
+.proj-rewards { margin: 6px 0 2px; font-size: 0.82rem; color: var(--ink-soft); }
+.proj-rewards > b { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--ink); }
+.proj-rewards > b .ico { width: 16px; height: 16px; }
+.proj-rewards ul { margin: 2px 0 0; padding-left: 18px; }
+.proj-rewards li { margin: 1px 0; }
+.proj-card.done .proj-rewards { color: var(--ink); }
 .proj-locked { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .proj-locked > .ico { width: 18px; height: 18px; color: var(--ink-soft); }
 .proj-locked .ui-chip { display: inline-flex; align-items: center; gap: 4px; }

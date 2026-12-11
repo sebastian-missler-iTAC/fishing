@@ -16,6 +16,12 @@ import * as clues from "../game/clues.js";
 import * as huntLogic from "../game/hunt.js";
 import { claimable } from "../game/collection.js";
 import { enforceLook } from "../game/wardrobe.js";
+import { MAP } from "../game/map.js";
+import { projectDone } from "../game/projects.js";
+import { LIGHTHOUSE, atDoor, keeperTip } from "../game/lighthouse.js";
+import { moonPhase } from "../game/fishing.js";
+
+const KEEPER_LOG = "secret_keepers_log";
 
 export function createInteractions({ game, ui, audio, input, renderer, life, gameMenu, mapView, flashlightButton, afterChange, progressChanged,
   tourEvent, talkToGuide, introGate, learnClue, keeperLine, keeperHintDue, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow }) {
@@ -316,6 +322,12 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
         break;
       }
       case "secret": openSecret(it); break;
+      case "lighthouse": // the finished lighthouse's door: the keeper's log (first time a letter and clues, then a night-fishing tip a day)
+        if (!state.secretsFound.includes(KEEPER_LOG)) openSecret({ id: KEEPER_LOG, status: "open" });
+        else ui.openSpeech("Keeper's log", keeperTip(state.day, weatherNow(), moonPhase(state.day)).text, null);
+        audio.play("ui");
+        break;
+      case "tern": openTernSpot(it.spot); break;
       case "bundle": pickUpBundle(it.bundle); break;
       case "enter": travel(TRAVEL.toHome); break;
       case "exit": travel(TRAVEL.fromHome); break;
@@ -357,6 +369,35 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
     return { id: "enter_falls", type: "enterFalls", area: "land", x: FALLS_DOOR.x, z: FALLS_DOOR.z, r: FALLS_DOOR.reach, label: "Climb into the old workings" };
   }
 
+  /** The finished lighthouse's door (a dynamic interaction: on land, on the steps under the door). */
+  function lighthouseInteraction() {
+    const p = state.player;
+    if (p.area !== "land" || state.riding || !projectDone(state, "lighthouse") || !atDoor(p.x, p.z)) return null;
+    const { door } = LIGHTHOUSE;
+    return { id: "lighthouse_door", type: "lighthouse", area: "land", x: door.x, z: door.z, r: door.reach, label: state.secretsFound.includes(KEEPER_LOG) ? "Read the keeper's log" : "Open the keeper's log" };
+  }
+
+  const TERN_LABELS = { sign: "Read the island notice", hut: "Look at the fisher's hut", bench: "Sit on the bench and look out" };
+  /** What E reaches on Tern Isle once the Island Bridge is finished: the notice, the shut hut and the lookout bench (MAP.islands spots). */
+  function ternInteraction() {
+    const p = state.player;
+    if (p.area !== "land" || state.riding || !projectDone(state, "islandBridge")) return null;
+    const spots = MAP.islands.find(i => i.id === "ternIsle")?.spots ?? {};
+    for (const [spot, s] of Object.entries(spots)) {
+      if (Math.hypot(p.x - s.x, p.z - s.z) <= s.r) return { id: `tern_${spot}`, type: "tern", spot, area: "land", x: s.x, z: s.z, r: s.r, label: TERN_LABELS[spot] };
+    }
+    return null;
+  }
+
+  /** Short readings on the island: they say what the place is for. */
+  function openTernSpot(spot) {
+    const bucket = timeBucket(state.timeMs);
+    if (spot === "sign") ui.openSpeech("Notice", "TERN ISLE. Crested terns nest on this shore, so keep to the sand and leave the eggs be. The old hut is shut for the season. Fishing off the island is welcome: the shallows here hold fish the beach never sees. There is a bench at the lookout and something tucked in the driftwood, if you are quiet.", null);
+    else if (spot === "hut") ui.openSpeech("Fisher's hut", "A fisher's hut, its door painted shut and its shutters pegged. It is a ruin of a kind: nobody has lived here since the bridge fell down. Someone still keeps the lantern on its post filled.", null);
+    else ui.openSpeech("The lookout", { dawn: "The sea is the colour of apricots and the terns are just waking. The bridge looks very small from here.", day: "The whole bay lies open: the village, the lighthouse on its skerry and the long line of the bridge. Nothing needs doing for a minute.", dusk: "The lamps come on one by one along the shore, and the lighthouse waits for its turn. A good time to cast off the island.", night: "Dark water, a few stars and the sweep of the lighthouse beam. The bench is still warm." }[bucket] ?? "You sit and look out for a while.", null);
+    audio.play("ui");
+  }
+
   function actionLabelFor(it) {
     if (it.type === "dock" && !state.boatOwned) return { label: state.permits.includes("sea") ? `Buy the boat — ${content.BOAT_PRICE.toLocaleString("en")} coins` : "Small boat — needs the Sea Shore permit", locked: !state.permits.includes("sea") || state.coins < content.BOAT_PRICE };
     if (it.type === "trawler" && !state.trawlerOwned) return { label: `${state.trawlerSurveyed ? "View trawler repair jobs" : "Survey the trawler wreck"}${state.boatOwned ? "" : " · needs the small boat"}`, locked: !state.boatOwned };
@@ -369,5 +410,5 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
     return { label: it.label, locked: false };
   }
 
-  return { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, actionLabelFor, goToSleep, buyPermit, offerCellar, openMirror };
+  return { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, actionLabelFor, goToSleep, buyPermit, offerCellar, openMirror, lighthouseInteraction, ternInteraction };
 }

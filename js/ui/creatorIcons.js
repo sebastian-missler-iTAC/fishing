@@ -164,11 +164,13 @@ const EXTRA_ICONS = {
     bottleCharm: chain + path("M10.5 11.5h3V14l2 2.5V21H8.5v-4.5l2-2.5Z", "#78bcc9") + path("M10.7 9.5h2.6v2h-2.6Z", "#c58a54") + detail("M10 18.5l4-1", "#f0ead6"),
     moonPendant: chain + `<circle cx="12" cy="15.5" r="4.6" fill="#f1eee4" stroke="#d9a14d" stroke-width="1.6"/>` + detail("M10.3 14.2h.1", "#c9c4b4"),
     compass: goldChain + `<circle cx="12" cy="15.5" r="5" fill="${GOLD}" stroke="#a8741d"/><circle cx="12" cy="15.5" r="3.2" fill="#f6efd8"/>` + detail("m10.8 17.3 2.4-3.6", "#b5483a"),
+    ternFeather: chain + path("M12 8.5c3 2 4.4 6 3.2 11.5-.3 1-1 1.5-1.5.4C12 17 11 12.5 12 8.5Z", "#f6f2e8") + path("M13.6 15.6c.8 1.5 1.1 3 1.1 4.4-.2.8-.8 1-1.1.4-.5-1.2-.4-3 0-4.8Z", "#2f3338") + detail("M12 9v11", "#c9c2b0"),
     nuggetPendant: goldChain + path("M8.5 16.5c-.8-2.5 1.5-5 4-4.8 2.8.2 4.3 2 3.7 4.6-.6 2.8-3 4-5.3 3.6-1.2-.2-2.1-1.6-2.4-3.4Z", GOLD) + path("M12 13.5l2 .8-1 1.8Z", "#f8dd85"),
   },
   wrist: {
     trollBand: ring("#c9a66b") + detail("M5 11l14 4M5 15l14-4", "#8d6a3a") + `<circle cx="12" cy="17.6" r="2" fill="#d9a14d" stroke="#a8741d"/>`,
     fossilCuff: ring("#b0a590") + path("M9.5 12.5c1.2-1.4 3.5-1.4 5 0-1.5 1.4-3.8 1.4-5 0Z", "#5f574b", "#5f574b"),
+    keeperCuff: ring("#c9a03e") + detail("M5 10.5q7 4.5 14 0M5 16q7 4.5 14 0", "#e9d08a") + `<circle cx="12" cy="15.3" r="2" fill="#f1c862" stroke="#a8741d"/>`,
     shellBand: ring("#e8d6c0") + `<g fill="#f6e6d8" stroke="#d99a88"><circle cx="5.2" cy="13" r="1.7"/><circle cx="8" cy="16.6" r="1.7" fill="#e8a08e"/><circle cx="12.5" cy="17.5" r="1.7"/><circle cx="17" cy="16" r="1.7" fill="#e8a08e"/><circle cx="19" cy="12.5" r="1.7"/></g>`,
     goldBangle: ring(GOLD) + detail("M5.5 10.5q6.5 5 13 0", "#f8dd85"),
     goldWatch: ring(GOLD) + `<rect x="8.5" y="9" width="7" height="7.5" rx="2.2" fill="#f8dd85" stroke="#a8741d"/><circle cx="12" cy="12.7" r="2.6" fill="#fbf3dc"/>` + detail("M12 12.7V11m0 1.7 1.2.7", "#3b3f47"),

@@ -4,7 +4,7 @@
 // state.wardrobe = { unlocked: ["hat:minerHat", ...], seen: [...] }: the option keys earned and the ones the player has looked at
 // (the creator shows a small dot on an unlocked option until it is seen). Options without a rule are always free. Everything here
 // derives from state that already exists, so old saves get what they have earned the first time they load.
-import { FISH, MILESTONES, PROJECTS, kindOf } from "./content.js";
+import { FISH, MILESTONES, PROJECTS, PROJECT_BY_ID, kindOf } from "./content.js";
 import { LOOK_ROWS, LOCKED_OPTIONS, defaultLook, optionKey, sanitizeLook } from "./look.js";
 import { levelOf } from "./skills.js";
 
@@ -110,5 +110,20 @@ export const toastText = keys => {
 
 /** The wardrobe key a board reward hands out, or null: kind is "secret", "milestone" or "project" (the three the home board and projects show). */
 export const keyForReward = (kind, id) => (id == null ? null : LOCKED_OPTIONS.find(e => e.option.unlock[kind] === id)?.key ?? null);
+
+/**
+ * What a restoration project gives, as short lines for the Projects tab and the finish message: its own `gives` (access, places, finds)
+ * plus what derives from the data, so the list cannot drift: the fish tied to its site and the outfit pieces it unlocks.
+ */
+export function projectRewards(id) {
+  const project = PROJECT_BY_ID[id];
+  if (!project) return [];
+  const lines = [...(project.gives ?? [])];
+  const fish = FISH.filter(f => f.pier === id).map(f => f.name);
+  if (fish.length) lines.push(`New fish: ${fish.join(", ")}`);
+  const outfits = LOCKED_OPTIONS.filter(e => e.option.unlock.project === id).map(e => e.option.name);
+  if (outfits.length) lines.push(`New outfit: ${outfits.join(", ")} (at the mirror)`);
+  return lines;
+}
 
 export const rowOf = key => ROW_BY_KEY.get(OPTION_BY_KEY.get(key)?.row) ?? null;

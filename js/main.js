@@ -305,6 +305,9 @@ function projectEvents(events) {
     if (ev.type === "done") {
       ui.toast(`${project.name} is finished! The village thanks you.`);
       audio.play("projectDone");
+      // Say what it opened: the first two payoffs as toasts a moment apart, the whole list stays on its card in the Projects tab.
+      wardrobe.projectRewards(ev.id).slice(0, 2).forEach((line, i) => setTimeout(() => ui.toast(line), 1100 * (i + 1)));
+      setTimeout(() => ui.toast("All rewards: Projects tab of the notice board (O)"), 3300);
     }
   }
 }
@@ -574,7 +577,7 @@ function announceWeather(wx) { ui.toast(weather.weatherNews(wx, newsLocations())
 
 const { TOUCH, inMine, huntWind, armedWeapon, cycleTool, selectTool, updateBow, aimView, stepHunt, bundleNear, pickUpBundle, allBundles, bundleLabel, KNOCK_S } = createHuntSession({ game, ui, audio, input, renderer, afterChange, progressChanged, announceLevelUp, weatherNow, huntTourEvent, readLetter, showNote });
 
-const { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, actionLabelFor, goToSleep, buyPermit, offerCellar, openMirror } = createInteractions({
+const { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, lighthouseInteraction, ternInteraction, actionLabelFor, goToSleep, buyPermit, offerCellar, openMirror } = createInteractions({
   game, ui, audio, input, renderer, life, gameMenu, mapView, flashlightButton, afterChange, progressChanged,
   tourEvent, talkToGuide, introGate, learnClue, keeperLine, keeperHintDue, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow,
 });
@@ -612,6 +615,10 @@ function startFishing(aim) {
   session.cast = { x: aim.x, z: aim.z, y: aim.y, facing: aim.facing, ox: aim.ox, oz: aim.oz };
   state.player.facing = aim.facing;
   audio.play("cast");
+  if (aim.pier === "lighthouse" && !game.litHinted) { // the first cast into the lit ring says why it is special
+    game.litHinted = true;
+    ui.toast(timeBucket(state.timeMs) === "dusk" || timeBucket(state.timeMs) === "night" ? "Lit water: the lamp-fish rise here" : "Lit water. The lamp-fish bite here at dusk and night");
+  }
 }
 
 /** The harpoon spot at the trawler's bow: the player steps to it and the giants come to the bow. */
@@ -881,6 +888,12 @@ function frame(now) {
       ui.toast("New orders and rumours on the notice board");
     }
     game.ordersSeen = true;
+    const place = projectsLogic.placeAt(state); // first steps onto a finished project's place: one message that says what is there
+    if (place && !state.placesSeen.includes(place)) {
+      state.placesSeen.push(place);
+      ui.toast(projectsLogic.PLACES[place].toast);
+      audio.play("chime");
+    }
     if (state.huntTour) observeHuntTour();
   }
   if (active && !titleLive && !game.menu) governor.sample(elapsedMs);
@@ -957,7 +970,7 @@ function frame(now) {
       if (walkedOver && !walkedOver.fullWarned) pickUpBundle(walkedOver);
       const bundle = !state.riding && (state.player.area === "land" || state.player.area === "mine") ? bundleNear(2.4) : null;
       const worldInteraction = nearestInteraction(state.player) ?? life.interaction(state.player) ?? secretsLogic.secretInteraction(state)
-        ?? mineDoorInteraction() ?? fallsDoorInteraction() ?? (bundle ? { type: "bundle", bundle, label: bundleLabel(bundle) } : null);
+        ?? mineDoorInteraction() ?? fallsDoorInteraction() ?? lighthouseInteraction() ?? ternInteraction() ?? (bundle ? { type: "bundle", bundle, label: bundleLabel(bundle) } : null);
       if (state.riding) {
         const needsDismount = worldInteraction && ["enter", "dock", "trawler", "harpoon", "enterMine", "enterFalls"].includes(worldInteraction.type);
         ui.setAction(needsDismount ? "Get off first" : `Get off the ${state.riding}`);

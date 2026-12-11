@@ -14,7 +14,7 @@ import { LIGHTHOUSE } from "../game/lighthouse.js";
 import { WORLD } from "../game/world.js";
 import { SEA_Y } from "./waterBodies.js";
 import { PROJECT_BY_ID } from "../game/content.js";
-import { stageOf, pierRects } from "../game/projects.js";
+import { stageOf, pierRects, projectDone } from "../game/projects.js";
 import { SECRET_YAW, secretSpot } from "../game/letters.js";
 import { FALLS_DOOR, mineOpen } from "../game/mine.js";
 import { heightAt, PIER_DECK_Y } from "../game/terrain.js";
@@ -237,6 +237,8 @@ export function createProjectsView(scene, M, secrets) {
 
   // --- The Island Bridge (world coordinates, models/islandBridge.js) and the scenery of Tern Isle, which is always there --------
   const buildBridge = (k, group, stage) => buildIslandBridge(k, M, PROJECT_BY_ID.islandBridge.deck, stage);
+  // The lighthouse causeway: the same planked ramps, flat-built from the beach to the skerry, with rails and lamps but no entrance gate.
+  const buildCauseway = k => buildIslandBridge(k, M, PROJECT_BY_ID.lighthouse.deck, 3, { gate: false });
   const buildIsle = k => buildTernIsle(k, M, MAP.islands.find(i => i.id === "ternIsle"));
 
   // --- Lighthouse: the skerry off the Sea Shore (always there, five stages) and a twin out at sea for the boat's view -------
@@ -271,8 +273,9 @@ export function createProjectsView(scene, M, secrets) {
   };
 
   /** Per frame: the lantern glass, the beam sweeping the sea, the lit water and the lamp, all at their strongest at night. */
-  function update({ elapsed, lamps, area }) {
+  function update({ elapsed, lamps, area, x = 0, z = 0 }) {
     const on = lit.stage >= 4, night = on ? Math.min(1, Math.max(0, lamps)) : 0;
+    const near = Math.min(1, Math.max(0, (90 - Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z)) / 40)); // 1 within 50 units, 0 beyond 90
     LH.glass.emissiveIntensity = on ? 0.12 + night * 2.8 : 0;
     LH.core.emissiveIntensity = on ? 0.3 + night * 4 : 0;
     BEAM_MATERIAL.opacity = night * 0.42;
@@ -280,7 +283,8 @@ export function createProjectsView(scene, M, secrets) {
       if (!live) continue;
       live.rig.rotation.y = elapsed * 0.5 + live.phase;
       live.rig.visible = night > 0.02;
-      if (live.glow) { live.glow.material.opacity = night * 0.85; live.glow.visible = night > 0.02; }
+      // The lit ring is only drawn where it matters: it fades out as the player leaves the Sea Shore (a ring is a casting hint, not scenery from afar).
+      if (live.glow) { live.glow.material.opacity = night * 0.85 * near; live.glow.visible = night * near > 0.02; }
     }
     lamp.intensity = area === "land" ? night * 24 : 0;
     farRoot.visible = area === "offshore" && on;
@@ -293,6 +297,7 @@ export function createProjectsView(scene, M, secrets) {
     fallsRoot.visible = mineOpen(state); // the opening behind the falls exists only once the old workings are open
     swap("islandBridge", stageOf(state, "islandBridge"), buildBridge, { always: true });
     swap("ternIsle", 1, buildIsle, { always: true });
+    swap("lighthouseCauseway", projectDone(state, "lighthouse") ? 1 : 0, buildCauseway);
     if (mineSpot) {
       swap("oldMine", stageOf(state, "oldMine"), buildMine, { always: true, parent: mineRoot });
       secrets.setPropVisible("secret_old_mine", false);
