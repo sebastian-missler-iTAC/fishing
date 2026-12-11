@@ -4,13 +4,13 @@ import { markShared } from "../kit.js";
 export { THREE };
 
 export const palette = {
-  honey: 0xd4a15b, linen: 0xe7d2a4, ocean: 0x578897, leather: 0xa36946,
-  fern: 0x70834f, oat: 0xe6d9bb, peach: 0xeabc98, umber: 0xb77f60,
+  honey: 0xd1a464, linen: 0xe5d2ab, ocean: 0x5c8482, leather: 0xa8714f,
+  fern: 0x758650, oat: 0xe6d9bb, peach: 0xeabc98, umber: 0xb77f60,
   rose: 0xc48171, clay: 0x9b5849, bark: 0x514037,
   chestnut: 0x9a6a47, biscuit: 0xd4ac7f, russet: 0xc47144, cream: 0xf0ddbe,
   veil: 0x514037, slate: 0x62747d, indigo: 0x5d657e, espresso: 0x754e3c,
-  sage: 0x98a071, berry: 0x996c80, rust: 0xb35e44, mint: 0xa2ba9a,
-  fog: 0xb5c4c0, wheat: 0xb79165, spruce: 0x486454, charcoal: 0x393631, snow: 0xf2eee3, soot: 0x2b2724,
+  sage: 0x9ca477, berry: 0x996c80, rust: 0xb35e44, mint: 0xa2ba9a,
+  fog: 0xb5c4c0, wheat: 0xb79165, spruce: 0x4e6a58, charcoal: 0x393631, snow: 0xf2eee3, soot: 0x2b2724,
 };
 
 export const sphere = markShared(new THREE.SphereGeometry(1, 18, 8));
@@ -29,7 +29,7 @@ export function finish(name) {
   const side = name === "veil" ? THREE.DoubleSide : THREE.FrontSide;
   const key = color * 4 + side;
   if (!finishes.has(key)) {
-    finishes.set(key, new THREE.MeshStandardMaterial({ color, side, roughness: 0.88 }));
+    finishes.set(key, new THREE.MeshStandardMaterial({ color, side, roughness: 0.95 }));
   }
   return finishes.get(key);
 }

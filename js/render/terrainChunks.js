@@ -1,9 +1,8 @@
 // Chunked terrain for the open world: 32 x 32 unit chunks, each its own mesh (frustum culling works per chunk), built
 // on demand from heightAt(). Gameplay chunks (anything the player can walk on) use 1-unit cells; mountains and
 // the sea floor use 2- or 4-unit cells, with the edge vertices of finer chunks snapped to the coarser neighbour so no
-// cracks open. Flat palette colours carry the look: biome, grass patches, sand shores, wet banks, steep rock,
-// snow caps. Roads, trails and paths are painted into the terrain itself as one continuous textured surface (see roadMask).
-// Colour areas are crisp: per-vertex surface fields, cut into flat palette colours in the shader (see fieldsAt).
+// cracks open. Biome, grass, sand, wet banks, rock and snow blend through interpolated surface fields.
+// Roads, trails and paths are painted into the terrain as one continuous textured surface (see roadMask).
 import * as THREE from "three";
 import { MAP } from "../game/map.js";
 import { heightAt, regionAt, waterAt, deckAt, isLandWalkable, slopeAt, islandU } from "../game/terrain.js";
@@ -60,17 +59,14 @@ export function stepOf(cx, cz) {
 }
 
 // --- Surface fields -----------------------------------------------------------------------------------
-// The ground is painted with a handful of flat palette colours (the same greens, sand and stone as the kit materials),
-// never with blended vertex colours. Each vertex carries a few signed "fields" (forest, sand, rock, snow, ...); the
-// fragment shader thresholds them, so every colour area has a crisp, clean edge that follows the field's contour
-// across the triangle. Darker and lighter grass patches come from a low-frequency noise cut into three steps.
+// Surface weights preserve the existing palette and topology while letting material transitions follow the field contour.
 const C = hex => new THREE.Color(hex);
 const PAL = {
-  grass: C("#8fb56a"), grassLight: C("#a3c476"), grassDark: C("#7aa35c"),
-  forest: C("#6f9a55"), forestLight: C("#7fa760"), forestDark: C("#5f8a4b"), dirt: C("#7f7a4e"),
-  alpine: C("#7d9866"), alpineLight: C("#8ea676"), alpineDark: C("#6a8457"),
-  sand: C("#e8d3a2"), dune: C("#b8c07c"), gravel: C("#b4a78f"), wet: C("#d6bd88"),
-  rockA: C("#a9a59b"), rockB: C("#979288"), rockWarm: C("#a8957c"), snow: C("#f2f6f9"),
+  grass: C("#809e58"), grassLight: C("#99ad62"), grassDark: C("#638448"),
+  forest: C("#6c8c50"), forestLight: C("#839855"), forestDark: C("#597347"), dirt: C("#84754f"),
+  alpine: C("#849667"), alpineLight: C("#9ba06d"), alpineDark: C("#6e8059"),
+  sand: C("#dec296"), dune: C("#b9b77b"), gravel: C("#af9e82"), wet: C("#ac8e68"),
+  rockA: C("#a9a396"), rockB: C("#918978"), rockWarm: C("#ab9479"), snow: C("#f0f3f1"),
 };
 const BIOMES = ["meadow", "village", "forest", "mountain", "beach", "sea", "river"];
 const BIOME_ID = Object.fromEntries(BIOMES.map((b, i) => [b, i]));
@@ -201,12 +197,41 @@ export function fieldsAt(x, z, y, slope, out, o = 0) {
 // textured path surface where R is set, in world-space UVs, so junctions and crossings have no seams at all.
 const MASK_MARGIN = 1, MASK_SIZE = CHUNK + MASK_MARGIN * 2, MASK_PPU = 8;
 let pathTextures = null;
+let surfaceGrain = null;
 let emptyMask = null;
+
+/** Three periodic pigment scales packed into one shared, mipmapped material tile. */
+function makeSurfaceGrain() {
+  const size = 128, data = new Uint8Array(size * size * 4);
+  const sample = (x, z, period, seed) => {
+    x *= period / size; z *= period / size;
+    const ix = Math.floor(x), iz = Math.floor(z);
+    const corner = (dx, dz) => hash2((ix + dx) % period + seed, (iz + dz) % period - seed);
+    const tx = smooth(0, 1, x - ix), tz = smooth(0, 1, z - iz);
+    return lerp(lerp(corner(0, 0), corner(1, 0), tx), lerp(corner(0, 1), corner(1, 1), tx), tz);
+  };
+  for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
+    const i = (z * size + x) * 4;
+    data[i] = Math.round(255 * sample(x, z, 5, 57));
+    data[i + 1] = Math.round(255 * sample(x, z, 16, 11));
+    data[i + 2] = Math.round(255 * sample(x, z, 41, 101));
+    data[i + 3] = 255;
+  }
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 function makeTerrainMaterial(mask, key) {
   if (!pathTextures) pathTextures = createPathTextures();
+  if (!surfaceGrain) surfaceGrain = makeSurfaceGrain();
   if (!emptyMask) { emptyMask = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); emptyMask.needsUpdate = true; }
   const m = new THREE.MeshStandardMaterial({ color: "#ffffff", flatShading: true, roughness: 0.92 });
-  m.customProgramCacheKey = () => "terrainFields";
+  m.customProgramCacheKey = () => "world-terrain-pigment-v1";
   const origin = key === undefined ? new THREE.Vector2(0, 0) : (() => { const { x0, z0 } = chunkBox(key); return new THREE.Vector2(x0 - MASK_MARGIN, z0 - MASK_MARGIN); })();
   m.onBeforeCompile = shader => {
     for (const [k, c] of Object.entries(PAL)) shader.uniforms[`c_${k}`] = { value: c };
@@ -214,47 +239,63 @@ function makeTerrainMaterial(mask, key) {
     shader.uniforms.uMaskOrigin = { value: origin };
     shader.uniforms.uDirt = { value: pathTextures.dirt };
     shader.uniforms.uGravel = { value: pathTextures.gravel };
+    shader.uniforms.uSurfaceGrain = { value: surfaceGrain };
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec4 aFA;\nattribute vec4 aFB;\nattribute vec4 aFC;\nvarying vec4 vFA;\nvarying vec4 vFB;\nvarying vec4 vFC;\nvarying vec2 vXZ;\nflat varying float vTone;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFA = aFA; vFB = aFB; vFC = aFC; vTone = aFC.w; vXZ = position.xz;");
+      .replace("#include <common>", "#include <common>\nattribute vec4 aFA;\nattribute vec4 aFB;\nattribute vec4 aFC;\nvarying vec4 vFA;\nvarying vec4 vFB;\nvarying vec4 vFC;\nvarying vec2 vXZ;\nvarying float vGroundHeight;\nflat varying float vTone;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFA = aFA; vFB = aFB; vFC = aFC; vTone = aFC.w; vXZ = position.xz; vGroundHeight = position.y;");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>
         ${Object.keys(PAL).map(k => `uniform vec3 c_${k};`).join("\n")}
         uniform sampler2D uMask;
         uniform sampler2D uDirt;
         uniform sampler2D uGravel;
+        uniform sampler2D uSurfaceGrain;
         uniform vec2 uMaskOrigin;
         varying vec4 vFA;
         varying vec4 vFB;
         varying vec4 vFC;
         varying vec2 vXZ;
+        varying float vGroundHeight;
         flat varying float vTone;
-        float cut(float f) { float w = max(fwidth(f), 1e-4) * 0.75; return smoothstep(-w, w, f); }`)
+        float cover(float field, float softness) {
+          float w = max(softness, fwidth(field) * 0.75);
+          return smoothstep(-w, w, field);
+        }`)
       .replace("#include <color_fragment>", `#include <color_fragment>
-        float pn = vFA.x;
-        vec3 g = mix(c_grass, c_grassLight, cut(0.33 - pn));
-        g = mix(g, c_grassDark, cut(pn - 0.64));
-        vec3 fo = mix(c_forest, c_forestLight, cut(0.32 - pn));
-        fo = mix(fo, c_forestDark, cut(pn - 0.62));
-        fo = mix(fo, c_dirt, cut(vFC.x));
-        g = mix(g, fo, cut(vFA.y));
-        vec3 al = mix(c_alpine, c_alpineLight, cut(0.32 - pn));
-        al = mix(al, c_alpineDark, cut(pn - 0.62));
-        g = mix(g, al, cut(vFA.z));
-        g = mix(g, mix(c_sand, c_dune, cut(vFC.y)), cut(vFA.w));
-        g = mix(g, c_gravel, cut(vFC.z));
-        g = mix(g, c_wet, cut(vFB.x));
-        vec3 rk = vTone < 0.5 ? c_rockA : vTone < 0.72 ? c_rockB : c_rockWarm;
-        g = mix(g, rk, cut(vFB.y));
-        g = mix(g, c_snow, cut(vFB.z));
-        // Roads, trails and paths: one textured surface on top of everything, edge cut crisply from the mask.
+        vec3 grain = texture2D(uSurfaceGrain, vXZ / 10.2).rgb - 0.5;
+        float pn = vFA.x + grain.r * 0.16 + grain.g * 0.04;
+        float pale = 1.0 - smoothstep(0.22, 0.53, pn);
+        float shade = smoothstep(0.49, 0.81, pn);
+        vec3 g = mix(mix(c_grass, c_grassLight, pale), c_grassDark, shade);
+        vec3 fo = mix(mix(c_forest, c_forestLight, pale), c_forestDark, shade);
+        g = mix(g, mix(fo, c_dirt, cover(vFC.x + grain.r * 0.12, 0.11)), cover(vFA.y, 0.18));
+        vec3 al = mix(mix(c_alpine, c_alpineLight, pale), c_alpineDark, shade);
+        g = mix(g, al, cover(vFA.z, 0.19));
+        float sand = cover(vFA.w + grain.r * 0.19, 0.24);
+        float wet = cover(vFB.x + grain.r * 0.18, 0.23);
+        float dune = cover(vFC.y, 0.23);
+        // Attenuate ripples where the grain is below pixel size.
+        float ripple = dot(vXZ, vec2(7.5, 3.1)) + grain.r * 4.1 + grain.g * 1.15;
+        float rippleShade = sin(ripple) * (1.0 - smoothstep(0.6, 2.6, fwidth(ripple)));
+        float ripplePatch = smoothstep(0.0, 0.30, grain.r + 0.14);
+        vec3 drySand = mix(c_sand, c_dune, dune) * (1.0 + rippleShade * ripplePatch * 0.088);
+        g = mix(g, drySand, sand);
+        g = mix(g, c_gravel * (1.0 + grain.b * 0.36), cover(vFC.z, 0.31));
+        g = mix(g, c_wet, wet);
+        vec3 rk = mix(mix(c_rockA, c_rockB, smoothstep(0.31, 0.62, vTone)), c_rockWarm, smoothstep(0.62, 0.85, vTone));
+        float bedding = sin(vGroundHeight * 6.0 + dot(vXZ, vec2(0.3, -0.21)) + grain.r * 2.6);
+        g = mix(g, rk * (1.0 + bedding * 0.060 + grain.g * 0.18), cover(vFB.y, 0.12));
+        g = mix(g, c_snow, cover(vFB.z, 0.34));
+        g *= 1.0 + grain.r * 0.094 + grain.g * 0.19 + grain.b * 0.14;
+        // Use the antialiased road mask after the surface blend, with mild wear inside the existing boundary.
         vec3 mk = texture2D(uMask, (vXZ - uMaskOrigin) / ${MASK_SIZE.toFixed(1)}).rgb;
-        float onPath = cut(mk.r - 0.5);
+        float onPath = cover(mk.r - 0.53 + grain.g * 0.13, 0.38);
         if (onPath > 0.0) {
           vec2 puv = vXZ / 7.0;
           vec3 pc = mix(texture2D(uDirt, puv).rgb, texture2D(uGravel, puv * 1.13 + 0.37).rgb, smoothstep(0.35, 0.65, mk.g));
           pc *= 1.0 - 0.09 * smoothstep(0.25, 0.85, mk.b);
-          pc = mix(pc, pc * vec3(1.07, 1.06, 0.99), cut(vFA.w));
+          pc *= 1.0 + grain.r * 0.16 + grain.b * 0.10;
+          pc = mix(pc, pc * vec3(1.07, 1.06, 0.99), sand);
           g = mix(g, pc, onPath);
         }
         diffuseColor.rgb = g;`);

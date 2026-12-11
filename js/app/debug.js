@@ -24,7 +24,7 @@ export function installDebug({ game, ui, flyovers, audio, renderer, life, saveNo
     ui, content, fishing, casting, economy, skills, orders, weather, tutorial, saveNow, get gameId() { return getGameId(); },
     setAutosaveElapsed(ms) { game.autosaveMs = Math.max(0, Number(ms) || 0); },
     /** Override the weather for tests (null = back to the forecast). */
-    setWeather(id) { game.forcedWeather = id; }, audio, camera: renderer.camera, scene: renderer.scene, env: renderer.env, pickGround: renderer.pickGround,
+    setWeather(id) { game.forcedWeather = id; }, setSceneryDetail: renderer.setSceneryDetail, audio, camera: renderer.camera, scene: renderer.scene, env: renderer.env, pickGround: renderer.pickGround,
     life, lifeView: renderer.lifeView, letters: secretsLogic, clues, secrets: renderer.secrets,
     projects: projectsLogic, syncProjects: () => { syncProjects(); ui.refreshOpenPanels(); },
     /** Fish up a letter now (by id, or the next unfound one of the water): plays the bottle reveal, then opens it. */

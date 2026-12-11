@@ -471,14 +471,23 @@ export function buildHome(M) {
   const k = new Kit(batch);
   const h = WORLD.home, W = h.maxX - h.minX, D = h.maxZ - h.minZ, WH = 3.2;
   const std = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, flatShading: true });
-  const wallpaper = std("#e7ceaa"), wainscot = std("#45635f"), rugA = std("#486964"), rugB = std("#dfb579");
-  const quilt = std("#738f86"), quiltB = std("#f2e6cc"), brass = std("#cfab63"), felt = std("#294744");
+  const wallpaper = std("#e3c9a0"), wainscot = std("#647b65"), rugA = std("#53736c"), rugB = std("#d7ad77");
+  const quilt = std("#76918a"), quiltB = std("#ecddbf"), brass = std("#cfab63"), felt = std("#294744");
   const fire = new THREE.MeshStandardMaterial({ color: "#ffb347", emissive: "#ff7a1a", emissiveIntensity: 1.6, roughness: 1 });
   k.push(h.cx, 0, h.cz);
   // Dark void around the room so the outside world never shows.
   k.part(G.box(90, 0.2, 90), std("#2a1d14"), [0, -0.2, 0]);
   // Plank floor
-  for (let i = 0; i < 12; i++) k.part(G.box(W, 0.12, D / 12 - 0.03), i % 2 ? M.plank : M.plankDark, [0, 0.0, -D / 2 + (i + 0.5) * (D / 12)]);
+  for (let row = 0; row < 12; row++) {
+    const z = -D / 2 + (row + 0.5) * D / 12;
+    const seam = ((row * 7) % 9 - 4) * 0.31;
+    const edges = [-W / 2, seam - W * 0.25, seam + W * 0.20, W / 2];
+    for (let j = 0; j < edges.length - 1; j++) {
+      const left = edges[j], right = edges[j + 1];
+      k.part(G.box(right - left - 0.022, 0.12, D / 12 - 0.024), (row + j * 2) % 5 > 1 ? M.plank : M.plankDark,
+        [(left + right) / 2, 0, z]);
+    }
+  }
   // Back (north) and west walls: wallpaper over wood panelling, beams on top
   k.part(G.box(W + 0.4, WH, 0.3), wallpaper, [0, WH / 2, -D / 2 - 0.15]);
   k.part(G.box(0.3, WH, D + 0.3), wallpaper, [-W / 2 - 0.15, WH / 2, 0]);
@@ -489,6 +498,12 @@ export function buildHome(M) {
   for (const x of [-W / 2 + 0.1, 0.45, W / 2]) k.part(G.box(0.22, WH, 0.22), M.woodDark, [x, WH / 2, -D / 2 + 0.02]);
   k.part(G.box(W + 0.35, 0.12, 0.4), M.wood, [0, 0.92, -D / 2 - 0.11]);
   k.part(G.box(0.4, 0.12, D + 0.28), M.wood, [-W / 2 - 0.11, 0.92, 0]);
+  for (let x = -W / 2 + 0.35; x < W / 2; x += 0.58) {
+    k.part(G.box(0.055, 0.78, 0.045), M.woodDark, [x, 0.43, -D / 2 + 0.057]);
+  }
+  for (let z = -D / 2 + 0.28; z < D / 2; z += 0.58) {
+    k.part(G.box(0.045, 0.78, 0.05), M.woodDark, [-W / 2 + 0.061, 0.43, z]);
+  }
   // Low east and front walls (sills), with the door gap in front
   k.part(G.box(0.3, 0.55, D + 0.3), wainscot, [W / 2 + 0.15, 0.27, 0]);
   for (const s of [-1, 1]) k.part(G.box(W / 2 - 0.9, 0.55, 0.3), wainscot, [s * (W / 4 + 0.45), 0.27, D / 2 + 0.15]);
@@ -514,7 +529,14 @@ export function buildHome(M) {
   k.pop();
   // Fireplace on the west wall
   k.push(-W / 2 + 0.55, 0, -0.4);
-  k.part(G.box(1.0, 1.5, 2.2), M.stone, [0, 0.75, 0]);
+  k.part(G.box(1.0, 1.5, 2.2), M.stoneDark, [0, 0.75, 0]);
+  for (const z of [-0.88, 0.88]) {
+    for (let course = 0; course < 4; course++) {
+      k.part(G.box(0.13, 0.32, 0.36), course % 3 ? M.stone : M.stoneLight, [0.47, 0.23 + course * 0.34, z],
+        [0, 0.035 * (course % 2 ? 1 : -1), 0]);
+    }
+  }
+  k.part(G.box(0.15, 0.23, 1.43), M.stoneLight, [0.48, 1.10, 0]);
   k.part(G.box(0.7, 3.0, 1.2), M.stoneDark, [-0.2, 1.5, 0]);
   k.part(G.box(1.2, 0.16, 2.4), M.woodDark, [0.05, 1.55, 0]);
   k.part(G.box(0.2, 0.8, 1.3), std("#2a1f18"), [0.42, 0.55, 0]);

@@ -279,15 +279,75 @@ function fallsMeshes(M) {
   return { group, update, at: { x: cx, z: -231 } };
 }
 
+// Refine the exact lake polygon without moving its shoreline or height. Shared edges subdivide
+// to the same midpoints, so depth from the real terrain bed stays continuous across the facets.
+function lakeGeometry(body) {
+  const shape = new THREE.Shape(body.poly.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const source = new THREE.ShapeGeometry(shape);
+  const position = source.attributes.position, index = source.index;
+  const vertices = [], depths = [], tints = [];
+  const edgeLimit = body.kind === "pond" ? 2.4 : 3.8;
+  const edgeSq = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+  const midpoint = (a, b) => [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
+  const depthCache = new Map();
+  function addTriangle(a, b, c) {
+    const ab = edgeSq(a, b), bc = edgeSq(b, c), ca = edgeSq(c, a);
+    if (Math.max(ab, bc, ca) > edgeLimit ** 2) {
+      if (ab >= bc && ab >= ca) {
+        const m = midpoint(a, b);
+        addTriangle(a, m, c);
+        addTriangle(m, b, c);
+      } else if (bc >= ca) {
+        const m = midpoint(b, c);
+        addTriangle(a, b, m);
+        addTriangle(a, m, c);
+      } else {
+        const m = midpoint(c, a);
+        addTriangle(a, b, m);
+        addTriangle(m, b, c);
+      }
+      return;
+    }
+    const tone = 0.052 * Math.sin((a[0] + b[0] + c[0]) * 15.92 + (a[1] + b[1] + c[1]) * 8.73);
+    for (const [x, y] of [a, b, c]) {
+      const key = `${x}:${y}`;
+      if (!depthCache.has(key)) depthCache.set(key, Math.max(0, body.surfaceY - heightAt(x, -y)));
+      depths.push(depthCache.get(key));
+      tints.push(tone);
+      vertices.push(x, y, 0);
+    }
+  }
+  const point = i => [position.getX(i), position.getY(i)];
+  for (let i = 0; i < index.count; i += 3) {
+    addTriangle(point(index.getX(i)), point(index.getX(i + 1)), point(index.getX(i + 2)));
+  }
+  source.dispose();
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute("aWaterDepth", new THREE.Float32BufferAttribute(depths, 1));
+  geometry.setAttribute("aWaterTone", new THREE.Float32BufferAttribute(tints, 1));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function shoreSeaGeometry() {
+  const geometry = new THREE.PlaneGeometry(344, 60, 172, 30);
+  const position = geometry.attributes.position;
+  const depths = new Float32Array(position.count);
+  for (let i = 0; i < depths.length; i++) {
+    depths[i] = Math.max(0, SEA_Y - heightAt(position.getX(i), 112 - position.getY(i)));
+  }
+  geometry.setAttribute("aWaterDepth", new THREE.BufferAttribute(depths, 1));
+  return geometry;
+}
 // --- The whole water system ---------------------------------------------------------------------------------
 /** Builds every body of water. Returns { root, farSea, offshoreSea, update(elapsed, daylight, player) }. */
 export function buildWater(M) {
   const root = new THREE.Group();
-  const foamDay = [];
   for (const w of MAP.water) {
     if (w.kind === "sea") {
       // The open sea off the beach, plus a surf line along the coast (the polygon edge west to east).
-      const sea = flatMesh(new THREE.PlaneGeometry(344, 60, 172, 30), M.sea, 0, SEA_Y, 112);
+      const sea = flatMesh(shoreSeaGeometry(), M.shoreSea, 0, SEA_Y, 112);
       root.add(sea);
       const coast = w.poly.filter(p => p[1] < 120).sort((a, b) => a[0] - b[0]);
       const surf = foamStrip(coast, false, 0.3, 4.2, SEA_Y + 0.13, M.surfFoam, 0.95);
@@ -297,8 +357,7 @@ export function buildWater(M) {
       continue;
     }
     if (w.poly) {
-      const shape = new THREE.Shape(w.poly.map(([x, z]) => new THREE.Vector2(x, -z)));
-      root.add(flatMesh(new THREE.ShapeGeometry(shape), w.kind === "pond" ? M.lake : M.lakeDeep, 0, w.surfaceY + 0.02, 0));
+      root.add(flatMesh(lakeGeometry(w), w.kind === "pond" ? M.worldPond : M.worldLake, 0, w.surfaceY + 0.02, 0));
       // Ring just outside the waterline: outward normal depends on the polygon's winding.
       const outward = polygonArea(w.poly) > 0 ? -1 : 1;
       root.add(foamStrip(w.poly, true, -0.3 * outward, 0.9 * outward, w.surfaceY + 0.05, M.shoreFoam, 0.85));
@@ -316,16 +375,15 @@ export function buildWater(M) {
   root.add(falls.group);
 
   // The far sea follows the player; the offshore room has its own swell.
-  const farSea = flatMesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ color: "#4a9ab4", roughness: 0.4 }), 0, SEA_Y - 0.9, 200);
-  const off = new THREE.Group();
-  void off;
-  void foamDay;
+  const farSea = flatMesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ color: "#407f92", roughness: 0.62 }), 0, SEA_Y - 0.9, 200);
 
   /** Foam gets dull at night (the shore materials are unlit); the spray only runs near the falls. */
   const update = (elapsed, daylight, player) => {
     const c = 0.3 + 0.7 * daylight;
-    M.shoreFoam.color.setRGB(c, c, c * 1.02);
+    M.shoreFoam.color.setRGB(c, c * 0.96, c * 0.88);
     M.surfFoam.color.copy(M.shoreFoam.color);
+    M.isletShoreFoam.color.copy(M.shoreFoam.color);
+    M.isletSurfFoam.color.copy(M.shoreFoam.color);
     const near = Math.hypot(player.x - falls.at.x, player.z - falls.at.z) < 55;
     falls.group.visible = near;
     if (near) falls.update(elapsed);

@@ -565,8 +565,8 @@ function poseFigure(rig, t, state, options) {
   }
 }
 
-const compactPaint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
-const heroPaint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, flatShading: true, side: THREE.DoubleSide });
+const compactPaint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+const heroPaint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, side: THREE.DoubleSide });
 const localMatrix = new THREE.Matrix4(), localInverse = new THREE.Matrix4();
 const localNormal = new THREE.Matrix3(), vertex = new THREE.Vector3();
 
