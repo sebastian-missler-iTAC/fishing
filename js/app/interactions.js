@@ -23,11 +23,12 @@ import { moonPhase } from "../game/fishing.js";
 
 const KEEPER_LOG = "secret_keepers_log";
 
-export function createInteractions({ game, ui, audio, input, renderer, life, gameMenu, mapView, flashlightButton, afterChange, progressChanged,
+export function createInteractions({ game, ui, audio, input, renderer, life, gameMenu, mapView, flashlightButton, afterChange, progressChanged, boating,
   tourEvent, talkToGuide, introGate, learnClue, keeperLine, keeperHintDue, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow }) {
   function buyBoat() {
     if (!economy.buyBoat(state)) return;
-    ui.toast("The boat is yours! Sail offshore or survey the wreck at the old pier.");
+    renderer.setOwned(state); // the boat for sale becomes yours (the sea boat, js/render/boatWorld.js)
+    ui.toast("The boat is yours! Board it at the end of the dock (E), then W, S, A and D to sail.");
     audio.play("buy");
     afterChange();
   }
@@ -332,11 +333,11 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
       case "enter": travel(TRAVEL.toHome); break;
       case "exit": travel(TRAVEL.fromHome); break;
       case "dock":
-        if (state.boatOwned) travel(TRAVEL.toOffshore);
+        if (state.boatOwned) boating.dockAction();
         else ui.openPurchase(state, {
           blocked: state.permits.includes("sea") ? null : "Buy the Sea Shore permit at the Permit Office first.",
           title: "Small Fishing Boat", art: "boat", outfit: "sailor", price: content.BOAT_PRICE, confirmLabel: "Buy the boat", onConfirm: buyBoat,
-          text: "A sturdy little sailboat, moored and ready. Own it for good and sail offshore for tuna, marlin and sharks.",
+          text: "A sturdy little fishing boat, moored and ready. Own it for good and drive it out into the open sea for tuna, marlin and sharks.",
         });
         break;
       case "trawler":
@@ -400,6 +401,7 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
 
   function actionLabelFor(it) {
     if (it.type === "dock" && !state.boatOwned) return { label: state.permits.includes("sea") ? `Buy the boat — ${content.BOAT_PRICE.toLocaleString("en")} coins` : "Small boat — needs the Sea Shore permit", locked: !state.permits.includes("sea") || state.coins < content.BOAT_PRICE };
+    if (it.type === "dock") return { label: boating.nearBoat() ? "Board the boat" : "Call the boat to the dock", locked: false };
     if (it.type === "trawler" && !state.trawlerOwned) return { label: `${state.trawlerSurveyed ? "View trawler repair jobs" : "Survey the trawler wreck"}${state.boatOwned ? "" : " · needs the small boat"}`, locked: !state.boatOwned };
     if (it.type === "harpoon" && state.trawlerOwned && !state.harpoonOwned) return { label: "Harpoon rack · buy or practice", locked: false };
     if (it.type === "harpoon") return { label: "Harpoon practice", locked: !economy.canPracticeHarpoon(state) };

@@ -421,11 +421,11 @@ export function buildEnvironment(M) {
     return m;
   });
 
-  // The open sea of the offshore room (far outside the map) lives apart from the overworld so rooms can hide it.
-  const off = WORLD.offshore;
-  const offshoreSea = new THREE.Mesh(new THREE.PlaneGeometry(220, 160, 110, 80), M.sea);
+  // The deep sea south of the atlas (z > 140, where the boats sail): one big plane of the same swell as the shore sea, drawn only near it.
+  const OPEN_SEA = { x: 0, z: 140 + 125, w: 420, d: 250 };
+  const offshoreSea = new THREE.Mesh(new THREE.PlaneGeometry(OPEN_SEA.w, OPEN_SEA.d, 168, 100), M.sea);
   offshoreSea.rotation.x = -Math.PI / 2;
-  offshoreSea.position.set(off.cx, SEA_Y, off.cz);
+  offshoreSea.position.set(OPEN_SEA.x, SEA_Y, OPEN_SEA.z);
   offshoreSea.receiveShadow = true;
 
   const home = MAP.buildings.find(b => b.id === "home"), homeY = baseHeight(home);
@@ -434,7 +434,7 @@ export function buildEnvironment(M) {
   function update({ p, area, dt, elapsed, daylight, wind = 1, shadowRange = SHADOW_RANGE }) {
     const overworld = area === "land";
     root.visible = overworld;
-    offshoreSea.visible = area === "offshore";
+    offshoreSea.visible = overworld && p.z > 70;
     if (!overworld) return;
     shadowClock += dt;
     const refreshShadows = shadowClock > 0.5;

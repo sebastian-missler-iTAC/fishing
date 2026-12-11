@@ -6,7 +6,7 @@ import { SECRETS, SECRET_YAW, SPARKLE_RADIUS, secretArea, secretSpot, secretStat
 import { heightAt } from "../game/terrain.js";
 import { bakeMeshes } from "./kit.js";
 
-const SPARKLE_Y = { tree: 1.5, stump: 1.0, dig: 0.7, tidepool: 0.6, mushroom: 0.65, rock: 1.2, wreck: 0.8, bridge: 0.65, cache: 0.9, journal: 0.75 };
+const SPARKLE_Y = { tree: 1.5, stump: 1.0, dig: 0.7, tidepool: 0.6, mushroom: 0.65, rock: 1.2, wreck: 0.8, seawreck: 2.6, bridge: 0.65, cache: 0.9, journal: 0.75 };
 // The glint floats in front of tall props (the owl oak's trunk would hide it from the camera at the prop's centre).
 const SPARKLE_Z = { tree: 0.85 };
 // The chest pops out beside the player, sideways in screen space, so the camera sees it whatever the player stands between.
@@ -17,7 +17,7 @@ const smooth = u => u * u * (3 - 2 * u);
 const clamp01 = v => Math.min(1, Math.max(0, v));
 
 /** Ground height under a secret: the overworld's terrain, or the flat floor of the Old Mine. */
-const groundY = (secret, x, z) => (secretArea(secret) === "mine" ? 0 : heightAt(x, z));
+const groundY = (secret, x, z) => (secretArea(secret) === "mine" ? 0 : secret.type === "seawreck" ? -0.6 : heightAt(x, z)); // the Gull sits in the sea
 
 export function createSecretsView(scene) {
   const root = new THREE.Group();
@@ -63,7 +63,7 @@ export function createSecretsView(scene) {
     const entry = byId.get(id);
     if (!entry) { onDone?.(); return; }
     if (anim) { anim.finish(); }
-    const kind = entry.secret.type === "dig" ? "dig" : entry.secret.type === "tidepool" || entry.secret.type === "nest" ? "bottle" : entry.secret.type === "journal" ? "journal" : "chest";
+    const kind = entry.secret.type === "dig" ? "dig" : entry.secret.type === "tidepool" || entry.secret.type === "nest" || entry.secret.type === "seawreck" ? "bottle" : entry.secret.type === "journal" ? "journal" : "chest";
     let object = null;
     if (kind === "chest") {
       object = makeChest();

@@ -24,6 +24,8 @@ import { createVehicleView } from "./vehicles.js";
 import { createFlashlightView } from "./flashlight.js";
 import { createWorldGrass } from "./worldGrass.js";
 import { createSplashFx } from "./splashFx.js";
+import { createBoatWorld } from "./boatWorld.js";
+import { NPC_BOATS, SEA_FINDS } from "../game/seaLife.js";
 import { animateAt, createLifeView } from "./life.js";
 import { createSecretsView } from "./secrets.js";
 import { createProjectsView } from "./projects.js";
@@ -196,7 +198,7 @@ export function createRenderer(canvas) {
     repairSign.rotation.y = -0.5;
   }
   scene.add(repairSign);
-  const owned = { trawler: false };
+  const owned = { trawler: false, boat: false };
   // Harpoon rack on the old pier: a little stand with harpoons.
   const rack = new THREE.Group();
   {
@@ -505,6 +507,7 @@ export function createRenderer(canvas) {
   splash2.material = splash.material.clone();
   scene.add(splash, splash2);
   // Splashes where the bobber lands, on nibbles, bites, the hook-up, fish jumps and escapes (js/render/splashFx.js).
+  const seaWorld = createBoatWorld({ scene, M, models, SEA_Y, npcDefs: NPC_BOATS, findDefs: SEA_FINDS.map(f => ({ ...f, x: 0, z: 0 })) });
   const splashFx = createSplashFx();
   scene.add(splashFx.group);
   const fxPrev = { session: null, phase: null, nibbleAt: -1, dir: 0, x: 0, y: 0, z: 0, gold: false };
@@ -1090,7 +1093,8 @@ export function createRenderer(canvas) {
     P.root.quaternion.copy(boat.quaternion).multiply(yawQ.setFromAxisAngle(UP, shownFacing));
   }
   function rideBoats(p, elapsed) {
-    mooredBoat.visible = mooredTrawler.visible = rack.visible = p.area === "land";
+    mooredBoat.visible = p.area === "land" && !owned.boat; // an owned boat is the sea boat (js/render/boatWorld.js)
+    mooredTrawler.visible = rack.visible = p.area === "land";
     ride(mooredBoat, SEA_Y + 0.05, WORLD.boatMooring.x, WORLD.boatMooring.z, elapsed);
     if (mooredBoat.visible) mooredBoat.userData.update(elapsed);
     if (owned.trawler) ride(mooredTrawler, SEA_Y - 0.25, WORLD.trawlerMooring.x, WORLD.trawlerMooring.z, elapsed, 0.8);
@@ -1211,11 +1215,12 @@ export function createRenderer(canvas) {
 
   function setOwned(state) {
     owned.trawler = !!state.trawlerOwned;
+    owned.boat = !!state.boatOwned;
     if (owned.trawler) mooredTrawler.rotation.set(0, 0, 0);
     for (const t of [trawler, mooredTrawler]) t.userData.harpoonGun.visible = !!state.harpoonOwned;
   }
 
-  function render({ state, session, walking, dt, elapsed, result, questReady = false, ordersNew = false, weather = "clear", tour = null, aim = null, hover = null, ride = null, life = null, reveal = null, hunting = null, flashlightOn = false, shake = 0, title = null, cine = null }) {
+  function render({ sea = null, state, session, walking, dt, elapsed, result, questReady = false, ordersNew = false, weather = "clear", tour = null, aim = null, hover = null, ride = null, life = null, reveal = null, hunting = null, flashlightOn = false, shake = 0, title = null, cine = null }) {
     TIME.value = elapsed;
     footstep = false;
     setLook(state.look);
@@ -1244,6 +1249,8 @@ export function createRenderer(canvas) {
     } else huntView.hide();
     if (plopFx) { plopFx.age += dt; if (plopFx.age >= PLOP_S) plopFx = null; }
     rideBoats(p, elapsed);
+    // The sea boat, the other boats and the finds (js/render/boatWorld.js); while aboard it places the player on the deck.
+    seaWorld.update({ sea: sea && overworld ? { ...sea, focus: p } : null, elapsed, dt, P, facing: shownFacing, hidden: !!title });
     vehicles.update(state, ride, dt);
     flashlight.update(state, flashlightOn);
     // The ambience renderer owns camera-local smoke and leaf effects.

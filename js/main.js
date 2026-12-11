@@ -50,6 +50,11 @@ import { createHuntSession } from "./app/huntSession.js";
 import { installDebug } from "./app/debug.js";
 import { createProbe, createGovernor } from "./app/perf.js";
 import { createInteractions } from "./app/interactions.js";
+import { createBoating } from "./app/boating.js";
+import { BOAT_DRIVE } from "./game/boatDrive.js";
+import { navField } from "./game/boat.js";
+import { MAP } from "./game/map.js";
+import { npcBoatDefs, findSpots } from "./game/seaLife.js";
 
 const canvas = document.getElementById("world");
 const params = new URLSearchParams(location.search);
@@ -425,6 +430,9 @@ const minimap = createMinimap(minimapEl);
 document.getElementById("btn-map").insertAdjacentHTML("afterbegin", ICONS.map);
 document.getElementById("btn-map").addEventListener("click", () => { if (canOpenMap()) openMap(); });
 const flashlightButton = document.getElementById("btn-flashlight");
+const recallButton = document.getElementById("btn-recall");
+recallButton.insertAdjacentHTML("afterbegin", ICONS.anchor);
+recallButton.addEventListener("click", () => { if (boating.aboard()) boating.recall({ confirmed: true }); });
 flashlightButton.insertAdjacentHTML("afterbegin", ICONS.flashlight);
 flashlightButton.addEventListener("click", toggleFlashlight);
 document.getElementById("btn-orders").insertAdjacentHTML("afterbegin", ICONS.board);
@@ -459,6 +467,10 @@ function mapViewData() {
     const pose = state.riding === kind ? p : state.parked[kind];
     return pose ? [{ kind, x: pose.x, z: pose.z, facing: pose.facing }] : [];
   });
+  if (state.boatOwned) { // the boat: beyond the map art (z > 140) the marker sits on the edge of the atlas
+    const b = boating.poseOf();
+    vehicles.push({ kind: "boat", x: Math.max(-158, Math.min(158, b.x)), z: Math.min(b.z, MAP.bounds.maxZ - 3), facing: b.heading });
+  }
   return { player: { x: p.x, z: p.z, facing: p.facing }, vehicles, waypoint: state.waypoint, permits: permitsFor(state), secretsFound: state.secretsFound, rumour: rumours.pinnedSpecies(state),
     mine: mineOpen(state) ? { x: MINE_DOOR.x, z: MINE_DOOR.z } : null, // the Old Mine's door, marked once the project opens it
     pins: projectPins.pinSpots(state), // pinned project goals: the waters, grounds and sites to mark
@@ -536,11 +548,12 @@ addEventListener("keydown", e => {
   if (/^Digit[1-6]$/.test(e.code) && ui.activateSlot(Number(e.code.at(-1)))) { e.preventDefault(); return; }
   if (PANEL_KEYS[e.code]) { PANEL_KEYS[e.code](); return; }
   if (e.code === "KeyB" && ui.baitPickerOpen()) { ui.closeBaitPicker(); return; } // B closes the picker the HUD button opened (a peek just cycles)
-  if (e.code === "KeyB" && !game.travelling && !state.riding && state.player.area !== "home") cycleBait();
+  if (e.code === "KeyB" && !game.travelling && (!state.riding || boating.aboard()) && state.player.area !== "home") cycleBait();
   if (e.code === "KeyQ" && !game.travelling && !state.riding) cycleTool();
   if (e.code === "KeyH" && state.riding && !game.travelling) {
     audio.vehicleCue(state.riding, state.riding === "bike" ? "bell" : "horn");
   }
+  if (e.code === "KeyR" && boating.aboard() && !game.travelling) boating.recall();
 });
 
 addEventListener("keydown", e => {
@@ -577,9 +590,11 @@ function announceWeather(wx) { ui.toast(weather.weatherNews(wx, newsLocations())
 
 const { TOUCH, inMine, huntWind, armedWeapon, cycleTool, selectTool, updateBow, aimView, stepHunt, bundleNear, pickUpBundle, allBundles, bundleLabel, KNOCK_S } = createHuntSession({ game, ui, audio, input, renderer, afterChange, progressChanged, announceLevelUp, weatherNow, huntTourEvent, readLetter, showNote });
 
+const boating = createBoating({ game, ui, audio, progressChanged, afterChange, readLetter, flashlightButton, life });
+
 const { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, lighthouseInteraction, ternInteraction, actionLabelFor, goToSleep, buyPermit, offerCellar, openMirror } = createInteractions({
   game, ui, audio, input, renderer, life, gameMenu, mapView, flashlightButton, afterChange, progressChanged,
-  tourEvent, talkToGuide, introGate, learnClue, keeperLine, keeperHintDue, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow,
+  tourEvent, talkToGuide, introGate, learnClue, keeperLine, keeperHintDue, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow, boating,
 });
 
 // --- Interactions ------------------------------------------------------------
@@ -615,6 +630,7 @@ function startFishing(aim) {
   session.cast = { x: aim.x, z: aim.z, y: aim.y, facing: aim.facing, ox: aim.ox, oz: aim.oz };
   state.player.facing = aim.facing;
   audio.play("cast");
+  if (aim.location === "offshore" && !game.offshoreHinted) { game.offshoreHinted = true; ui.toast("Offshore waters: deeper fish bite from the boat"); }
   if (aim.pier === "lighthouse" && !game.litHinted) { // the first cast into the lit ring says why it is special
     game.litHinted = true;
     ui.toast(timeBucket(state.timeMs) === "dusk" || timeBucket(state.timeMs) === "night" ? "Lit water: the lamp-fish rise here" : "Lit water. The lamp-fish bite here at dusk and night");
@@ -798,6 +814,7 @@ function updateMovement(actions, dt) {
     else { mx = dx / targetDistance; mz = dz / targetDistance; }
   }
   game.walking = false;
+  if (state.riding === "boat") { boating.drive(actions, dt, mx, mz); return; } // the boat: same keys as the car, with water in it (js/game/boatDrive.js)
   if (state.riding) {
     // Car-style (default): W/S throttle and brake along the heading, A/D steer (js/game/vehicleDrive.js). "classic" = old direct control.
     if (audio.prefs.vehicleSteer !== "classic") {
@@ -873,6 +890,7 @@ function frame(now) {
   }
   const active = !game.menu && !gameMenu.pauseOpen() && !document.hidden;
   const dialogOpen = ui.anyDialogOpen() || gameMenu.anyDialogOpen() || mapView.isOpen() || !active;
+  boating.update(dt, active && !dialogOpen && !game.menu);
   if (active) {
     advanceTime(state, dt * 1000);
     if (wasActive) { game.autosaveMs += elapsedMs; addPlayMs(elapsedMs); }
@@ -918,7 +936,7 @@ function frame(now) {
   let finder = null, finderHunt = null, aim = null;
   const weapon = armedWeapon();
   // With the rod a mouse click on the world is a cast (like the bow's aim), not a walk target.
-  const rodMouse = !weapon && !state.riding && state.player.area !== "home";
+  const rodMouse = !weapon && (!state.riding || boating.aboard()) && state.player.area !== "home";
   const rodClick = rodMouse && actions.taps.some(t => t.mouse && !t.pad);
   if (!weapon) game.bow.aiming = false;
   const knocked = game.knock > 0;
@@ -927,15 +945,16 @@ function frame(now) {
     game.walking = false;
     game.charge = null;
     game.bow.aiming = false;
-    game.ride.speed = game.ride.steer = 0;
+    game.ride.speed = game.ride.steer = game.ride.vx = game.ride.vz = 0;
     ui.setAction(null);
   } else if (game.session) {
     game.walking = false;
     game.charge = null;
     ui.setAction(null);
+    if (boating.aboard()) boating.hold(dt); // the anchor is down while a line is out
     updateSession(actions, dt * 1000);
   } else {
-    if (state.riding) {
+    if (state.riding && !boating.aboard()) {
       game.charge = null;
       if (actions.cast.down) ui.toast("Get off first");
     } else if (actions.cast.cancel) game.charge = null;
@@ -947,6 +966,7 @@ function frame(now) {
     }
     if (game.charge) {
       game.walking = false;
+      if (boating.aboard()) boating.hold(dt); // charging a cast: the boat coasts to a stop
       game.charge.value = Math.min(1, game.charge.value + dt * 1000 / content.CAST.chargeMs);
       if (game.charge.mouse) aimRodAtMouse(actions); else turnWhileCharging(actions);
       aim = casting.aimAt(state, state.player.facing, game.charge.value);
@@ -971,7 +991,12 @@ function frame(now) {
       const bundle = !state.riding && (state.player.area === "land" || state.player.area === "mine") ? bundleNear(2.4) : null;
       const worldInteraction = nearestInteraction(state.player) ?? life.interaction(state.player) ?? secretsLogic.secretInteraction(state)
         ?? mineDoorInteraction() ?? fallsDoorInteraction() ?? lighthouseInteraction() ?? ternInteraction() ?? (bundle ? { type: "bundle", bundle, label: bundleLabel(bundle) } : null);
-      if (state.riding) {
+      if (boating.aboard()) {
+        // At sea E searches the wreck when it is in reach, else gets off (a dock or the shore only; R sends the boat home).
+        const wreck = worldInteraction?.type === "secret" ? worldInteraction : null;
+        ui.setAction(wreck ? wreck.label : "Get off the boat");
+        if (actions.interact) { if (wreck) interact(wreck); else boating.dismount(); }
+      } else if (state.riding) {
         const needsDismount = worldInteraction && ["enter", "dock", "trawler", "harpoon", "enterMine", "enterFalls"].includes(worldInteraction.type);
         ui.setAction(needsDismount ? "Get off first" : `Get off the ${state.riding}`);
         if (actions.interact) dismountVehicle();
@@ -991,6 +1016,9 @@ function frame(now) {
         } else if (vehicle) {
           ui.setAction(`Ride the ${vehicle}`);
           if (actions.interact) mountVehicle(vehicle);
+        } else if (boating.nearBoat()) {
+          ui.setAction("Board the boat");
+          if (actions.interact) boating.board();
         } else ui.setAction(null);
       }
     }
@@ -999,9 +1027,10 @@ function frame(now) {
   if (active && !game.travelling) observeTour(free && !ui.anyDialogOpen() && !mapView.isOpen()); // fresh check: this frame's E may just have opened a dialog // Wren's welcome gate and the tour's cutscene beats
   const charging = !!game.charge || game.bow.aiming;
   ui.setHotbar({ show: free && state.player.area !== "home" && !game.secretBusy, goals: free && !game.secretBusy,
-    land: state.player.area === "land" || state.player.area === "mine", riding: !!state.riding, busy: charging, cooler: truckWithin(2.8) });
-  ui.setCastButton(free && !state.riding && state.player.area !== "home", weapon ? state.tool : "rod");
-  const cursorTool = free && !state.riding && state.player.area !== "home" ? (weapon ? "weapon" : "rod") : "";
+    land: state.player.area === "land" || state.player.area === "mine", riding: !!state.riding && !boating.aboard(), busy: charging, cooler: truckWithin(2.8) });
+  recallButton.hidden = !(boating.aboard() && free);
+  ui.setCastButton(free && (!state.riding || boating.aboard()) && state.player.area !== "home", weapon ? state.tool : "rod");
+  const cursorTool = free && (!state.riding || boating.aboard()) && state.player.area !== "home" ? (weapon ? "weapon" : "rod") : "";
   document.body.classList.toggle("cursor-weapon", cursorTool === "weapon");
   document.body.classList.toggle("cursor-rod", cursorTool === "rod");
   ui.setWind(free && weapon?.kind === "bow" && !inMine() ? huntWind(wx, game.lastLifeFrame) : null);
@@ -1049,13 +1078,13 @@ function frame(now) {
     pose: weapon && game.bow.aiming ? (weapon.arc ? "aim" : "aim-rifle") : null, moving: game.walking, sneak: !!weapon && actions.sneak,
   };
   // Rod in hand outdoors: a calm ring under the mouse before the button is pressed (mouse only, hidden when it rests or leaves).
-  const hoverOn = free && !weapon && !state.riding && state.player.area !== "home" && !game.charge && !game.reveal && !TOUCH()
+  const hoverOn = free && !weapon && (!state.riding || boating.aboard()) && state.player.area !== "home" && !game.charge && !game.reveal && !TOUCH()
     && actions.pointer.over && performance.now() - actions.pointer.at < 2500 && document.body.classList.contains("cursor-rod");
   const hover = hoverOn ? actions.pointer : null;
   probe.lap("prep");
   let view;
   try {
-    view = renderer.render({ title: titleCam, life: lifeFrame, state, flashlightOn: game.flashlight, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result: game.reveal ? "caught" : result, reveal: game.reveal, questReady, ordersNew, weather: wx, tour, cine: cineCam, aim: game.charge ? { ...aim, charge: game.charge.value } : null, hover, hunting, shake: knocked ? Math.min(1, game.knock / (KNOCK_S * 0.6)) : 0 });
+    view = renderer.render({ title: titleCam, life: lifeFrame, state, sea: game.menu ? null : boating.view(), flashlightOn: game.flashlight, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result: game.reveal ? "caught" : result, reveal: game.reveal, questReady, ordersNew, weather: wx, tour, cine: cineCam, aim: game.charge ? { ...aim, charge: game.charge.value } : null, hover, hunting, shake: knocked ? Math.min(1, game.knock / (KNOCK_S * 0.6)) : 0 });
   } catch (err) {
     if (!titleCam) throw err;
     titleScene.fail(err); // the painted still stays
@@ -1072,7 +1101,7 @@ function frame(now) {
   if (view.lifeEvents.length) cueLife(view.lifeEvents);
   const fight = game.session?.phase === "fight" ? game.session.fight : null;
   const vehicle = free ? state.riding : null;
-  const vehicleSpeed = vehicle ? Math.abs(game.ride.speed) / (PLAYER_SPEED * content.VEHICLES[vehicle].speed) : 0;
+  const vehicleSpeed = vehicle ? Math.abs(game.ride.speed) / (vehicle === "boat" ? BOAT_DRIVE.top : PLAYER_SPEED * content.VEHICLES[vehicle].speed) : 0;
   const ground = vehicle === "bike" ? surfaceAt(state.player.x, state.player.z, "land") : null;
   audio.update({
     menu: game.menu, bucket, weather: wx, wind: lifeFrame ? lifeFrame.wind : 0.25, area: state.player.area, biome: biomeAt(state.player), x: state.player.x, z: state.player.z,
@@ -1096,6 +1125,7 @@ function frame(now) {
 async function boot() {
   intro.progress(0.4, "Shaping the land…");
   terrain.buildTerrain(); // height grid, trees and walk grid up front (about 150 ms), not in the first frame
+  navField(); npcBoatDefs(); findSpots(); // the boats' navigation field (about 70 ms) up front, not in the first sea frame
   intro.progress(0.6, "Reading saved games…");
   if (game.menu) gameMenu.showTitle({ loading: true });
   const error = await loadSavedGames();

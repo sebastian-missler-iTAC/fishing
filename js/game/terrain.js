@@ -152,12 +152,16 @@ function dryIslet(x, z, surfaceY) {
   return false;
 }
 
+const OPEN_SEA = MAP.openSea;
+const OPEN_SEA_WATER = { id: "ocean", location: "sea", kind: "sea", surfaceY: MAP.water.find(w => w.kind === "sea").surfaceY };
+
 /**
  * The water at a point: { id, location, kind, surfaceY, zone?, t? } or null. Rivers report `t` (0 = source, 1 = mouth)
  * and the `zone` id from the river's zone fractions. Water starts at the polygon edge / half the river width.
  */
 export function waterAt(x, z) {
   const cx = Math.floor((x - X0) / WI), cz = Math.floor((z - Z0) / WI);
+  if (cz >= WIZ && x >= OPEN_SEA.minX && x <= OPEN_SEA.maxX && z <= OPEN_SEA.maxZ) return OPEN_SEA_WATER; // the deep sea south of the atlas
   if (cx < 0 || cz < 0 || cx >= WIX || cz >= WIZ) return null;
   for (const body of waterIndex[cz * WIX + cx]) {
     if (body.poly) {
@@ -437,6 +441,7 @@ export function normalAt(x, z) {
 // --- Regions and surfaces ------------------------------------------------------------------------------
 /** The first region whose polygon contains the point (the last one is a full-map fallback). */
 export function regionAt(x, z) {
+  if (z > B.maxZ && z <= OPEN_SEA.maxZ) return MAP.regions.find(r => r.id === "ocean") ?? MAP.regions[MAP.regions.length - 1]; // the deep sea south of the atlas
   for (const r of MAP.regions) if (pointInPolygon(x, z, r.poly)) return r;
   return MAP.regions[MAP.regions.length - 1];
 }
@@ -449,10 +454,12 @@ export const piers = () => MAP.buildings.filter(b => b.kind === "pier");
 // They act exactly like the map's piers: walkable, a deck to stand on, not water for casting. Empty in tools and new games.
 // A deck may slope: `y0` at its local -z end and `y1` at +z (the arched Island Bridge is a chain of such ramps), else `y` is flat.
 let extraDecks = [];
+export let decksVersion = 0; // counts changes of the extra decks (the boats' navigation field is rebuilt when it moves)
 export function setExtraDecks(decks) {
   const next = decks.map(d => ({ ...d, kind: "pier" }));
   if (JSON.stringify(next) === JSON.stringify(extraDecks)) return; // unchanged: keep the walk grid
   extraDecks = next;
+  decksVersion++;
   walk = null;
 }
 

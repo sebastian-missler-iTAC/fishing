@@ -21,6 +21,8 @@ import { emptyCellar, MAX_CELLAR_TIER } from "./cellar.js";
 import { defaultLook, migrateLook, sanitizeLook } from "./look.js";
 import { defaultParking, isVehicleWalkable } from "./vehicles.js";
 import { sanitizeLetters, sanitizeSecrets, SECRETS } from "./letters.js";
+import { canFloat, freeSpotNear } from "./boat.js";
+import { sanitizeFinds } from "./seaLife.js";
 import { sanitizeClues } from "./clues.js";
 import { sanitizeLeads, sanitizeLeadsSeen } from "./leads.js";
 import { sanitizeTalk } from "./talk.js";
@@ -53,7 +55,9 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     permits: [], // location ids of the fishing permits bought at the Permit Office (the Village Pond is always free)
     vehicles: { bike: false, truck: false },
     parked: { bike: null, truck: null },
-    riding: null,
+    riding: null, // "bike", "truck", "boat" or null
+    boat: null, // the owned boat's pose { x, z, heading } in the real sea (parked or ridden); null = lying at the dock berth (js/game/boat.js)
+    seaFinds: [], // ids of the floating finds already taken at sea (js/game/seaLife.js)
     cooler: [], // truck cargo, same fish data as inventory
     cellar: emptyCellar(), // home cold storage: { tier: 0..2, items } (js/game/cellar.js); hand-ins may use it, selling may not
     bait: { equipped: "worm", stock: {} }, // consumable bait: worms are unlimited, the rest is bought in packs (js/game/bait.js)
@@ -118,6 +122,8 @@ export function serialize(state, rng) {
       truck: state.parked.truck ? { ...state.parked.truck } : null,
     },
     riding: state.riding,
+    boat: state.boat ? { x: state.boat.x, z: state.boat.z, heading: state.boat.heading } : null,
+    seaFinds: [...state.seaFinds],
     cooler: state.cooler.map(f => ({ ...f })),
     cellar: { tier: state.cellar.tier, items: state.cellar.items.map(f => ({ ...f })) },
     bait: { equipped: state.bait.equipped, stock: { ...state.bait.stock } },
@@ -262,13 +268,16 @@ export function deserialize(data) {
   for (const uid of seen) s.nextFishUid = Math.max(s.nextFishUid, uid + 1);
   const p = data.player;
   if (p && typeof p === "object") {
-    const area = p.area === "offshore" && s.boatOwned ? "offshore" : p.area === "trench" && s.trawlerOwned ? "trench" : p.area === "home" ? "home" : p.area === "mine" && (mineOpen(s) || mineOpen(data)) ? "mine" : "land"; // open from the loaded state or the raw save (the projects field is another module's)
+    const area = p.area === "trench" && s.trawlerOwned ? "trench" : p.area === "home" ? "home" : p.area === "mine" && (mineOpen(s) || mineOpen(data)) ? "mine" : "land"; // open from the loaded state or the raw save (the projects field is another module's)
     const x = num(p.x, s.player.x);
     const z = num(p.z, s.player.z);
-    if (isWalkable(x, z, area) && (!["offshore", "trench"].includes(area) || s.permits.includes("sea"))) s.player = { x, z, facing: num(p.facing, Math.PI), area };
+    if (p.area === "offshore") s.player = { x: TRAVEL.toShore.x, z: TRAVEL.toShore.z, facing: Math.PI, area: "land" }; // the old offshore room is gone: back on the dock, the boat at its berth
+    else if (isWalkable(x, z, area) && (area !== "trench" || s.permits.includes("sea"))) s.player = { x, z, facing: num(p.facing, Math.PI), area };
     else if (p.area === "mine") s.player = { x: TRAVEL.fromMine.x, z: TRAVEL.fromMine.z, facing: 0, area: "land" }; // a closed mine (or a bad spot): back out at its door
   }
   restoreVehicles(s, data);
+  restoreBoat(s, data);
+  s.seaFinds = sanitizeFinds(data.seaFinds);
   s.xp = Math.max(0, Math.floor(num(data.xp, 0)));
   s.skills = sanitizeSkills(data.skills, s.xp);
   s.timeMs = ((num(data.timeMs, s.timeMs) % DAY_LENGTH_MS) + DAY_LENGTH_MS) % DAY_LENGTH_MS;
@@ -332,6 +341,22 @@ function restoreVehicles(state, data) {
     state.riding = ridden;
   } else {
     parked[ridden] = cleanParking(ridden, data.parked?.[ridden], parked) ?? defaultParking(state, ridden);
+  }
+}
+
+/** The boat's pose (only for an owner, only on floating water) and, if the save was sailing it, the player aboard. Never throws. */
+function restoreBoat(s, data) {
+  s.boat = null;
+  if (!s.boatOwned) return;
+  const b = data.boat;
+  if (b && typeof b === "object" && Number.isFinite(b.x) && Number.isFinite(b.z)) {
+    const heading = num(b.heading, 0);
+    const spot = canFloat(b.x, b.z, heading) ? { x: b.x, z: b.z } : freeSpotNear(b.x, b.z, heading, 12);
+    if (spot) s.boat = { x: spot.x, z: spot.z, heading };
+  }
+  if (data.riding === "boat" && s.boat) {
+    s.riding = "boat";
+    s.player = { x: s.boat.x, z: s.boat.z, facing: num(data.player?.facing, s.boat.heading), area: "land" };
   }
 }
 

@@ -102,7 +102,6 @@ export const INTERACTIONS = [
   { id: "dock", type: "dock", area: "land", x: dockTip.x, z: dockTip.z - 2.6, r: 1.7, label: "Sail offshore" },
   { id: "trawler", type: "trawler", area: "land", x: pierTip.x, z: pierTip.z - 1, r: 1.1, label: "Sail to the Deep Trench" },
   { id: "harpoon_rack", type: "harpoon", area: "land", x: WORLD.harpoonRack.x, z: WORLD.harpoonRack.z, r: 1.05, label: "Harpoon rack" },
-  { id: "return", type: "return", area: "offshore", x: OFFSHORE.cx, z: OFFSHORE.cz - 2.8, r: 1.4, label: "Sail back to shore" },
   { id: "return_trench", type: "return", area: "trench", x: TRENCH.cx - 1.2, z: TRENCH.cz - 1.8, r: 1.1, label: "Sail back to shore" },
   { id: "exit_mine", type: "exitMine", area: "mine", x: MINE.cx + MINE_INSIDE_DOOR.x, z: MINE.cz + MINE_INSIDE_DOOR.z - 1.1, r: 1.5, label: "Leave the mine" },
   { id: "exit_falls", type: "exitFalls", area: "mine", x: MINE.cx + FALLS_INSIDE.x, z: MINE.cz + FALLS_INSIDE.z, r: FALLS_INSIDE.reach, label: "Climb out behind the falls" },
@@ -121,7 +120,6 @@ export const NPC_RADIUS = 0.4;
 
 // Positions used when travelling by boat or through a door.
 export const TRAVEL = {
-  toOffshore: { x: OFFSHORE.cx, z: OFFSHORE.cz - 1.5, area: "offshore" },
   toTrench: { x: TRENCH.cx, z: TRENCH.cz + 0.5, area: "trench", facing: 0 },
   fromTrench: { x: pierTip.x, z: pierTip.z - 2.3, area: "land" }, // back to the old pier
   toShore: { x: dockTip.x, z: dockTip.z - 4.2, area: "land" },

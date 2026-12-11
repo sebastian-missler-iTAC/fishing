@@ -32,6 +32,7 @@ function richSave() {
   s.coins = 54321; s.xp = 250000; s.day = 41; s.ordersSeenDay = 40; s.timeMs = 1000;
   s.permits = C.PERMITS.map(p => p.id);
   s.boatOwned = s.trawlerSurveyed = s.trawlerOwned = s.harpoonOwned = true;
+  s.boat = { x: -40, z: 170, heading: 1.2 }; s.seaFinds = ["bottle_west", "crate_bay"]; s.riding = "boat"; s.player = { x: -40, z: 170, facing: 0.5, area: "land" }; // sailing in the real sea
   for (const id of Object.keys(C.VEHICLES)) s.vehicles[id] = true;
   for (const slot of C.GEAR_SLOTS) s.gear[slot] = C.GEAR[slot].length - 1;
   s.bag = C.BAGS.length - 1;
@@ -62,7 +63,7 @@ function richSave() {
   s.villagerTalk = { oldAbe: { days: [1, 2], count: 2, given: ["legend_old_whiskers:time+gear"], lastHint: 2, lastLine: 3 }, beachKiosk: { days: [2], count: 1, given: [], lastHint: -1, lastLine: 0 } };
   s.hero = "guy";
   s.look = { hero: "guy", skin: "brown", face: "beard", hair: "shag", hairColor: "teal", top: "jacket", topColor: "plum", bottom: "cargo", bottomColor: "pine", shoes: "deckBoots", shoeColor: "red", hat: "flatcap", hatColor: "sun", layer: "anglerVest", neck: "compass", wrist: "goldBangle", back: "none" };
-  s.wardrobe = { unlocked: ["layer:anglerVest", "neck:compass", "wrist:goldBangle", "hat:minerHat"], seen: ["neck:compass"] };
+  s.wardrobe = { unlocked: ["layer:anglerVest", "neck:compass", "wrist:goldBangle", "hat:minerHat", "hat:captainCap"], seen: ["neck:compass"] };
   s.nextFishUid = uid;
   s.projects = { forestPier: { paid: 6000, handed: Array(5).fill("forestLake"), stage: 3, done: true }, oldMine: { paid: 2000, handed: ["highland", "big"], stage: 1, done: false }, islandBridge: { paid: 400000, handed: ["legend"], stage: 3, done: true }, lighthouse: { paid: 80000, handed: ["sea", "sea", "sea", "offshore"], stage: 4, done: true } };
   s.projectPins = ["oldMine:coins", "oldMine:highland"]; // oldMine is open and unfinished here
