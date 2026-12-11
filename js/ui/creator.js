@@ -247,11 +247,18 @@ export function createCreator(handlers = {}) {
     setBusy: value => { busy = value; },
     confirm: () => confirm.click(),
     /** Resolves with the chosen look, or null when the player goes back. */
-    open({ look: startLook, mode = "new", state = null } = {}) {
+    open({ look: startLook, mode = "new", state = null, select = null } = {}) {
       if (dialog.open) return Promise.resolve(null);
       owner = state ?? { wardrobe: emptyWardrobe() };
       look = enforceLook(startLook, owner);
       tab = "body";
+      const [pickRow, pickId] = String(select ?? "").split(":");
+      const pick = ROW[pickRow]?.list.find(o => o.id === pickId);
+      if (pick && unlocked(pickRow, pickId)) { // opened from the home board: that tab, that piece worn
+        look = { ...look, [pickRow]: pickId };
+        tab = TABS.find(t => t.rows.includes(pickRow)).id;
+        markSeen(owner, [optionKey(pickRow, pickId)]);
+      }
       const wardrobe = mode === "mirror";
       title.textContent = wardrobe ? "At the mirror" : "Who goes fishing?";
       cancel.textContent = wardrobe ? "Cancel" : "Back";
@@ -268,7 +275,8 @@ export function createCreator(handlers = {}) {
         }, { once: true });
         dialog.showModal();
         mountPreview();
-        rowsEl.querySelector('.creator-opt[aria-checked="true"]')?.focus({ preventScroll: true });
+        const wanted = pick && rowsEl.querySelector(`.creator-opt[data-key="${pickRow}"][data-id="${pickId}"]`);
+        (wanted ?? rowsEl.querySelector('.creator-opt[aria-checked="true"]'))?.focus({ preventScroll: true });
       });
     },
   };

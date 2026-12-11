@@ -143,11 +143,11 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
   }
 
   /** The mirror at home: the character creator on the current look, free of charge. Confirming puts the new look on the hero. */
-  async function openMirror() {
+  async function openMirror(select = null) {
     if (gameMenu.creatorOpen()) return;
     input.releaseAll();
     audio.play("mirrorOpen");
-    const look = await gameMenu.openCreator({ look: state.look, mode: "mirror", state }); // the creator marks the pieces it showed as seen
+    const look = await gameMenu.openCreator({ look: state.look, mode: "mirror", state, select }); // the creator marks the pieces it showed as seen
     input.releaseAll();
     if (!look) return;
     state.look = enforceLook(look, state); // a locked piece never reaches the hero

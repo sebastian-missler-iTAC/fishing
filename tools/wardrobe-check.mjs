@@ -10,7 +10,7 @@ import * as C from "../js/game/content.js";
 import { SECRETS, LETTERS } from "../js/game/letters.js";
 import { LOOK_ROWS, LOCKED_OPTIONS, optionsFor } from "../js/game/look.js";
 import { createState } from "../js/game/state.js";
-import { checkUnlocks, grant, isUnlocked, ruleMet, enforceLook, WARDROBE_KEYS } from "../js/game/wardrobe.js";
+import { keyForReward, checkUnlocks, grant, isUnlocked, ruleMet, enforceLook, WARDROBE_KEYS } from "../js/game/wardrobe.js";
 import { xpToNext } from "../js/game/skills.js";
 
 let failures = 0;
@@ -66,6 +66,14 @@ for (const project of C.PROJECTS.filter(p => !p.later)) if (!used.project.has(pr
 // Sources are varied: secrets, projects, milestones, levels, discoveries, letters and legends all feed the wardrobe.
 const kinds = new Set(LOCKED_OPTIONS.flatMap(e => needsOf(e.option.unlock).map(r => Object.keys(r).find(k => k !== "hint"))));
 for (const kind of ["secret", "project", "milestone", "level", "fish", "letters", "legends"]) if (!kinds.has(kind)) fail("no piece is earned by", kind);
+
+// The home board and the projects tag their rewards with the piece they hand out (keyForReward): both directions must agree.
+for (const { key, option } of LOCKED_OPTIONS) {
+  const r = option.unlock;
+  for (const kind of ["secret", "milestone", "project"]) if (r[kind] && keyForReward(kind, r[kind]) !== key) fail("keyForReward disagrees with the rule", `${kind} ${r[kind]} -> ${keyForReward(kind, r[kind])}, want ${key}`);
+}
+for (const secret of SECRETS) if (!keyForReward("secret", secret.id)) fail("a keepsake on the board has no wearable tag", secret.id);
+if (keyForReward("secret", "nope") !== null || keyForReward("milestone", undefined) !== null) fail("keyForReward must return null for unknown rewards");
 
 // --- Reachability ------------------------------------------------------------------------------------------------
 const fresh = createState(1);

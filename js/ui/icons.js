@@ -91,6 +91,7 @@ export const ICONS = {
   harpoon: svg(`<path d="M4 20 17.5 6.5" stroke="#7a5638"/><path d="M16 4.5 21 3l-1.5 5-2 .5-2-2Z" fill="#9aa0a6" stroke="#5f656b"/><path d="M15.5 9.5l-1-2.5M14.5 8.5l-2.5-1" stroke="#5f656b"/><path d="M3 18c1.5 0 2 1.5 1 3" fill="none" stroke="#cdb58a"/>`),
   whale: svg(`<path d="M2.5 13c0-4 4-6 9-6 5.5 0 8 3 8 6.5 0 2-1.5 3.5-4 3.5H7c-2.5 0-4.5-1.5-4.5-4Z" fill="#5a6c86" stroke="#2e3848"/><path d="M19.5 11.5c1-1.5 2.2-2 2.5-3.5-1.5.4-2.2 1-2.8 2" fill="#5a6c86" stroke="#2e3848"/><path d="M5 14.5c2 1.3 6 1.6 10 1" fill="none" stroke="#dfe4ea"/><circle cx="6.5" cy="11.5" r="1" fill="#15130f"/><path d="M9 6c0-1.5-.8-2.5-1.8-3M9 6c0-1.5.8-2.5 1.8-3" fill="none" stroke="#9fd0ee"/>`),
   trawler: svg(`<path d="M2 14h20l-3 5.5H5Z" fill="#8a3a30" stroke="#4a1e18"/><path d="M2.5 15.5h19" stroke="#e9e1cf"/><rect x="6" y="8" width="7" height="6" fill="#e9e1cf" stroke="#4a4a4a"/><rect x="7" y="9" width="5" height="2" fill="#46586a"/><path d="M9.5 8V3.5M8 4.5h3" stroke="#2a2c30"/><rect x="14.5" y="10" width="2" height="4" fill="#8a3a30" stroke="#4a1e18"/>`),
+  hanger: svg(`<path d="M12 8.500V7a2 2 0 1 1 2 2M12 8.500 3.500 15a1.500 1.500 0 0 0 1 2.700h15a1.500 1.500 0 0 0 1-2.700Z" ${ink}/>`),
   lock: svg(`<rect x="5" y="10.5" width="14" height="10" rx="2" ${ink}/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" ${ink}/>`),
 
   // Village restoration projects (full colour)

@@ -961,6 +961,18 @@ body.at-title :is(.hud, .hotbar, .hud-buttons, .action-btn, .joystick, .toasts, 
 .milestones { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
 .milestone { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: var(--ui-cell); border: 2px solid var(--ui-border); font-size: 12px; color: var(--ink-soft); }
 .milestone .ico { width: 20px; height: 20px; }
+.board-hint { display: flex; align-items: center; gap: 5px; margin: 0; padding: 3px 14px 0; font-size: var(--ui-xs, 12px); }
+.board-hint .ico { width: 15px; height: 15px; }
+.wear-tag { position: relative; display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; padding: 1px 7px 1px 5px; max-width: 100%;
+  border: 1px solid var(--ui-border); border-radius: 999px; background: var(--paper); color: var(--ink); font: inherit; font-size: 11px; font-weight: 700; }
+.wear-tag .ico { width: 14px; height: 14px; flex: none; }
+.wear-tag span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wear-tag.locked { border-style: dashed; color: var(--ink-soft); background: var(--paper-2); }
+.wear-tag.locked > span { opacity: .75; }
+.wear-tag.new { border-color: #d9743c; }
+.wear-tag.open:hover, .wear-tag.new:hover { background: #fff6d8; }
+.wear-tag .new-dot { position: static; flex: none; }
+.wear-tag:focus-visible { outline: 2px solid #3c5849; outline-offset: 2px; }
 .milestone b { display: block; font-size: 13px; color: var(--ink); }
 .milestone.done { border-color: #e2b84a; background: linear-gradient(var(--ui-cell), #fff1c8); }
 .milestone .ms-count { font-weight: 800; font-variant-numeric: tabular-nums; }

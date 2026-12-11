@@ -108,4 +108,7 @@ export const toastText = keys => {
   return keys.length === 1 ? `New outfit: ${names[0]} (try it at the mirror)` : `${keys.length} new outfits at the mirror`;
 };
 
+/** The wardrobe key a board reward hands out, or null: kind is "secret", "milestone" or "project" (the three the home board and projects show). */
+export const keyForReward = (kind, id) => (id == null ? null : LOCKED_OPTIONS.find(e => e.option.unlock[kind] === id)?.key ?? null);
+
 export const rowOf = key => ROW_BY_KEY.get(OPTION_BY_KEY.get(key)?.row) ?? null;

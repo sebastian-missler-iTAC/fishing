@@ -157,6 +157,8 @@ const ui = createUI({
   buyBag() {
     if (economy.buyBag(state)) { ui.toast(`${content.BAGS[state.bag].name}: ${economy.bagCapacity(state)} slots`); audio.play("buy"); afterChange(); }
   },
+  /** A wearable tag on the home board: the mirror opens on that piece. */
+  wearPiece(key) { openMirror(key); },
   claimMilestone(id) {
     if (!claimMilestone(state, id)) { audio.play("denied"); return; }
     const m = content.MILESTONES.find(x => x.id === id);
