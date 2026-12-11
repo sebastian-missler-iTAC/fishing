@@ -3,7 +3,7 @@
 import { createState, deserialize, serialize } from "../js/game/state.js";
 import { KEEPER_CLUES, learnClues, unknownKeys } from "../js/game/clues.js";
 import { makeCast } from "../js/game/life.js";
-import { SMALL_TALK, hintGap, poolFor, talkTags, talkTurn } from "../js/game/talk.js";
+import { HINTS_PER_DAY, SMALL_TALK, hintDue, hintGap, poolFor, talkTags, talkTurn } from "../js/game/talk.js";
 import { SHOPS } from "../js/game/content.js";
 import { TUTORIAL_STEPS, STEP_IDS, stepTip, startTutorial, introPending, completeIntro, gateReason, leashed, GATED_TYPES, LEASH_RADIUS, STORY_CARDS, introLines, gateLines, BEATS, INTRO_CHOICES, completeStep, currentStep, replayTutorial, sanitizeTutorial } from "../js/game/tutorial.js";
 import { INTERACTIONS, WORLD } from "../js/game/world.js";
@@ -13,7 +13,9 @@ let bad = 0;
 const fail = msg => { bad++; if (bad <= 40) console.error("FAIL", msg); };
 const WEATHERS = ["clear", "rain", "fog", "storm"];
 const BUCKETS = ["dawn", "day", "dusk", "night"];
-const DAYS = 14; // every clue must be reachable by talking once a day for this long
+const DAYS = 40; // every clue of one speaker must be reachable by talking once a day for this long
+const SIM_DAYS = 30; // the whole village, everybody every day
+const ALL_BY_DAY = 28; // ... and every clue is out by then (a game of ~25 hours is ~60 days of 24 minutes)
 const SEEDS = [1, 12345, 987654321];
 
 // Every speaker: villagers from the cast, keepers by shop id.
@@ -45,36 +47,74 @@ for (const [id, speaker] of speakers) {
     const same = (x, y) => x && y && ["days", "given", "count", "lastHint", "lastLine"].every(k => JSON.stringify(x[k]) === JSON.stringify(y[k]));
     if (!same(reloaded.villagerTalk[id], a.villagerTalk[id])) fail(`${id}: talk memory lost in save/reload`);
 
-    // 3. The first conversation hands out at most the first still-unknown clue, never two.
-    const first = fresh(seed);
-    const turn = talkTurn(first, id, "rain", speaker);
-    const said = speaker.clues.filter(c => turn.line.includes(c.text));
-    if (said.length > 1) fail(`${id}: ${said.length} hints at the first talk`);
-    if (speaker.clues.length && turn.clue !== speaker.clues[0]) fail(`${id}: first talk gave ${turn.clue?.speciesId ?? "nothing"} instead of the first clue`);
-    if (turn.clue && !turn.line.includes(turn.clue.text)) fail(`${id}: clue text missing from the line`);
-    // Talking again the same day never gives another hint, and never repeats the last line twice in a row.
-    let last = turn.text;
-    for (let i = 0; i < 12; i++) {
-      const again = talkTurn(first, id, i % 2 ? "fog" : "clear", speaker);
-      if (again.clue) fail(`${id}: second hint on the same day`);
-      if (again.text && again.text === last && pool.length > 4) fail(`${id}: repeated "${last}" back to back`);
-      last = again.text;
+    // 3. A first meeting never hands out a hint (any day, any level), and nobody hints on the first in-game day.
+    for (const [day, xp] of [[0, 0], [1, 0], [5, 0], [9, 99999]]) {
+      const first = fresh(seed); first.day = day; first.xp = xp;
+      if (hintDue(first, id, speaker)) fail(`${id}: badge due before ever meeting (day ${day})`);
+      const turn = talkTurn(first, id, "rain", speaker);
+      if (turn.clue || speaker.clues.some(c => turn.line.includes(c.text))) fail(`${id}: hint at the first meeting (day ${day})`);
+      if (turn.repeat || !turn.line) fail(`${id}: first meeting must be plain small talk`);
+      // Talking again the same day never gives a hint, only repeat lines (several of them), and the entry does not advance.
+      const before = JSON.stringify(first.villagerTalk[id].days), seen = new Set();
+      for (let i = 0; i < 24; i++) {
+        const again = talkTurn(first, id, i % 2 ? "fog" : "clear", speaker);
+        if (again.clue || !again.repeat || speaker.clues.some(c => again.line.includes(c.text))) fail(`${id}: same-day talk was not a plain repeat line`);
+        if (hintDue(first, id, speaker)) fail(`${id}: badge due right after talking`);
+        seen.add(again.line);
+      }
+      if (seen.size < 3) fail(`${id}: repeat lines do not rotate`);
+      if (JSON.stringify(first.villagerTalk[id].days) !== before || first.villagerTalk[id].lastHint !== -1) fail(`${id}: spamming advanced the talk memory`);
     }
 
-    // 4. Talking once a day teaches every clue within DAYS days, with no more than one hint per day.
+    // 4. Talking once a day (alone) teaches every clue within DAYS days, one per 2-4 days, the first one not before the third day.
     const s = fresh(seed);
     const given = [];
-    for (let day = 1; day <= DAYS; day++) {
+    for (let day = 0; day <= DAYS; day++) {
       s.day = day;
+      const due = hintDue(s, id, speaker);
       const t = talkTurn(s, id, WEATHERS[day % 4], speaker);
+      if (due !== !!t.clue) fail(`${id}: badge (${due}) disagrees with the talk (${!!t.clue}) on day ${day}`);
       if (t.clue) { given.push(day); learnClues(s, t.clue.speciesId, t.clue.facts); }
     }
     for (const c of speaker.clues) if (unknownKeys(s, c.speciesId, c.facts).length) fail(`${id}: ${c.speciesId} not reachable in ${DAYS} days (seed ${seed})`);
     if (given.length !== speaker.clues.length) fail(`${id}: ${given.length} hints for ${speaker.clues.length} clues`);
-    for (let i = 1; i < given.length; i++) if (given[i] - given[i - 1] > 2 || given[i] - given[i - 1] < 1) fail(`${id}: hint gap ${given[i] - given[i - 1]}`);
-    for (let n = 0; n < speaker.clues.length; n++) if (hintGap(s, id, n) < 1 || hintGap(s, id, n) > 2) fail(`${id}: bad hint gap`);
+    if (given.length && given[0] < 2) fail(`${id}: first hint on day ${given[0]}`);
+    for (let i = 1; i < given.length; i++) if (given[i] - given[i - 1] > 4 || given[i] - given[i - 1] < 2) fail(`${id}: hint gap ${given[i] - given[i - 1]}`);
+    for (let n = 0; n < speaker.clues.length; n++) if (hintGap(s, id, n) < 2 || hintGap(s, id, n) > 4) fail(`${id}: bad hint gap`);
   }
 }
+
+// 4b. The whole village: a player who talks to everybody every day (and spams the talk button) over 30 days, at level 0.
+const total = [...speakers.values()].reduce((n, s) => n + s.clues.length, 0);
+const report = [];
+for (const seed of SEEDS) {
+  const s = fresh(seed);
+  const perDay = [];
+  const ids = [...speakers.keys()];
+  for (let day = 0; day < SIM_DAYS; day++) {
+    s.day = day;
+    let n = 0;
+    for (let k = 0; k < ids.length; k++) {
+      const id = ids[(k + day * 7) % ids.length]; // a different order each day
+      for (let spam = 0; spam < 3; spam++) {
+        const t = talkTurn(s, id, WEATHERS[day % 4], speakers.get(id));
+        if (spam && t.clue) fail(`seed ${seed}: spam talk revealed a hint (${id}, day ${day})`);
+        if (t.clue) { n++; learnClues(s, t.clue.speciesId, t.clue.facts); }
+      }
+    }
+    perDay.push(n);
+  }
+  if (perDay[0] !== 0) fail(`seed ${seed}: ${perDay[0]} hints on the first in-game day`);
+  if (Math.max(...perDay) > HINTS_PER_DAY) fail(`seed ${seed}: ${Math.max(...perDay)} hints in one day (limit ${HINTS_PER_DAY})`);
+  const sum = perDay.reduce((a, b) => a + b, 0), last = perDay.findLastIndex(n => n > 0) + 1;
+  if (sum !== total) fail(`seed ${seed}: only ${sum} of ${total} hints in ${SIM_DAYS} days`);
+  if (last > ALL_BY_DAY) fail(`seed ${seed}: last hint on day ${last} (limit ${ALL_BY_DAY})`);
+  // A typical hour is 2.5 game days: the first hour must not be dry or flooded.
+  const early = perDay.slice(0, 5).reduce((a, b) => a + b, 0);
+  if (early < 2 || early > 8) fail(`seed ${seed}: ${early} hints in the first 5 days`);
+  report.push(`seed ${seed}: ${sum}/${total} hints, last on day ${last}, max ${Math.max(...perDay)}/day, per day ${perDay.join("")}`);
+}
+console.log(report.join("\n"));
 
 // 5. A save with broken talk data loads cleanly.
 for (const junk of [null, 5, [], { x: 5 }, { oldAbe: { days: "no", count: -3, given: [1, {}], lastHint: 1e9, lastLine: NaN } }, { "bad key!": { days: [1] } }]) {
