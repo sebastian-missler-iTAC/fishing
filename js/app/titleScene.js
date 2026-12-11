@@ -11,8 +11,9 @@ const STILL = { paid: 0, handed: [], stage: 0, done: true };
 const DRIFT_S = 70;        // seconds for one slow sway of the camera
 const YAW = 0.085;         // radians of orbit to each side (about 5 degrees)
 const SLIDE = 2.4;         // world units of sideways drift to each side
-const TIME_SPEED = 0.5;    // game clock speed while the title shows (villagers keep walking, the light slowly warms)
-const LAST_LIGHT = 0.745;  // the clock stops here, before the evening turns dark
+const TIME_SPEED = 1;      // game clock speed while the title shows: real time, so the villagers' feet match their ground speed
+const LAST_LIGHT = 0.745;  // the clock wraps back to the spot's hour here, before the evening turns dark (it never stops: a stopped
+                           // clock froze the villagers' poses while their walk animation kept going, so they walked in place)
 const VISIT_KEY = "driftwood-cove-title-visit";
 
 // Each spot: the hour (`f`, fraction of the day), the view height relative to the game's (`zoom`), where the camera looks (`focus`) and
@@ -58,7 +59,8 @@ export function createTitleScene({ game, renderer, syncProjects }) {
 
   /** Once per drawn title frame: the slow clock, the wide view and the drifting camera for `renderer.render({ title })`. */
   function frame(dt, elapsed) {
-    if (dayFraction(state.timeMs) < LAST_LIGHT) advanceTime(state, dt * 1000 * TIME_SPEED);
+    advanceTime(state, dt * 1000 * TIME_SPEED);
+    if (dayFraction(state.timeMs) >= LAST_LIGHT) state.timeMs = Math.floor(spot.f * DAY_LENGTH_MS); // the villagers re-seat for the new hour (a time jump)
     renderer.setTitleView(spot.zoom);
     const phase = reduced ? 0 : Math.sin((elapsed / DRIFT_S) * Math.PI * 2);
     camera.x = spot.focus.x; camera.y = spot.focus.y; camera.z = spot.focus.z;

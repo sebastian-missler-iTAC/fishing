@@ -419,10 +419,10 @@ export function createUI(handlers) {
           <button type="button" class="primary" data-sell-cooler ${n ? "" : "disabled"}>Sell cooler</button></div>`);
     }
     if (state.inventory.some(f => f.kind === "game") && shop.sells !== "game") {
-      el.market.insertAdjacentHTML("afterbegin", `<p class="rate-note" title="Hugo at the Hunter's Lodge pays full price for animals">${ICONS.paw}<b>${pct(KIOSK_RATE)}</b> for animals · Hugo pays more</p>`);
+      el.market.insertAdjacentHTML("afterbegin", `<p class="rate-note">${ICONS.paw}Animals pay <b>${pct(1 - KIOSK_RATE)} less</b> here than at ${SHOP_BY_ID.hunter.keeper}'s lodge.</p>`);
     }
     if (rate < 1) {
-      el.market.insertAdjacentHTML("afterbegin", `<p class="rate-note" title="Kiosks pay ${pct(KIOSK_RATE)} of the price">${ICONS.coin}<b>${pct(rate)}</b> village shops pay more</p>`);
+      el.market.insertAdjacentHTML("afterbegin", `<p class="rate-note">${ICONS.coin}This kiosk pays <b>${pct(1 - rate)} less</b> than ${SHOP_BY_ID.store.keeper}'s shop.</p>`);
     }
   }
 
