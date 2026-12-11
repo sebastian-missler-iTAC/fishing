@@ -340,6 +340,7 @@ export function createWorldAudio(ctx, destination, { ambience = true, effectsDes
   // graph. Restarting during that fade retires the old graph immediately.
   const bikeMachine = { speed: 0, next: 0 };
   const truckMachine = { speed: 0, next: 0 };
+  const boatMachine = { speed: 0, next: 0 };
 
   function vehicleGraph() {
     const bus = gain(0, effects);
@@ -486,6 +487,37 @@ export function createWorldAudio(ctx, destination, { ambience = true, effectsDes
     stop() { stopVehicle(truckMachine); },
   };
 
+  // The outboard: a low triangle hum with a rough sawtooth burble under it; the hull's wash is the filtered noise bus every vehicle has.
+  function tuneBoat(machine) {
+    const { speed, graph } = machine;
+    smooth(graph.engine.pitch, 48 + speed * 52, 0.14);
+    smooth(graph.engine.cutoff, 190 + speed * 360, 0.14);
+    smooth(graph.engine.level, 0.07 + speed * 0.09, 0.1);
+    smooth(graph.burble.pitch, 24 + speed * 26, 0.14);
+    smooth(graph.burble.level, 0.03 + speed * 0.05, 0.1);
+    smooth(graph.roll.gain, 0.025 + speed * 0.17, 0.12);
+    smooth(graph.color.frequency, 360 + speed * 820, 0.12);
+  }
+  const boat = {
+    start() {
+      startVehicle(boatMachine, machine => {
+        machine.graph.engine = motor(machine.graph, "triangle", 0, 240);
+        machine.graph.burble = motor(machine.graph, "sawtooth", 0, 150);
+        tuneBoat(machine);
+      });
+    },
+    setSpeed(speed) {
+      boatMachine.speed = unit(speed);
+      if (boatMachine.graph) tuneBoat(boatMachine);
+    },
+    horn() {
+      const options = { owner: boatMachine, attack: 0.07, decay: 0.45, shape: "triangle" };
+      tone(effects, 196, 188, 0.1, options);
+      tone(effects, 262, 250, 0.055, options);
+    },
+    stop() { stopVehicle(boatMachine); },
+  };
+
   const sfx = {
     castWhoosh(power) {
       const strength = unit(power);
@@ -561,6 +593,7 @@ export function createWorldAudio(ctx, destination, { ambience = true, effectsDes
     clearInterval(timer);
     stopVehicle(bikeMachine, true);
     stopVehicle(truckMachine, true);
+    stopVehicle(boatMachine, true);
     for (const voice of voices) releaseVoice(voice, true);
     for (const { source, color, volume } of beds) {
       source.stop();
@@ -575,5 +608,5 @@ export function createWorldAudio(ctx, destination, { ambience = true, effectsDes
     layers = biomeBuses = output = noiseBuffer = null;
   }
 
-  return { setBiome, setWaterfall, setRiverFlow, setWind, setTimeOfDay, setWeather, setActive, wildlifeCue, bike, truck, sfx, dispose };
+  return { setBiome, setWaterfall, setRiverFlow, setWind, setTimeOfDay, setWeather, setActive, wildlifeCue, bike, truck, boat, sfx, dispose };
 }

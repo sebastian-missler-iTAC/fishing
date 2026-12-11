@@ -129,6 +129,7 @@ function hatIcon(id, color) {
     hardHat: path("M5.5 16Q5.5 7 12 7t6.5 9ZM3 16h18v2.2H3Z", color) + detail("M12 7v9M8.6 8.4 9.4 16m6-7.6L14.6 16", lineColor),
     ternCap: path("M4 14.7Q5 8.1 12 8.1c4.8 0 6.7 3.3 6.8 7.3-5-.8-10 2.2-14.8.3Z", color)
       + path("M12 15q6.6-2.1 9 1.7-4.4 2.1-9-1.7Z", shade(color, .9)) + path("M15.5 8.5C17.5 3 20.5 2.5 21.5 3c-.5 4-3 7-5.5 7Z", "#f4f0e6") + detail("M16 9.5l4.5-5.5", "#9a9080"),
+    captainCap: path("M5 14.5Q5 7 12 7t7 7.5Z", "#2d3a55") + path("M5 14.5h14v2H5Z", "#e8e2d0") + path("M6 16.5h12l1.5 2H4.5Z", "#1d2638") + path("M10.5 9.8h3v2.8h-3Z", "#e3b653"),
     keeperCap: path("M5 14.5Q5 7 12 7t7 7.5Z", "#f3efe4") + path("M5 14.5h14v2H5Z", "#2d3646") + path("M6 16.5h12l1.5 2H4.5Z", "#2d3646") + path("M10.5 10.5h3v2.5h-3Z", "#d9a14d"),
     rangerHat: path("M2 16.5Q6 13 12 14t10 2.5q-10 4-20 0Z", color) + path("M7.5 14.5Q7.8 7.5 12 7.5t4.5 7q-4.5 1.8-9 0Z", color) + detail("M7.8 12.8q4.2 1.4 8.4 0", "#2f2a27"),
     beret: path("M4 14C3.5 8.5 9 6 14 6.5s6.5 3 5.5 6.8C16 16 8 16.5 4 14Z", color) + detail("M12.5 6.5v-2", lineColor) + detail("M5 14q7 1.8 14.5-.8", lineColor),

@@ -476,7 +476,59 @@ I never learned their names. Perhaps you will.`,
       { speciesId: "sea_lionfish", facts: ["time"] },
     ],
   },
+  // Messages in bottles that drift on the open sea: found by driving a boat into them (js/game/seaLife.js SEA_FINDS), never fished up.
+  {
+    id: "sea_bottle_west",
+    kind: "bottle",
+    location: "offshore",
+    title: "Tide Table, Third Page",
+    from: "A deckhand called Pim",
+    body: `To whoever's boat this bumps into,
+
+The cove has a slow current that runs west after the evening bell. If you let the engine idle and drift with it, you end up in the quiet bay beyond the old pier, where the water goes dark and the bass get strange ideas about hooks.
+
+Do not tell the captain I wrote this on his tide table.`,
+  },
+  {
+    id: "sea_bottle_east",
+    kind: "bottle",
+    location: "offshore",
+    title: "A Sailor's Complaint",
+    from: "Cook, of the Gull",
+    body: `Dear sea,
+
+Please stop eating my hats. That is the third this month. The first went to a wave, the second to a gull, and the third I swear was taken by a very polite tuna.
+
+If you are reading this, you may keep the hat. Send back the biscuit tin.`,
+  },
+  {
+    id: "sea_bottle_deep",
+    kind: "bottle",
+    location: "offshore",
+    title: "Where the Captain's Bell Rests",
+    from: "Captain Marek Voss",
+    body: `If this reaches land, then I did a better job at sealing a bottle than at steering a ship.
+
+The Gull went down in the western bay, in water so still you could count the gulls on it. We saved the crew, the crates and the cat. I kept my cap, my log and my bell, and left them with the wreck so the sea has something to ring.
+
+Look for the mast that still stands. Come slowly. She is old and proud.`,
+  },
+  {
+    id: "captains_last_entry",
+    kind: "bottle",
+    location: "offshore",
+    title: "The Captain's Last Entry",
+    from: "Captain Marek Voss",
+    body: `Log, last entry.
+
+The Gull rides the bottom now and I am content. Forty years on this sea, and the best catch was never a fish: it was an evening in the western bay with the engine off and the lantern lit.
+
+Whoever finds this, the cap is yours. Wear it on the water. It knows the way home.`,
+  },
 ];
+
+/** Letters that float on the open sea (bottle finds): they join the collection by boat only, never by fishing. */
+export const SEA_LETTER_IDS = new Set(["sea_bottle_west", "sea_bottle_east", "sea_bottle_deep"]);
 
 export const SECRETS = [
   { id: "secret_falls_cave", type: "waterfall", glint: { x: -2.2, y: 1.5, z: 1.3 }, reward: { letterId: "journal_at_skyfall", text: "An angler's journal rests in a dry niche beside three old cuts in the rock." } },
@@ -494,6 +546,7 @@ export const SECRETS = [
   // Project places. The log has no spot on the map: the finished lighthouse's door is its own interaction (`project` gates it, see secretAvailable).
   { id: "secret_keepers_log", type: "log", project: "lighthouse", place: "Lighthouse, the keeper's log", reward: { coins: 250, letterId: "keepers_last_log", text: "Inside the door, a salt-stiff log book lies open on the keeper's desk, a pencil still in the crease." } },
   { id: "secret_tern_nest", type: "nest", reward: { coins: 120, letterId: "tern_nest_note", text: "Three speckled eggs in a ring of driftwood, and a folded note tucked underneath. The terns circle but do not mind." } },
+  { id: "secret_captains_wreck", type: "seawreck", at: { x: 0, z: 3.2 }, reward: { coins: 220, letterId: "captains_last_entry", text: "The Gull's mast still stands out of the water. A brass bell hangs in its rigging, and a captain's cap rests under it, dry as a bone." } },
   { id: "secret_miners_journal", type: "journal", area: "mine", place: "Old Mine, Underground Lake", reward: { letterId: "miners_journal", cosmetic: { id: "miners_hat", name: "Miner's Hat" }, text: "On a ledge across the black water, a miner's hat keeps watch over an open shift book. A lantern still glows beside it." } },
 ];
 
@@ -528,7 +581,7 @@ export function rollNote(rng, ground, foundIds) {
 
 export function pickLetter(rng, location, foundIds) {
   const eligible = LETTERS.filter(letter =>
-    letter.location === location && !secretLetterIds.has(letter.id) && !hasId(foundIds, letter.id));
+    letter.location === location && !secretLetterIds.has(letter.id) && !SEA_LETTER_IDS.has(letter.id) && !hasId(foundIds, letter.id));
   return eligible.length ? rng.pick(eligible) : null;
 }
 
@@ -549,7 +602,7 @@ export const SECRET_LABELS = {
   waterfall: "Step behind the falls", stump: "Reach into the stump", bridge: "Look under the bridge", dig: "Dig here",
   wreck: "Search the wreck", rock: "Look at the stones", mine: "Look at the stone slab", tidepool: "Search the tide pools",
   mushroom: "Look at the mushroom ring", tree: "Peek into the hollow",
-  cache: "Open the prospector's cache", journal: "Read the miner's journal", log: "Open the keeper's log", nest: "Peek at the nest",
+  seawreck: "Search the wreck", cache: "Open the prospector's cache", journal: "Read the miner's journal", log: "Open the keeper's log", nest: "Peek at the nest",
 };
 export const DIG_HINT = "The ground looks disturbed… maybe a map would help.";
 

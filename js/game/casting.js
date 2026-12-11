@@ -50,7 +50,9 @@ export function aimAt(state, facing, charge) {
   const aim = { kind: "land", x, z, y: p.area === "land" ? standHeight(x, z) : 0, distance, facing, ox: p.x, oz: p.z, area: p.area };
   const w = waterFor(x, z, p.area);
   if (!w) return aim;
-  Object.assign(aim, { y: w.y, location: w.location, zone: w.zone, name: LOCATION_LABELS[w.location] });
-  if (!hasPermit(state, w.location)) return { ...aim, kind: "locked" };
+  // From the boat every cast in the sea is an offshore cast (the deeper pool), wherever it lands; from land and docks it is the shore sea.
+  const location = state.riding === "boat" && w.location === "sea" ? "offshore" : w.location;
+  Object.assign(aim, { y: w.y, location, zone: w.zone, name: LOCATION_LABELS[location] });
+  if (!hasPermit(state, location)) return { ...aim, kind: "locked" };
   return { ...aim, kind: "water", depth: depthAt(x, z, p.area), pier: castSite(state, x, z, w.location) }; // pier: the finished site this cast belongs to (its fish bite)
 }

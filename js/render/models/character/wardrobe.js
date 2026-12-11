@@ -25,6 +25,14 @@ const HAT_MAKERS = {
     bead(hat.userData.factory, hat, 0, .52, .52, .045, .045, .02, GOLD_LIGHT);
     return hat;
   },
+  captainCap(look) {
+    const hat = buildNpcHat('captain', look.hatColor);
+    const add = hat.userData.factory;
+    bead(add, hat, 0, .52, .52, .06, .06, .024, GOLD_LIGHT);
+    bead(add, hat, -.1, .5, .5, .035, .035, .02, GOLD_LIGHT);
+    bead(add, hat, .1, .5, .5, .035, .035, .02, GOLD_LIGHT);
+    return hat;
+  },
   rangerHat: look => buildNpcHat('ranger', look.hatColor),
   beret: look => buildNpcHat('beret', look.hatColor),
   bandana: look => buildNpcHat('bandana', look.hatColor),

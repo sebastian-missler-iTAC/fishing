@@ -269,6 +269,15 @@ export function makeSecretProp(type) {
       k.part(G.cyl(0.03, 0.03, 1.5, 5), P.woodLight, [0.5, 0.3, 0.65], [0.2, 0, 1.2]);
       rock(k, -1.1, 0.5, 0.3); rock(k, 1.2, -0.6, 0.26);
       break;
+    case "seawreck": // the Gull: a sunken fishing boat, only its mast, a bell and a tilted piece of hull show above the sea
+      k.part(G.cyl(0.08, 0.11, 3.4, 6), P.woodLight, [0.2, 1.5, 0], [0, 0, 0.1]);
+      k.part(G.cyl(0.04, 0.04, 1.6, 5), P.woodDark, [0.2, 2.6, 0], [0, 0, Math.PI / 2 - 0.15]);
+      k.part(G.cyl(0.13, 0.19, 0.2, 7), P.gold, [-0.4, 2.35, 0]);
+      k.part(G.box(0.7, 0.4, 0.02), P.woodLight, [0.9, 3.0, 0.02], [0, 0, 0.1]);
+      k.part(G.box(2.6, 0.26, 1.0), P.plank, [-0.2, 0.05, 0.1], [0.1, 0, -0.2]);
+      for (const z of [-0.5, 0.65]) k.part(G.box(2.6, 0.5, 0.08), P.wood, [-0.2, 0.25, z], [0.1, 0, -0.2]);
+      rock(k, -1.7, 0.4, 0.22);
+      break;
     case "rock":
       for (let i = 0; i < 5; i++) {
         const a = i * 1.257, h = 1.1 + (i % 3) * 0.35;

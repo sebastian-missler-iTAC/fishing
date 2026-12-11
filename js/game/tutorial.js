@@ -256,6 +256,7 @@ export function tipsFor(state) {
   add(state.permits.includes("forestLake") && !!next, "permit", next ? `Next permit: ${next.name} for ${price(next.price)} coins at the Permit Office.` : "");
   add(true, "rod", "Aim with the mouse, hold the mouse button (or Space) to charge a cast and let go to throw. A longer hold throws further, and long casts into deep water can bring rarer fish.");
   add(state.permits.includes("sea") && !state.boatOwned, "boat", `Captain Olsen sells a boat at the dock for ${price(BOAT_PRICE)} coins.`);
+  add(state.boatOwned, "boat", "Board your boat at the end of the sea dock (E). W gas, S brake and reverse, A and D steer; casts from the boat catch offshore fish, a line out drops the anchor, R sends the boat home.");
   add(state.boatOwned && !state.trawlerOwned, "trawler", "The old pier has a wreck. Fix it up to reach the Deep Trench.");
   add(true, "rod", "Finn at Hook & Reel sells rods, reels, lines and bait. Press B to switch bait; kiosks sell it too.");
   add(true, "pin", "Every matching catch counts toward your orders, so sell fish whenever you like.");
@@ -358,7 +359,7 @@ export function guideRoute(from, to) {
   return [...path, goal];
 }
 
-const EXITS = { home: spot("exit_home"), offshore: spot("return"), trench: spot("return_trench"), mine: spot("exit_mine") };
+const EXITS = { home: spot("exit_home"), trench: spot("return_trench"), mine: spot("exit_mine") };
 const ENTRANCES = { home: spot("enter_home") };
 /**
  * The point the guide marker shows in the player's current area: the step's target, or the door / boat that leads

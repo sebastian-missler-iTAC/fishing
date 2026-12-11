@@ -14,7 +14,7 @@ Open http://localhost:8080/. `?debug` exposes `window.cozy` (state, clock, telep
 
 | Action | Desktop | Touch |
 |---|---|---|
-| Move (on a bike or truck: W gas, S brake and reverse, A/D steer; Settings has a classic mode) | WASD / arrows (a mouse click never walks) | Joystick (riding: up gas, down brake, left/right steer) or tap the ground |
+| Move (on a bike, truck or boat: W gas, S brake and reverse, A/D steer; Settings has a classic mode) | WASD / arrows (a mouse click never walks) | Joystick (riding: up gas, down brake, left/right steer) or tap the ground |
 | Interact, mount/dismount, confirm, close dialogs | `E` or `Enter` | Action button |
 | Cast: point the mouse, hold the mouse button or `Space` to charge, release to throw | mouse + `Space` | Hold the cast button |
 | Hook on a bite, reel | `Space` or mouse | Tap, press and hold |
@@ -30,7 +30,7 @@ The key that opens a panel also closes it; another panel's key swaps to it. UI s
 ## How it plays
 
 - **Start:** New Game opens a character creator (girl or guy, hair, clothes, hat) and Wren's tour (10 steps). Nell's board gives a three-catch welcome order; sell fish to Mira and buy the first permit.
-- **Permits** (Agnes, Permit Office) open the waters in order: Village Pond (free), Forest Lake 300, Mountain River 1,000, Forest River 6,500, Mountain Lake 12,000, Sea Shore 14,000. Captain Olsen sells the boat (needs the sea permit); the Ironhull Trawler and a harpoon open the Deep Trench (`docs/deep-trench.md`).
+- **Permits** (Agnes, Permit Office) open the waters in order: Village Pond (free), Forest Lake 300, Mountain River 1,000, Forest River 6,500, Mountain Lake 12,000, Sea Shore 14,000. Captain Olsen sells the boat (needs the sea permit). It is a drivable motorboat in the real sea (W/S/A/D like the car, `E` boards and gets off at a dock or the shore, `R` sends it home; every cast from the boat is an offshore cast, floating bottles and crates and a hidden wreck wait out there, `docs/boat.md`); the Ironhull Trawler and a harpoon open the Deep Trench (`docs/deep-trench.md`).
 - **Garage** (Rosa): bike 700 after the Forest Lake permit, truck 95,000 after the Sea Shore permit (20-slot cooler Mira buys at full price).
 - **Gear and skills:** coins buy rods, reels, lines, bags and bait (Hook & Reel, Mira); XP buys technique. Level cap 35 (about 28 hours of play; the whole game is meant to take around 25 hours), four skill branches (Angler, Naturalist, Merchant, Hunter), 28 skills. Bait is consumable; worms are free.
 - **Fish:** 137 species (`FISH.length`) from 9 in the pond to 23 in the trench, plus odd catches, giants, weather-only, bait-only and moon-dependent creatures, named legends and mythics. Every landed species goes into the Collection Showroom at home. Catch streaks add up to +10% value.

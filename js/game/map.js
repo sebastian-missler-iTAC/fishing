@@ -17,6 +17,10 @@ export const MAP = {
   // Full world incl. the sea margin in the south: 320 x 440.
   bounds: { minX: -160, maxX: 160, minZ: -300, maxZ: 140 },
 
+  // Deep sea south of the atlas (z > bounds.maxZ): only boats go there. terrain.js waterAt reports it as the same "sea" water, the
+  // seabed is the clamped last row (js/game/boat.js builds the navigation field, docs/boat.md). The map art does not cover it.
+  openSea: { minX: -160, maxX: 160, maxZ: 330 },
+
   // In front of the player's house door, looking south toward the plaza and the camera.
   spawn: { x: -24, z: -10, facing: 0 },
 
@@ -274,6 +278,7 @@ export const MAP = {
     { id: "secret_fairy_ring", kind: "secret", x: -76, z: -18, label: "Fairy ring" },
     { id: "secret_owl_hollow", kind: "secret", x: 36, z: -178, label: "Owl hollow" },
     { id: "secret_tern_nest", kind: "secret", x: 62.8, z: 127.4, label: "Tern nest" },
+    { id: "secret_captains_wreck", kind: "secret", x: -128, z: 128, label: "Captain's wreck" }, // far out in the western bay, found by boat
   ],
 
   npcs: [

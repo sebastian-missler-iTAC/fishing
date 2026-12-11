@@ -117,6 +117,7 @@ export const HATS = [
   { id: "hardHat", name: "Foreman's hard hat", unlock: project("oldMine", "Old Mine"), note: "Knock twice before you open the old door." },
   { id: "ternCap", name: "Tern-feather cap", unlock: project("islandBridge", "Island Bridge"), note: "A crested tern left the feather. Maybe on purpose." },
   { id: "keeperCap", name: "Keeper's cap", unlock: project("lighthouse", "Lighthouse"), note: "Brass badge, salt-stiff brim, a lamp to mind." },
+  { id: "captainCap", name: "Captain's cap", unlock: secret("secret_captains_wreck", "Out at sea, in the western bay"), note: "Brass bell, salt on the brim, forty years of weather." },
   { id: "rangerHat", name: "Ranger hat", unlock: milestone("hunter_woods", "Woods Stalker"), note: "Wide enough for rain, and for the woods' secrets." },
   { id: "beret", name: "Letter-writer's beret", unlock: { letters: 10, hint: "Find ten letters in bottles and ruins" }, note: "For anyone who answers every bottle." },
   { id: "bandana", name: "Deckhand bandana", unlock: { level: 10, hint: "Reach level 10" }, note: "Knotted tight. You are not a beginner anymore." },

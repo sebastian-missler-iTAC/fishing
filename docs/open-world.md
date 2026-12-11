@@ -34,7 +34,7 @@ Heights: village 0, forest 1-6, Forest Lake shore 3, plateau 14, falls foot 5.5 
 | Mountain River | falls (100, -226) to the sea (128, 118) | River Camp kiosk; zones by path fraction: `falls` 0-0.05, `bend` 0.10-0.27 (rapids), `eddy` 0.47-0.60 (calm pools) |
 | Mountain Lake plateau | (48, -246) | Mountain Hut kiosk, Eagle Bend, old mine |
 | Far Bank Meadows | x 134..160 | fox dens, tide pools |
-| Driftwood Beach and Ocean | z 62..96 and beyond | docks, Olsen's boathouse, beach kiosk, old pier and trawler, smugglers' cove; offshore and the trench are separate rooms |
+| Driftwood Beach and Ocean | z 62..96 and beyond | docks, Olsen's boathouse, beach kiosk, old pier and trawler, smugglers' cove; the boat sails the real sea (`docs/boat.md`, deep water south of the atlas to z 330), only the trench is a separate room |
 
 Key coordinates: spawn (-24, -10), plaza/board (0, -2), Permit Office (-10, -26), Mira (20, -17), Hook & Reel (22, 14), Garage (44, -22), Forest Lodge (-68, -90), creek bridge (14, -139), Mountain Hut (30, -216), Skyfall Falls (96, -233), River bridge (116, -20), River Camp (140, -30), docks (-2, 95), old pier (-70, 102).
 
@@ -57,4 +57,4 @@ Walk 6.5 u/s; the game uses bike x1.6 and truck x2.25 everywhere (the plan said 
 - Bike 700 coins right after the Forest Lake permit; truck 95,000 after the Sea Shore permit.
 - Kiosks buy at 90% (`KIOSK_RATE`) and sell local bait; Hook & Reel buys no fish; village shops pay full price, so driving the truck cooler home pays off.
 - The old map's saves (v11 and older) are not migrated; New Game is required.
-- The home interior, the offshore deck, the trench and the mine sit at coordinates far outside the map.
+- The home interior, the trench and the mine sit at coordinates far outside the map.

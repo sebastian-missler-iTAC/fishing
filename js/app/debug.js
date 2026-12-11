@@ -51,6 +51,15 @@ export function installDebug({ probe, governor, game, ui, flyovers, audio, rende
     renderInfo: () => ({ ...renderer.renderer.info.render, geometries: renderer.renderer.info.memory.geometries }),
     setTime(ms) { state.timeMs = ms; },
     teleport(x, z, area = "land") { Object.assign(state.player, { x, z, area }); },
+    /** Test hook: you own the boat (and the Sea Shore permit it needs). It lies at the dock berth; board it with E at the dock end. */
+    giveBoat() { for (const p of content.PERMITS) if (!state.permits.includes(p.id)) state.permits.push(p.id); /* the sea permit needs the earlier ones to survive a reload */ state.boatOwned = true; renderer.setOwned(state); return true; },
+    /** Test hook: put the boat (and the player aboard when `board`) at a spot in the real sea. */
+    putBoat(x, z, heading = 0, board = true) {
+      window.cozy.giveBoat();
+      state.boat = { x, z, heading };
+      if (board) { Object.assign(state.player, { x, z, area: "land", facing: heading }); state.riding = "boat"; game.ride = { speed: 0, side: 0, steer: 0, vx: 0, vz: 0, yaw: 0 }; }
+      return state.boat;
+    },
     /** Test hook: marks the Old Mine restored (the restoration project is another module's) and returns the spot outside the door. */
     openMine() { state.projects = { ...(state.projects ?? {}), oldMine: { paid: 6000, handed: ["highland", "highland", "big"], stage: 3, done: true } }; syncProjects(); return { x: MINE_DOOR.x, z: MINE_DOOR.z + 1.5 }; },
     /** Test hook: marks one restoration project finished (like openMine) and redraws it. `cozy.finishProject("lighthouse")`, then `cozy.teleport(37, 88)` to walk out. */
