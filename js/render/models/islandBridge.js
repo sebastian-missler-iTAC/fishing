@@ -73,13 +73,13 @@ function sawhorse(k, M, o, y, s, wide = 1.1) {
 // ---------------------------------------------------------------------------------------------------------
 // The bridge
 // ---------------------------------------------------------------------------------------------------------
-export function buildIslandBridge(k, M, deck, stage) {
+export function buildIslandBridge(k, M, deck, stage, { gate = true } = {}) { // gate: false for the lighthouse causeway (no entrance gate, a plain post at the start)
   const [x0, z0] = deck.from, [x1, z1] = deck.to, len = hypot(x1 - x0, z1 - z0), ry = atan2(x1 - x0, z1 - z0);
   const N = deck.spans, span = len / N, W = deck.w, hw = W / 2;
   const deckY = s => archHeightAt(deck, s);
   const groundAt = s => heightAt(x0 + sin(ry) * s, z0 + cos(ry) * s);
   const TONES = [M.plank, M.woodLight, M.plankDark, M.plank, M.wood];
-  const done = stage >= 3, laid = done ? N : stage === 2 ? N / 2 : 0; // spans with planks
+  const entrance = gate, done = stage >= 3, laid = done ? N : stage === 2 ? N / 2 : 0; // spans with planks
 
   k.push(x0, 0, z0, ry); // local frame: x across the bridge, z along it (from the beach), y world
 
@@ -148,7 +148,7 @@ export function buildIslandBridge(k, M, deck, stage) {
     for (const sx of [-1, 1]) {
       let prev = null;
       for (let j = 0; j * step <= railTo + 1e-6; j++) {
-        const s = j * step, y = deckY(s), node = j % 3 === 0, lamp = node && (j / 3) % 2 === 0 && j > 0, gate = j === 0 && done;
+        const s = j * step, y = deckY(s), node = j % 3 === 0, lamp = node && (j / 3) % 2 === 0 && j > 0, gate = j === 0 && done && entrance;
         if (!gate) post(k, M, sx * off, s, y - 0.08, y + (lamp ? 2.0 : 1.0), lamp ? 0.085 : 0.06, node);
         if (lamp) {
           rod(k, M.woodDark, [sx * off, y + 1.85, s], [sx * (off - 0.34), y + 1.85, s], 0.05); // an arm over the deck
@@ -168,7 +168,7 @@ export function buildIslandBridge(k, M, deck, stage) {
   }
 
   // --- The entrance gate on the beach: two posts, a beam with braces, a signboard on ropes and a lantern each side ------
-  if (done) {
+  if (done && entrance) {
     const y = deckY(0), gz = 0.35;
     for (const sx of [-1, 1]) {
       k.part(G.box(0.3, 2.6, 0.3), M.woodDark, [sx * (hw + 0.1), y + 1.2, gz]);
@@ -332,6 +332,30 @@ function dinghy(k, M, yaw) {
   k.pop();
 }
 
+/** The island's notice: a post with a weathered board and a little shingle roof, a carved tern on it. */
+function notice(k, M, yaw) {
+  k.push(0, 0, 0, yaw);
+  for (const sx of [-1, 1]) k.part(G.cyl(0.06, 0.08, 1.5, 6), M.woodDark, [sx * 0.55, 0.75, 0]);
+  k.part(G.box(1.35, 0.7, 0.07), M.plank, [0, 1.0, 0.03]);
+  for (let i = 0; i < 3; i++) k.part(G.box(0.9 - i * 0.18, 0.05, 0.02), M.woodDark, [0, 1.14 - i * 0.14, 0.08]); // lines of text
+  k.part(G.box(0.3, 0.12, 0.02), M.red, [0.38, 0.8, 0.08]);
+  for (const sz of [-1, 1]) k.part(G.box(1.55, 0.05, 0.42), M.roofRedDark, [0, 1.46, sz * 0.18], [sz * 0.32, 0, 0]);
+  k.pop();
+}
+
+/** The lookout bench: two plank seats on stone feet and a low back, facing the sea (+z). */
+function lookoutBench(k, M, yaw) {
+  k.push(0, 0, 0, yaw);
+  for (const sx of [-1, 1]) {
+    k.part(G.box(0.12, 0.42, 0.5), M.stoneDark, [sx * 0.62, 0.21, 0]);
+    k.part(G.box(0.1, 0.55, 0.1), M.woodDark, [sx * 0.62, 0.55, -0.27]);
+  }
+  for (const z of [-0.14, 0.14]) k.part(G.box(1.55, 0.06, 0.2), M.woodLight, [0, 0.45, z]);
+  for (const y of [0.7, 0.9]) k.part(G.box(1.55, 0.09, 0.05), M.plank, [0, y, -0.28]);
+  k.part(G.torus(0.14, 0.03, 4, 8), M.rope, [0.5, 0.52, 0.2], [PI / 2, 0, 0]); // a coil of rope left on the seat
+  k.pop();
+}
+
 export function buildTernIsle(k, M, isle) {
   for (const [kind, x, z, s, yaw] of isle.props) {
     k.push(x, heightAt(x, z) - 0.04, z, 0);
@@ -341,6 +365,8 @@ export function buildTernIsle(k, M, isle) {
     else if (kind === "driftwood") { k.push(0, 0, 0, yaw, s); driftwood(k, M, round(x + z)); k.pop(); }
     else if (kind === "hut") { k.push(0, 0, 0, 0, HUT_SCALE); hut(k, M, yaw); k.pop(); } // 1.45x so the door is about 1.9 high (the player is 1.7)
     else if (kind === "cairn") cairn(k, M, yaw);
+    else if (kind === "sign") notice(k, M, yaw);
+    else if (kind === "bench") lookoutBench(k, M, yaw);
     k.pop();
   }
   // The beached dinghy and tufts of marram grass between the sand and the grass.

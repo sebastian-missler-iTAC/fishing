@@ -1419,7 +1419,7 @@ export function createRenderer(canvas) {
       trench.floodlight.position.set(0, bow ? 5 : 4.3, bow ? 9.5 : -2.6);
     }
     if (!inTrench) trench.beacon.intensity = trench.floodlight.intensity = 0; // lights stay in the scene: no shader recompiles
-    projectsView.update({ elapsed, lamps, area: p.area });
+    projectsView.update({ elapsed, lamps, area: p.area, x: p.x, z: p.z });
     const wind = (1 + wx.storm * 2.5 + wx.rain * 0.6) * (0.7 + 0.9 * (life?.wind ?? 0.3));
     env.update({ p: cine ?? p, area: p.area, dt, elapsed, shadowRange, daylight: 1 - lamps, wind });
     camera.updateMatrixWorld();

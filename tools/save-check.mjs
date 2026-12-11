@@ -55,7 +55,8 @@ function richSave() {
   s.legendSeen = Object.fromEntries(C.GAME_LEGENDS.map(sp => [sp.id, 40]));
   s.milestonesClaimed = C.MILESTONES.filter(m => m.need.game).map(m => m.id); // reached: every species is in the hunt log
   s.letters = LETTERS.slice(0, 10).map(l => l.id);
-  s.secretsFound = [...SECRETS.slice(0, 3), ...SECRETS.filter(x => x.area === "mine")].map(x => x.id); // plus both Old Mine treasures (the journal also hands out its letter)
+  s.placesSeen = ["lighthouse", "ternIsle"]; // the project places whose welcome message was shown
+  s.secretsFound = [...SECRETS.slice(0, 3), ...SECRETS.filter(x => x.area === "mine" || x.project || x.id === "secret_tern_nest")].map(x => x.id); // plus both Old Mine treasures (the journal also hands out its letter)
   s.clues = { [C.GAME_LEGENDS[0].id]: ["ground", "time"] };
   s.leads = [{ n: 1, day: 2, speciesId: C.GAME_LEGENDS[0].id, keys: ["ground", "time"], src: "Hazel", kind: "person" }, { n: 2, day: 3, secretId: "secret_sunken_boat", letterId: "robin_rowboat_chart", src: "The Boat That Stayed", kind: "letter" }]; s.leadsSeen = 1;
   s.villagerTalk = { oldAbe: { days: [1, 2], count: 2, given: ["legend_old_whiskers:time+gear"], lastHint: 2, lastLine: 3 }, beachKiosk: { days: [2], count: 1, given: [], lastHint: -1, lastLine: 0 } };
@@ -152,13 +153,20 @@ check("rich save", rich);
   const s = deserialize(JSON.parse(JSON.stringify(rich)));
   // Letters may gain the ones the found secrets hand out; everything else must come back as it was.
   for (const id of rich.letters) if (!s.letters.includes(id)) fail("rich save lost a letter", id);
-  const keep = ["coins", "xp", "permits", "weapons", "tool", "huntLog", "legendSeen", "secretsFound", "milestonesClaimed", "discovered", "leads", "leadsSeen"];
+  const keep = ["placesSeen", "coins", "xp", "permits", "weapons", "tool", "huntLog", "legendSeen", "secretsFound", "milestonesClaimed", "discovered", "leads", "leadsSeen"];
   for (const k of keep) if (JSON.stringify(s[k]) !== JSON.stringify(rich[k])) fail(`rich save lost ${k}`, `${JSON.stringify(rich[k])?.slice(0, 60)} -> ${JSON.stringify(s[k])?.slice(0, 60)}`);
   if (s.inventory.length !== rich.inventory.length) fail("rich save lost bag items", `${rich.inventory.length} -> ${s.inventory.length}`);
   if (s.cooler.length !== rich.cooler.length) fail("rich save lost cooler items", `${rich.cooler.length} -> ${s.cooler.length}`);
   if (s.cellar.tier !== rich.cellar.tier || s.cellar.items.length !== rich.cellar.items.length) fail("rich save lost the cellar", `${rich.cellar.items.length} -> ${s.cellar.items.length}`);
   if (JSON.stringify(s.bundles.map(b => [b.x, b.z, b.speciesId, b.quality, b.left])) !== JSON.stringify(rich.bundles.map(b => [b.x, b.z, b.speciesId, b.quality, b.left]))) fail("rich save lost the downed animals on the ground");
   if (JSON.stringify(s.dropped.map(d => [d.x, d.z, d.item])) !== JSON.stringify(rich.dropped.map(d => [d.x, d.z, d.item]))) fail("rich save lost the items a bear knocked out of the bag");
+}
+
+// Seen project places: unknown ids and junk drop, a missing field is empty.
+{
+  const base = JSON.parse(JSON.stringify(rich));
+  if (JSON.stringify(deserialize({ ...base, placesSeen: ["ternIsle", "x", 5, "ternIsle"] }).placesSeen) !== '["ternIsle"]') fail("placesSeen not cleaned");
+  if (deserialize({ ...base, placesSeen: undefined }).placesSeen.length || deserialize({ ...base, placesSeen: "x" }).placesSeen.length) fail("placesSeen default not empty");
 }
 
 // Pinned project goals: invalid, duplicate, met, locked and surplus pins drop; valid ones survive a round trip.

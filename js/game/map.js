@@ -70,7 +70,10 @@ export const MAP = {
         ["windPine", 72.4, 124.6, 0.9, 0.8, 0.45],
         ["boulder", 59.4, 130.0, 1.2, 0.3, 1.2], ["boulder", 73.0, 128.6, 0.8, 1.0, 0.9], ["boulder", 66.4, 134.0, 1.0, 0.0, 1.0],
         ["driftwood", 63.0, 131.4, 1, 0.9, 0], ["driftwood", 71.0, 130.6, 0.8, 2.4, 0],
-      ] },
+        ["sign", 64.2, 117.6, 1, 0.0, 0.35], ["bench", 70.4, 124.0, 1, 0.0, 0.8], // the notice by the bridge landing, the lookout bench
+      ],
+      // What E reaches on the island (js/app/interactions.js): [x, z] where the player stands, `r` the reach. The hut is for show: shut for the season.
+      spots: { sign: { x: 64.2, z: 118.8, r: 1.5 }, hut: { x: 62.0, z: 124.4, r: 1.7 }, bench: { x: 70.4, z: 125.7, r: 1.5 } } },
   ],
 
   water: [
@@ -270,6 +273,7 @@ export const MAP = {
     { id: "secret_tidepools", kind: "secret", x: 152, z: 88, label: "Hermit's tide pools" },
     { id: "secret_fairy_ring", kind: "secret", x: -76, z: -18, label: "Fairy ring" },
     { id: "secret_owl_hollow", kind: "secret", x: 36, z: -178, label: "Owl hollow" },
+    { id: "secret_tern_nest", kind: "secret", x: 62.8, z: 127.4, label: "Tern nest" },
   ],
 
   npcs: [

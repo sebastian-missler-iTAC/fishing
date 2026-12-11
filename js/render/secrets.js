@@ -63,7 +63,7 @@ export function createSecretsView(scene) {
     const entry = byId.get(id);
     if (!entry) { onDone?.(); return; }
     if (anim) { anim.finish(); }
-    const kind = entry.secret.type === "dig" ? "dig" : entry.secret.type === "tidepool" ? "bottle" : entry.secret.type === "journal" ? "journal" : "chest";
+    const kind = entry.secret.type === "dig" ? "dig" : entry.secret.type === "tidepool" || entry.secret.type === "nest" ? "bottle" : entry.secret.type === "journal" ? "journal" : "chest";
     let object = null;
     if (kind === "chest") {
       object = makeChest();

@@ -12,7 +12,7 @@
 import { PROJECTS, PROJECT_BY_ID, FISH_BY_ID, GAME_BY_ID, PERMIT_BY_ID } from "./content.js";
 import { levelOf } from "./skills.js";
 import { deckAt, islandAt } from "./terrain.js";
-import { inLitRing } from "./lighthouse.js";
+import { inLitRing, onLandingArea } from "./lighthouse.js";
 
 const entryOf = (state, id) => state.projects?.[id] ?? { paid: 0, handed: [], stage: 0, done: false };
 
@@ -210,7 +210,7 @@ export function pierStand(state) {
   if (p.area !== "land" || state.riding) return null;
   const deck = deckAt(p.x, p.z);
   if (!deck) return islandAt(p.x, p.z) && projectDone(state, "islandBridge") ? "islandBridge" : null; // Tern Isle itself
-  const project = PROJECTS.find(pr => pr.deck && deck.id.startsWith(pr.deck.id));
+  const project = PROJECTS.find(pr => pr.deck && !pr.deck.ringOnly && deck.id.startsWith(pr.deck.id)); // a ringOnly deck (the lighthouse causeway) is just a way to walk
   return project && projectDone(state, project.id) ? project.id : null;
 }
 
@@ -224,12 +224,37 @@ export function castSite(state, x, z, location) {
   return location === "sea" && projectDone(state, "lighthouse") && inLitRing(x, z) ? "lighthouse" : null;
 }
 
+/**
+ * Places a finished project opens up: stepping onto one for the first time shows its welcome message once (state.placesSeen).
+ * `toast` says what is there to do, so the payoff of the project is never a guess.
+ */
+export const PLACES = {
+  lighthouse: { project: "lighthouse", toast: "The keeper's skerry. Open the log at the door on the steps (E), and cast into the lit ring at dusk and night." },
+  ternIsle: { project: "islandBridge", toast: "Tern Isle. Read the notice, sit on the bench, peek at the nest, and cast off the island: its waters hold fish the beach never sees." },
+};
+
+/** The place the player stands in (a PLACES id) or null: on land, on foot, and only once its project is finished. */
+export function placeAt(state) {
+  const p = state.player;
+  if (p.area !== "land" || state.riding) return null;
+  if (projectDone(state, "lighthouse") && onLandingArea(p.x, p.z)) return "lighthouse";
+  if (projectDone(state, "islandBridge") && islandAt(p.x, p.z)) return "ternIsle";
+  return null;
+}
+
+/** A saved placesSeen made valid: known ids only, no duplicates. Never throws. */
+export const sanitizePlaces = raw => (Array.isArray(raw) ? Object.keys(PLACES).filter(id => raw.includes(id)) : []);
+
 /** Walkable decks that finished projects add to the world: [{ id, x, z, w, d, ry, y }] (see setExtraDecks in terrain.js). */
 // They follow what js/render/projects.js draws: the half-built stage (2) already has half a deck you can stand on.
+// `doneOnly` decks (the lighthouse causeway) appear when the project is finished; `landing` is one flat extra rectangle (the skerry's platform).
 export const projectDecks = state => PROJECTS.filter(p => p.deck).flatMap(p => {
   const stage = stageOf(state, p.id), rects = p.deck.kind === "arch" ? archRects : pierRects;
-  if (stage >= p.stages.length + 1) return rects(p.deck);
-  return stage >= 2 ? rects(p.deck, { fraction: 0.5 }) : [];
+  if (stage >= p.stages.length + 1) {
+    const l = p.deck.landing;
+    return [...rects(p.deck), ...(l ? [{ id: `${p.deck.id}Landing`, x: l.x, z: l.z, w: l.w, d: l.d, ry: 0, y: l.y }] : [])];
+  }
+  return stage >= 2 && !p.deck.doneOnly ? rects(p.deck, { fraction: 0.5 }) : [];
 });
 
 // Requirement ids renamed after a first draft (the pier's was "lake"): older saves keep their hand-ins.

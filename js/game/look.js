@@ -140,12 +140,14 @@ export const NECKS = [
   { id: "bottleCharm", name: "Ship-in-a-bottle charm", unlock: secret("secret_treasure_dig"), note: "Smaller than the original, still stuck inside." },
   { id: "moonPendant", name: "Moon pebble pendant", unlock: secret("secret_stone_circle"), note: "Cool to the touch, even at noon." },
   { id: "compass", name: "Old compass", fixed: true, unlock: secret("secret_sunken_boat"), note: "The needle prefers the pier." },
+  { id: "ternFeather", name: "Tern-feather pendant", unlock: secret("secret_tern_nest", "Found on the island you bridged"), note: "White, with a black tip. It fell, it was not taken." },
   { id: "nuggetPendant", name: "Prospector's nugget", fixed: true, unlock: secret("secret_prospector_cache", MINE), note: "Thumb-sized, heavy, a little proud." },
 ];
 export const WRISTS = [
   none,
   { id: "trollBand", name: "Troll-toll bracelet", unlock: secret("secret_troll_nook"), note: "One biscuit crumb is still in the knot." },
   { id: "fossilCuff", name: "Fossil cuff", unlock: secret("secret_old_mine"), note: "A tiny fish, pressed in stone for you." },
+  { id: "keeperCuff", name: "Keeper's brass cuff", unlock: secret("secret_keepers_log", "Found inside the lighthouse you relit"), note: "Polished by forty winters of oil and rope." },
   { id: "shellBand", name: "Tide-pool bracelet", unlock: secret("secret_tidepools"), note: "Every shell was a hermit's, once." },
   { id: "goldBangle", name: "Golden bangle", fixed: true, unlock: { legends: 1, hint: "Land a legend" }, note: "For the one that nearly got away." },
   { id: "goldWatch", name: "Golden watch", fixed: true, unlock: { level: 35, hint: "Reach the top level" }, note: "Always right at dawn, when the bite starts." },

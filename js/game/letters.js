@@ -437,6 +437,45 @@ Something followed me from the Bat Gallery to the Den. I never heard it once. My
 Light on her and she thinks twice. Turn your back for too long and she stops thinking. Take the bow.`,
     clues: [{ speciesId: "game_pale_queen", facts: ["ground", "moon"] }],
   },
+  // Letters of the two project places (lighthouse keeper's log, Tern Isle nest). They only come from their secret, never from a catch.
+  {
+    id: "keepers_last_log",
+    kind: "journal",
+    location: "sea",
+    title: "The Keeper's Last Log",
+    from: "Marit, keeper of the Skerry Light",
+    body: `The lamp is out and the oil is low, but the book wants one more page.
+
+For forty winters I kept this light for ships. What I never wrote down is that the fish kept it too. At dusk the Lantern-eye Pollock come in to the edge of the beam and ride round with it like gulls on a mast. Cast into the lit water, not past it; they will not leave the lamp's reach.
+
+Later, when it is truly dark, the Moonsilver Squid rise. They only come in the dead of night, and they are gone as soon as they have turned silver.
+
+The Beacon Eel is the old one. It keeps its own little lamps along its side and answers only at dusk and night. It is stronger than it looks, so bring a sturdier line than the one you use at the pond.
+
+Whoever lights the lamp again: the book is yours. Look in on it. It likes company.`,
+    clues: [
+      { speciesId: "lighthouse_lantern_pollock", facts: ["time"] },
+      { speciesId: "lighthouse_moonsilver_squid", facts: ["time"] },
+      { speciesId: "lighthouse_beacon_eel", facts: ["time", "gear"] },
+    ],
+  },
+  {
+    id: "tern_nest_note",
+    kind: "bottle",
+    location: "sea",
+    title: "A Note Under the Eggs",
+    from: "A fisher who rested on Tern Isle",
+    body: `I built the little hut for a week of quiet and stayed a whole summer. The bench looks out over the bridge's old stones, and the terns came to nest by the driftwood as if I were furniture.
+
+Please do not move the eggs. Sit, watch, and when the light goes soft cast off the isle itself. The warm shallows hold fish nobody sees from the beach: a blue hunter at dawn and midday, a parrot-coloured crunching thing at midday and dusk, and a spiny, tasselled stranger when the lamps come on.
+
+I never learned their names. Perhaps you will.`,
+    clues: [
+      { speciesId: "sea_bluefin_trevally", facts: ["time"] },
+      { speciesId: "sea_rainbow_parrotfish", facts: ["time"] },
+      { speciesId: "sea_lionfish", facts: ["time"] },
+    ],
+  },
 ];
 
 export const SECRETS = [
@@ -452,6 +491,9 @@ export const SECRETS = [
   { id: "secret_fairy_ring", type: "mushroom", reward: { cosmetic: { id: "glowcap_lantern", name: "Glowcap Lantern" }, text: "Someone left a little lantern by the ring. A wooden mushroom is carved into its handle." } },
   { id: "secret_owl_hollow", type: "tree", reward: { coins: 65, text: "An owl hoots from the hollow oak. A few coins glint in the fork below its perch." } },
   { id: "secret_prospector_cache", type: "cache", area: "mine", place: "Old Mine, Lion's Den", reward: { coins: 150, cosmetic: { id: "gold_nugget", name: "Prospector's Nugget" }, text: "Behind a stack of rotten crates, a prospector's tin box still holds a few coins and one fat nugget the size of a thumb." } },
+  // Project places. The log has no spot on the map: the finished lighthouse's door is its own interaction (`project` gates it, see secretAvailable).
+  { id: "secret_keepers_log", type: "log", project: "lighthouse", place: "Lighthouse, the keeper's log", reward: { coins: 250, letterId: "keepers_last_log", text: "Inside the door, a salt-stiff log book lies open on the keeper's desk, a pencil still in the crease." } },
+  { id: "secret_tern_nest", type: "nest", reward: { coins: 120, letterId: "tern_nest_note", text: "Three speckled eggs in a ring of driftwood, and a folded note tucked underneath. The terns circle but do not mind." } },
   { id: "secret_miners_journal", type: "journal", area: "mine", place: "Old Mine, Underground Lake", reward: { letterId: "miners_journal", cosmetic: { id: "miners_hat", name: "Miner's Hat" }, text: "On a ledge across the black water, a miner's hat keeps watch over an open shift book. A lantern still glows beside it." } },
 ];
 
@@ -492,6 +534,7 @@ export function pickLetter(rng, location, foundIds) {
 
 export function secretAvailable(secret, state) {
   if (!secret || hasId(state?.secretsFound, secret.id)) return false;
+  if (secret.project && !state?.projects?.[secret.project]?.done) return false; // a project's own place waits for the finished project
   const letterId = secret.needs?.letterId;
   return !letterId || hasId(state?.letters, letterId);
 }
@@ -506,7 +549,7 @@ export const SECRET_LABELS = {
   waterfall: "Step behind the falls", stump: "Reach into the stump", bridge: "Look under the bridge", dig: "Dig here",
   wreck: "Search the wreck", rock: "Look at the stones", mine: "Look at the stone slab", tidepool: "Search the tide pools",
   mushroom: "Look at the mushroom ring", tree: "Peek into the hollow",
-  cache: "Open the prospector's cache", journal: "Read the miner's journal",
+  cache: "Open the prospector's cache", journal: "Read the miner's journal", log: "Open the keeper's log", nest: "Peek at the nest",
 };
 export const DIG_HINT = "The ground looks disturbed… maybe a map would help.";
 
@@ -560,6 +603,7 @@ const SECRET_COLLIDERS = {
   tidepool: [[-0.4, 0, 0.7], [0.55, 0.3, 0.55], [-0.9, -0.5, 0.55], [0.3, -0.5, 0.45], [1.1, 0.2, 0.4], [-0.2, 0.7, 0.38]],
   mushroom: Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * 0.95, Math.sin(i * Math.PI / 4) * 0.95, 0.38]),
   tree: [[0, 0, 0.85]],
+  nest: [[0, 0, 0.6]],
 };
 
 /** The prop colliders of every secret spot in world coordinates: [{ x, z, r }]. Fed to the walk grid by world.js. */

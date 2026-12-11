@@ -1,6 +1,7 @@
 // World data + pure collision/interaction queries, built from the open-world blueprint (js/game/map.js).
 // Terrain, water and the walk grid live in terrain.js. The three "rooms" (home interior, offshore deck, Deep Trench)
 // are small separate areas far outside the map.
+import { LIGHTHOUSE } from "./lighthouse.js";
 import { MAP } from "./map.js";
 import { SECRET_SOLIDS } from "./letters.js";
 import { MINE, MINE_BOUNDS, MINE_DOOR, DOOR as MINE_INSIDE_DOOR, ENTER as MINE_ENTER, FALLS_ARRIVE, FALLS_INSIDE, mineWalkable } from "./mine.js";
@@ -60,7 +61,8 @@ export const WORLD = {
 };
 
 // Solid scenery that is not part of MAP (the walk grid in terrain.js bakes these in; the secret props come from letters.js).
-setSolids([NOTICEBOARD], [...LAMPS.map(([x, z]) => ({ x, z, r: 0.45 })), ...SECRET_SOLIDS]);
+// The lighthouse tower is solid too: its skerry is only walkable once the project's causeway and landing exist (projectDecks).
+setSolids([NOTICEBOARD], [...LAMPS.map(([x, z]) => ({ x, z, r: 0.45 })), ...SECRET_SOLIDS, LIGHTHOUSE.tower]);
 
 // Fishing is free casting now (js/game/casting.js); the only spot left is the harpoon at the trawler's bow.
 const homeDoor = poi("homeDoor");
