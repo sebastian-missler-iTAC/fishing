@@ -3,11 +3,16 @@
 // brown() (brown noise buffer). Every sound is short and soft, with a little random pitch and timing per play. Playing goes
 // through audio.play(name), which already respects the SFX slider and mute.
 
+import { createStepper } from "./steps.js";
+
 const rand = (a, b) => a + Math.random() * (b - a);
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 
-// Footsteps are background texture: the original step shape at 60% of its old peaks.
-const STEP_LEVEL = 0.6;
+// Master scale of every footstep (1 = the recipes in steps.js; 1.8 puts the steps at about -26 to -33 dBFS peak at the default sliders). Turn this
+// one number to make all steps quieter or louder; tools/sfx-check.mjs asserts the resulting peaks.
+export const FOOTSTEP_LEVEL = 1.8;
+// A second step within this many seconds is dropped (a frame hitch must never stack two thumps).
+const STEP_MIN_GAP = 0.16;
 
 export function createSfx({ tone, noise, S, now, brown }) {
   // A wooden knock: a short low sine/triangle thump plus a dull band of noise.
@@ -21,17 +26,22 @@ export function createSfx({ tone, noise, S, now, brown }) {
     tone(S(), { freq: freq * 2.76, t, peak: peak * 0.25, attack: 0.004, decay: decay * 0.5 });
   };
 
-  /** Footsteps: the original soft step (pitch jitter only), with a slightly different knock and brush per surface. */
-  const step = surface => {
-    const t = now(), v = rand(0.85, 1.15), L = STEP_LEVEL;
-    // Audible on small speakers: energy sits in the 250 Hz - 3 kHz range, soft attack, no harsh highs.
-    const knock = (freq, peak) => tone(S(), { freq: freq * v, glide: freq * 0.7, type: "triangle", t, peak: peak * L, attack: 0.006, decay: 0.06 });
-    const brush = (freq, q, peak, decay) => noise(S(), { t, peak: peak * L, type: "bandpass", freq: freq * v, q, attack: 0.012, decay });
-    if (surface === "wood") { knock(320, 0.07); brush(1300, 1.2, 0.02, 0.04); }
-    else if (surface === "path") { brush(1900, 1.1, 0.1, 0.05); brush(2900, 2, 0.035, 0.03); knock(240, 0.035); }
-    else if (surface === "stone" || surface === "cave") { knock(270, 0.06); brush(2300, 1.4, 0.045, 0.035); }
-    else if (surface === "sand") { brush(1200, 0.7, 0.11, 0.1); knock(200, 0.02); }
-    else { brush(1500, 0.9, 0.09, 0.07); knock(220, 0.03); }
+  /**
+   * One footstep on a surface (grass, path, sand, stone, wood, floor, water, cave); opts { speed (1 = walking), sneak }.
+   * The recipes, variants and foot alternation live in steps.js.
+   */
+  const stepper = createStepper();
+  let lastStep = -1;
+  const step = (surface, opts = {}) => {
+    const t0 = now();
+    if (t0 - lastStep < STEP_MIN_GAP) return;
+    lastStep = t0;
+    const { voices } = stepper.next(surface, { ...opts, level: FOOTSTEP_LEVEL });
+    for (const v of voices) {
+      const t = t0 + v.t;
+      if (v.kind === "tone") tone(S(), { freq: v.freq, glide: v.glide, type: v.type, t, peak: v.peak, attack: v.attack, decay: v.decay, pan: v.pan });
+      else noise(S(), { t, peak: v.peak, type: v.type, freq: v.freq, q: v.q, sweep: v.sweep, attack: v.attack, decay: v.decay, pan: v.pan, buffer: v.buffer === "brown" ? brown() : undefined });
+    }
   };
   return {
     step,

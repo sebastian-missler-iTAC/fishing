@@ -21,19 +21,20 @@ moves an unfloatable pose to the nearest water and drops the pose when no boat i
 
 ## Drive model (`BOAT_DRIVE`)
 
-Heading-based like the truck, with water in it. Velocity is a world vector split each frame into along-the-bow and sideways parts.
+Heading-based like the truck (arcade-responsive: instant start, quick rudder), with a short glide and a little slide. Velocity is a world vector split each frame into along-the-bow and sideways parts.
 
 | Parameter | Value | Effect |
 | --- | --- | --- |
-| `top` | 9 u/s | full throttle (bike 7.5, truck 5); about 4.5 s to 90% (the truck 2 s) |
-| `accel` | 3.0 u/s^2 | from rest, shrinks to a quarter at the top |
-| `coast` + `drag` | 0.35 + 0.26 * speed | a boat glides about six seconds after the throttle is released |
-| `brake` | 5.2 u/s^2 | S against the motion, then reverse (capped at 35% of the top) |
-| `grip` | 0.9 1/s | sideways velocity bleeds off slowly: the hull slides in turns |
-| `wheelBase`, `maxAngle` | 3.2, 0.46 rad | rudder: radius 6.5 u at low speed |
-| `speedSteer` | 1.8 | the rudder bites less with speed: radius about 19 u at the top speed (measured circle at speed: about 14 u) |
-| `steerRate` / `centreRate` / `yawLag` | 2.4 / 1.7 / 3.2 | slow rudder, delayed bow |
-| `propWash` | 1.1 | a held throttle lets a boat at rest turn a little |
+| `top` | 9 u/s | full throttle (bike 10.4, truck 14.6); about 1.6 s to 90% (bike and truck about 0.9 s) |
+| `kick` | 0.3 | the boat jumps to 30% of the top the moment W goes down (arcade start; 40% after 0.2 s) |
+| `accel` + `taper` | 5.4 u/s^2, 0.6 | after the kick, shrinks to 40% at the top |
+| `coast` + `drag` | 2.5 + 1.1 * speed | a short glide of about 1.5 s after the throttle is released |
+| `brake` | 14 u/s^2 | S against the motion stops from the top in about 0.65 s, then reverse (capped at 40% of the top) |
+| `grip` | 1.8 1/s | sideways velocity bleeds off quickly: a little slide in turns |
+| `wheelBase`, `maxAngle` | 2.6, 0.55 rad | rudder: radius 4.2 u at low speed |
+| `speedSteer` | 0.3 | the rudder bites a little less with speed: radius about 5.8 u at the top speed (the radius is nearly speed independent) |
+| `steerRate` / `centreRate` / `yawLag` | 7 / 10 / 8 | rudder over in ~0.15 s, the bow follows quickly |
+| `propWash` | 1.6 | a held throttle lets a boat at rest turn |
 
 Blocking: three hull circles (`BOAT.body`) must stay `radius` clear of the "shallows" (water under 0.8 deep, beach, docks, piers, bridge
 decks, the skerry, islets, the moored trawler, the wreck's mast). A blocked move slides along the free axis and scrapes speed off, a blocked
@@ -77,5 +78,5 @@ snapped onto floating water; driving within 2.5 u takes them (once each, `state.
 
 ## Numbers to tune by hand
 
-Top speed 9, accel 3.0, `grip` 0.9, `maxAngle` 0.46 / `speedSteer` 1.8 (turn radius), `BOAT.scale` 1.1 and the hull circles, `navDepth` 0.8
+Top speed 9, `kick` 0.3 / `accel` 5.4 (the start), `brake` 14, `coast` + `drag` (the glide), `grip` 1.8, `maxAngle` 0.55 / `speedSteer` 0.3 / `wheelBase` 2.6 (turn radius), `BOAT.scale` 1.1 and the hull circles, `navDepth` 0.8
 (how close to the beach), `boardReach` 6.2, NPC `speed` (1.4 to 2.4 u/s). The wake and the engine hum (`worldAudio.js` `boat`) are by ear.

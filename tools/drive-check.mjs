@@ -38,7 +38,34 @@ for (const id of ["bike", "truck"]) {
   let t = 0; const s0 = fresh();
   while (s0.ride.speed < top * 0.95 && t < 20) { stepDrive(id, s0.pose, s0.ride, { throttle: 1, steer: 0 }, DT, top, open); t += DT; }
   console.log(`${id}: top ${top.toFixed(1)} u/s, 95% of top after ${t.toFixed(1)} s`);
-  ok(t > 1 && t < 6, `${id}: acceleration time plausible`);
+  ok(t > 0.4 && t < 1.6, `${id}: 95% of the top speed in about a second`, t.toFixed(2));
+  // Arcade feel: moves at once (>= 25% of the top after 0.2 s), 90% after 1.2 s.
+  const quick = fresh(); run(id, 0.2, { throttle: 1, steer: 0 }, open, quick);
+  const quick2 = fresh(); run(id, 1.2, { throttle: 1, steer: 0 }, open, quick2);
+  const first = fresh(); stepDrive(id, first.pose, first.ride, { throttle: 1, steer: 0 }, DT, top, open);
+  console.log(`${id}: speed after 1 frame ${(first.ride.speed / top * 100).toFixed(0)}%, 0.2 s ${(quick.ride.speed / top * 100).toFixed(0)}%, 1.2 s ${(quick2.ride.speed / top * 100).toFixed(0)}% of top`);
+  ok(quick.ride.speed >= top * 0.25, `${id}: >= 25% of top after 0.2 s`);
+  ok(quick2.ride.speed >= top * 0.9, `${id}: >= 90% of top after 1.2 s`);
+  // Turn radius: tight, and nearly independent of speed (full lock). Bike about 2.2 u slow, truck about 3.5 u.
+  const slowR = turnRadius(id, 0.5, top), fastR = turnRadius(id, top, top);
+  console.log(`${id}: full-lock radius ${slowR.toFixed(1)} u slow, ${fastR.toFixed(1)} u at top`);
+  ok(slowR < (id === "bike" ? 2.6 : 4) && fastR < slowR * 1.8, `${id}: tight, speed-independent radius`);
+  // Wheels answer at once: full lock in about 0.12 s, back to centre quickly.
+  const lock = fresh(); lock.ride.speed = top * 0.3; let tl = 0;
+  while (Math.abs(lock.ride.steer) < 0.95 * (1 / (1 + DRIVE[id].speedSteer * 0.09)) && tl < 2) { stepDrive(id, lock.pose, lock.ride, { throttle: 1, steer: 1 }, DT, top, open); tl += DT; }
+  ok(tl <= 0.2, `${id}: full lock within 0.2 s`, tl.toFixed(2));
+  // Stop distance from top with S: under 0.55 s. Release of W coasts for 0.5-0.9 s.
+  const stop = fresh(); run(id, 3, { throttle: 1, steer: 0 }, open, stop); let ts = 0; const z0 = stop.pose.z;
+  while (stop.ride.speed > 0 && ts < 3) { stepDrive(id, stop.pose, stop.ride, { throttle: -1, steer: 0 }, DT, top, open); ts += DT; }
+  console.log(`${id}: brake from top ${ts.toFixed(2)} s over ${(stop.pose.z - z0).toFixed(1)} u`);
+  ok(ts <= 0.55, `${id}: stops from top in <= 0.55 s`, ts.toFixed(2));
+  const gl = fresh(); run(id, 3, { throttle: 1, steer: 0 }, open, gl); let tg = 0;
+  while (gl.ride.speed > 0 && tg < 5) { stepDrive(id, gl.pose, gl.ride, { throttle: 0, steer: 0 }, DT, top, open); tg += DT; }
+  console.log(`${id}: coast to rest ${tg.toFixed(2)} s`);
+  ok(tg >= 0.4 && tg <= 0.9, `${id}: coast 0.4-0.9 s`, tg.toFixed(2));
+  // Pivot: W+A from a standstill (even blocked) turns at least 0.8 rad/s (truck) once the wheels are over.
+  const pv = fresh(); run(id, 0.3, { throttle: 1, steer: 1 }, () => true, pv);
+  ok(Math.abs(pv.pose.heading) > 0.8 * 0.2, `${id}: pivots at a standstill with the throttle held`, pv.pose.heading.toFixed(2));
   // Heading follows the vehicle, not the screen: after a half turn W goes the other way.
   // Steady circle at top speed (steer left = +): radius from the path, and it closes up.
   const circle = fresh();

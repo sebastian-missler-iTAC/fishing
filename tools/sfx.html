@@ -39,7 +39,9 @@
       byId("status").textContent = "Running";
       audio.setPref("ambience", 0); audio.setPref("music", 0);
       audio.setPref("sfx", Number(byId("vol").value));
-      for (const s of ["grass", "sand", "path", "wood", "stone", "cave"]) add("steps", s, () => audio.play("step", s));
+      for (const s of ["grass", "path", "sand", "stone", "wood", "floor", "water", "cave"]) add("steps", s, () => audio.play("step", s));
+      add("steps", "sneak (grass)", () => audio.play("step", "grass", { sneak: true, speed: 0.55 }));
+      add("steps", "walk x 8", () => { for (let i = 0; i < 8; i++) setTimeout(() => audio.play("step", "path"), i * 285); });
       for (const k of [1, 0.5, 0.15]) add("bell", `strength ${k}`, () => audio.play("lighthouseBell", k));
       for (const name of audio.sounds) add("all", name, () => audio.play(name));
     }, { once: true });
