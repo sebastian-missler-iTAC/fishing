@@ -2,11 +2,13 @@
 import { DAY_LENGTH_MS } from "./content.js";
 import { MAP } from "./map.js";
 import { createRng } from "./rng.js";
-import { deckAt, heightAt, isLandWalkable, roadEdgeAt, standHeight, waterAt } from "./terrain.js";
+import { deckAt, heightAt, isLandWalkable, standHeight, waterAt } from "./terrain.js";
 import { timeBucket } from "./time.js";
 import { frontStep, landLine, nearbyLand } from "./lifeRoutes.js";
 import { dayWeathers, planActor, scheduledPose } from "./lifePlan.js";
-import { nearestInteraction, PLAYER_RADIUS, WORLD } from "./world.js";
+import { NPCS, NPC_RADIUS, PLAYER_RADIUS, WORLD } from "./world.js";
+import { blockedByShapes, shapeOf, shiftOutOfCircle } from "./npcCollide.js";
+import { separate } from "./lifeSeparation.js";
 import { talkTurn } from "./talk.js";
 import { siteBucketOf, siteKeepOut, siteWork } from "./lifeSites.js";
 
@@ -55,18 +57,18 @@ export function follow(actor, target, dt, cycling) {
 
 const VILLAGER_ROLES = {
   baker: {
-    outfit: "pip", busy: 0.8, shelter: "bakery", outings: { plaza: 2, market: 1, inn: 1.5, bench: 1, home: 1 },
+    outfit: "pip", busy: 0.7, pause: [3, 7], radius: 5.5, shelter: "bakery", outings: { plaza: 2, market: 1, inn: 1.5, bench: 1, home: 1 },
     lines: { dawn: "The first loaves are still warm enough to fog my glasses.", day: "I left the bakery window open. The whole lane smells like rye.", dusk: "There's always a heel of bread left for the walk home.", rain: "A rainy morning calls for a second batch of cinnamon buns." },
   },
   innkeeper: {
-    outfit: "martha", busy: 0.75, shelter: "inn", outings: { plaza: 2, market: 2, bakery: 2, bench: 1, pond: 1, inn: 1 },
+    outfit: "martha", busy: 0.75, pause: [3, 9], radius: 5, shelter: "inn", outings: { plaza: 2, market: 2, bakery: 2, bench: 1, pond: 1, inn: 1 },
     lines: { dawn: "I aired the quilts before the gulls were awake.", day: "There's always a spare stool by the inn window.", dusk: "The kettle's on, and nobody needs to be in a hurry.", rain: "Leave your wet boots by the hearth. They'll be dry by supper." },
     clues: [
       { speciesId: "myth_sea_serpent", facts: ["time","need"], place: "the inn", text: "A sailor told me, over my soup, that some waves have a face. Late dusk, once you know every fish of the open sea." },
     ],
   },
   miller: {
-    outfit: "otto", busy: 0.6, radius: 5, outings: { bakery: 2, inn: 2.5, plaza: 1, market: 1, bench: 1 },
+    outfit: "otto", busy: 0.6, radius: 7, pause: [4, 11], outings: { bakery: 2, inn: 2.5, plaza: 1, market: 1, bench: 1 },
     lines: { dawn: "The sails usually catch their first breeze just after breakfast.", day: "You can tell how the wind is doing by listening to the millstone.", dusk: "That's another sack of flour on Pip's doorstep.", storm: "The sails have plenty to say when the wind blows like this." },
   },
   oldAbe: {
@@ -149,11 +151,11 @@ const VILLAGER_ROLES = {
     lines: { day: "I nearly caught it with one hand that time!" },
   },
   iva: {
-    outfit: "hiker", backtrack: true, rest: 16, fair: true,
+    outfit: "hiker", backtrack: true, rest: 3, fair: true,
     lines: { day: "The lake comes into view between the trees just up the trail." },
   },
   oren: {
-    outfit: "hikerAlt", backtrack: true, rest: 12, fair: true,
+    outfit: "hikerAlt", backtrack: true, rest: 3, fair: true,
     lines: { day: "I stop at each switchback. There's a different view every time." },
   },
   edda: {
@@ -165,7 +167,7 @@ const VILLAGER_ROLES = {
     lines: { day: "It took me longer to walk up here than I plan to spend fishing." },
   },
   ash: {
-    outfit: "forester", backtrack: true, rest: 14, fair: true,
+    outfit: "forester", backtrack: true, rest: 3, fair: true,
     lines: { day: "I keep the fallen branches off the trail so the new growth can fill in around it." },
   },
   tess: {
@@ -179,7 +181,6 @@ export const VILLAGER_CLUES = Object.entries(VILLAGER_ROLES).flatMap(([villager,
 
 const VILLAGERS = MAP.npcs.filter(npc => Object.hasOwn(VILLAGER_ROLES, npc.id));
 const talkDistance = 1.95;
-const villagerRadius = PLAYER_RADIUS + 0.38;
 
 /** Put a site villager (lifeSites.js) on the spot that fits how far its restoration project is: work, facing, bucket. */
 export function applySite(actor, bucket) {
@@ -201,6 +202,7 @@ function makeActor(npc, index, rng) {
   const actor = {
     id: npc.id, name: npc.name, outfit: role.outfit, speed, role, work, home, homed: Boolean(home), stops, index,
     plan: null, nextPlan: null, clock: null, hold: 0, avoidance: 0, pose: { r: 0.52, vehicle: role.vehicle },
+    laneSide: rng.range(0.4, 0.85), // this walker's own lane to the right of the road line (see makeLane)
   };
   applySite(actor, 0);
   return actor;
@@ -399,6 +401,7 @@ export function createLife() {
   // The day's four weathers (the current slot may be overridden, e.g. by the debug weather) and the plan key built from them.
   let weathers = ["clear", "clear", "clear", "clear"], weatherKey = "", planDay = -1, planSlot = -1, planWeather = "", plansBuilt = false, queuedDay = -1;
   const tomorrowQueue = [];
+  const crowd = []; // this frame's visible villagers while the separation pass runs
 
   function refreshWeather(seed, day, slot, weather) {
     if (day === planDay && slot === planSlot && weather === planWeather) return;
@@ -432,7 +435,7 @@ export function createLife() {
     frame.villagers.length = frame.wildlife.length = frame.events.length = 0;
   }
 
-  function update(dt, state, { weather = "clear", vehicle = false } = {}) {
+  function update(dt, state, { weather = "clear", vehicle = false, talkId = null, extraFixed = null } = {}) {
     const seconds = state.timeMs / 1000;
     const player = state.player;
     const land = player.area === "land";
@@ -488,33 +491,63 @@ export function createLife() {
         const next = Math.min(seconds, actor.clock + timeDelta * actor.rate);
         const visible = scheduledPose(actor, next, current);
         if (!visible) { actor.shown = null; continue; }
-        const blocked = !cycling && current.moving && within(player, current, 1.48);
-        const idle = current.moving && (blocked || actor.hold > 0);
+        // The player is solid: a walker whose way is blocked waits a moment, then steers around (never the other way round).
+        const lateral = Math.cos(current.facing) * (player.x - current.x) - Math.sin(current.facing) * (player.z - current.z);
+        const along = Math.sin(current.facing) * (player.x - current.x) + Math.cos(current.facing) * (player.z - current.z);
+        const inPath = land && current.moving && (cycling ? along > -1 && along < 4 && Math.abs(lateral) < 1.6 : along > -0.3 && along < 2 && Math.abs(lateral) < 1.15);
+        actor.wait = inPath ? (actor.wait ?? 0) + dt : Math.max(0, (actor.wait ?? 0) - dt * 2);
+        const talking = actor.id === talkId;
+        if (talking) actor.hold = Math.max(actor.hold, 0.25); // the conversation partner stops while the dialog is open
+        const waiting = !cycling && inPath && actor.wait < 0.9;
+        const idle = current.moving && (waiting || actor.hold > 0);
         const speed = timeDelta && !idle ? (current.pace ?? actor.speed) * (next - actor.clock) / timeDelta : 0;
-        if (!idle || seconds - actor.clock > 7) actor.clock = next;
+        if (!idle || (!talking && seconds - actor.clock > 7)) actor.clock = next;
         if (idle) scheduledPose(actor, actor.clock, current);
-        const giveWay = blocked || cycling && within(player, current, 3);
-        const offset = cycling ? 1.02 : 0.62;
-        const playerSide = Math.cos(current.facing) * (player.x - current.x) - Math.sin(current.facing) * (player.z - current.z);
-        const sidestep = giveWay ? (playerSide <= 0 ? offset : -offset) : 0;
-        actor.avoidance += (sidestep - actor.avoidance) * Math.min(1, dt * 4);
-        const x = current.x + Math.cos(current.facing) * actor.avoidance, z = current.z - Math.sin(current.facing) * actor.avoidance;
-        const canSidestep = Math.abs(actor.avoidance) > 0.05 && isLandWalkable(x, z) && roadEdgeAt(x, z) < 0.45;
+        // Steer: just far enough to clear the player's circle plus a hand's width, to the side the player is not on.
+        const clearance = cycling ? 1.3 : 1.15;
+        const steer = inPath && (cycling || actor.wait >= 0.9) && Math.abs(lateral) < clearance ? (lateral <= 0 ? 1 : -1) * (clearance - Math.abs(lateral)) : 0;
+        actor.avoidance += (steer - actor.avoidance) * Math.min(1, dt * 4);
+        let x = current.x + Math.cos(current.facing) * actor.avoidance, z = current.z - Math.sin(current.facing) * actor.avoidance;
+        if (Math.abs(actor.avoidance) > 0.05 && !isLandWalkable(x, z)) { x = current.x; z = current.z; } // no room that side: it simply waits
         const pose = actor.pose;
         pose.id = actor.id; pose.name = actor.name; pose.outfit = actor.outfit;
+        const standing = !current.moving || idle;
+        const toPlayer = Math.atan2(player.x - current.x, player.z - current.z);
         const drawn = follow(actor, {
-          x: canSidestep ? x : current.x, z: canSidestep ? z : current.z, facing: current.facing,
+          x, z, facing: talking && standing ? toPlayer : current.facing,
           moving: current.moving && !idle, activity: idle ? "idle" : current.activity, speed: current.moving ? speed : 0,
         }, dt, cycling);
+        if (talking && standing && drawn.activity === "idle") drawn.activity = "talk";
         pose.x = drawn.x;
         pose.z = drawn.z;
         pose.facing = drawn.facing;
         pose.moving = drawn.moving;
         pose.activity = drawn.activity;
         pose.speed = drawn.speed;
-        actor.pose.y = standHeight(actor.pose.x, actor.pose.z) + 0.02;
-        if (within(player, actor.pose)) frame.villagers.push(actor.pose);
+        actor.sep ??= { x: 0, z: 0 };
+        crowd.push({ actor, x: pose.x, z: pose.z, facing: pose.facing, rider: cycling, sep: actor.sep });
       }
+      // Nobody walks through anybody: a soft, continuous nudge of the drawn poses (keepers and the player are immovable).
+      const fixed = [];
+      if (land) {
+        for (const npc of NPCS) if (within(player, npc, 12)) fixed.push({ x: npc.x, z: npc.z, r: NPC_RADIUS });
+        if (!deckAt(player.x, player.z)) fixed.push({ x: player.x, z: player.z, r: PLAYER_RADIUS });
+        if (extraFixed) fixed.push(...extraFixed);
+      }
+      separate(crowd, fixed, dt);
+      for (const { actor, x, z, sep } of crowd) {
+        const pose = actor.pose;
+        pose.x = x + sep.x;
+        pose.z = z + sep.z;
+        // Hard guarantee: a body is never inside the player (the player cannot enter it either).
+        if (!deckAt(player.x, player.z)) {
+          const shift = shiftOutOfCircle(shapeOf(pose), player.x, player.z, PLAYER_RADIUS);
+          if ((shift.x || shift.z) && isLandWalkable(pose.x + shift.x, pose.z + shift.z)) { pose.x += shift.x; pose.z += shift.z; }
+        }
+        pose.y = standHeight(pose.x, pose.z) + 0.02;
+        if (within(player, pose)) frame.villagers.push(pose);
+      }
+      crowd.length = 0;
     }
 
     if (land && bucket === "night") {
@@ -565,13 +598,16 @@ export function createLife() {
     return { line, clue };
   }
 
-  function blocked(x, z, fromX, fromZ) {
-    const occupied = frame.villagers.some(actor => {
-      if (actor.vehicle) return false;
-      const next = (actor.x - x) ** 2 + (actor.z - z) ** 2;
-      return next < villagerRadius ** 2 && next < (actor.x - fromX) ** 2 + (actor.z - fromZ) ** 2;
-    });
-    return occupied && !nearestInteraction({ x, z, area: "land" }) && !deckAt(x, z);
+  /**
+   * Would a body of radius `r` at (x, z), stepping from (fromX, fromZ), run into a person? Villagers are solid circles, riders
+   * short capsules (npcCollide.js); `extra` adds more shapes (Wren). A step that does not go deeper is allowed. Decks are
+   * exempt so nobody can be walled in on a narrow pier.
+   */
+  function blocked(x, z, fromX, fromZ, r = PLAYER_RADIUS, extra = null) {
+    if (deckAt(x, z)) return false;
+    const shapes = frame.villagers.map(shapeOf);
+    if (extra) shapes.push(...extra);
+    return blockedByShapes(shapes, x, z, r, fromX, fromZ);
   }
 
   return { update, interaction, talk, blocked, reset };

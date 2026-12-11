@@ -2,7 +2,8 @@
 import * as content from "./game/content.js";
 import { state, rng } from "./game/runtime.js";
 import { advanceTime, timeBucket, bucketProgress } from "./game/time.js";
-import { PLAYER_SPEED, isWalkable, nearestInteraction, regionName, biomeAt, surfaceAt } from "./game/world.js";
+import { PLAYER_SPEED, PLAYER_RADIUS, isWalkable, nearestInteraction, regionName, biomeAt, surfaceAt } from "./game/world.js";
+import { shapeOf } from "./game/npcCollide.js";
 import { MINE_DOOR, mineOpen, fallsSolids } from "./game/mine.js";
 import { driveVehicle } from "./game/vehicles.js";
 import * as terrain from "./game/terrain.js";
@@ -754,6 +755,13 @@ function spendBait(s) {
 
 const SLIDE_ANGLES = [0, 0.6, -0.6, 1.2, -1.2];
 
+/** People are solid: walking, the bike and the truck stop against villagers, riders and Wren (nobody is ever pushed). */
+function peopleAt(x, z, fromX, fromZ, r = PLAYER_RADIUS) {
+  if (state.player.area !== "land") return false;
+  const g = game.guide;
+  return life.blocked(x, z, fromX, fromZ, r, g?.visible ? [shapeOf({ x: g.x, z: g.z })] : null);
+}
+
 function updateMovement(actions, dt) {
   const p = state.player;
   let mx = 0, mz = 0, targetDistance = Infinity;
@@ -770,7 +778,7 @@ function updateMovement(actions, dt) {
   }
   game.walking = false;
   if (state.riding) {
-    if (driveVehicle(state, game.ride, mx, mz, dt, targetDistance)) game.moveTarget = null;
+    if (driveVehicle(state, game.ride, mx, mz, dt, targetDistance, peopleAt)) game.moveTarget = null;
     return;
   }
   const len = Math.hypot(mx, mz);
@@ -782,7 +790,7 @@ function updateMovement(actions, dt) {
   for (const a of SLIDE_ANGLES) {
     const c = Math.cos(a), s = Math.sin(a);
     const nx = ox + (ux * c - uz * s) * step, nz = oz + (ux * s + uz * c) * step;
-    if (isWalkable(nx, nz, p.area) && !(p.area === "land" && life.blocked(nx, nz, ox, oz))) { p.x = nx; p.z = nz; break; }
+    if (isWalkable(nx, nz, p.area) && !peopleAt(nx, nz, ox, oz)) { p.x = nx; p.z = nz; break; }
   }
   if (p.x === ox && p.z === oz) { game.moveTarget = null; return; }
   p.facing = Math.atan2(mx, mz);
@@ -987,9 +995,12 @@ function frame(now) {
   // Outside the tour Wren walks home to the lake path (no marker).
   const waypointTarget = state.waypoint && state.player.area === "land" ? state.waypoint : null;
   const tour = game.menu ? null : { spot: game.guideCall ?? tutorial.guideSpot(state), target: game.session || game.travelling || game.guideCall || cineCam ? null : tutorial.guideTarget(state) ?? (huntStep ? huntTour.huntTourTarget(state, { animal: nearestAnimal()?.animal, bundle: bundleNear(Infinity) }) : null) ?? waypointTarget };
-  // Villagers and animals stand still while a dialog or the menu is open.
-  const cineOnly = !!cineCam && !gameMenu.anyDialogOpen() && !mapView.isOpen(); // the village keeps living behind a cutscene
-  const lifeFrame = game.menu && !titleCam ? null : life.update(titleCam || (active && (!dialogOpen || cineOnly) && !game.travelling) ? dt : 0, state, { weather: wx, vehicle: !!state.riding });
+  // The village lives on behind every dialog, shop, panel and cutscene: the world clock runs there, so the drawn villagers must keep
+  // walking too (a frozen drawn pose would snap forward when the dialog closes). It stops only with the clock: pause menu, title, travel.
+  // The person you are talking to stops and turns to you.
+  if (!ui.anyDialogOpen()) game.talkWith = null;
+  const wren = game.guide?.visible && state.player.area === "land" ? [{ x: game.guide.x, z: game.guide.z, r: PLAYER_RADIUS }] : null;
+  const lifeFrame = game.menu && !titleCam ? null : life.update(titleCam || (active && !game.travelling) ? dt : 0, state, { weather: wx, vehicle: !!state.riding, talkId: game.talkWith ?? null, extraFixed: wren });
   game.lastLifeFrame = lifeFrame;
   const hunting = game.menu ? null : {
     hunt: game.hunt, events: huntEvents, bundles: allBundles(), aim: bowAim, tool: state.tool,

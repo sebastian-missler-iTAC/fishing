@@ -115,7 +115,7 @@ export const NPCS = [
   { id: "courier", name: "Nell", outfit: "courier", x: nell.work[0], z: nell.work[1], facing: 0.4 },
   ...KEEPERS.map(k => ({ id: k.npc, name: k.name, outfit: k.outfit, x: k.x, z: k.z, facing: k.facing })),
 ];
-const NPC_RADIUS = 0.4;
+export const NPC_RADIUS = 0.4;
 
 // Positions used when travelling by boat or through a door.
 export const TRAVEL = {
