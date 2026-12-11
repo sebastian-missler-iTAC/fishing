@@ -43,6 +43,7 @@ import { createSaves } from "./app/saves.js";
 import { createTitleScene } from "./app/titleScene.js";
 import { createDiscoveries } from "./app/discoveries.js";
 import { createTours } from "./app/tours.js";
+import { createCutscene } from "./app/cutscene.js";
 import { createHuntSession } from "./app/huntSession.js";
 import { installDebug } from "./app/debug.js";
 import { createInteractions } from "./app/interactions.js";
@@ -374,10 +375,11 @@ const gameMenu = createGameMenu({
 });
 
 const { AUTOSAVE_MS, progressChanged, saveNow, saveOnLeave, addPlayMs, setGameState, newGame, showLoad, loadGame, exportGameFile, importGameFile, editGameName, removeGame, pauseGame, saveManually, quitGame, returnToTitle,
-  loadSavedGames, hasSaves, latestGame, getGameId } = createSaves({ game, ui, audio, input, renderer, gameMenu, intro, syncProjects, titleScene, clearQueuedToasts: () => clearQueuedToasts() });
+  loadSavedGames, hasSaves, latestGame, getGameId } = createSaves({ game, ui, audio, input, renderer, gameMenu, intro, syncProjects, titleScene, clearQueuedToasts: () => clearQueuedToasts(), onStarted: () => beginGame() });
 const { queueToast, flushQueuedToasts, clearQueuedToasts, learnClue, readLetter, rollLetterCatch, startReveal, endReveal, openSecret, keeperLine, keeperHintDue, showNote } = createDiscoveries({ game, ui, audio, input, renderer, afterChange, progressChanged, weatherNow: () => weatherNow() });
 
-const { tourEvent, talkToGuide, askSkipTour, tourTip, gameCount, soldGame, huntTourEvent, showHuntIntro, huntTourTip, nearestAnimal, observeHuntTour } = createTours({ game, ui, audio, gameMenu, progressChanged, saveNow, queueToast });
+const cutscene = createCutscene({ view: ui.cine });
+const { tourEvent, talkToGuide, introGate, beginGame, observeTour, askSkipTour, tourTip, gameCount, soldGame, huntTourEvent, showHuntIntro, huntTourTip, nearestAnimal, observeHuntTour } = createTours({ game, ui, audio, gameMenu, progressChanged, saveNow, queueToast, cutscene });
 
 // --- Map and minimap -------------------------------------------------------
 const permitsFor = s => [content.FREE_WATER, ...s.permits];
@@ -400,6 +402,7 @@ document.getElementById("btn-orders").addEventListener("click", openOrders);
 /** Village orders and rumours (key O or the HUD button), same as reading Nell's notice board. */
 function openOrders() {
   if (game.menu || game.session || gameMenu.anyDialogOpen() || ui.anyDialogOpen() || mapView.isOpen()) return;
+  if (introGate({ type: "quests" })) return; // Wren's welcome comes first
   orders.ensureOrders(state);
   state.ordersSeenDay = state.day;
   ui.openOrders();
@@ -545,7 +548,7 @@ const { TOUCH, inMine, huntWind, armedWeapon, cycleTool, selectTool, updateBow, 
 
 const { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, actionLabelFor, goToSleep, buyPermit, offerCellar } = createInteractions({
   game, ui, audio, input, renderer, life, gameMenu, mapView, flashlightButton, afterChange, progressChanged,
-  tourEvent, talkToGuide, learnClue, keeperLine, keeperHintDue, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow,
+  tourEvent, talkToGuide, introGate, learnClue, keeperLine, keeperHintDue, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow,
 });
 
 // --- Interactions ------------------------------------------------------------
@@ -808,7 +811,9 @@ function frame(now) {
   lastT = now;
   game.elapsed += dt;
   const titleCam = titleLive ? titleScene.frame(dt, game.elapsed) : null; // the title's drifting camera (null in the game)
-  if (!titleLive) titleScene.leave();
+  const cineCam = cutscene.camera(dt); // a cutscene's scripted camera (null when none runs)
+  if (cineCam) renderer.setTitleView(cineCam.zoom);
+  else if (!titleLive) titleScene.leave();
 
   const actions = input.poll();
   if (game.closeCatchWhenReady && (!ui.catchVisible() || ui.catchReady())) {
@@ -927,6 +932,7 @@ function frame(now) {
     }
   }
   const free = !game.travelling && !game.session && !dialogOpen;
+  if (active && !game.travelling) observeTour(free && !ui.anyDialogOpen() && !mapView.isOpen()); // fresh check: this frame's E may just have opened a dialog // Wren's welcome gate and the tour's cutscene beats
   const charging = !!game.charge || game.bow.aiming;
   ui.setHotbar({ show: free && state.player.area !== "home" && !game.secretBusy, goals: free && !game.secretBusy,
     land: state.player.area === "land" || state.player.area === "mine", riding: !!state.riding, busy: charging, cooler: truckWithin(2.8) });
@@ -962,9 +968,10 @@ function frame(now) {
     : huntStep ? { step: huntStep, tip: huntTourTip(huntStep), label: "Hunting", n: huntTour.stepsOf(state).indexOf(huntStep) + 1, total: huntTour.stepsOf(state).length } : null);
   // Outside the tour Wren walks home to the lake path (no marker).
   const waypointTarget = state.waypoint && state.player.area === "land" ? state.waypoint : null;
-  const tour = game.menu ? null : { spot: tutorial.guideSpot(state), target: game.session || game.travelling ? null : tutorial.guideTarget(state) ?? (huntStep ? huntTour.huntTourTarget(state, { animal: nearestAnimal()?.animal, bundle: bundleNear(Infinity) }) : null) ?? waypointTarget };
+  const tour = game.menu ? null : { spot: game.guideCall ?? tutorial.guideSpot(state), pace: game.guideCall?.pace, target: game.session || game.travelling || game.guideCall || cineCam ? null : tutorial.guideTarget(state) ?? (huntStep ? huntTour.huntTourTarget(state, { animal: nearestAnimal()?.animal, bundle: bundleNear(Infinity) }) : null) ?? waypointTarget };
   // Villagers and animals stand still while a dialog or the menu is open.
-  const lifeFrame = game.menu && !titleCam ? null : life.update(titleCam || (active && !dialogOpen && !game.travelling) ? dt : 0, state, { weather: wx, vehicle: !!state.riding });
+  const cineOnly = !!cineCam && !gameMenu.anyDialogOpen() && !mapView.isOpen(); // the village keeps living behind a cutscene
+  const lifeFrame = game.menu && !titleCam ? null : life.update(titleCam || (active && (!dialogOpen || cineOnly) && !game.travelling) ? dt : 0, state, { weather: wx, vehicle: !!state.riding });
   game.lastLifeFrame = lifeFrame;
   const hunting = game.menu ? null : {
     hunt: game.hunt, events: huntEvents, bundles: allBundles(), aim: bowAim, tool: state.tool,
@@ -976,14 +983,15 @@ function frame(now) {
   const hover = hoverOn ? actions.pointer : null;
   let view;
   try {
-    view = renderer.render({ title: titleCam, life: lifeFrame, state, flashlightOn: game.flashlight, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result: game.reveal ? "caught" : result, reveal: game.reveal, questReady, ordersNew, weather: wx, tour, aim: game.charge ? { ...aim, charge: game.charge.value } : null, hover, hunting, shake: knocked ? Math.min(1, game.knock / (KNOCK_S * 0.6)) : 0 });
+    view = renderer.render({ title: titleCam, life: lifeFrame, state, flashlightOn: game.flashlight, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result: game.reveal ? "caught" : result, reveal: game.reveal, questReady, ordersNew, weather: wx, tour, cine: cineCam, aim: game.charge ? { ...aim, charge: game.charge.value } : null, hover, hunting, shake: knocked ? Math.min(1, game.knock / (KNOCK_S * 0.6)) : 0 });
   } catch (err) {
     if (!titleCam) throw err;
     titleScene.fail(err); // the painted still stays
     return;
   }
   if (titleCam) titleScene.drawn();
-  flyFrame.paused = !!titleCam || !free || !!game.reveal || game.secretBusy || knocked; flyFrame.bucket = bucket; flyFrame.weather = wx; flyFrame.area = state.player.area;
+  game.guide = view.guide; // where Wren is on screen (the cutscenes wait for her to arrive)
+  flyFrame.paused = !!titleCam || !!cineCam || !free || !!game.reveal || game.secretBusy || knocked; flyFrame.bucket = bucket; flyFrame.weather = wx; flyFrame.area = state.player.area;
   flyFrame.biome = biomeAt(state.player); flyFrame.px = state.player.x; flyFrame.pz = state.player.z; flyFrame.day = state.day; flyFrame.timeMs = state.timeMs;
   flyovers.update(dt, flyFrame);
   if (view.lightning) audio.play("thunder");

@@ -1,6 +1,6 @@
 // Wren's tour: the objective card in the HUD and her talk dialog (greeting, hints, skip, goodbye).
 // Pure view: callers pass what happened in (step data) and callbacks out; the game decides what each choice does.
-import { GUIDE, JOURNEY, SPECIES_COUNT, STEP_IDS } from "../game/tutorial.js";
+import { GUIDE, STEP_IDS } from "../game/tutorial.js";
 import { LAKE_ORDER } from "../game/content.js";
 import { HUNTER } from "../game/huntTour.js";
 import { ICONS } from "./icons.js";
@@ -85,7 +85,7 @@ export function createGuide({ onOpened, onClosed, onSkipRequest, npcPortrait }) 
     if (act === "next") { flow.index++; render(); return; }
     if (act === "ask-skip") { flow.pages = [flow.skipPage?.() ?? skipPage()]; flow.index = 0; render(); return; }
     // Swap pages in place: closing and reopening would let the old dialog's close event reset the new one.
-    if (act === "replay") { flow = { pages: introPages(true), index: 0, onFinish: flow.onReplay }; render(); return; }
+    if (act === "replay") { const replay = flow.onReplay; el.dialog.close(); replay?.(); return; }
     const { onFinish, onSkip } = flow;
     if (act === "back") { const resume = flow.resume; flow.pages = resume.pages; flow.index = resume.index; render(); return; }
     el.dialog.close();
@@ -129,36 +129,6 @@ export function createGuide({ onOpened, onClosed, onSkipRequest, npcPortrait }) 
 
   const row = (icon, html) => `<div class="guide-row">${ICONS[icon]}<span>${html}</span></div>`;
 
-  function introPages(replay = false) {
-    const touch = isTouch();
-    const out = replay ? { label: "Not now", act: "close" } : { label: "Skip tour", act: "ask-skip" };
-    const journey = JOURNEY.map(j => `<span class="journey-stop" role="listitem">${ICONS[j.icon]}<b>${j.label}</b>${j.coins ? coins(j.coins) : "<small>start</small>"}</span>`).join("");
-    return [
-      {
-        title: `Hi, I'm ${GUIDE.name}!`,
-        html: `<p class="guide-lead">Welcome to Driftwood Cove! I help newcomers settle in.</p>
-          <p>The waters around the village are full of fish. Let me show you how things work here.</p>`,
-        secondary: out, primary: { label: "Next", act: "next" },
-      },
-      {
-        title: "Your fishing journey",
-        html: `<div class="journey" role="list">${journey}</div>
-          <p>Aim with the mouse and hold the button to cast, sell your catch to Mira and buy fishing permits for new waters at the Permit Office. Later a boat and an old trawler take you out to sea.</p>`,
-        secondary: out, primary: { label: "Next", act: "next" },
-      },
-      {
-        title: "Grow as you go",
-        html: `<div class="guide-rows">
-          ${row("coin", "Coins buy rods, reels and lines at Hook & Reel, and bait there or at kiosks.")}
-          ${row("sprout", `Fish give XP. A skill point every level, and a bonus point every fifth (${touch ? "Skills button" : key("K")}).`)}
-          ${row("board", `${SPECIES_COUNT} creatures to collect, some only in rain, fog or storms.`)}
-          ${row("pin", "Nell's village orders pay better than the market.")}
-        </div>`,
-        secondary: out, primary: { label: "Show me around", act: "finish" },
-      },
-    ];
-  }
-
   return {
     /** Outside the tour: tips for right now, or the tour again. */
     help(tips, { onReplay }) {
@@ -181,12 +151,11 @@ export function createGuide({ onOpened, onClosed, onSkipRequest, npcPortrait }) 
       if (!el.dialog.open || performance.now() - openedAt < 350) return;
       el.actions.querySelector(".primary")?.click();
     },
-    intro: handlers => open(introPages(), handlers),
     /** Mid-tour chat: the current objective again, with a way out. */
     talk(step, tip, handlers) {
       open([{
         title: GUIDE.name,
-        html: `<p class="guide-lead">Next stop:</p><div class="guide-rows">${row(step.icon, `<b>${escapeHtml(step.title)}</b><br>${escapeHtml(tip)}`)}</div>`,
+        html: `<p class="guide-lead">Where we're headed:</p><div class="guide-rows">${row(step.icon, `<b>${escapeHtml(step.title)}</b><br>${escapeHtml(tip)}`)}</div>`,
         secondary: { label: "Skip tour", act: "ask-skip" }, primary: { label: "Got it", act: "close" },
       }], handlers);
     },
@@ -195,22 +164,6 @@ export function createGuide({ onOpened, onClosed, onSkipRequest, npcPortrait }) 
       flow = null;
       open([skipPage()], handlers);
     },
-    finish(handlers) {
-      const touch = isTouch();
-      open([{
-        title: "You're all set!",
-        html: `<p class="guide-lead">That's the cove! A few last tips:</p>
-          <div class="guide-rows">
-            ${row("pin", handlers.orderClaimed ? "Nell's notice board posts fresh village orders every day." : `Nell's welcome order: ${LAKE_ORDER.count} lake fish for ${coins(LAKE_ORDER.coins)}.`)}
-            ${row("bag", touch ? "Your bag and skills are in the buttons at the top right." : `${key("I")} opens your bag, ${key("K")} your skills.`)}
-            ${row("house", "Sleep in your bed to skip to any time of day.")}
-            ${row("book", touch ? "The menu button opens the pause menu. Save Game writes the save." : `${key("Esc")} opens the menu. Choose Save Game to save.`)}
-          </div>
-          <p>Need me again? I'll be on the lake path with tips.</p>`,
-        primary: { label: "Happy fishing!", act: "finish" },
-      }], handlers);
-    },
-
     /** Hugo, right after buying a weapon: what hunting is, then the first objective. */
     huntIntro(weapon, firstStep, firstTip, handlers) {
       const touch = isTouch();

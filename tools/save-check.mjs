@@ -289,6 +289,13 @@ check("rich save", rich);
   const old = deserialize({ version: 12, tutorial: { done: ["meet", "home", "collection", "orders", "nope", 7] } });
   if (JSON.stringify(old.tutorial) !== JSON.stringify({ done: ["meet", "orders"] })) fail("old tour state did not migrate", JSON.stringify(old.tutorial));
   for (const bad of [{ done: "meet" }, { done: null }, 5, "x"]) if (deserialize({ version: 12, tutorial: bad }).tutorial !== null) fail("broken tour state must mean no tour", JSON.stringify(bad));
+  // Wren's welcome talk is owed only to a fresh New Game (`intro: false`, no steps done); anything else never gets the gate.
+  const owed = deserialize({ version: 12, tutorial: { done: [], intro: false } });
+  if (JSON.stringify(owed.tutorial) !== JSON.stringify({ done: [], intro: false })) fail("a pending welcome talk must survive a save", JSON.stringify(owed.tutorial));
+  if (JSON.stringify(deserialize(serialize(owed, null)).tutorial) !== JSON.stringify({ done: [], intro: false })) fail("a pending welcome talk must round-trip serialize");
+  for (const t of [{ done: [] }, { done: ["meet"], intro: false }, { done: [], intro: true }, { done: [], intro: "yes" }, { done: [], intro: 0 }]) {
+    if ("intro" in (deserialize({ version: 12, tutorial: t }).tutorial ?? {})) fail("only an untouched tour may owe the welcome talk", JSON.stringify(t));
+  }
 }
 
 // v12 retained the heaviest weight and totals, but no specimen rarity or sale history.

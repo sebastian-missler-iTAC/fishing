@@ -1,12 +1,19 @@
 // The two guided tours: Wren's new-game tour and Hugo's hunting tour after the first weapon. Step events, the tour dialogs,
-// skip/finish/replay and the per-frame hunt-tour observer. Wired up by js/main.js.
+// skip/finish/replay and the per-frame hunt-tour observer. Wren's welcome (story cutscene, her walk-up talk, the gate on doors and
+// shops until it happened) and the three short tour cutscenes (`BEATS`) run on js/app/cutscene.js. Wired up by js/main.js.
 import * as tutorial from "../game/tutorial.js";
 import * as huntLogic from "../game/hunt.js";
 import * as huntTour from "../game/huntTour.js";
 import { state } from "../game/runtime.js";
 
-export function createTours({ game, ui, audio, gameMenu, progressChanged, saveNow, queueToast }) {
+export function createTours({ game, ui, audio, gameMenu, progressChanged, saveNow, queueToast, cutscene }) {
   // --- Wren's new-game tour ------------------------------------------------------
+  const beatsSeen = new Set(); // cutscene beats shown this session
+  const beatQueue = [];
+  let cutsceneBusy = false;    // the welcome or a beat is running
+  const WREN = { name: tutorial.GUIDE.name, outfit: tutorial.GUIDE.outfit };
+  const POND = { x: -30, z: 12 };
+
   /** A tour step's event happened (any time, in any order). The objective card follows on the next frame. */
   function tourEvent(id) {
     const result = tutorial.completeStep(state, id);
@@ -14,6 +21,7 @@ export function createTours({ game, ui, audio, gameMenu, progressChanged, saveNo
     progressChanged();
     if (result === "step") audio.play("chime");
     if (id === "lake") game.tourLost = false;
+    if (id === "permits" && !beatsSeen.has("lake")) { beatsSeen.add("lake"); beatQueue.push("lake"); } // the lake beyond, once the office is closed
   }
 
   function talkToGuide() {
@@ -25,9 +33,147 @@ export function createTours({ game, ui, audio, gameMenu, progressChanged, saveNo
     }
     const live = () => state === run && !game.menu && !!state.tutorial;
     const onSkip = () => { if (live()) skipTour(); };
-    if (step.id === "meet") ui.guide.intro({ orderClaimed: state.lakeOrder?.done === true, onFinish: () => { if (live()) tourEvent("meet"); }, onSkip });
-    else if (step.id === "done") ui.guide.finish({ orderClaimed: state.lakeOrder?.done === true, onFinish: () => { if (live()) finishTour(); } });
+    if (step.id === "meet") { if (tutorial.introPending(state)) welcome({ reason: null }); else meetAgain(); }
+    else if (step.id === "done") playBeat("farewell", () => { if (live()) finishTour(); });
     else ui.guide.talk(step, tourTip(step), { onSkip, orderClaimed: state.lakeOrder?.done === true });
+  }
+
+  // --- Cutscenes: the welcome, the gate and the tour beats ---------------------------------------------------------
+  /** Where Wren stops when she walks up to the player: a little way off, on the side she comes from. */
+  function wrenSpot() {
+    const p = state.player, from = game.guide ?? tutorial.GUIDE_HOME;
+    const dx = from.x - p.x, dz = from.z - p.z, d = Math.hypot(dx, dz) || 1;
+    const x = p.x + (dx / d) * 2.3, z = p.z + (dz / d) * 2.3;
+    return { x, z, facing: Math.atan2(p.x - x, p.z - z) };
+  }
+
+  /** The camera settles between the two of them, a bit lower in the world so both stay above the talk box. */
+  function talkCamera() {
+    const p = state.player, w = game.guideCall ?? game.guide ?? p;
+    cutscene.glide({ x: (p.x + w.x) / 2, z: (p.z + w.z) / 2, lift: -2.4 }, 900);
+  }
+
+  /** Wren walks over (at a natural pace, a jog when she is far) and stands next to the player. */
+  async function wrenComes() {
+    const spot = wrenSpot(), far = game.guide ? Math.hypot(game.guide.x - spot.x, game.guide.z - spot.z) > 22 : false;
+    game.guideCall = { ...spot, pace: far ? 7 : 3.4 };
+    const t0 = performance.now();
+    await cutscene.wait(500);
+    while (performance.now() - t0 < 25000) { // she always arrives; the cap only guards a stalled frame loop
+      const g = game.guide;
+      if (g && !g.walking && Math.hypot(g.x - spot.x, g.z - spot.z) < 0.8) break;
+      await cutscene.wait(120);
+    }
+    talkCamera();
+    await cutscene.wait(500);
+  }
+
+  /** Runs a cutscene script once at a time, and always leaves the game free again. */
+  async function runCutscene(script) {
+    if (cutsceneBusy) return;
+    cutsceneBusy = true;
+    const run = state;
+    try { await script(() => { if (state !== run || game.menu) throw new Error("cutscene left"); }); }
+    catch (err) { if (err.message !== "cutscene left") console.warn("Cutscene failed:", err); }
+    finally {
+      game.guideCall = null;
+      cutscene.end();
+      cutsceneBusy = false;
+    }
+  }
+
+  /**
+   * Wren's welcome talk. `cards` plays the opening story first (a New Game); `reason` is why she stops the player instead
+   * ("home", "shop", "far"). Until it has happened doors and shops are gated; both answers end the gate.
+   */
+  function welcome({ reason = null, cards = false }) {
+    if (cutsceneBusy || !tutorial.introPending(state)) return;
+    runCutscene(async check => {
+      await cutscene.start({ bars: cards ? "full" : "thin", black: cards });
+      if (cards) {
+        await cutscene.story(tutorial.STORY_CARDS);
+        check();
+        await cutscene.cutTo(() => { cutscene.place(cutscene.playerPoint()); cutscene.bars("thin"); });
+      }
+      await wrenComes();
+      check();
+      const lines = [...(reason ? tutorial.gateLines(reason) : []), ...tutorial.introLines()];
+      const choice = await cutscene.say({ ...WREN, lines, choices: tutorial.INTRO_CHOICES });
+      check();
+      tutorial.completeIntro(state);
+      progressChanged();
+      await cutscene.say({ ...WREN, lines: choice === "tour" ? tutorial.TOUR_LINES : tutorial.LATER_LINES });
+      cutscene.hideSay();
+      cutscene.glide(cutscene.playerPoint(), 700);
+      cutscene.bars("none");
+      await cutscene.wait(700);
+      cutscene.end();
+      game.guideCall = null;
+      if (choice === "tour") tourEvent("meet");
+      saveTourChoice();
+    });
+  }
+
+  /** The tour was postponed: Wren asks again when talked to. */
+  function meetAgain() {
+    runCutscene(async check => {
+      await cutscene.start({ bars: "thin" });
+      talkCamera();
+      const choice = await cutscene.say({ ...WREN, lines: tutorial.MEET_AGAIN_LINES, choices: tutorial.MEET_CHOICES });
+      check();
+      if (choice === "tour") await cutscene.say({ ...WREN, lines: tutorial.TOUR_LINES });
+      cutscene.hideSay();
+      cutscene.glide(cutscene.playerPoint(), 600);
+      cutscene.bars("none");
+      await cutscene.wait(600);
+      cutscene.end();
+      if (choice === "tour") tourEvent("meet");
+    });
+  }
+
+  /** A short tour cutscene: cut to the beat's view, Wren's lines, cut back. `after` runs once the player is free again. */
+  function playBeat(id, after) {
+    const def = tutorial.BEATS[id];
+    if (!def || cutsceneBusy) return false;
+    runCutscene(async check => {
+      await cutscene.start({ bars: "thin" });
+      await cutscene.cutTo(() => cutscene.place(def.shot));
+      check();
+      await cutscene.say({ ...WREN, lines: def.lines(document.body.classList.contains("touch")) });
+      cutscene.hideSay();
+      await cutscene.cutTo(() => { cutscene.place(cutscene.playerPoint()); cutscene.bars("none"); });
+      cutscene.end();
+      after?.();
+    });
+    return true;
+  }
+
+  /** The gate: the welcome talk is still owed, so a door or counter opens it instead. True when the interaction was held back. */
+  function introGate(it) {
+    const reason = tutorial.gateReason(state, it);
+    if (!reason) return false;
+    welcome({ reason });
+    return true;
+  }
+
+  /** A game just started (after the slideshow): a New Game, or a save that was closed before the welcome, plays the story. */
+  function beginGame() {
+    if (tutorial.introPending(state)) welcome({ cards: true });
+  }
+
+  /** Per frame while playing: Wren calls out when the player strays before the welcome, and the queued beats play when it is quiet. */
+  function observeTour(free) {
+    if (cutsceneBusy || !free || game.menu || state.player.area !== "land" || state.riding) return;
+    if (tutorial.leashed(state)) { welcome({ reason: "far" }); return; }
+    const step = tutorial.currentStep(state);
+    if (!step || tutorial.introPending(state)) return;
+    const next = beatQueue.shift();
+    if (next) { playBeat(next); return; }
+    const p = state.player;
+    if ((step.id === "hotbar" || step.id === "lake") && !beatsSeen.has("pond") && Math.hypot(p.x - POND.x, p.z - POND.z) < 8) {
+      beatsSeen.add("pond");
+      playBeat("pond");
+    }
   }
 
   function askSkipTour() {
@@ -63,6 +209,7 @@ export function createTours({ game, ui, audio, gameMenu, progressChanged, saveNo
 
   function replayTour() {
     tutorial.replayTutorial(state);
+    beatsSeen.delete("pond");
     game.tourLost = false;
     progressChanged();
     audio.play("chime");
@@ -132,5 +279,5 @@ export function createTours({ game, ui, audio, gameMenu, progressChanged, saveNo
     if (hunt && hunt.ground && !near && (step.id === "spot" || step.id === "shot" || step.id === "down" || step.id === "long")) hunt.spawnTimer = Math.min(hunt.spawnTimer, 4);
   }
 
-  return { tourEvent, talkToGuide, askSkipTour, tourTip, gameCount, soldGame, huntTourEvent, showHuntIntro, huntTourTip, nearestAnimal, observeHuntTour };
+  return { tourEvent, talkToGuide, introGate, beginGame, observeTour, askSkipTour, tourTip, gameCount, soldGame, huntTourEvent, showHuntIntro, huntTourTip, nearestAnimal, observeHuntTour };
 }
