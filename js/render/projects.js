@@ -11,7 +11,6 @@ import { buildIslandBridge, buildTernIsle } from "./models/islandBridge.js";
 import { buildLighthouse, makeBeamRig, makeLitWaterGlow, LH, NO_SHADOW, BEAM_MATERIAL, LAMP } from "./models/lighthouse.js";
 import { MAP } from "../game/map.js";
 import { LIGHTHOUSE } from "../game/lighthouse.js";
-import { WORLD } from "../game/world.js";
 import { SEA_Y } from "./waterBodies.js";
 import { PROJECT_BY_ID } from "../game/content.js";
 import { stageOf, pierRects, projectDone } from "../game/projects.js";
@@ -241,21 +240,17 @@ export function createProjectsView(scene, M, secrets) {
   const buildCauseway = k => buildIslandBridge(k, M, PROJECT_BY_ID.lighthouse.deck, 3, { gate: false });
   const buildIsle = k => buildTernIsle(k, M, MAP.islands.find(i => i.id === "ternIsle"));
 
-  // --- Lighthouse: the skerry off the Sea Shore (always there, five stages) and a twin out at sea for the boat's view -------
+  // --- Lighthouse: the skerry off the Sea Shore (always there, five stages) -------
   // One point light stays in the scene from the start (only its intensity changes, so no shader recompiles); the beam and the glow on
   // the water are additive meshes, the lantern glass and lamp core are emissive materials driven in update().
-  const lighthouseRoot = new THREE.Group(), farRoot = new THREE.Group();
+  const lighthouseRoot = new THREE.Group();
   lighthouseRoot.name = "Project lighthouse";
   lighthouseRoot.position.set(LIGHTHOUSE.x, SEA_Y, LIGHTHOUSE.z);
-  farRoot.name = "Project lighthouse (offshore view)";
-  farRoot.position.set(WORLD.offshore.cx + 11.4, SEA_Y, WORLD.offshore.cz + 0.2);
-  farRoot.scale.setScalar(0.78); // the camera is orthographic: the twin keeps (nearly) its real size, so the 13-unit tower clearly outsizes the 8-unit boat; placed so the tower top stays in the boat view
-  farRoot.visible = false;
-  scene.add(lighthouseRoot, farRoot);
+  scene.add(lighthouseRoot);
   const lamp = new THREE.PointLight("#ffe3a0", 0, 38, 1.5);
   lamp.position.set(LIGHTHOUSE.x + LAMP.x, SEA_Y + LAMP.y, LIGHTHOUSE.z + LAMP.z);
   scene.add(lamp);
-  const lit = { stage: 0, near: null, far: null }; // the live parts (beam rig, water glow) of the finished lighthouse, per copy
+  const lit = { stage: 0, near: null }; // the live parts (beam rig, water glow) of the finished lighthouse
   const lighthousePost = key => (group, stage) => {
     // Transparent parts draw after the sea in a fixed order (the sort by distance flipped as the player walked around): glass, foam, glow, beam.
     group.traverse(o => {
@@ -266,10 +261,10 @@ export function createProjectsView(scene, M, secrets) {
     });
     lit[key] = null;
     if (stage < 4) return;
-    const rig = makeBeamRig(), glow = key === "near" ? makeLitWaterGlow() : null;
+    const rig = makeBeamRig(), glow = makeLitWaterGlow();
     group.add(rig);
-    if (glow) group.add(glow);
-    lit[key] = { rig, glow, phase: key === "near" ? 0 : 2.1 };
+    group.add(glow);
+    lit[key] = { rig, glow, phase: 0 };
   };
 
   /** Per frame: the lantern glass, the beam sweeping the sea, the lit water and the lamp, all at their strongest at night. */
@@ -279,7 +274,7 @@ export function createProjectsView(scene, M, secrets) {
     LH.glass.emissiveIntensity = on ? 0.12 + night * 2.8 : 0;
     LH.core.emissiveIntensity = on ? 0.3 + night * 4 : 0;
     BEAM_MATERIAL.opacity = night * 0.42;
-    for (const live of [lit.near, lit.far]) {
+    for (const live of [lit.near]) {
       if (!live) continue;
       live.rig.rotation.y = elapsed * 0.5 + live.phase;
       live.rig.visible = night > 0.02;
@@ -287,7 +282,6 @@ export function createProjectsView(scene, M, secrets) {
       if (live.glow) { live.glow.material.opacity = night * 0.85 * near; live.glow.visible = night * near > 0.02; }
     }
     lamp.intensity = area === "land" ? night * 24 : 0;
-    farRoot.visible = area === "offshore" && on;
   }
 
   /** Redraw what changed. The secret's old boarded prop is hidden for good: the portal replaces it (its glint stays). */
@@ -304,8 +298,6 @@ export function createProjectsView(scene, M, secrets) {
     }
     lit.stage = stageOf(state, "lighthouse");
     swap("lighthouse", lit.stage, (k, g, stage) => buildLighthouse(k, M, stage), { always: true, parent: lighthouseRoot, post: lighthousePost("near") });
-    swap("lighthouseFar", lit.stage >= 4 ? 4 : 0, (k, g, stage) => buildLighthouse(k, M, stage), { parent: farRoot, post: lighthousePost("far") });
-    if (lit.stage < 4) lit.far = null;
   }
   return { set, update };
 }

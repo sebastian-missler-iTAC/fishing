@@ -46,8 +46,8 @@ export const WORLD = {
   // Furniture collision circles inside the home, relative to its centre: [x, z, radius].
   homeFurniture: [[-5.2, -0.4, 1.0], [4.3, 2.2, 1.2], [4.3, 3.4, 1.0], [-3.2, 2.2, 0.9], [-5.2, 3.6, 0.5], [5.3, -3.6, 0.5]],
 
-  // Offshore fishing area: a small anchored boat deck out at sea.
-  offshore: { minX: OFFSHORE.cx - 1.5, maxX: OFFSHORE.cx + 1.5, minZ: OFFSHORE.cz - 3.4, maxZ: OFFSHORE.cz + 3.4, cx: OFFSHORE.cx, cz: OFFSHORE.cz },
+  // Offshore fishing area: a small anchored boat deck out at sea (the open aft deck of the boat, models/boat.js BOAT_WALK; the cabin and foredeck are solid).
+  offshore: { minX: OFFSHORE.cx - 1.5, maxX: OFFSHORE.cx + 1.5, minZ: OFFSHORE.cz - 3.4, maxZ: OFFSHORE.cz + 1.3, cx: OFFSHORE.cx, cz: OFFSHORE.cz },
   boatMooring: { x: DOCK.x + 2.6, z: dockTip.z - 2.5 }, // beside the end of the sea dock
   // Deep Trench: the Ironhull Trawler's deck, far out in rough water. The wheelhouse at the stern is solid.
   trench: {
