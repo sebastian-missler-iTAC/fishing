@@ -17,12 +17,18 @@ import { MINE_DOOR } from "../game/mine.js";
 import * as wardrobe from "../game/wardrobe.js";
 import { state, rng } from "../game/runtime.js";
 
-export function installDebug({ game, ui, flyovers, audio, renderer, life, saveNow, getGameId, syncProjects, startReveal, showNote, openMirror, wardrobeCheck }) {
+export function installDebug({ probe, governor, game, ui, flyovers, audio, renderer, life, saveNow, getGameId, syncProjects, startReveal, showNote, openMirror, wardrobeCheck }) {
   // Test/debug hook, only with ?debug in the URL.
   window.cozy = {
     get state() { return state; }, get game() { return game; }, get rng() { return rng; },
     ui, content, fishing, casting, economy, skills, orders, weather, tutorial, saveNow, get gameId() { return getGameId(); },
     setAutosaveElapsed(ms) { game.autosaveMs = Math.max(0, Number(ms) || 0); },
+    /** Per-section JS ms of the frame loop (avg and p95 of the last 240 frames), draw stats and the auto-detail level. */
+    perfReport() {
+      const r = { ...probe.report(), detail: governor.level, auto: governor.enabled, render: renderer.renderer.info.render, memory: renderer.renderer.info.memory, programs: renderer.renderer.info.programs?.length, dom: document.getElementsByTagName("*").length, heapMB: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1e6) };
+      console.table(r.ms); return r;
+    },
+    governor,
     /** Override the weather for tests (null = back to the forecast). */
     setWeather(id) { game.forcedWeather = id; }, setSceneryDetail: renderer.setSceneryDetail, audio, camera: renderer.camera, scene: renderer.scene, env: renderer.env, pickGround: renderer.pickGround,
     life, lifeView: renderer.lifeView, letters: secretsLogic, clues, secrets: renderer.secrets,

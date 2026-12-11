@@ -669,6 +669,7 @@ export function createRenderer(canvas) {
     resize();
   }
   function resize() {
+    updatePixelRatio(); // the window may have moved to a screen with another devicePixelRatio, or been zoomed
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
