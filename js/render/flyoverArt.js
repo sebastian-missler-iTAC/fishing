@@ -88,22 +88,6 @@ export const ART = {
       }
     },
   },
-  // --- Dawn and dusk -------------------------------------------------------------------------------------------------
-  lightShafts: {
-    init(e, W, H) { e.x0 = rnd(0.1, 0.5) * W; e.vx = e.dir * W * 0.03; e.y0 = 0; e.vy = 0; e.pf = 0.2; e.fade = 0.3; },
-    draw(c, e, W, H) {
-      c.fillStyle = "#ffd9a0";
-      for (let i = 0; i < 4; i++) {
-        const x = e.x + i * W * 0.17 + sin(e.t * 0.2 + i) * 20, wid = (50 + hf(i, 3) * 70) * (W / 1280), lean = H * 0.55;
-        for (let k = 0; k < 3; k++) { // three widths stacked: soft edges without a gradient
-          const w = wid * (1 - k * 0.28);
-          c.globalAlpha *= 0.55;
-          c.beginPath(); c.moveTo(x, -10); c.lineTo(x + w, -10); c.lineTo(x + w - lean, H); c.lineTo(x - lean, H); c.closePath(); c.fill();
-        }
-        c.globalAlpha = e.alpha;
-      }
-    },
-  },
   // --- Night ---------------------------------------------------------------------------------------------------------
   fireflies: {
     init(e, W, H) { e.cx = (Math.random() < 0.5 ? rnd(0.1, 0.32) : rnd(0.68, 0.9)) * W; e.pf = 0.9; e.n = 14; e.x0 = 0; e.y0 = 0; e.vx = 0; e.vy = 0; },
@@ -152,17 +136,6 @@ export const ART = {
         const x = e.x0 + e.vx * tt + e.ox, y = e.y0 + e.vy * tt * (0.6 + hf(i)) + sin(tt * 3 + i) * 34 + (hf(i, 1) - 0.5) * 140 + e.oy;
         leaf(c, x, y, (9 + hf(i, 2) * 6) * e.sc, tt * (3 + i) * e.dir, LEAF_COLORS[i % 4]);
       }
-    },
-  },
-  sailboat: {
-    init(e, W, H) { cross(e, W, rnd(0.7, 0.9) * H, 60); }, // the sea lies at the bottom of the picture (the camera looks north)
-    draw(c, e) {
-      const s = 20 * e.sc, x = e.x, y = e.y + sin(e.t * 0.9) * 1.5;
-      c.save(); c.translate(x, y); c.rotate(sin(e.t * 0.7) * 0.04); c.scale(e.dir, 1);
-      c.fillStyle = "#6e4a35"; c.beginPath(); c.moveTo(-s * 1.4, 0); c.lineTo(s * 1.6, 0); c.lineTo(s * 1.1, s * 0.6); c.lineTo(-s * 1.0, s * 0.6); c.closePath(); c.fill();
-      c.fillStyle = "#f2e6c9"; c.beginPath(); c.moveTo(0, -s * 2.4); c.lineTo(0, -s * 0.1); c.lineTo(s * 1.2, -s * 0.1); c.closePath(); c.fill();
-      c.fillStyle = "#e2b98a"; c.beginPath(); c.moveTo(-s * 0.2, -s * 1.7); c.lineTo(-s * 0.2, -s * 0.1); c.lineTo(-s * 1.1, -s * 0.1); c.closePath(); c.fill();
-      c.restore();
     },
   },
   fallingLeaves: {

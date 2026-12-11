@@ -41,7 +41,7 @@ export function createCloudShadows() {
     geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(verts * 4).fill(1), 4).setUsage(THREE.DynamicDrawUsage));
     const size = SIZE[0] + hash(i + 3) * (SIZE[1] - SIZE[0]);
     const mesh = new THREE.Mesh(geo, material);
-    mesh.scale.set(size, 1, size * (0.55 + hash(i + 9) * 0.35)); // stretched patches, never round discs
+    mesh.scale.set(size, 1, size * (0.8 + hash(i + 9) * 0.2)); // soft, nearly round patches (never stripes)
     mesh.renderOrder = 3; // after the terrain and the water bodies
     mesh.receiveShadow = mesh.castShadow = false;
     mesh.visible = false;

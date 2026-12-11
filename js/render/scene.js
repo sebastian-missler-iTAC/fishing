@@ -23,6 +23,7 @@ import { createBoardTexture, createSignTexture } from "./textures.js";
 import { createVehicleView } from "./vehicles.js";
 import { createFlashlightView } from "./flashlight.js";
 import { createWorldGrass } from "./worldGrass.js";
+import { createSplashFx } from "./splashFx.js";
 import { animateAt, createLifeView } from "./life.js";
 import { createSecretsView } from "./secrets.js";
 import { createProjectsView } from "./projects.js";
@@ -503,6 +504,10 @@ export function createRenderer(canvas) {
   const splash2 = splash.clone();
   splash2.material = splash.material.clone();
   scene.add(splash, splash2);
+  // Splashes where the bobber lands, on nibbles, bites, the hook-up, fish jumps and escapes (js/render/splashFx.js).
+  const splashFx = createSplashFx();
+  scene.add(splashFx.group);
+  const fxPrev = { session: null, phase: null, nibbleAt: -1, dir: 0, x: 0, y: 0, z: 0, gold: false };
 
   // Cast aim: a low dotted arc in front of the player. Soft blue/white = water you may fish, amber with a lock =
   // water that needs a permit, grey = land. A cast onto land plops: the bobber lands, puffs some dust and pops back.
@@ -637,6 +642,7 @@ export function createRenderer(canvas) {
   let areaNow = "land", vaneOn = false, camInit = false, shownFacing = Math.PI, walkPhase = 0, heldSpecies = null, footstep = false;
   const pose = { legL: 0, legR: 0, armLx: 0, armLz: 0, armRx: 0, armRz: 0, foreL: 0, foreR: 0, torsoX: 0, headX: 0, headY: 0, bodyY: 0 };
 
+  const viewGround = { footprint: 21, area: 870 }; // the picture on the ground (corner distance from the player, area): streaming follows it (resize)
   let shadowRange = 34; // chunks this close to the player cast shadows (set from the view size in resize)
   let viewScale = 1;
   const mobile = matchMedia("(hover: none) and (pointer: coarse)").matches;
@@ -680,6 +686,8 @@ export function createRenderer(canvas) {
     // player) plus a margin for slopes and for casters just off screen whose shadows fall in. A fixed +-28 box clipped the top corners
     // of wide windows, so shadows appeared late at the edge. Stepped in 4s so the box (and its texel snapping) only changes with the window.
     const footprint = Math.hypot((viewHeight * aspect) / 2, viewHeight / 2 / Math.sin(Math.atan2(CAMERA_OFFSET.y, Math.hypot(CAMERA_OFFSET.x, CAMERA_OFFSET.z))));
+    viewGround.footprint = footprint;
+    viewGround.area = (viewHeight * aspect) * (viewHeight / Math.sin(Math.atan2(CAMERA_OFFSET.y, Math.hypot(CAMERA_OFFSET.x, CAMERA_OFFSET.z))));
     const half = Math.min(48, Math.max(28, Math.ceil((footprint + 12) / 4) * 4));
     Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half });
     sun.shadow.camera.updateProjectionMatrix();
@@ -1273,6 +1281,22 @@ export function createRenderer(canvas) {
       P.root.updateMatrixWorld(true);
       updateLine(active, elapsed);
       fishingLine.visible = true;
+      // Splash events from the session's changes.
+      const gold = boss ? { tint: "#ffd36a", scale: 1.5 } : undefined, at = bobber.position;
+      if (fxPrev.session !== active) Object.assign(fxPrev, { session: active, phase: null, nibbleAt: -1, dir: 0 });
+      if (fxPrev.phase !== active.phase) {
+        if (fxPrev.phase === "cast" && active.phase === "wait") splashFx.trigger("land", at.x, waterY, at.z);
+        else if (active.phase === "bite") splashFx.trigger("bite", at.x, waterY, at.z, gold);
+        else if (active.phase === "fight") splashFx.trigger("hook", at.x, waterY, at.z, gold);
+        fxPrev.phase = active.phase;
+      }
+      if (active.nibbleAt !== fxPrev.nibbleAt) { if (active.nibbleAt >= 0) splashFx.trigger("nibble", at.x, waterY, at.z); fxPrev.nibbleAt = active.nibbleAt; }
+      if (active.phase === "fight") {
+        const dir = Math.sign(active.fight.fishDir) || 0;
+        if (fxPrev.dir && dir && dir !== fxPrev.dir) splashFx.trigger("jump", at.x, waterY, at.z, gold);
+        if (dir) fxPrev.dir = dir;
+      }
+      fxPrev.x = at.x; fxPrev.y = waterY; fxPrev.z = at.z; fxPrev.gold = !!gold;
       const ripple = active.phase === "bite" || active.phase === "fight";
       [splash, splash2].forEach((s, i) => {
         const k = ((elapsed * (active.phase === "bite" ? 2.2 : 1.2) + i * 0.5) % 1);
@@ -1282,11 +1306,19 @@ export function createRenderer(canvas) {
         if (boss) s.scale.multiplyScalar(1.6);
       });
     } else if (!harpoonMode) {
+      // The session just ended: the fish escaped, the line broke or the fish is lifted out (or the line was pulled in early).
+      const ended = fxPrev.session;
+      if (ended && ended.phase === "done") {
+        const big = fxPrev.phase === "fight" || fxPrev.phase === "bite";
+        splashFx.trigger(big ? "escape" : "nibble", fxPrev.x, fxPrev.y, fxPrev.z, fxPrev.gold ? { tint: "#ffd36a", scale: 1.4 } : undefined);
+      }
+      if (ended) fxPrev.session = null;
       bobber.visible = false;
       setHookBait(null);
       fishingLine.visible = false;
       splash.material.opacity = splash2.material.opacity = 0;
     }
+    splashFx.update(dt);
     // A fished-up letter rises on the line (reveal = { kind, x, y, z, location, t, dur }); hidden spots and their glints.
     const risen = secrets.update({
       state, dt, elapsed,
@@ -1425,7 +1457,7 @@ export function createRenderer(canvas) {
     camera.updateMatrixWorld();
     worldGrass.update({
       p: title || cine ? null : p, center: title ? camLook : cine ?? p,
-      camera, elapsed, dt, wind, outdoors: p.area === "land",
+      camera, elapsed, dt, wind, outdoors: p.area === "land", view: viewGround,
       quality: title && sceneryDetail === "high" ? "low" : sceneryDetail,
     });
     updateHover(active || aim ? null : hover, dt, elapsed);

@@ -24,8 +24,6 @@ export const FLYOVERS = [
   { id: "seeds", layer: "mid", buckets: ["dawn", "day"], weather: CALM, biomes: GREEN, weight: 2, dur: [16, 22] },
   { id: "butterflies", layer: "near", buckets: ["day"], weather: CALM, biomes: GREEN, weight: 2, dur: [12, 16] },
   { id: "dragonflies", layer: "near", buckets: ["day"], weather: CALM, water: FRESH, weight: 3, dur: [9, 12] },
-  // Dawn and dusk
-  { id: "lightShafts", layer: "far", buckets: ["dawn", "dusk"], weather: ["clear", "fog"], weight: 2, dur: [30, 42] },
   // Night
   { id: "fireflies", layer: "near", buckets: ["night"], weather: CALM, biomes: GREEN.concat("mountain"), weight: 4, dur: [20, 28] },
   { id: "shootingStar", layer: "far", buckets: ["night"], weather: CALM, weight: 1, dur: [1.4, 1.8] },
@@ -33,7 +31,6 @@ export const FLYOVERS = [
   { id: "fogWisps", layer: "mid", buckets: ALL, weather: ["fog"], weight: 4, dur: [30, 44] },
   { id: "windLeaves", layer: "mid", buckets: LIGHT, weather: ["rain", "storm"], biomes: GREEN.concat("mountain"), weight: 4, dur: [6, 9] },
   // Place
-  { id: "sailboat", layer: "far", buckets: LIGHT, weather: ["clear", "fog"], biomes: ["beach", "sea"], weight: 3, dur: [70, 90] },
   { id: "fallingLeaves", layer: "mid", buckets: LIGHT, weather: ["clear", "fog"], biomes: ["forest"], weight: 4, dur: [18, 26] },
   // Rare surprises (about one event in six)
   { id: "lantern", layer: "mid", rare: true, buckets: ["dusk", "night"], weather: CALM, weight: 1, dur: [22, 30] },

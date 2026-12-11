@@ -246,8 +246,8 @@ export function createProjectsView(scene, M, secrets) {
   lighthouseRoot.name = "Project lighthouse";
   lighthouseRoot.position.set(LIGHTHOUSE.x, SEA_Y, LIGHTHOUSE.z);
   farRoot.name = "Project lighthouse (offshore view)";
-  farRoot.position.set(WORLD.offshore.cx + 9.5, SEA_Y, WORLD.offshore.cz - 6.3);
-  farRoot.scale.setScalar(0.55); // a small, distant twin: the tower must fit above its islet in the boat view
+  farRoot.position.set(WORLD.offshore.cx + 11.4, SEA_Y, WORLD.offshore.cz + 0.2);
+  farRoot.scale.setScalar(0.78); // the camera is orthographic: the twin keeps (nearly) its real size, so the 13-unit tower clearly outsizes the 8-unit boat; placed so the tower top stays in the boat view
   farRoot.visible = false;
   scene.add(lighthouseRoot, farRoot);
   const lamp = new THREE.PointLight("#ffe3a0", 0, 38, 1.5);

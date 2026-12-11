@@ -1,5 +1,5 @@
 // Ambient fly-overs: a light screen-space layer (one 2D canvas between the world and the HUD) with rare decorative events that cross
-// the view at different depths: a balloon, butterflies, fireflies, a sailboat ... Rules and timing are in js/game/flyovers.js, the pictures in
+// the view at different depths: a balloon, butterflies, fireflies ... Rules and timing are in js/game/flyovers.js, the pictures in
 // js/render/flyoverArt.js. The layer is driven by the frame loop (`update`): while no event is on screen the canvas is hidden and
 // nothing is drawn. Depth is parallax: when the player walks, near events shift against the walking direction more than far ones.
 // Pointer events never reach it. It pauses (and hides) with dialogs, menus, fishing and cutscenes, and is off with reduced motion.
