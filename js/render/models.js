@@ -113,11 +113,14 @@ export function bush(k, M, s, i = 0) {
   k.pop();
 }
 
+// `i` is a seed and may be fractional or negative.
+const stoneAt = i => fieldStones[((Math.floor(i) % fieldStones.length) + fieldStones.length) % fieldStones.length];
+
 export function rock(k, M, s, i = 0) {
   k.push(0, 0, 0, i * 1.7, s);
-  k.part(fieldStones[i % fieldStones.length], M.stone, [0, 0.37, 0], [i, 0, 0.18], [1, 0.73, 0.9]);
-  k.part(fieldStones[(i + 2) % fieldStones.length], M.stoneDark, [0.68, 0.2, 0.28], [0, i, 0], [0.55, 0.48, 0.58]);
-  k.part(fieldStones[(i + 4) % fieldStones.length], M.stoneLight, [-0.59, 0.15, 0.37], [0.12, i, -0.09], [0.39, 0.31, 0.39]);
+  k.part(stoneAt(i), M.stone, [0, 0.37, 0], [i, 0, 0.18], [1, 0.73, 0.9]);
+  k.part(stoneAt(i + 2), M.stoneDark, [0.68, 0.2, 0.28], [0, i, 0], [0.55, 0.48, 0.58]);
+  k.part(stoneAt(i + 4), M.stoneLight, [-0.59, 0.15, 0.37], [0.12, i, -0.09], [0.39, 0.31, 0.39]);
   k.pop();
 }
 

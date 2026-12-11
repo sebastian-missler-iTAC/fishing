@@ -49,7 +49,7 @@ vec3 waterPigment(vec2 p, float depth, float depthScale) {
 const palettes = {
   pond: ["#a6bd9a", "#78b29f", "#568f89", "#c5eacb"],
   lake: ["#a3b9a1", "#76b0a5", "#3c7788", "#b8e3d4"],
-  sea: ["#aebca1", "#6aaca0", "#407f92", "#c1e6d9"],
+  sea: ["#7fc9b6", "#48a9a6", "#2f8298", "#c1ece0"],
 };
 
 export function setWaterPalette(shader, kind) {

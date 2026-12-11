@@ -144,7 +144,7 @@ const TIERS = {
   high: { radius: 21, density: 1, shadows: true },
   low: { radius: 15, density: .42, shadows: false },
 };
-const GRASS_DENSITY = { village: .75, forest: .81, meadow: 1, river: .93, mountain: .55, beach: .28, sea: .55 };
+const GRASS_DENSITY = { village: .75, forest: .81, meadow: 1, river: .93, mountain: .55, beach: .13, sea: .55 };
 const TERRAIN_DETAIL = { road: .18, water: 0, slope: .55 };
 
 function grassMaterial(uniforms) {
