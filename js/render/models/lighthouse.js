@@ -57,23 +57,51 @@ function skerry(k, M, stage) {
   k.part(G.cyl(5.35, 5.75, 0.85, 10), M.stone, [0, 1.35, 0], [0, 0.1, 0]);                     // upper rock
   k.part(G.cyl(5.0, 5.35, 0.34, 10), M.stoneLight, [0, T - 0.17, 0], [0, 0.3, 0]);                  // the lip of the platform
   k.part(G.cyl(4.55, 4.75, 0.14, 10), M.grassDark, [0, T - 0.04, 0], [0, 0.3, 0]);             // grass on top
+  k.part(G.cyl(3.9, 4.2, 0.1, 10), M.grass, [0, T - 0.01, 0], [0, 0.1, 0]);                      // a lighter painted patch in the middle
   // Boulders round the rim, layered by size (none where the steps go down at the south-west).
   const rim = [[0.2, 5.5, 1.2, 0.9], [0.9, 5.7, 1.5, 0.8], [1.6, 5.4, 1.1, 0.9], [2.3, 5.6, 1.6, 0.85], [3.0, 5.5, 1.2, 0.9], [3.7, 5.5, 1.0, 0.9], [4.2, 5.6, 1.4, 0.85], [5.0, 5.7, 1.7, 0.8], [5.6, 5.5, 1.2, 0.9], [6.1, 5.6, 1.0, 0.9]];
   rim.forEach(([a, r, s, sy], i) => {
     if (a > 3.35 && a < 4.0) return; // steps
     rock(k, sin(a) * r, 0.4 + (i % 3) * 0.12, cos(a) * r, s * 0.7, sy, i % 3 === 0 ? M.stoneDark : i % 3 === 1 ? M.stone : M.stoneLight, i * 0.37);
   });
-  for (const [a, r, s] of [[0.5, 6.4, 0.55], [2.7, 6.2, 0.5], [4.9, 6.4, 0.6], [1.9, 6.6, 0.4]]) rock(k, sin(a) * r, 0.0, cos(a) * r, s, 0.7, M.trenchRockWet, a);
-  for (const [a, r, s] of [[1.2, 5.9, 0.8], [4.6, 5.8, 0.7]]) rock(k, sin(a) * r, 0.9, cos(a) * r, s, 0.5, M.moss, a * 2); // moss on the shoulders
+  for (const [a, r, s] of [[0.5, 6.4, 0.55], [2.7, 6.2, 0.5], [4.9, 6.4, 0.6], [1.9, 6.6, 0.4]]) rock(k, sin(a) * r, 0.0, cos(a) * r, s, 0.7, M.stoneDark, a); // wave-worn stones at the waterline
   // A quiet foam line where the swell meets the rock.
   k.part(G.torus(6.0, 0.16, 4, 20), M.skerryFoam, [0, 0.14, 0], [PI / 2, 0, 0]);
   k.part(G.torus(6.9, 0.1, 4, 22), M.skerryFoam, [0, 0.14, 0], [PI / 2, 0.1, 0]);
-  // Tufts and wild flowers: sea thrift once the keepers are back.
-  for (const [a, r] of [[0.6, 4.2], [1.4, 4.0], [2.1, 4.3], [2.8, 3.8], [4.4, 4.2], [5.3, 4.1], [5.9, 3.8]]) {
-    k.part(G.cone(0.2, 0.34, 5), M.beachGrass, [sin(a) * r, T + 0.15, cos(a) * r], [0.1, a, 0.1]);
-    k.part(G.cone(0.15, 0.26, 5), M.beachGrass, [sin(a) * r + 0.18, T + 0.12, cos(a) * r - 0.1], [-0.1, a, 0.2]);
-    if (stage >= 4) k.part(G.sphere(0.07, 6, 5), M.pink, [sin(a) * r + 0.06, T + 0.36, cos(a) * r], [0, 0, 0]);
+  // Tufts and wild flowers on the turf. They use the still grass materials on purpose: the swaying ones (beachGrass, grassLight) measure
+  // their bend from the ground under the model, which here is the sea floor, so a tuft on the platform used to slide about.
+  for (const [x, z] of turfSpots(stage >= 4 ? 16 : 7)) {
+    const a = x * 2.3 + z * 1.7;
+    k.part(G.cone(0.2, 0.34, 5), M.leafStill, [x, T + 0.15, z], [0.1, a, 0.1]);
+    k.part(G.cone(0.15, 0.26, 5), M.grass, [x + 0.18, T + 0.12, z - 0.1], [-0.1, a, 0.2]);
+    k.part(G.cone(0.12, 0.22, 4), M.leafStill, [x - 0.12, T + 0.1, z + 0.12], [0.15, a + 1, -0.1]);
   }
+  if (stage >= 4) {
+    const heads = [M.pink, M.petalWhite, M.petalYellow, M.lilac, M.pink, M.petalWhite];
+    turfSpots(12, 1, 0.55).forEach(([x, z], i) => {
+      const h = 0.26 + (i % 3) * 0.06;
+      k.part(G.cyl(0.012, 0.016, h, 4), M.leafStill, [x, T + h / 2, z]);
+      k.part(G.sphere(0.07, 6, 5), heads[i % heads.length], [x, T + h + 0.03, z]);
+      k.part(G.sphere(0.04, 5, 4), M.petalYellow, [x, T + h + 0.08, z]);
+    });
+  }
+}
+
+/** Deterministic spots on the skerry's turf (spiral, model frame) clear of the tower, the door steps, the landing and the causeway. */
+function turfSpots(count, phase = 0, gap = 0.9) {
+  const out = [];
+  for (let i = 0; out.length < count && i < 1500; i++) {
+    const a = (i + phase * 0.37) * 2.399963 + phase, r = 4.0 * Math.sqrt((i * 0.61803 + phase * 0.3) % 1);
+    const x = sin(a) * r, z = cos(a) * r;
+    if (Math.hypot(x, z) > 4.05) continue;
+    if (Math.hypot(x - TOWER.x, z - TOWER.z) < 3.0) continue;            // tower plinth and the cut stone round it
+    if (x > -2.6 && x < -0.1 && z > 0.8 && z < 4.2) continue;                       // door steps and the way down to the landing
+    if (Math.hypot(x + 3.0, z - 2.6) < 2.2) continue;                    // landing stairs
+    if (x > 2.4 && z < 0.2 && z > -3.6) continue;                        // the causeway's end, the lamp posts and the stage piles
+    if (out.some(([ox, oz]) => Math.hypot(x - ox, z - oz) < gap)) continue;
+    out.push([x, z]);
+  }
+  return out;
 }
 
 // --- The tower ------------------------------------------------------------------------------------------------------
