@@ -1822,8 +1822,6 @@ dialog.creator-dialog {
 .creator-side { position: relative; padding: 8px 11px 11px; }
 .creator-editor-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 5px; }
 .creator-side h3 { margin: 0; font-size: var(--ui-title, 19px); }
-.creator-wardrobe { margin-top: 7px; padding-top: 6px; border-top: 1px solid var(--ui-border); }
-.creator-wardrobe h3 { margin-bottom: 4px; }
 .creator-rows { display: grid; align-content: start; gap: 3px; }
 .creator-row { display: grid; grid-template-columns: 90px minmax(0, 1fr); align-items: center; gap: 5px; min-height: 31px; }
 .creator-row.idle .creator-options { opacity: .53; }
@@ -1842,6 +1840,17 @@ dialog.creator-dialog {
 .creator-opt:focus-visible { outline: 2px solid #3c5849; outline-offset: 2px; }
 .creator-opt.sign { width: 37px; }
 .creator-opt.sign .ico { width: 23px; height: 23px; }
+.creator-opt { position: relative; }
+.creator-opt.locked { background: var(--paper-2); border-style: dashed; cursor: var(--cursor-arrow, default); }
+.creator-opt.locked > svg:first-child { opacity: .38; filter: grayscale(1); }
+.creator-opt .lock { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: 14px; height: 14px;
+  border-radius: 50%; background: var(--paper); border: 1px solid var(--ui-border); pointer-events: none; }
+.creator-opt .lock .ico { width: 10px; height: 10px; }
+.new-dot { position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: #d9743c;
+  border: 1.5px solid var(--paper); pointer-events: none; box-shadow: 0 0 0 1px #8a4a2455; }
+.creator-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.creator-tab { position: relative; min-height: 30px; padding: 2px 9px; }
+.creator-tab .new-dot { top: 1px; right: 1px; }
 .creator-opt.swatch i { width: 19px; height: 19px; border: 1px solid #39281966; border-radius: 50%; }
 .creator-actions { display: grid; grid-template-columns: auto 1fr auto; align-items: center; }
 .creator-actions output { text-align: center; font-size: var(--ui-small); color: var(--ink-soft); }

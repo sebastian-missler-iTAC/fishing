@@ -18,6 +18,7 @@ import { gameValue } from "../js/game/hunt.js";
 import { salePrice } from "../js/game/fishing.js";
 import { defaultLook } from "../js/game/look.js";
 import { milestoneDone } from "../js/game/collection.js";
+import { grantAll, WARDROBE_KEYS } from "../js/game/wardrobe.js";
 
 const t0 = Date.now();
 const s = createState(20260101);
@@ -111,6 +112,9 @@ for (const f of [...C.FISH, ...C.GAME_SPECIES]) {
 // Milestones: claim everything that is reached.
 s.milestonesClaimed = C.MILESTONES.filter(m => milestoneDone(s, m)).map(m => m.id);
 
+// Wardrobe: every outfit piece is owned (the projects stay open, so the unlock rules alone would not give the gold vest).
+grantAll(s);
+
 // ---- Wrap in the export format and prove the round trip ---------------------------------------------------------
 const save = serialize(s, null);
 const reloaded = serialize(deserialize(save), null);
@@ -135,6 +139,7 @@ const checks = [
   [loaded.trawlerOwned && loaded.harpoonOwned && loaded.cellar.tier === MAX_CELLAR_TIER, "boats and cellar"],
   [loaded.secretsFound.length === SECRETS.length && loaded.letters.length === LETTERS.length, "secrets and letters"],
   [loaded.milestonesClaimed.length === C.MILESTONES.length, "all milestones claimed"],
+  [loaded.wardrobe.unlocked.length === WARDROBE_KEYS.length && WARDROBE_KEYS.length > 20, "whole wardrobe owned"],
   [loaded.tutorial === null && loaded.day === 30, "tutorial done, day 30"],
 ];
 for (const [ok, what] of checks) if (!ok) { console.error(`Check FAILED: ${what}`); process.exit(1); }

@@ -5,7 +5,10 @@ import { disposeOwnGeometry } from "../kit.js";
 import { skirtedLook, toModelLook } from "../../game/look.js";
 import { buildBody } from "./character/body.js";
 import { buildHead } from "./character/head.js";
-import { buildHair, buildHat } from "./character/hair.js";
+import { buildHair, buildHat as buildBaseHat } from "./character/hair.js";
+import { buildWardrobeHat, dressWardrobe, goldMeshes } from "./character/wardrobe.js";
+
+const buildHat = look => buildWardrobeHat(look) ?? buildBaseHat(look);
 
 const MODEL_SCALE = 0.455;
 
@@ -41,6 +44,7 @@ export function makeHero(rawLook) {
   const shin = -foot.y * MODEL_SCALE;
   const sleeve = -art.elbows[1].position.y * MODEL_SCALE;
   const owned = new Set();
+  dressWardrobe(look, art); // unlocked outfit pieces: layer, neck, back, wrist
 
   return person(look.body, colors, rig => {
     rig.articulatedLegs = true;
@@ -92,6 +96,7 @@ export function makeHero(rawLook) {
 
     // Only the procedural art owns materials. Props use the game's shared palette.
     rig.root.traverse(node => { if (node.isMesh) owned.add(node.material); });
+    rig.unbatched.push(...goldMeshes(rig.root)); // gold keeps its own metal material instead of the skin's vertex colours
     addRod(rig, finish(0x9a6a47), -rig.shape.depth - .057, finish(0x514037));
     addHuntingProps(rig, false, finish(0x9a6a47), finish(0x393631));
     rig.plainCrate = true;

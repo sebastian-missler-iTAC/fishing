@@ -16,6 +16,7 @@ import * as skills from "./game/skills.js";
 import * as orders from "./game/orders.js";
 import * as projectsLogic from "./game/projects.js";
 import * as projectPins from "./game/projectPins.js";
+import * as wardrobe from "./game/wardrobe.js";
 import { LIGHTHOUSE } from "./game/lighthouse.js";
 import * as cellarLogic from "./game/cellar.js";
 import * as weather from "./game/weather.js";
@@ -310,8 +311,18 @@ function syncProjects() {
   renderer.setProjects(state);
 }
 
+/** Hand out outfit pieces the state has earned; one toast and a mirror chime for the batch (an earned piece is never announced twice). */
+function wardrobeCheck() {
+  const fresh = wardrobe.checkUnlocks(state);
+  if (!fresh.length) return;
+  progressChanged();
+  ui.toast(wardrobe.toastText(fresh));
+  audio.play("creatorConfirm");
+}
+
 function afterChange() {
   projectPins.prunePins(state); // a goal that is met drops off the tracker
+  wardrobeCheck();
   syncProjects();
   ui.refreshOpenPanels();
   renderer.setWallboard(state.discovered);
@@ -546,7 +557,7 @@ function announceWeather(wx) { ui.toast(weather.weatherNews(wx, newsLocations())
 
 const { TOUCH, inMine, huntWind, armedWeapon, cycleTool, selectTool, updateBow, aimView, stepHunt, bundleNear, pickUpBundle, allBundles, bundleLabel, KNOCK_S } = createHuntSession({ game, ui, audio, input, renderer, afterChange, progressChanged, announceLevelUp, weatherNow, huntTourEvent, readLetter, showNote });
 
-const { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, actionLabelFor, goToSleep, buyPermit, offerCellar } = createInteractions({
+const { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, actionLabelFor, goToSleep, buyPermit, offerCellar, openMirror } = createInteractions({
   game, ui, audio, input, renderer, life, gameMenu, mapView, flashlightButton, afterChange, progressChanged,
   tourEvent, talkToGuide, introGate, learnClue, keeperLine, keeperHintDue, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow,
 });
@@ -825,6 +836,11 @@ function frame(now) {
     advanceTime(state, dt * 1000);
     if (wasActive) { game.autosaveMs += elapsedMs; addPlayMs(elapsedMs); }
     if (orders.ensureOrders(state)) ui.refreshOpenPanels();
+    // Catches, levels and letters do not all pass afterChange: look for new outfit pieces every couple of seconds as well.
+    if (state.wardrobe.retro) { // an older save was given what it had already earned when it loaded: one summary
+      ui.toast(`You have ${state.wardrobe.retro} new outfit${state.wardrobe.retro > 1 ? "s" : ""} at the mirror`);
+      state.wardrobe.retro = 0;
+    } else if ((game.wardrobeMs = (game.wardrobeMs ?? 0) + dt * 1000) > 2000) { game.wardrobeMs = 0; wardrobeCheck(); }
     // A new day puts up new orders and rumours: one gentle toast per day (Nell's marker stays until the board is opened).
     if (game.ordersSeen && state.ordersSeenDay < state.day && game.ordersToastDay !== state.day) {
       game.ordersToastDay = state.day;
@@ -1039,6 +1055,6 @@ async function boot() {
   setTimeout(() => intro.hideLoading(), 500); // the loading art gives way to the title (or the game)
 
   // Test/debug hook, only with ?debug in the URL.
-  if (params.has("debug")) installDebug({ game, ui, flyovers, audio, renderer, life, saveNow, getGameId, syncProjects, startReveal, showNote });
+  if (params.has("debug")) installDebug({ game, ui, flyovers, audio, renderer, life, saveNow, getGameId, syncProjects, startReveal, showNote, openMirror, wardrobeCheck });
 }
 boot();
