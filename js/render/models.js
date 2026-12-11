@@ -574,34 +574,7 @@ function mesh(geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = null) {
   return m;
 }
 
-export function makeBoat(M, scale = 1) {
-  const g = new THREE.Group();
-  const k = new Kit(new GroupSink(g));
-  const outline = [[-1.1, -2.3], [1.1, -2.3], [1.15, 1.2], [0, 3.0], [-1.15, 1.2]];
-  const hullGeo = (sc, h) => {
-    const shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x * sc, -z * sc)));
-    return new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false }).rotateX(-PI / 2);
-  };
-  k.part(hullGeo(1, 0.8), M.boatHull, [0, -0.3, 0]);
-  k.part(hullGeo(1.03, 0.14), M.boatTrim, [0, 0.2, 0]);
-  k.part(hullGeo(1.04, 0.08), M.woodDark, [0, 0.48, 0]);
-  k.part(hullGeo(0.86, 0.06), M.plank, [0, 0.47, 0]);
-  for (let j = 0; j < 6; j++) k.part(G.box(1.8, 0.02, 0.04), M.plankDark, [0, 0.535, -1.8 + j * 0.75]);
-  k.part(G.box(2.0, 0.1, 0.4), M.woodLight, [0, 0.75, -0.9]);
-  k.part(G.box(1.6, 0.1, 0.4), M.woodLight, [0, 0.75, 1.1]);
-  k.part(G.cyl(0.08, 0.08, 3.6, 6), M.woodDark, [0, 2.2, -0.5]);
-  k.part(G.cyl(0.04, 0.04, 2.0, 5), M.woodDark, [0, 1.25, 0.45], [PI / 2, 0, 0]);
-  const sail = new THREE.BufferGeometry();
-  sail.setAttribute("position", new THREE.Float32BufferAttribute([0, 1.3, -0.45, 0, 3.9, -0.45, 0, 1.3, 1.4], 3));
-  sail.computeVertexNormals();
-  k.part(sail, M.sail, [0.05, 0, 0]);
-  for (const s of [-1, 1]) k.part(G.box(0.08, 0.06, 2.2), M.woodLight, [s * 0.8, 0.62, -0.1], [0, s * 0.12, 0]);
-  k.part(G.torus(0.22, 0.06, 5, 10), M.rope, [-0.55, 0.58, -1.7], [PI / 2, 0, 0]);
-  k.part(G.box(0.5, 0.4, 0.4), M.woodLight, [0.55, 0.72, -1.6]);
-  k.part(G.box(0.2, 0.26, 0.2), M.lampGlass, [0, 3.3, -0.35]);
-  g.scale.setScalar(scale);
-  return g;
-}
+export { makeBoat, BOAT_DECK } from "./models/boat.js";
 
 /**
  * The Ironhull Trawler: a steel storm boat with a wheelhouse, fenders and a harpoon gun on the bow (shown once

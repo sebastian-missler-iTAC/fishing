@@ -143,7 +143,7 @@ export function createRenderer(canvas) {
   });
 
   // Boats + offshore islets
-  const mooredBoat = models.makeBoat(M, 0.9);
+  const mooredBoat = models.makeBoat(M, 0.58); // the offshore boat (scale 1) shrunk to fit the dock
   mooredBoat.position.set(WORLD.boatMooring.x, SEA_Y + 0.05, WORLD.boatMooring.z);
   scene.add(mooredBoat);
   const forSale = new THREE.Group();
@@ -160,10 +160,10 @@ export function createRenderer(canvas) {
   }
   scene.add(forSale);
 
-  bakeMeshes(mooredBoat, new Set(), {});
+  bakeMeshes(mooredBoat, new Set(mooredBoat.userData.keep), {});
   const off = WORLD.offshore;
-  const bigBoat = models.makeBoat(M, 1.55);
-  bakeMeshes(bigBoat);
+  const bigBoat = models.makeBoat(M, 1);
+  bakeMeshes(bigBoat, new Set(bigBoat.userData.keep));
   bigBoat.position.set(off.cx, SEA_Y - 0.12, off.cz - 0.3);
   scene.add(bigBoat);
 
@@ -1092,6 +1092,7 @@ export function createRenderer(canvas) {
   function rideBoats(p, elapsed) {
     mooredBoat.visible = mooredTrawler.visible = rack.visible = p.area === "land";
     ride(mooredBoat, SEA_Y + 0.05, WORLD.boatMooring.x, WORLD.boatMooring.z, elapsed);
+    if (mooredBoat.visible) mooredBoat.userData.update(elapsed);
     if (owned.trawler) ride(mooredTrawler, SEA_Y - 0.25, WORLD.trawlerMooring.x, WORLD.trawlerMooring.z, elapsed, 0.8);
     else { // aground: listing to port, bow down, barely rocking
       mooredTrawler.position.y = SEA_Y - 1.0 + Math.sin(elapsed * 0.7) * 0.03;
@@ -1100,6 +1101,7 @@ export function createRenderer(canvas) {
     repairSign.visible = p.area === "land" && !owned.trawler;
     bigBoat.visible = p.area === "offshore";
     ride(bigBoat, SEA_Y - 0.12, off.cx, off.cz, elapsed, 0.8);
+    if (bigBoat.visible) bigBoat.userData.update(elapsed);
     trawler.visible = trench.root.visible = p.area === "trench";
     ride(trawler, SEA_Y - 0.3, tc.cx, tc.cz, elapsed, 0.7, TRENCH_WAVES);
     if (p.area === "offshore") standOnDeck(bigBoat, DECK_Y.offshore, p);
