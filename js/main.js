@@ -48,6 +48,7 @@ import { createTours } from "./app/tours.js";
 import { createCutscene } from "./app/cutscene.js";
 import { createHuntSession } from "./app/huntSession.js";
 import { installDebug } from "./app/debug.js";
+import { createProbe, createGovernor } from "./app/perf.js";
 import { createInteractions } from "./app/interactions.js";
 
 const canvas = document.getElementById("world");
@@ -250,7 +251,7 @@ const ui = createUI({
     if (skills.respec(state)) { ui.toast(`Skills refunded for ${cost} coins — spend your points again (press K)`); audio.play("unlock"); afterChange(); }
   },
   getPrefs: () => audio.prefs,
-  setPref: (name, value) => { audio.setPref(name, value); if (name === "flyovers") flyovers.setEnabled(value); if (name === "sceneryDetail") renderer.setSceneryDetail(value); },
+  setPref: (name, value) => { audio.setPref(name, value); if (name === "flyovers") flyovers.setEnabled(value); if (name === "sceneryDetail") setDetailPref(value); },
   onDialogOpened: () => audio.play("open"),
   sleep: (...args) => goToSleep(...args),
   buyPermit: (...args) => buyPermit(...args),
@@ -343,7 +344,19 @@ const input = createInput({
   castButton: document.getElementById("cast-btn"),
 });
 const renderer = createRenderer(canvas);
-renderer.setSceneryDetail(audio.prefs.sceneryDetail);
+// "Auto" scenery detail follows the real frame rate (js/app/perf.js); a manual choice is never touched.
+const probe = createProbe();
+const governor = createGovernor({
+  start: matchMedia("(hover: none) and (pointer: coarse)").matches ? "low" : "high",
+  apply: level => renderer.setSceneryDetail(level),
+  onLower: () => ui.toast("Graphics lowered for smoother play. Change it under Settings, Scenery detail."),
+});
+function setDetailPref(value) {
+  const auto = value !== "high" && value !== "low" && value !== "off";
+  renderer.setSceneryDetail(auto ? "auto" : value); // "auto" resolves to the device default
+  governor.setEnabled(auto);
+}
+setDetailPref(audio.prefs.sceneryDetail);
 const flyovers = createFlyovers({ axes: renderer.screenAxes() }); // rare decorative screen-space events (js/render/flyovers.js)
 flyovers.setEnabled(audio.prefs.flyovers !== false);
 const flyFrame = { paused: true, bucket: "day", weather: "clear", area: "land", biome: "village", px: 0, pz: 0, day: 0, timeMs: 0 };
@@ -801,7 +814,11 @@ function updateMovement(actions, dt) {
 // --- Main loop -------------------------------------------------------------
 let lastT = performance.now();
 let wasActive = false;
+// Coming back from another tab or window: forget the stall, so the first frames neither jump nor count as slow.
+const resumed = () => { wasActive = false; lastT = performance.now(); governor.resume(); renderer.resize(); };
+addEventListener("focus", resumed);
 document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) resumed();
   wasActive = false;
   if (document.hidden) saveOnLeave();
 });
@@ -828,6 +845,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const titleLive = titleScene.live();
   if (titleLive && now - lastT < 32) return; // the live title runs at about 30 fps
+  probe.begin();
   const elapsedMs = Math.max(0, now - lastT);
   const dt = Math.min(0.05, elapsedMs / 1000);
   lastT = now;
@@ -860,6 +878,7 @@ function frame(now) {
     game.ordersSeen = true;
     if (state.huntTour) observeHuntTour();
   }
+  if (active && !titleLive && !game.menu) governor.sample(elapsedMs);
   wasActive = active;
   checkMilestones();
   if (state.player.area === "home") renderer.setKeepsakes(secretsLogic.keepsakes(state)); // cheap: only rebuilt when the list changes
@@ -968,6 +987,7 @@ function frame(now) {
   document.body.classList.toggle("cursor-weapon", cursorTool === "weapon");
   document.body.classList.toggle("cursor-rod", cursorTool === "rod");
   ui.setWind(free && weapon?.kind === "bow" && !inMine() ? huntWind(wx, game.lastLifeFrame) : null);
+  probe.lap("logic");
   const huntEvents = active && !dialogOpen && !game.travelling ? stepHunt(dt, actions, wx, game.lastLifeFrame) : stepHunt(0, actions, wx, null);
   const bowAim = weapon && free ? aimView(weapon) : null;
   if (game.charge) ui.setCharge({ value: game.charge.value, distance: aim.distance, kind: aim.kind });
@@ -977,6 +997,7 @@ function frame(now) {
   } else ui.setCharge(null);
   ui.setFinder(game.session ? null : finder, state.discovered, finderHunt);
   if (active && !game.travelling) checkWaypoint();
+  probe.lap("hunt");
   updateMinimap();
   if (mapView.isOpen()) mapView.render(mapViewData());
 
@@ -991,6 +1012,7 @@ function frame(now) {
   const ordersNew = !questReady && state.ordersSeenDay < state.day;
   const tourStep = game.menu ? null : tutorial.currentStep(state);
   const huntStep = game.menu || tourStep ? null : huntTour.currentHuntStep(state); // Wren's tour goes first
+  probe.lap("ui");
   ui.guide.updateCard(tourStep ? { step: tourStep, tip: tourTip(tourStep) }
     : huntStep ? { step: huntStep, tip: huntTourTip(huntStep), label: "Hunting", n: huntTour.stepsOf(state).indexOf(huntStep) + 1, total: huntTour.stepsOf(state).length } : null);
   // Outside the tour Wren walks home to the lake path (no marker).
@@ -1003,6 +1025,7 @@ function frame(now) {
   const wren = game.guide?.visible && state.player.area === "land" ? [{ x: game.guide.x, z: game.guide.z, r: PLAYER_RADIUS }] : null;
   const lifeFrame = game.menu && !titleCam ? null : life.update(titleCam || (active && !game.travelling) ? dt : 0, state, { weather: wx, vehicle: !!state.riding, talkId: game.talkWith ?? null, extraFixed: wren });
   game.lastLifeFrame = lifeFrame;
+  probe.lap("life");
   const hunting = game.menu ? null : {
     hunt: game.hunt, events: huntEvents, bundles: allBundles(), aim: bowAim, tool: state.tool,
     pose: weapon && game.bow.aiming ? (weapon.arc ? "aim" : "aim-rifle") : null, moving: game.walking, sneak: !!weapon && actions.sneak,
@@ -1011,6 +1034,7 @@ function frame(now) {
   const hoverOn = free && !weapon && !state.riding && state.player.area !== "home" && !game.charge && !game.reveal && !TOUCH()
     && actions.pointer.over && performance.now() - actions.pointer.at < 2500 && document.body.classList.contains("cursor-rod");
   const hover = hoverOn ? actions.pointer : null;
+  probe.lap("prep");
   let view;
   try {
     view = renderer.render({ title: titleCam, life: lifeFrame, state, flashlightOn: game.flashlight, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result: game.reveal ? "caught" : result, reveal: game.reveal, questReady, ordersNew, weather: wx, tour, cine: cineCam, aim: game.charge ? { ...aim, charge: game.charge.value } : null, hover, hunting, shake: knocked ? Math.min(1, game.knock / (KNOCK_S * 0.6)) : 0 });
@@ -1019,6 +1043,7 @@ function frame(now) {
     titleScene.fail(err); // the painted still stays
     return;
   }
+  probe.lap("render");
   if (titleCam) titleScene.drawn();
   game.guide = view.guide; // where Wren is on screen (the cutscenes wait for her to arrive)
   flyFrame.paused = !!titleCam || !!cineCam || !free || !!game.reveal || game.secretBusy || knocked; flyFrame.bucket = bucket; flyFrame.weather = wx; flyFrame.area = state.player.area;
@@ -1037,6 +1062,8 @@ function frame(now) {
     lighthouse: lighthouseHearing(), vehicle, vehicleSpeed, vehicleSurface: ground === "wood" || ground === "grass" ? ground : "gravel",
   });
 
+  probe.lap("audio+fx");
+  probe.end();
   if (active && game.autosaveMs >= AUTOSAVE_MS) {
     game.autosaveMs %= AUTOSAVE_MS;
     saveNow().then(() => {
@@ -1069,6 +1096,6 @@ async function boot() {
   setTimeout(() => intro.hideLoading(), 500); // the loading art gives way to the title (or the game)
 
   // Test/debug hook, only with ?debug in the URL.
-  if (params.has("debug")) installDebug({ game, ui, flyovers, audio, renderer, life, saveNow, getGameId, syncProjects, startReveal, showNote, openMirror, wardrobeCheck });
+  if (params.has("debug")) installDebug({ probe, governor, game, ui, flyovers, audio, renderer, life, saveNow, getGameId, syncProjects, startReveal, showNote, openMirror, wardrobeCheck });
 }
 boot();
