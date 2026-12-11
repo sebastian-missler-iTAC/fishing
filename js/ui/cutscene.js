@@ -4,10 +4,10 @@
 import { JOURNEY } from "../game/tutorial.js";
 import { ICONS } from "./icons.js";
 import { GUIDE_PORTRAIT } from "./guide.js";
+import { createTyper } from "./typewriter.js";
 
 const $ = id => document.getElementById(id);
 const escapeHtml = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const TYPE_MS = 24;     // per character
 const GUARD_MS = 160;   // a press right after a line appeared only finishes it, never skips the next one
 const DIP_MS = 520;     // fade to black and back (matches the CSS transition)
 
@@ -16,35 +16,13 @@ export function createCutsceneView({ npcPortrait, onOpened, onClosed, onAdvance 
   const dlg = $("cine-dialog");
   const el = { card: $("cine-card"), skip: $("cine-skip"), say: $("cine-say"), portrait: $("cine-portrait"), name: $("cine-name"), text: $("cine-text"), extra: $("cine-extra"), choices: $("cine-choices"), dip: $("cine-dip") };
   dlg.tabIndex = -1;
-  let typing = null;   // { node, text, i, timer, done }
+  const typer = createTyper({ reduced });
   let pending = null;  // { resolve, kind: "card" | "line" | "choice", readyAt }
   let choiceIndex = 0, choiceList = [];
 
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
-  function finishTyping() {
-    if (!typing) return false;
-    const t = typing;
-    typing = null;
-    clearInterval(t.timer);
-    t.node.textContent = t.text;
-    t.done();
-    return true;
-  }
-  /** Type `text` into `node`; resolves when it is complete (also when a press finishes it early). */
-  function type(node, text) {
-    finishTyping();
-    return new Promise(resolve => {
-      node.textContent = "";
-      if (reduced || !text) { node.textContent = text; resolve(); return; }
-      const t = typing = { node, text, i: 0, done: resolve, timer: 0 };
-      t.timer = setInterval(() => {
-        t.i++;
-        node.textContent = text.slice(0, t.i);
-        if (t.i >= text.length) finishTyping();
-      }, TYPE_MS);
-    });
-  }
+  const finishTyping = typer.finish, type = typer.type;
   /** Wait for the next advance press. */
   function press(kind) {
     return new Promise(resolve => { pending = { resolve, kind, readyAt: performance.now() + GUARD_MS }; });
@@ -88,7 +66,7 @@ export function createCutsceneView({ npcPortrait, onOpened, onClosed, onAdvance 
     if (["KeyE", "Space", "Enter", "NumpadEnter"].includes(e.code)) {
       e.preventDefault(); e.stopImmediatePropagation();
       if (e.repeat) return;
-      if (choosing && !typing) pick(choiceIndex); else activate();
+      if (choosing && !typer.active) pick(choiceIndex); else activate();
       return;
     }
     if (choosing && /^(Arrow(Up|Down|Left|Right)|Key[WSAD])$/.test(e.code)) {

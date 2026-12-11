@@ -46,13 +46,13 @@ export const HUNTER_PORTRAIT = `<svg viewBox="0 0 64 64" aria-hidden="true">
 export function createGuide({ onOpened, onClosed, onSkipRequest, npcPortrait }) {
   const el = {
     card: $("tour-card"), ico: $("tour-ico"), step: $("tour-step"), title: $("tour-title"), tip: $("tour-tip"), skip: $("tour-skip"),
-    dialog: $("guide-dialog"), heading: $("guide-title"), body: $("guide-body"), actions: $("guide-actions"),
+    dialog: $("guide-dialog"), name: $("guide-name"), heading: $("guide-title"), body: $("guide-body"), actions: $("guide-actions"),
   };
   const portrait = $("guide-portrait");
   // The 3D-model photo when WebGL gave us one, else the hand-drawn SVG.
   const setPortrait = hunter => {
     const src = npcPortrait?.(hunter ? "hugo" : "guide");
-    portrait.innerHTML = src ? `<img src="${src}" alt="" draggable="false">` : hunter ? HUNTER_PORTRAIT : GUIDE_PORTRAIT;
+    portrait.innerHTML = src ? `<img src="${src}" alt="" draggable="false">` : hunter ? HUNTER_PORTRAIT : GUIDE_PORTRAIT; // the SVGs are drawn on their own disc
   };
   setPortrait(false);
   el.skip.innerHTML = ICONS.close;
@@ -71,7 +71,7 @@ export function createGuide({ onOpened, onClosed, onSkipRequest, npcPortrait }) 
 
   function render() {
     const page = flow.pages[flow.index];
-    el.heading.textContent = page.title;
+    el.heading.textContent = page.title === el.name.textContent ? "" : page.title;
     el.body.innerHTML = page.html;
     const dots = flow.pages.length > 1
       ? `<span class="guide-dots" aria-hidden="true">${flow.pages.map((_, i) => `<i class="${i === flow.index ? "on" : ""}"></i>`).join("")}</span>` : "<span></span>";
@@ -97,6 +97,7 @@ export function createGuide({ onOpened, onClosed, onSkipRequest, npcPortrait }) 
     if (el.dialog.open) return;
     flow = { pages, index: 0, onFinish, onSkip, onReplay, orderClaimed };
     setPortrait(hunter);
+    el.name.textContent = hunter ? HUNTER.name : GUIDE.name;
     render();
     el.dialog.showModal();
     el.actions.querySelector(".primary").focus({ preventScroll: true });

@@ -11,6 +11,7 @@ import { mineOpen } from "./mine.js";
 import { sanitizeSkills } from "./skills.js";
 import { sanitizeLakeOrder, sanitizeOrders } from "./orders.js";
 import { milestoneDone } from "./collection.js";
+import { emptyWardrobe, sanitizeWardrobe, checkUnlocks, enforceLook } from "./wardrobe.js";
 import { sanitizeRumour } from "./rumours.js";
 import { sanitizeTutorial } from "./tutorial.js";
 import { sanitizeHuntTour } from "./huntTour.js";
@@ -66,6 +67,7 @@ export function createState(seed = (Date.now() ^ 0x5eed) >>> 0) {
     player: { x: WORLD.spawn.x, z: WORLD.spawn.z, facing: WORLD.spawn.facing, area: "land" },
     hero: "girl", // the body of the look: "girl" or "guy" (always equal to look.hero)
     look: defaultLook("girl"), // the character creator's choices (game/look.js), chosen at New Game and changeable at the mirror
+    wardrobe: emptyWardrobe(), // outfit pieces earned from secrets, projects, milestones ...: { unlocked: ["hat:minerHat"], seen } (game/wardrobe.js)
     timeMs: 20 * 1000, // start early in Dawn
     day: 0, // in-game days passed (orders refresh at dawn)
     ordersSeenDay: 0, // last day the notice-board orders were opened (a newer day marks Nell)
@@ -146,6 +148,7 @@ export function serialize(state, rng) {
     tool: state.tool,
     hero: sanitizeLook(state.look, state.hero).hero,
     look: sanitizeLook(state.look, state.hero),
+    wardrobe: { unlocked: [...state.wardrobe.unlocked], seen: [...state.wardrobe.seen] },
     bundles: state.bundles.map(b => ({ x: b.x, z: b.z, speciesId: b.speciesId, quality: b.quality, left: b.left })),
     dropped: state.dropped.map(d => ({ x: d.x, z: d.z, item: { ...d.item } })),
     huntLog: structuredClone(state.huntLog),
@@ -303,6 +306,12 @@ export function deserialize(data) {
   s.huntTour = sanitizeHuntTour(data.huntTour, s.weapons);
   // After discovered and huntLog: a claim only stays if its milestone is still reached (game milestones read huntLog).
   if (Array.isArray(data.milestonesClaimed)) s.milestonesClaimed = MILESTONES.filter(m => data.milestonesClaimed.includes(m.id) && milestoneDone(s, m)).map(m => m.id);
+  // Outfit unlocks derive from the state above, so an older save gets what it has earned (`wardrobe.retro` counts them for one toast; it is not saved).
+  s.wardrobe = sanitizeWardrobe(data.wardrobe);
+  const retro = checkUnlocks(s);
+  Object.defineProperty(s.wardrobe, "retro", { value: retro.length, writable: true, enumerable: false });
+  s.look = enforceLook(s.look, s); // a look wearing a piece that is still locked (an edited save) falls back to the default
+  s.hero = s.look.hero;
   return s;
 }
 

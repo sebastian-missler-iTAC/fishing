@@ -11,6 +11,7 @@ import { BAITS, BAITS_BY_ID, DEFAULT_BAIT, MAX_BAIT_STOCK, baitsSoldAt, ownedBai
 import { baitIcon, baitStackBadge } from "./baitIcons.js";
 import { activeOrders, orderText, canHandIn, orderReward } from "../game/orders.js";
 import { mantelDeer, milestoneProgress, claimable } from "../game/collection.js";
+import { keyForReward, isUnlocked, isNew, markSeen, optionTitle, unlockReason } from "../game/wardrobe.js";
 import { moonPhase } from "../game/fishing.js";
 import { availableRumours, dailyRumours, pinnedSpecies, rumourChecks, rumourForecast, rumourLimit, rumourSleepMs } from "../game/rumours.js";
 import { sleepMs } from "../game/time.js";
@@ -30,6 +31,8 @@ import { createProjectsTab } from "./projects.js";
 import { pinnedGoals, stockFor } from "../game/projectPins.js";
 import { createCellarDialog } from "./cellar.js";
 import { createCutsceneView } from "./cutscene.js";
+import { createTyper } from "./typewriter.js";
+import { NPC_LOOKS } from "../game/npcLooks.js";
 
 const pct = v => `${Math.round(v * 100)}%`;
 const mult = v => `${+v.toFixed(2)}×`;
@@ -106,7 +109,7 @@ export function createUI(handlers) {
     garage: $("garage-dialog"), garageBody: $("garage-body"), garageCoins: $("garage-coins"),
     cooler: $("cooler-dialog"), coolerBody: $("cooler-body"),
     cellar: $("cellar-dialog"), cellarBody: $("cellar-body"),
-    board: $("board-dialog"), boardBody: $("board-body"), boardTabs: $("board-tabs"),
+    board: $("board-dialog"), boardHint: $("board-hint"), boardBody: $("board-body"), boardTabs: $("board-tabs"),
     unlock: $("unlock-dialog"), unlockTitle: $("unlock-title"), unlockText: $("unlock-text"), unlockPrice: $("unlock-price"), unlockHave: $("unlock-have"), unlockPay: $("unlock-pay"),
     unlockJobs: $("unlock-jobs"), unlockCost: $("unlock-cost"), unlockExtra: $("unlock-extra"),
     catchExtra: $("catch-extra"), catchXp: $("catch-xp"),
@@ -152,12 +155,17 @@ export function createUI(handlers) {
 
   /** An NPC's 3D-model photo as an <img>, or "" when there is none (no WebGL). */
   const portraitHtml = outfit => { const src = outfit && handlers.npcPortrait?.(outfit); return src ? `<img src="${src}" alt="" draggable="false">` : ""; };
-  /** Swap a header icon slot for the NPC's portrait; without one the slot keeps its icon. */
+  /** Swap a header icon slot for the NPC's framed portrait and give the title the NPC's name plate; without a portrait the slot keeps its icon. */
   function setHeadPortrait(slot, outfit, icon) {
     const img = portraitHtml(outfit);
-    slot.classList.toggle("npc-portrait", !!img);
+    slot.classList.toggle("dlg-portrait", !!img);
     slot.innerHTML = img || icon;
+    const title = slot.parentElement.querySelector("h2");
+    title.querySelector(".dlg-name")?.remove();
+    const name = NPC_LOOKS[outfit]?.name;
+    if (name) title.insertAdjacentHTML("beforeend", `<span class="dlg-name">${name}</span>`);
   }
+  const typer = createTyper();
 
   // --- Dialog wiring ------------------------------------------------------
   const dialogs = [el.unlock, el.shop, el.bag, el.cooler, el.cellar, el.garage, el.board, el.settings, el.skills, el.trophy, el.orders, el.sleep, el.permit, $("speech-dialog"), $("reward-dialog")];
@@ -602,11 +610,26 @@ export function createUI(handlers) {
   const boardTabHtml = (id, icon, label, count = "") => `<button type="button" class="ui-tab board-tab ${id === boardTab ? "active" : ""}" data-tab="${id}" aria-pressed="${id === boardTab}">
     ${ICONS[icon]} <span>${label}</span>${count ? `<span class="tab-count">${count}</span>` : ""}</button>`;
 
+  /** The "wearable" tag of a board reward that hands out an outfit piece: hanger, name, and a state icon (lock / check / new dot). */
+  function wearTagHtml(kind, id) {
+    const key = keyForReward(kind, id);
+    if (!key) return "";
+    const open = isUnlocked(state, key), fresh = isNew(state, key);
+    const name = optionTitle(key);
+    const stateIcon = !open ? ICONS.lock : fresh ? '<i class="new-dot" aria-hidden="true"></i>' : ICONS.check;
+    const label = open ? `Wear ${name} at the mirror${fresh ? " (new)" : ""}` : `${name} (locked): ${unlockReason(key)}`;
+    return `<button type="button" class="wear-tag ${open ? (fresh ? "new" : "open") : "locked"}" data-wear="${key}" aria-label="${label}" title="${label}">${ICONS.hanger}<span>${name}</span>${stateIcon}</button>`;
+  }
+
   // Keep the inspection open until the player goes back or chooses another section.
   el.boardBody.addEventListener("click", e => {
     const button = e.target.closest("button");
     if (!button) return;
-    if (button.dataset.claim) {
+    if (button.dataset.wear) {
+      const key = button.dataset.wear;
+      if (isUnlocked(state, key)) { el.board.close(); handlers.wearPiece?.(key); } // the mirror opens on the piece
+      else toast(unlockReason(key));
+    } else if (button.dataset.claim) {
       handlers.claimMilestone(button.dataset.claim);
       el.boardBody.querySelector("[data-claim]")?.focus({ preventScroll: true });
     } else if (button.dataset.secretLetter) {
@@ -698,7 +721,7 @@ export function createUI(handlers) {
       return `<li class="cabinet-entry">
         <span class="cabinet-emblem" aria-hidden="true">${reward.cosmetic ? keepsakeSvg(reward.cosmetic.id) : ICONS[letter ? "letter" : "coin"]}</span>
         <div><h3>${reward.cosmetic?.name ?? place}</h3>
-          ${reward.cosmetic ? `<p class="muted">${place}</p>` : ""}<p>${reward.text}</p>
+          ${reward.cosmetic ? `<p class="muted">${place}</p>` : ""}<p>${reward.text}</p>${wearTagHtml("secret", id)}
           ${reward.coins ? `<p class="cabinet-coins">Found ${coinHtml(reward.coins)}</p>` : ""}
           ${letter ? `<button type="button" class="secondary small" data-secret-letter="${letter.id}">${ICONS.letter} Read ${letter.title}</button>` : ""}
         </div>
@@ -778,7 +801,7 @@ export function createUI(handlers) {
       const end = claimed ? `<span class="ms-count">${ICONS.check}</span>`
         : done ? `<button type="button" class="ms-claim" data-claim="${m.id}" aria-label="Claim ${m.name}">${ICONS.gift} Claim</button>`
           : `<span class="ms-count">${p.have}/${p.need}</span>`;
-      return `<div class="milestone ${claimed ? "done" : done ? "ready" : ""}" title="${m.reward}">${ICONS[m.icon]}<div><b>${m.name}</b><span>${m.reward}</span></div>${end}</div>`;
+      return `<div class="milestone ${claimed ? "done" : done ? "ready" : ""}" title="${m.reward}">${ICONS[m.icon]}<div><b>${m.name}</b><span>${m.reward}</span>${wearTagHtml("milestone", m.id)}</div>${end}</div>`;
     }).join("")}</div>`;
   }
   el.boardTabs.addEventListener("click", e => {
@@ -1128,7 +1151,7 @@ export function createUI(handlers) {
     const chip = $("shop-clue"), bubble = $("shop-bubble");
     if (open) {
       shopLineCache ??= shopTalk?.get() ?? { text: "Nothing new today.", clue: null };
-      el.shopLine.textContent = shopLineCache.text ? `\u201c${shopLineCache.text}\u201d` : "";
+      typer.type(el.shopLine, shopLineCache.text ?? "");
       const fact = $("shop-fact");
       fact.hidden = !shopLineCache.clue;
       fact.textContent = shopLineCache.clue ?? "";
@@ -1145,7 +1168,8 @@ export function createUI(handlers) {
     chip.hidden = !shopTalk;
     chip.innerHTML = shopTalk ? `${ready ? ICONS.eye : ICONS.chat}<span>${ready ? "Clue" : "Chat"}</span>${ready ? '<i class="clue-dot" aria-hidden="true"></i>' : ""}` : "";
     chip.setAttribute("aria-label", shopTalk ? `Talk to ${shop.keeper}${ready ? ", something new to tell" : ""}` : "");
-    $("shop-keeper-face").innerHTML = portraitHtml(SHOP_OUTFITS[shop.id]);
+    $("shop-keeper-face").innerHTML = portraitHtml(SHOP_OUTFITS[shop.id]) || ICONS.chat;
+    $("shop-keeper-name").textContent = shop.keeper;
     setShopBubble(false);
   }
   $("shop-clue").addEventListener("click", () => setShopBubble($("shop-bubble").hidden));
@@ -1164,7 +1188,7 @@ export function createUI(handlers) {
     shop = SHOP_BY_ID[options.shop] ?? SHOP_BY_ID.store;
     coolerNearby = (options.coolerNearby ?? false) && (shop.stock.includes("fish") || shop.stock.includes("game"));
     el.shopCoins.textContent = s.coins;
-    el.shopTitle.innerHTML = `${shop.name}<span class="shop-keeper">${shop.keeper}</span>`;
+    el.shopTitle.textContent = shop.name;
     setHeadPortrait(el.shop.querySelector(".panel-icon"), SHOP_OUTFITS[shop.id], ICONS.bag);
     setShopTalk(options.talk);
     const tabs = { market: shop.stock.includes("fish") || shop.stock.includes("game"), gear: shop.stock.some(x => ["gear", "bags", "refund", "weapons"].includes(x)), bait: shop.stock.includes("bait") };
@@ -1180,12 +1204,19 @@ export function createUI(handlers) {
     selectTab(defaultShopTab(tabs, weapons));
     showModal(el.shop);
   }
+  /** Villager talk: the shared talk box, the line typed in. E / Space / a click finishes the typing first, then closes. */
   function openSpeech(name, line, outfit) {
-    setHeadPortrait($("speech-dialog").querySelector(".panel-icon"), outfit, ICONS.chat);
+    const dialog = $("speech-dialog");
+    $("speech-portrait").innerHTML = portraitHtml(outfit) || ICONS.chat;
     $("speech-title").textContent = name;
-    $("speech-text").textContent = line;
-    showModal($("speech-dialog"));
+    showModal(dialog);
+    typer.type($("speech-text"), line);
+    $("speech-more").focus({ preventScroll: true });
   }
+  function advanceSpeech() { if (!typer.finish()) $("speech-dialog").close(); }
+  $("speech-more").addEventListener("click", advanceSpeech);
+  $("speech-dialog").addEventListener("click", e => { if (e.target.closest(".dlg-main, .dlg-portrait")) advanceSpeech(); });
+  $("speech-dialog").addEventListener("close", () => typer.finish());
 
   function openReward(result, onClose) {
     const dialog = $("reward-dialog");
@@ -1209,6 +1240,7 @@ export function createUI(handlers) {
   el.cellar.addEventListener("close", () => handlers.sound?.("hatchClose"));
   function openCellar(s) { state = s; cellarDialog.render(); showModal(el.cellar); }
   function openBoard(section = "fish") {
+    el.boardHint.innerHTML = `${ICONS.hanger} Some rewards can be worn at the mirror`;
     boardTab = section;
     exhibit = null;
     renderBoard();
@@ -1241,9 +1273,13 @@ export function createUI(handlers) {
     state = s;
     purchase = { onConfirm, extraAction };
     el.unlockTitle.textContent = title;
-    const showArt = art === "boat";
-    $("unlock-art").innerHTML = showArt ? (ICONS[art] ?? "") : portraitHtml(outfit) || (ICONS[art] ?? "");
-    $("unlock-art").classList.toggle("npc-portrait", !showArt && !!outfit && !!$("unlock-art").querySelector("img"));
+    // The seller speaks: framed portrait and name plate in the shared talk-box look; the item's own icon stays above.
+    const face = portraitHtml(outfit);
+    $("unlock-art").innerHTML = ICONS[art] ?? "";
+    $("unlock-face").innerHTML = face;
+    $("unlock-face").hidden = !face;
+    $("unlock-name").textContent = face ? NPC_LOOKS[outfit]?.name ?? "" : "";
+    $("unlock-name").hidden = !$("unlock-name").textContent;
     el.unlockText.textContent = text;
     el.unlockJobs.hidden = !jobs;
     el.unlockJobs.replaceChildren(...(jobs ?? []).map(({ icon, label, done }) => {
@@ -1681,6 +1717,7 @@ export function createUI(handlers) {
       if (!open) return;
       if (performance.now() - (last.dialogOpenedAt ?? 0) < 350) return;
       if (open === el.unlock && !el.unlockPay.disabled) el.unlockPay.click();
+      else if (open.id === "speech-dialog") advanceSpeech();
       else open.close();
     },
     catchVisible: () => !el.catchCard.hidden,
