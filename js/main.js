@@ -658,7 +658,7 @@ function awardCatchXp(s) {
 
 function announceLevelUp(levels) {
   const level = skills.levelOf(state.xp);
-  const points = skills.pointsAtLevel(level) - skills.pointsAtLevel(level - levels); // a bonus point comes on every fifth level
+  const points = skills.pointsAtLevel(level) - skills.pointsAtLevel(level - levels); // bonus points: every fifth level, two per level from 23
   const run = state;
   setTimeout(() => {
     if (state !== run || game.menu) return;

@@ -613,6 +613,7 @@ body.touch .finder { left: auto; right: 16px; bottom: 120px; transform: none; }
 .xp-bar-big { flex: 1; max-width: 360px; }
 .xp-bar-big .bar-fill { background: linear-gradient(90deg, var(--coin), var(--legendary)); transition: width 0.3s ease; }
 .skills-points { white-space: nowrap; padding: 4px 12px; border-radius: 999px; background: var(--paper-2); color: var(--ink-soft); font-size: 14px; }
+.skills-points.mastered { background: #e3f1d2; color: #3b5f1f; box-shadow: 0 0 0 2px #9cc774; }
 .skills-points.has { background: #fbe9c4; color: #7a4d06; box-shadow: 0 0 0 2px #f0c46a; }
 .skills-grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: max-content; gap: 12px; padding-top: 12px; padding-bottom: 10px; }
 .skill-branch { display: grid; align-content: start; gap: 8px; padding: 0 10px 10px; background: var(--ui-cell); border: 2px solid var(--paper-3); border-radius: 16px; overflow: hidden; }

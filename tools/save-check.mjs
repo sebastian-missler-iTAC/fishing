@@ -225,7 +225,7 @@ check("rich save", rich);
   if (Object.keys(c.skills).length) fail("skills: a capstone without branch points resets the tree", JSON.stringify(c.skills));
   const d = deserialize({ version: 13, xp: 800, skills: fat });
   if (Object.keys(d.skills).length) fail("skills: more ranks than points resets the tree", JSON.stringify(d.skills));
-  if (pointsAtLevel(4) !== 3 || pointsAtLevel(5) !== 5 || pointsAtLevel(20) !== 23 || pointsAtLevel(C.LEVEL_CAP) !== 41) fail("skills: points per level", `${pointsAtLevel(20)}, ${pointsAtLevel(C.LEVEL_CAP)}`);
+  if (pointsAtLevel(4) !== 3 || pointsAtLevel(5) !== 5 || pointsAtLevel(20) !== 23 || pointsAtLevel(C.LEVEL_CAP) !== 54) fail("skills: points per level", `${pointsAtLevel(20)}, ${pointsAtLevel(C.LEVEL_CAP)}`);
   if (levelOf(10 ** 9) !== C.LEVEL_CAP) fail("skills: level cap");
   for (const sk of C.SKILLS) {
     const below = C.SKILLS.filter(o => o.branch === sk.branch && o.tier < sk.tier).reduce((n, o) => n + o.max, 0);
