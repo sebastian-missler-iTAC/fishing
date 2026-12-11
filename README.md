@@ -14,7 +14,7 @@ Open http://localhost:8080/. `?debug` exposes `window.cozy` (state, clock, telep
 
 | Action | Desktop | Touch |
 |---|---|---|
-| Move | WASD / arrows (a mouse click never walks) | Joystick or tap the ground |
+| Move (on a bike or truck: W gas, S brake and reverse, A/D steer; Settings has a classic mode) | WASD / arrows (a mouse click never walks) | Joystick (riding: up gas, down brake, left/right steer) or tap the ground |
 | Interact, mount/dismount, confirm, close dialogs | `E` or `Enter` | Action button |
 | Cast: point the mouse, hold the mouse button or `Space` to charge, release to throw | mouse + `Space` | Hold the cast button |
 | Hook on a bite, reel | `Space` or mouse | Tap, press and hold |

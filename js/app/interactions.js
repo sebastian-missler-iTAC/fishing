@@ -246,6 +246,7 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
     game.charge = null;
     if (id === "truck") audio.vehicleCue(id, "door");
     else audio.play("mount");
+    if (audio.prefs.vehicleSteer !== "classic") ui.toast(document.body.classList.contains("touch") ? "Joystick: up drives, down brakes, left and right steer" : "W drives, S brakes and reverses, A and D steer");
     progressChanged();
   }
 

@@ -5,7 +5,7 @@ import { advanceTime, timeBucket, bucketProgress } from "./game/time.js";
 import { PLAYER_SPEED, PLAYER_RADIUS, isWalkable, nearestInteraction, regionName, biomeAt, surfaceAt } from "./game/world.js";
 import { shapeOf } from "./game/npcCollide.js";
 import { MINE_DOOR, mineOpen, fallsSolids } from "./game/mine.js";
-import { driveVehicle } from "./game/vehicles.js";
+import { driveVehicle, driveVehicleCar } from "./game/vehicles.js";
 import * as terrain from "./game/terrain.js";
 import * as fishing from "./game/fishing.js";
 import * as casting from "./game/casting.js";
@@ -779,6 +779,11 @@ function updateMovement(actions, dt) {
   }
   game.walking = false;
   if (state.riding) {
+    // Car-style (default): W/S throttle and brake along the heading, A/D steer (js/game/vehicleDrive.js). "classic" = old direct control.
+    if (audio.prefs.vehicleSteer !== "classic") {
+      if (driveVehicleCar(state, game.ride, { throttle: actions.move.y, steer: -actions.move.x }, dt, game.moveTarget, peopleAt)) game.moveTarget = null;
+      return;
+    }
     if (driveVehicle(state, game.ride, mx, mz, dt, targetDistance, peopleAt)) game.moveTarget = null;
     return;
   }
@@ -1029,7 +1034,7 @@ function frame(now) {
   if (view.lifeEvents.length) cueLife(view.lifeEvents);
   const fight = game.session?.phase === "fight" ? game.session.fight : null;
   const vehicle = free ? state.riding : null;
-  const vehicleSpeed = vehicle ? game.ride.speed / (PLAYER_SPEED * content.VEHICLES[vehicle].speed) : 0;
+  const vehicleSpeed = vehicle ? Math.abs(game.ride.speed) / (PLAYER_SPEED * content.VEHICLES[vehicle].speed) : 0;
   const ground = vehicle === "bike" ? surfaceAt(state.player.x, state.player.z, "land") : null;
   audio.update({
     menu: game.menu, bucket, weather: wx, wind: lifeFrame ? lifeFrame.wind : 0.25, area: state.player.area, biome: biomeAt(state.player), x: state.player.x, z: state.player.z,
