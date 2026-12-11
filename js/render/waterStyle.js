@@ -15,11 +15,12 @@ float waterMark(vec2 uv, float aa, float time) {
   float seed = waterHash(id + 19.7);
   vec2 offset = vec2(waterHash(id - 7.3), waterHash(id + 32.8)) - 0.5;
   vec2 delta = fract(uv) - 0.5 - offset * vec2(0.22, 0.46);
-  float along = abs(delta.x) / mix(0.12, 0.36, offset.x + 0.5);
-  float width = mix(0.017, 0.059, seed) * max(0.0, 1.0 - along * along);
+  float along = abs(delta.x) / mix(0.14, 0.36, offset.x + 0.5);
+  float width = mix(0.020, 0.065, seed) * max(0.0, 1.0 - along * along);
+  delta.y += delta.x * (offset.y * 0.75 + 0.19);
   float across = abs(delta.y + (delta.x * delta.x - 0.06) * (seed - 0.2) * 0.95);
   float mark = (1.0 - smoothstep(width * 0.25, width + aa, across)) * (1.0 - smoothstep(0.68, 1.0, along));
-  return mark * smoothstep(0.29, 0.72, seed) * (0.73 + 0.27 * sin(seed * 20.0 + time));
+  return mark * smoothstep(0.29, 0.72, seed) * (0.64 + 0.36 * sin(seed * 20.0 + time));
 }
 `;
 
@@ -48,7 +49,7 @@ vec3 waterPigment(vec2 p, float depth, float depthScale) {
 
 const palettes = {
   pond: ["#a6bd9a", "#78b29f", "#568f89", "#c5eacb"],
-  lake: ["#a3b9a1", "#76b0a5", "#3c7788", "#b8e3d4"],
+  lake: ["#a4bea7", "#72b5aa", "#3c7c8c", "#c5eadd"],
   sea: ["#7fc9b6", "#48a9a6", "#2f8298", "#c1ece0"],
 };
 
@@ -62,7 +63,7 @@ export function setWaterPalette(shader, kind) {
 
 export function stillWater(kind, time) {
   const material = new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.96 });
-  material.customProgramCacheKey = () => `world-still-water:${kind}`;
+  material.customProgramCacheKey = () => `world-still-water-v2:${kind}`;
   material.onBeforeCompile = shader => {
     shader.uniforms.uWaterTime = time;
     setWaterPalette(shader, kind);
@@ -87,10 +88,20 @@ export function stillWater(kind, time) {
         vec2 p = vStillXZ;
         vec3 pigment = waterPigment(p, vStillDepth, 1.50) * (1.0 + vStillTone);
         vec2 uv = vec2((p.x + p.y * 0.43) * 0.42, p.y * 0.8 - p.x * 0.11);
-        float mark = waterMark(uv + vec2(0.09, -0.035) * uWaterTime, length(fwidth(p)) * 0.23, uWaterTime);
-        float swell = 0.04 * sin(p.x * 1.23 + p.y * 1.13 + uWaterTime * 0.64);
+        float drift = sin(p.x * 0.44 + p.y * 0.48 - uWaterTime * 0.62);
+        uv += vec2(0.13, -0.043) * uWaterTime + vec2(0.09, 0.12) * drift;
+        float mark = waterMark(uv, length(fwidth(p)) * 0.23, uWaterTime * 1.24);
+        float phase = p.x * 1.23 + p.y * 1.13 + uWaterTime * 0.64 + 1.52 * drift;
+        float swell = 0.040 * sin(phase) + 0.029 * drift;
+        float glint = mark * (0.37 + 0.16 * drift) * smoothstep(0.12, 0.60, vStillDepth);
+
+        // A short second lapping line in the shallows, using the interpolated bed depth.
+        float lap = 0.22 + 0.058 * drift + 0.025 * sin(p.x * 1.88 - p.y * 1.62 + uWaterTime * 0.75);
+        float rim = (1.0 - smoothstep(0.008, 0.034 + fwidth(vStillDepth) * 0.9, abs(vStillDepth - lap)))
+          * smoothstep(-0.25, 0.91, sin(p.x * 0.93 - p.y * 0.87 + uWaterTime * 0.70));
         diffuseColor.rgb *= mix(pigment * (1.0 + swell), uWaterGlint,
-          mark * 0.34 * smoothstep(0.12, 0.60, vStillDepth));`);
+          min(0.64, glint + rim * 0.55));
+        diffuseColor.a *= mix(0.87, 1.0, smoothstep(0.04, 0.42, vStillDepth));`);
   };
   return material;
 }

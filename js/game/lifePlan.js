@@ -22,7 +22,7 @@ const bucketOf = t => Math.min(3, Math.max(0, Math.floor(t / BUCKET_S)));
 const wetOf = weather => (weather === "storm" ? 2 : weather === "rain" ? 1 : 0);
 
 // The inn and bakery doors face south, towards the camera: these spots stand in the yards in front of them.
-export const PLAZA = [[-4.3, 5.2], [4.1, 3.5], [1.1, 6.7], [-4.7, -4.1], [4.9, -4.8]];
+export const PLAZA = [[-5.0, 2.4], [4.15, 2.7], [0.65, 5.6], [-4.7, -4.1], [4.9, -4.8]];
 export const INN = [[-13.2, 38.0], [-7.8, 38.1], [-4.4, 37.0], [-11.6, 38.9], [-6.2, 38.9]];
 export const BAKERY = [[-17.8, 13.6], [-15.0, 14.0], [-12.6, 13.2], [-10.8, 12.0]];
 
@@ -33,7 +33,7 @@ const POI_DEFS = {
   plaza: { spots: PLAZA, look: [0, -2], scenic: true, mood: [0.9, 1, 1.6] },
   bakery: { spots: BAKERY, building: [-16, 8], look: [-16, 8], shop: true, mood: [2.2, 1, 0.5] },
   inn: { spots: INN, building: [-10, 30], look: [-10, 30], shop: true, mood: [0.3, 1, 2.6] },
-  market: { spots: [[17, -9], [22, -9.5], [15, -11], [20, -8], [26, -9]], building: [20, -17], look: [20, -17], shop: true, mood: [1.4, 1.5, 0.4] },
+  market: { spots: [[17.8, -8.0], [22.7, -8.4], [15.1, -8.3], [20.3, -7.8], [26.2, -9.5]], building: [20, -17], look: [20, -17], shop: true, mood: [1.4, 1.5, 0.4] },
   tackle: { spots: [[21, 19], [27, 19.5], [23, 20]], look: [22, 14], mood: [0.6, 1, 0.5] },
   garage: { spots: [[41, -15], [47, -15.5], [44, -14]], building: [44, -22], look: [44, -22], shop: true, mood: [0.5, 1, 0.3] },
   permit: { spots: [[-13, -20], [-7, -20], [-10, -18.5]], building: [-10, -26], look: [-10, -26], shop: true, mood: [0.4, 1, 0.2] },
@@ -41,7 +41,7 @@ const POI_DEFS = {
   pier: { spots: [[-3.1, 98.5], [-0.9, 98.5], [-2, 101]], look: [-2, 130], water: true, scenic: true, mood: [1.6, 1, 1.2] },
   dunes: { spots: [[60, 70], [58, 68], [62, 68]], look: [60, 100], scenic: true, mood: [1.1, 1, 1.5] },
   well: { spots: [[4.0, 42.2], [8.6, 46.4]], look: [6.2, 44.4], mood: [1, 1, 0.8] },
-  picnic: { spots: [[30.7, 5], [28.5, 3], [33, 4]], look: [30.7, 2.95], mood: [0.5, 1.4, 1] },
+  picnic: { spots: [[37, 4.7], [34.5, 4], [39.1, 4]], look: [36.8, 2.7], mood: [0.5, 1.4, 1] },
   beach: { spots: [[-28, 83.5], [-25, 84], [-31, 84]], look: [-28, 88], scenic: true, mood: [0.6, 1.2, 1.2] },
   bench: { spots: PLAZA_BENCHES.map(([x, z, ry]) => { const p = worldPoint({ x, z, ry }, 0, 1.15); return [p.x, p.z]; }), look: null, mood: [0.8, 1, 1.5] },
 };

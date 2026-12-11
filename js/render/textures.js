@@ -80,29 +80,74 @@ export function createSignTexture(lines, { width = 512, height = 256, bg = "#f4d
   return texture;
 }
 
-/** Tileable cobblestones for the village plaza (8 x 8 warm grey stones with dark mortar). */
+/** A tile of worn, hand-set flagstones with irregular joints and chipped rims. */
 export function createCobbleTexture() {
-  const S = 512, N = 8, cell = S / N;
-  const c = document.createElement("canvas");
-  c.width = c.height = S;
-  const g = c.getContext("2d");
-  g.fillStyle = "#8f8470";
-  g.fillRect(0, 0, S, S);
+  const size = 512, count = 8, cell = size / count;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext("2d");
   let seed = 12345;
-  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-  const tones = ["#d2c7ae", "#c4b99f", "#bdb199", "#cfc2a4", "#b6ab93", "#d8cdb4"];
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const ox = (j % 2) * cell * 0.5, w = cell * (0.86 + rnd() * 0.08), h = cell * (0.8 + rnd() * 0.1);
-    g.fillStyle = tones[Math.floor(rnd() * tones.length)];
-    for (const dx of [-S, 0, S]) { roundRect(g, i * cell + ox + dx + (cell - w) / 2, j * cell + (cell - h) / 2, w, h, 12); g.fill(); }
+  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const corners = Array.from({ length: count * count }, () => [(random() - 0.5) * 22, (random() - 0.5) * 22]);
+  const wrap = i => (i + count) % count;
+  const corner = (x, y) => {
+    const [dx, dy] = corners[wrap(y) * count + wrap(x)];
+    return [x * cell + (y % 2 ? cell * 0.28 : 0) + dx, y * cell + dy];
+  };
+  const path = points => {
+    g.beginPath();
+    for (let i = 0; i < points.length; i++) {
+      const [x, y] = points[i];
+      if (i) g.lineTo(x, y); else g.moveTo(x, y);
+    }
+    g.closePath();
+  };
+  g.fillStyle = "#938574";
+  g.fillRect(0, 0, size, size);
+  const tones = ["#b6aa94", "#bbad93", "#b3a68e", "#c1b39b", "#aca48e", "#b6aa97", "#c4b8a0"];
+  for (let row = 0; row < count; row++) for (let col = 0; col < count; col++) {
+    const outer = [corner(col, row), corner(col + 1, row), corner(col + 1, row + 1), corner(col, row + 1)];
+    const mx = outer.reduce((sum, p) => sum + p[0], 0) / 4;
+    const my = outer.reduce((sum, p) => sum + p[1], 0) / 4;
+    const radius = 0.87 + random() * 0.06;
+    const rim = outer.map(([x, y]) => [mx + (x - mx) * radius, my + (y - my) * radius]);
+    const clipped = rim.flatMap(([x, y], i) => {
+      const prev = rim[(i + 3) % 4], next = rim[(i + 1) % 4];
+      const chip = 0.05 + random() * 0.1;
+      return [[x + (prev[0] - x) * chip, y + (prev[1] - y) * chip],
+        [x + (next[0] - x) * chip, y + (next[1] - y) * chip]];
+    });
+    const color = tones[Math.floor(random() * tones.length)];
+    const stain = random() < 0.24;
+    for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) {
+      g.save();
+      g.translate(dx, dy);
+      path(clipped.map(([x, y]) => [x + 1, y + 1.8]));
+      g.fillStyle = "rgba(77, 62, 47, 0.25)";
+      g.fill();
+      path(clipped);
+      g.fillStyle = color;
+      g.fill();
+      g.clip();
+      const gradient = g.createLinearGradient(mx - 29, my - 26, mx + 26, my + 28);
+      gradient.addColorStop(0, "rgba(255, 242, 206, 0.18)");
+      gradient.addColorStop(0.6, "rgba(255, 242, 206, 0)");
+      gradient.addColorStop(1, stain ? "rgba(107, 112, 62, 0.20)" : "rgba(78, 64, 49, 0.10)");
+      g.fillStyle = gradient;
+      g.fillRect(mx - 55, my - 55, 110, 110);
+      g.restore();
+    }
   }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 4;
-  return t;
+  for (let i = 0; i < 7600; i++) {
+    g.fillStyle = i % 2 ? "rgba(62, 51, 45, 0.09)" : "rgba(248, 229, 200, 0.13)";
+    g.fillRect(random() * size, random() * size, 1 + random() * 2, 1 + random() * 2);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  return texture;
 }
-
 /**
  * Tileable ground textures for roads, trails and paths, sampled in world space by the terrain shader so every
  * junction shares one seamless surface. `dirt` is packed warm earth with fine grain and a few pebbles; `gravel` is a

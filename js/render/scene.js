@@ -40,7 +40,7 @@ const CAMERA_OFFSET = new THREE.Vector3(9, 26, 22);
 const LINE_POINTS = 14;
 // Waters with a still, flat surface (the sea and the boats' waters ride the waves instead).
 const STILL_WATERS = new Set(["lake", "forestLake", "river", "forestRiver", "mountainLake", "mine"]);
-const MINE_DARK = { bg: new THREE.Color("#040507"), sky: new THREE.Color("#46506e"), ground: new THREE.Color("#17181f") };
+const MINE_DARK = { bg: new THREE.Color("#040507"), sky: new THREE.Color("#545c72"), ground: new THREE.Color("#24242b") };
 
 // Day palette keyframes over the 0..1 day (Dawn .00-.25, Day .25-.50, Dusk .50-.75, Night .75-1).
 const KEYS = [
@@ -1448,7 +1448,7 @@ export function createRenderer(canvas) {
     const inMine = p.area === "mine";
     if (inMine) { // underground: black, a faint cool fill, no sun; the lamp, the flashlight, the door and the lake do the lighting
       scene.background.copy(MINE_DARK.bg);
-      hemi.color.copy(MINE_DARK.sky); hemi.groundColor.copy(MINE_DARK.ground); hemi.intensity = 0.55;
+      hemi.color.copy(MINE_DARK.sky); hemi.groundColor.copy(MINE_DARK.ground); hemi.intensity = 0.68;
       sun.intensity = 0;
     }
     const lightning = applyWeather(weather, dt, elapsed, indoors || inMine, inTrench);

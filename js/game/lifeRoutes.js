@@ -270,6 +270,7 @@ const halfWidthAt = p => clamp(-roadEdgeAt(p.x, p.z), 0.8, 3);
 function nearestCentre(p) {
   let best = null;
   for (const road of MAP.roads) {
+    if (road.courtyard) continue;
     const pts = road.points;
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, az] = pts[i], [bx, bz] = pts[i + 1];

@@ -1,4 +1,4 @@
-// Water of the open world: ponds and lakes as flat shapes with a soft shore foam ring, rivers as ribbons that follow
+// Water of the open world: ponds and lakes as flat shapes with a shallow lapping band, rivers as ribbons that follow
 // their falling surface (flowing-water shader, whitewater in the gorge, a calm eddy), the Skyfall Falls with its
 // stream, plunge-pool spray and sheet, and the sea with a gentle surf on the beach. Pure view code: it reads MAP and terrain.js.
 import * as THREE from "three";
@@ -49,8 +49,6 @@ function foamStrip(points, closed, from, to, y, mat, alphaIn = 0.9) {
   mesh.renderOrder = 2;
   return mesh;
 }
-
-const polygonArea = poly => poly.reduce((s, [x, z], i) => { const [x2, z2] = poly[(i + 1) % poly.length]; return s + (x * z2 - x2 * z); }, 0) / 2;
 
 // --- Rivers -----------------------------------------------------------------------------------------------
 const SEA_CLIP = 97.5; // the ribbon ends where the river meets the sea
@@ -350,17 +348,14 @@ export function buildWater(M) {
       const sea = flatMesh(shoreSeaGeometry(), M.shoreSea, 0, SEA_Y, 112);
       root.add(sea);
       const coast = w.poly.filter(p => p[1] < 120).sort((a, b) => a[0] - b[0]);
-      const surf = foamStrip(coast, false, 0.3, 4.2, SEA_Y + 0.13, M.surfFoam, 0.95);
+      const surf = foamStrip(coast, false, 0.3, 4.2, SEA_Y + 0.13, M.surfFoam, 0.84);
       root.add(surf);
-      const wash = foamStrip(coast, false, -0.2, 1.4, SEA_Y + 0.14, M.shoreFoam, 0.7); // the thin wash at the waterline
+      const wash = foamStrip(coast, false, -0.2, 1.4, SEA_Y + 0.14, M.shoreFoam, 0.58); // the thin wash at the waterline
       root.add(wash);
       continue;
     }
     if (w.poly) {
       root.add(flatMesh(lakeGeometry(w), w.kind === "pond" ? M.worldPond : M.worldLake, 0, w.surfaceY + 0.02, 0));
-      // Ring just outside the waterline: outward normal depends on the polygon's winding.
-      const outward = polygonArea(w.poly) > 0 ? -1 : 1;
-      root.add(foamStrip(w.poly, true, -0.3 * outward, 0.9 * outward, w.surfaceY + 0.05, M.shoreFoam, 0.85));
       continue;
     }
     root.add(riverMeshes(w, M.river));

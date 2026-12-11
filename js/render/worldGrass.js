@@ -250,6 +250,7 @@ function buildTile(tx, tz) {
     // falloff (sand starts to show at about -0.3) and a margin, so no blade stands on open sand. Reeds keep the freshwater bank.
     fieldsAt(x, z, heightAt(x, z), 0, surface);
     const bare = Math.max(surface[3], surface[4]);
+    if (!reed && surface[7] > -.16 && random.next() < smooth(-.16, .15, surface[7]) * .88) continue;
     if (!reed || shore.kind === "sea") {
       if (bare > -0.3 || random.next() < smooth(-0.55, -0.3, bare) * 0.8) continue;
     }
