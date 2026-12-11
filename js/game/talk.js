@@ -513,22 +513,32 @@ export const SMALL_TALK = {
   ],
 };
 
-// ---------- "Come back later" lines for a speaker who is still thinking about a clue ----------
+// ---------- "Come back in a few days" lines for a speaker who is still thinking about a clue ----------
 const THINKING = {
-  innkeeper: ["There's something a sailor told me, but it's slipped under the stew. Ask me tomorrow.", "I'm still stirring an old story into place. Come back tomorrow, love."],
-  oldAbe: ["There's more to that tale, but my memory's out fishing. Come back tomorrow.", "Let an old man think. I'll have it by tomorrow, or by lunch."],
-  toby: ["I know another secret but I have to think about it. Come back tomorrow!", "I'm still thinking. It's a big secret and my head is full of frogs."],
-  elsie: ["There's something I saw, but I haven't found the right colour for it. Tomorrow, perhaps.", "Let me sit with the picture a day. It'll come to me."],
-  rowan: ["I want to check my notebook first. Come back tomorrow.", "I'm not sure yet. I'd like to see it twice before I say."],
-  gus: ["Not today. The sea's thinking about it and so am I. Tomorrow.", "I've got a yarn for you, but it needs mending. Come back tomorrow."],
-  hazel: ["I have something to tell you but I want to be sure. Tomorrow, on the trail.", "Give me a day. I'll walk the lake trail and see what I remember."],
-  lodgeKiosk: ["I've heard more, but it needs a day to settle, like the tea. Come back tomorrow.", "Ask me again tomorrow. I'm still sorting what the hikers said."],
-  campKiosk: ["There's more gossip from the river, but it hasn't come downstream yet. Tomorrow.", "Give me a day. Some stories need to simmer."],
-  hutKiosk: ["I've got something, but the wind's still carrying it. Come back tomorrow.", "A day's thinking and I'll know. Come back tomorrow."],
-  beachKiosk: ["Hmm, not yet. The tide hasn't brought it in. Come back tomorrow.", "Ask me tomorrow. It's on the tip of my tongue, under the salt."],
-  hunter: ["I'm still weighing what I know. Come back tomorrow.", "There's more, but I don't say half-sure things. Tomorrow."],
+  innkeeper: ["There's something a sailor told me, but it's slipped under the stew. Come back in a few days, love.", "I'm still stirring an old story into place. Ask me again after a few days."],
+  oldAbe: ["There's more to that tale, but my memory's out fishing. Come back in a few days.", "Let an old man think. A few days, and I might remember."],
+  toby: ["I know another secret but I have to think about it. Come back in a few days!", "I'm still thinking. It's a big secret and my head is full of frogs."],
+  elsie: ["There's something I saw, but I haven't found the right colour for it. In a few days, perhaps.", "Let me sit with the picture a while. It may come to me in a few days."],
+  rowan: ["I want to check my notebook first. Come back in a few days.", "I'm not sure yet. I'd like to see it twice before I say."],
+  gus: ["Not today. The sea's thinking about it and so am I. Come back in a few days.", "I've got a yarn for you, but it needs mending. A few days, lad."],
+  hazel: ["I have something to tell you but I want to be sure. Find me on the trail in a few days.", "Give me a few days. I'll walk the lake trail and see what I remember."],
+  lodgeKiosk: ["I've heard more, but it needs a few days to settle, like the tea.", "Ask me again after a few days. I'm still sorting what the hikers said."],
+  campKiosk: ["There's more gossip from the river, but it hasn't come downstream yet. A few days.", "Give me a few days. Some stories need to simmer."],
+  hutKiosk: ["I've got something, but the wind's still carrying it. Come back in a few days.", "A few days' thinking and I'll know."],
+  beachKiosk: ["Hmm, not yet. The tide hasn't brought it in. Come back in a few days.", "Ask me in a few days. It's on the tip of my tongue, under the salt."],
+  hunter: ["I'm still weighing what I know. Come back in a few days.", "There's more, but I don't say half-sure things. Give it a few days."],
 };
-const THINKING_GENERIC = ["I'm still thinking about it. Come back tomorrow.", "Give me a day to remember properly."];
+const THINKING_GENERIC = ["I'm still thinking about it. Come back after a few days, I might remember something.", "Give me a few days to remember properly."];
+
+// A second (third ...) talk on the same day: warm, and never a hint.
+const REPEAT = [
+  "We've only just talked. Let me catch my breath, then come back later.",
+  "Ha, we already had our chat today. Come see me again another day.",
+  "I've said my piece for today. Tomorrow I may think of something new.",
+  "Back so soon? Nothing new since a minute ago, I'm afraid.",
+  "Same as a moment ago, friend. Go on, the day is waiting for you.",
+  "Our talk is still warm. Give me a while and I'll have more to say.",
+];
 
 // ---------- Rules ----------
 /** A stable 32-bit mix of a few values. */
@@ -599,55 +609,79 @@ export function pickLine(state, key, pool, tags, count, lastLine) {
   return list[list.length - 1];
 }
 
-/** Days to wait between two hints of one speaker: 1 or 2, fixed per (save, speaker, hints given so far). */
-export const hintGap = (state, key, given) => 1 + (mix(state.rngSeed, key, "gap", given) % 2);
+// Hint pacing (see AGENTS.md): no hints on the first in-game day, never on a first meeting, one per speaker every 2-4 days,
+// and at most HINTS_PER_DAY new hints in total across all villagers and keepers.
+export const HINTS_PER_DAY = 2;
+const FIRST_HINT_DAY = 1; // state.day 0 is the shown "Day 1" (the tour day)
+const TRUST_LEVEL = 3; // from this level on a second visit is enough, before it a third distinct day
+const MEETINGS_NEEDED = 2;
+
+/** Days to wait between two hints of one speaker: 2 (half of them), 3 or 4, fixed per (save, speaker, hints given so far). */
+export const hintGap = (state, key, given) => {
+  const r = mix(state.rngSeed, key, "gap", given) % 20;
+  return r < 10 ? 2 : r < 17 ? 3 : 4;
+};
 
 function entryFor(state, key) {
   const table = state.villagerTalk ??= {};
   return table[key] ??= { days: [], count: 0, given: [], lastHint: -1, lastLine: -1 };
 }
 
+const hintsToday = state => Object.values(state.villagerTalk ?? {}).filter(e => e.lastHint === state.day).length;
+
+/** Whether this speaker may hand out a hint right now: the gates only (a clue still has to be left to tell). `e` may be undefined. */
+function hintGate(state, key, e) {
+  if (state.day < FIRST_HINT_DAY || !e) return false;
+  if (e.days.at(-1) === state.day) return false; // already talked today: only the repeat line
+  const met = e.days.filter(d => d < state.day).length; // earlier days: this talk must not be the first meeting
+  if (met < (levelOf(state.xp) >= TRUST_LEVEL ? MEETINGS_NEEDED - 1 : MEETINGS_NEEDED)) return false;
+  if (e.lastHint >= 0 && state.day - e.lastHint < hintGap(state, key, e.given.length)) return false;
+  return hintsToday(state) < HINTS_PER_DAY;
+}
+
 /**
  * One conversation with a speaker (villager id or shop id). Updates state.villagerTalk and returns
- * { line, clue, text, pending }: `line` is the whole text to show, `clue` the clue it hands out (or null), `text` the
- * small talk part and `pending` whether a hint is held back for a later day.
+ * { line, clue, text, pending, repeat }: `line` is the whole text to show, `clue` the clue it hands out (or null), `text` the
+ * small talk part, `pending` whether a hint is held back for a later day and `repeat` a same-day repeat talk (never a hint).
  * `speaker` = { roleLines, kid, clues: [{ speciesId, facts, text }] } (clues in the order they are given).
  */
 export function talkTurn(state, key, weather, speaker) {
   const e = entryFor(state, key);
-  if (e.days.at(-1) !== state.day) {
-    e.days.push(state.day);
-    if (e.days.length > KEEP_DAYS) e.days.splice(0, e.days.length - KEEP_DAYS);
-    e.count = 0;
+  if (e.days.at(-1) === state.day) {
+    e.count = Math.min(e.count + 1, 999);
+    const line = REPEAT[mix(state.rngSeed, state.day, key, e.count, "rep") % REPEAT.length];
+    return { line, clue: null, text: line, pending: false, repeat: true };
   }
-  const count = e.count++;
+  const gate = hintGate(state, key, e); // judged before today is entered
+  const prior = e.days.length;
+  e.days.push(state.day);
+  if (e.days.length > KEEP_DAYS) e.days.splice(0, e.days.length - KEEP_DAYS);
+  e.count = 0;
   const pool = poolFor(key, speaker.roleLines, speaker.kid);
-  const idx = pickLine(state, key, pool, talkTags(state, weather), count, e.lastLine);
+  const idx = pickLine(state, key, pool, talkTags(state, weather), 0, e.lastLine);
   const small = idx >= 0 ? pool[idx].text : "";
   if (idx >= 0) e.lastLine = idx;
 
   const next = (speaker.clues ?? []).find(c => unknownKeys(state, c.speciesId, c.facts).length) ?? null;
-  const open = next && (e.lastHint < 0 || state.day - e.lastHint >= hintGap(state, key, e.given.length));
-  if (open) {
+  if (next && gate) {
     e.lastHint = state.day;
     const tag = `${next.speciesId}:${next.facts.join("+")}`;
     if (!e.given.includes(tag)) e.given.push(tag);
     if (e.given.length > KEEP_GIVEN) e.given.splice(0, e.given.length - KEEP_GIVEN);
-    return { line: small ? `${small} ${next.text}` : next.text, clue: next, text: small, pending: false };
+    return { line: small ? `${small} ${next.text}` : next.text, clue: next, text: small, pending: false, repeat: false };
   }
-  if (next && mix(state.rngSeed, state.day, key, count, "wait") % 2 === 0) {
+  // Not yet: small talk, and (after the first meeting, about every other time) a line that something may come later.
+  if (next && prior > 0 && mix(state.rngSeed, state.day, key, "wait") % 2 === 0) {
     const waits = THINKING[key] ?? THINKING_GENERIC;
-    return { line: waits[mix(state.rngSeed, state.day, key, count, "w") % waits.length], clue: null, text: small, pending: true };
+    return { line: waits[mix(state.rngSeed, state.day, key, "w") % waits.length], clue: null, text: small, pending: true, repeat: false };
   }
-  return { line: small, clue: null, text: small, pending: !!next };
+  return { line: small, clue: null, text: small, pending: !!next, repeat: false };
 }
 
 /** Whether talking to this speaker now would hand out a new hint (a pure peek, nothing is updated). */
 export function hintDue(state, key, speaker) {
   const next = (speaker.clues ?? []).find(c => unknownKeys(state, c.speciesId, c.facts).length);
-  if (!next) return false;
-  const e = state.villagerTalk?.[key];
-  return !e || e.lastHint < 0 || state.day - e.lastHint >= hintGap(state, key, e.given?.length ?? 0);
+  return !!next && hintGate(state, key, state.villagerTalk?.[key]);
 }
 
 /** Defensive loader: known shapes only, small numbers only, nothing from the future. */
