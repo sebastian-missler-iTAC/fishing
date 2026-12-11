@@ -5,6 +5,11 @@ export const COLORS = {
   sole: '#543e32', leather: '#805238', canvas: '#75877c',
 };
 
+// The wardrobe's gold: one warm yellow with a faint glow and a metallic sheen, shared by every golden piece (no custom shader).
+export const GOLD = '#ecb93c', GOLD_LIGHT = '#f4d77a', GOLD_DEEP = '#a8741d';
+const GOLDS = new Set([GOLD, GOLD_LIGHT, GOLD_DEEP]);
+export const isGold = material => !!material.userData.gold;
+
 export function tint(color, towards, amount) {
   return '#' + new THREE.Color(color).lerp(new THREE.Color(towards), amount).getHexString();
 }
@@ -14,9 +19,13 @@ export function meshes() {
   return (parent, geometry, color, double = false) => {
     const key = color + double;
     if (!materials.has(key)) {
-      materials.set(key, new THREE.MeshStandardMaterial({
-        color, flatShading: true, roughness: .92, side: double ? THREE.DoubleSide : THREE.FrontSide,
-      }));
+      const gold = GOLDS.has(color);
+      const material = new THREE.MeshStandardMaterial({
+        color, flatShading: true, roughness: gold ? .34 : .92, metalness: gold ? .62 : 0,
+        emissive: gold ? color : '#000000', emissiveIntensity: gold ? .22 : 1, side: double ? THREE.DoubleSide : THREE.FrontSide,
+      });
+      if (gold) material.userData.gold = color;
+      materials.set(key, material);
     }
     const mesh = new THREE.Mesh(geometry, materials.get(key));
     mesh.castShadow = true;

@@ -256,6 +256,7 @@
       <button type="button" class="close" data-close aria-label="Close">✕</button>
     </header>
     <div id="board-tabs" class="board-tabs" role="group" aria-label="Gallery sections"></div>
+    <p id="board-hint" class="board-hint muted"></p>
     <div id="board-body" class="panel-body board-body"></div>
   </dialog>
 
@@ -503,14 +504,10 @@
         </section>
         <div class="creator-side">
           <div class="creator-editor-head">
-            <h3 id="creator-appearance">Appearance</h3>
+            <div class="creator-tabs" id="creator-tabs" role="tablist" aria-label="Outfit sections"></div>
             <button type="button" class="secondary creator-tool" id="creator-dice">Randomise</button>
           </div>
-          <div class="creator-rows" id="creator-appearance-rows" role="group" aria-labelledby="creator-appearance"></div>
-          <section class="creator-wardrobe" aria-labelledby="creator-wardrobe">
-            <h3 id="creator-wardrobe">Wardrobe</h3>
-            <div class="creator-rows" id="creator-wardrobe-rows"></div>
-          </section>
+          <div class="creator-rows" id="creator-rows" role="tabpanel"></div>
         </div>
       </div>
       <div class="panel-footer creator-actions">

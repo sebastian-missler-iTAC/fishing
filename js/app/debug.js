@@ -14,9 +14,10 @@ import * as projectsLogic from "../game/projects.js";
 import * as terrain from "../game/terrain.js";
 import { isWalkable } from "../game/world.js";
 import { MINE_DOOR } from "../game/mine.js";
+import * as wardrobe from "../game/wardrobe.js";
 import { state, rng } from "../game/runtime.js";
 
-export function installDebug({ game, ui, flyovers, audio, renderer, life, saveNow, getGameId, syncProjects, startReveal, showNote }) {
+export function installDebug({ game, ui, flyovers, audio, renderer, life, saveNow, getGameId, syncProjects, startReveal, showNote, openMirror, wardrobeCheck }) {
   // Test/debug hook, only with ?debug in the URL.
   window.cozy = {
     get state() { return state; }, get game() { return game; }, get rng() { return rng; },
@@ -38,6 +39,8 @@ export function installDebug({ game, ui, flyovers, audio, renderer, life, saveNo
       return letter.id;
     },
     /** Starts an ambient fly-over by id right now (js/game/flyovers.js lists them); the layer only draws while the game is unpaused. */
+    /** Outfit pieces: `wardrobe` is the rules module; openMirror() opens the creator as at the home mirror; wardrobeCheck() grants what is earned and toasts. */
+    wardrobe, openMirror, wardrobeCheck,
     flyover: (id, at) => flyovers.trigger(id, at), flyovers,
     renderInfo: () => ({ ...renderer.renderer.info.render, geometries: renderer.renderer.info.memory.geometries }),
     setTime(ms) { state.timeMs = ms; },

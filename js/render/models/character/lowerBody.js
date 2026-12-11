@@ -1,13 +1,14 @@
 import { skirtedLook } from '../../../game/look.js';
-import { COLORS, group, loft, panel, stroke, tint } from './bodyMesh.js';
+import { COLORS, GOLD, GOLD_LIGHT, group, loft, panel, stroke, tint } from './bodyMesh.js';
 
 function shoe(add, node, d, style, dye) {
   const { foot: w, length: l } = d;
   const deckBoot = style === 'deckBoots';
-  const boot = style === 'boots' || deckBoot;
+  const gold = style === 'goldBoots';
+  const boot = style === 'boots' || deckBoot || gold;
   const sneaker = style === 'sneakers';
-  const color = dye ?? (deckBoot ? '#647067' : boot ? COLORS.leather : sneaker ? COLORS.canvas : '#654947');
-  const trim = sneaker ? COLORS.bone : tint(color, COLORS.bone, .34);
+  const color = gold ? GOLD : dye ?? (deckBoot ? '#647067' : boot ? COLORS.leather : sneaker ? COLORS.canvas : '#654947');
+  const trim = gold ? GOLD_LIGHT : sneaker ? COLORS.bone : tint(color, COLORS.bone, .34);
   const shaft = deckBoot ? .416 : .263;
   const footprint = (x, y, z, width, depth, center) =>
     [x * width * (z > 0 ? 1 : .80), y, z * depth * (z > 0 ? 1.06 : .67) + center];
@@ -104,7 +105,7 @@ export function leg(add, look, d, side, mode = 'full') {
     }
   }
   if (mode === 'full' || mode === 'shoes') {
-    const boot = look.shoes === 'boots' || look.shoes === 'deckBoots';
+    const boot = look.shoes === 'boots' || look.shoes === 'deckBoots' || look.shoes === 'goldBoots';
     const sockColor = boot ? COLORS.linen : '#d9cbb4';
     const stripe = tint(sockColor, look.topColor, boot ? .43 : .65);
     const sockTop = longTrousers ? -.37 : boot ? -.448 : -.389;

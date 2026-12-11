@@ -11,6 +11,7 @@ import { BAITS, BAITS_BY_ID, DEFAULT_BAIT, MAX_BAIT_STOCK, baitsSoldAt, ownedBai
 import { baitIcon, baitStackBadge } from "./baitIcons.js";
 import { activeOrders, orderText, canHandIn, orderReward } from "../game/orders.js";
 import { mantelDeer, milestoneProgress, claimable } from "../game/collection.js";
+import { keyForReward, isUnlocked, isNew, markSeen, optionTitle, unlockReason } from "../game/wardrobe.js";
 import { moonPhase } from "../game/fishing.js";
 import { availableRumours, dailyRumours, pinnedSpecies, rumourChecks, rumourForecast, rumourLimit, rumourSleepMs } from "../game/rumours.js";
 import { sleepMs } from "../game/time.js";
@@ -106,7 +107,7 @@ export function createUI(handlers) {
     garage: $("garage-dialog"), garageBody: $("garage-body"), garageCoins: $("garage-coins"),
     cooler: $("cooler-dialog"), coolerBody: $("cooler-body"),
     cellar: $("cellar-dialog"), cellarBody: $("cellar-body"),
-    board: $("board-dialog"), boardBody: $("board-body"), boardTabs: $("board-tabs"),
+    board: $("board-dialog"), boardHint: $("board-hint"), boardBody: $("board-body"), boardTabs: $("board-tabs"),
     unlock: $("unlock-dialog"), unlockTitle: $("unlock-title"), unlockText: $("unlock-text"), unlockPrice: $("unlock-price"), unlockHave: $("unlock-have"), unlockPay: $("unlock-pay"),
     unlockJobs: $("unlock-jobs"), unlockCost: $("unlock-cost"), unlockExtra: $("unlock-extra"),
     catchExtra: $("catch-extra"), catchXp: $("catch-xp"),
@@ -602,11 +603,26 @@ export function createUI(handlers) {
   const boardTabHtml = (id, icon, label, count = "") => `<button type="button" class="ui-tab board-tab ${id === boardTab ? "active" : ""}" data-tab="${id}" aria-pressed="${id === boardTab}">
     ${ICONS[icon]} <span>${label}</span>${count ? `<span class="tab-count">${count}</span>` : ""}</button>`;
 
+  /** The "wearable" tag of a board reward that hands out an outfit piece: hanger, name, and a state icon (lock / check / new dot). */
+  function wearTagHtml(kind, id) {
+    const key = keyForReward(kind, id);
+    if (!key) return "";
+    const open = isUnlocked(state, key), fresh = isNew(state, key);
+    const name = optionTitle(key);
+    const stateIcon = !open ? ICONS.lock : fresh ? '<i class="new-dot" aria-hidden="true"></i>' : ICONS.check;
+    const label = open ? `Wear ${name} at the mirror${fresh ? " (new)" : ""}` : `${name} (locked): ${unlockReason(key)}`;
+    return `<button type="button" class="wear-tag ${open ? (fresh ? "new" : "open") : "locked"}" data-wear="${key}" aria-label="${label}" title="${label}">${ICONS.hanger}<span>${name}</span>${stateIcon}</button>`;
+  }
+
   // Keep the inspection open until the player goes back or chooses another section.
   el.boardBody.addEventListener("click", e => {
     const button = e.target.closest("button");
     if (!button) return;
-    if (button.dataset.claim) {
+    if (button.dataset.wear) {
+      const key = button.dataset.wear;
+      if (isUnlocked(state, key)) { el.board.close(); handlers.wearPiece?.(key); } // the mirror opens on the piece
+      else toast(unlockReason(key));
+    } else if (button.dataset.claim) {
       handlers.claimMilestone(button.dataset.claim);
       el.boardBody.querySelector("[data-claim]")?.focus({ preventScroll: true });
     } else if (button.dataset.secretLetter) {
@@ -698,7 +714,7 @@ export function createUI(handlers) {
       return `<li class="cabinet-entry">
         <span class="cabinet-emblem" aria-hidden="true">${reward.cosmetic ? keepsakeSvg(reward.cosmetic.id) : ICONS[letter ? "letter" : "coin"]}</span>
         <div><h3>${reward.cosmetic?.name ?? place}</h3>
-          ${reward.cosmetic ? `<p class="muted">${place}</p>` : ""}<p>${reward.text}</p>
+          ${reward.cosmetic ? `<p class="muted">${place}</p>` : ""}<p>${reward.text}</p>${wearTagHtml("secret", id)}
           ${reward.coins ? `<p class="cabinet-coins">Found ${coinHtml(reward.coins)}</p>` : ""}
           ${letter ? `<button type="button" class="secondary small" data-secret-letter="${letter.id}">${ICONS.letter} Read ${letter.title}</button>` : ""}
         </div>
@@ -778,7 +794,7 @@ export function createUI(handlers) {
       const end = claimed ? `<span class="ms-count">${ICONS.check}</span>`
         : done ? `<button type="button" class="ms-claim" data-claim="${m.id}" aria-label="Claim ${m.name}">${ICONS.gift} Claim</button>`
           : `<span class="ms-count">${p.have}/${p.need}</span>`;
-      return `<div class="milestone ${claimed ? "done" : done ? "ready" : ""}" title="${m.reward}">${ICONS[m.icon]}<div><b>${m.name}</b><span>${m.reward}</span></div>${end}</div>`;
+      return `<div class="milestone ${claimed ? "done" : done ? "ready" : ""}" title="${m.reward}">${ICONS[m.icon]}<div><b>${m.name}</b><span>${m.reward}</span>${wearTagHtml("milestone", m.id)}</div>${end}</div>`;
     }).join("")}</div>`;
   }
   el.boardTabs.addEventListener("click", e => {
@@ -1209,6 +1225,7 @@ export function createUI(handlers) {
   el.cellar.addEventListener("close", () => handlers.sound?.("hatchClose"));
   function openCellar(s) { state = s; cellarDialog.render(); showModal(el.cellar); }
   function openBoard(section = "fish") {
+    el.boardHint.innerHTML = `${ICONS.hanger} Some rewards can be worn at the mirror`;
     boardTab = section;
     exhibit = null;
     renderBoard();

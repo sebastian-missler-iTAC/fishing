@@ -15,6 +15,7 @@ import * as cellar from "../game/cellar.js";
 import * as clues from "../game/clues.js";
 import * as huntLogic from "../game/hunt.js";
 import { claimable } from "../game/collection.js";
+import { enforceLook } from "../game/wardrobe.js";
 
 export function createInteractions({ game, ui, audio, input, renderer, life, gameMenu, mapView, flashlightButton, afterChange, progressChanged,
   tourEvent, talkToGuide, introGate, learnClue, keeperLine, keeperHintDue, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow }) {
@@ -142,15 +143,15 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
   }
 
   /** The mirror at home: the character creator on the current look, free of charge. Confirming puts the new look on the hero. */
-  async function openMirror() {
+  async function openMirror(select = null) {
     if (gameMenu.creatorOpen()) return;
     input.releaseAll();
     audio.play("mirrorOpen");
-    const look = await gameMenu.openCreator({ look: state.look, mode: "mirror" });
+    const look = await gameMenu.openCreator({ look: state.look, mode: "mirror", state, select }); // the creator marks the pieces it showed as seen
     input.releaseAll();
     if (!look) return;
-    state.look = look;
-    state.hero = look.hero;
+    state.look = enforceLook(look, state); // a locked piece never reaches the hero
+    state.hero = state.look.hero;
     progressChanged();
     ui.toast("A fresh look.");
   }
@@ -366,5 +367,5 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
     return { label: it.label, locked: false };
   }
 
-  return { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, actionLabelFor, goToSleep, buyPermit, offerCellar };
+  return { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, actionLabelFor, goToSleep, buyPermit, offerCellar, openMirror };
 }
