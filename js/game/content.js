@@ -105,24 +105,32 @@ export const PROJECTS = [
     blurb: "A long pier out into the Forest Lake, with a casting spot over deep water.",
     stageNames: ["Not started", "Stakes in the water", "Half the deck", "Finished"],
     reqs: [{ id: "forestLake", kind: "fish", location: "forestLake", count: 5 }],
+    gives: ["A pier you can walk out on, over deep water", "Casting from its deck brings the pier-only Forest Lake fish"],
     // From the north shore (6 units south of the lake trail) in a gentle angle to the lake centre (-100.9, -84.8), ending in a square platform. y = lake surface 2.6 + 0.9.
     deck: { id: "lakePier", from: [-94, -104], to: [-99.5, -88.5], w: 2.6, y: 3.5, platform: { w: 5, d: 4 } } },
   { id: "oldMine", name: "Reopen the Old Mine", icon: "pickaxe", coins: 9000, need: { permit: "mountainLake", level: 10 }, stages: [0.34, 0.67],
     blurb: "Pull the boards off the mine door in the western mountains.",
     stageNames: ["Boarded up", "Boards loosened", "Scaffolding up", "Door open"],
-    reqs: [{ id: "highland", kind: "game", ground: "highlands", count: 2 }, { id: "big", kind: "bigGame", count: 1 }] },
+    reqs: [{ id: "highland", kind: "game", ground: "highlands", count: 2 }, { id: "big", kind: "bigGame", count: 1 }],
+    gives: ["The Old Mine opens: a cave with its own animals and an underground lake", "A second way in behind Skyfall Falls and two hidden finds underground", "Cave fish, a legendary carp and the Pale Queen to hunt"] },
   // The lighthouse stands on a skerry off the Sea Shore (LIGHTHOUSE in js/game/lighthouse.js). Five visible stages: a ruined stump,
   // scaffolding, the tower rising, the lamp room fitted (dark), relit. Finished, the water around it is lit at night (its own species).
   { id: "lighthouse", name: "Relight the Lighthouse", icon: "lighthouse", coins: 80000, need: { boat: true }, stages: [0.01, 0.4, 0.75],
     blurb: "Rebuild the old lighthouse on the skerry off the Sea Shore. Its lamp lights the water for night fishing.",
     stageNames: ["Ruined stump", "Scaffolding up", "Tower rising", "Lamp room fitted", "Relit"],
-    reqs: [{ id: "sea", kind: "fish", location: "sea", count: 3 }, { id: "offshore", kind: "fish", location: "offshore", count: 1 }] },
+    reqs: [{ id: "sea", kind: "fish", location: "sea", count: 3 }, { id: "offshore", kind: "fish", location: "offshore", count: 1 }],
+    // The causeway runs from the beach to the skerry (arch ramps like the Island Bridge, flat); the landing is the platform you walk on.
+    // `ringOnly`: standing on it does not make every cast a site cast, only landing in the lit ring does (castSite in projects.js).
+    deck: { id: "lhCauseway", kind: "arch", from: [37, 90.5], to: [37, 106], w: 2.4, y0: 0.55, y1: 1.6, rise: 0, spans: 4, ringOnly: true, doneOnly: true,
+      landing: { x: 34, z: 108.2, w: 6.4, d: 6.8, y: 1.6 } },
+    gives: ["A causeway to the lighthouse: walk out to the skerry and the keeper's door", "The keeper's log: a letter, clues and a night-fishing tip every day", "Cast into the lit ring at dusk and night for three lamp-fish"] },
   { id: "islandBridge", name: "The Island Bridge", icon: "bridgeArch", coins: 400000, need: { trawler: true }, stages: [0.01, 0.5],
     blurb: "A timber bridge from the east beach to Tern Isle, with island waters of its own and a shy shore bird.",
     stageNames: ["Open water", "Piers in the surf", "Deck being laid", "Open"],
     reqs: [{ id: "legend", kind: "legend", count: 1 }],
     // An arched deck of `spans` sloped ramps from the beach (y0 at `from`) to the islet (y1 at `to`), `rise` higher in the middle (see archRects in projects.js).
-    deck: { id: "islandSpan", kind: "arch", from: [66, 90.6], to: [66, 116], w: 2.4, y0: 0.55, y1: 0.7, rise: 1.0, spans: 6 } },
+    deck: { id: "islandSpan", kind: "arch", from: [66, 90.6], to: [66, 116], w: 2.4, y0: 0.55, y1: 0.7, rise: 1.0, spans: 6 },
+    gives: ["Walk to Tern Isle: a notice, a lookout bench and a hidden nest", "Island waters: three fish that bite only from the bridge or the isle", "The Crested Tern, a shy shore bird, nests there"] },
 ];
 export const PROJECT_BY_ID = Object.fromEntries(PROJECTS.map(p => [p.id, p]));
 export const FREE_WATER = "lake";
@@ -767,11 +775,13 @@ export const GEAR_LABELS = { rod: "Rod", reel: "Reel", line: "Line" };
 // Leveling: XP from catches, orders and first finds. XP needed from level L to L+1 grows with the level
 // (see skills.xpToNext), so levels come quickly at the lake and slow down to one every hour or so at the end.
 // One skill point per level gained plus a bonus point on every fifth level (SKILL_BONUS_EVERY), so the bigger tree (four
-// branches) is not out of reach: 23 points at level 20, 29 at 25 and 41 at the cap (a bonus point every fifth level).
+// branches) is not out of reach: 23 points at level 20 and 54 at the cap, which buys every rank (a bonus point every fifth level, two points per level from level 23).
 // Levels 1-12 follow the quadratic base curve (the first hours are as quick as ever); above level 12 every step is stretched
 // by up to +33% (full at level 32), so the cap of 35 lands around 28 hours of play (docs/balance.md). XP per catch depends on the place, not the price.
 export const LEVEL_CAP = 35;
 export const SKILL_BONUS_EVERY = 5;
+// Late bonus: from this level on every level also gives a second point, so the cap (35) affords every rank of every branch (54, skills-check).
+export const SKILL_BONUS_LATE_FROM = 23;
 export const LEVEL_XP = { base: 150, perLevel: 80, perLevelSq: 6, stretchFrom: 12, stretchSpan: 20, stretchMax: 0.33 };
 export const LOCATION_XP = { lake: 5, forestLake: 6, river: 8, forestRiver: 10, mountainLake: 12, sea: 14, offshore: 19, trench: 26, mine: 12 };
 export const RARITY_XP = { common: 1, rare: 2.5, legendary: 6 };

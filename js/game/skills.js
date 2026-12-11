@@ -1,6 +1,6 @@
 // Leveling (XP -> level -> skill points) and the skill tree, on plain state. No DOM.
 import {
-  LEVEL_CAP, SKILL_BONUS_EVERY, LEVEL_XP, LOCATION_XP, KIND_XP, RARITY_XP, XP_FIRST_CATCH, XP_PERFECT_HOOK, RESPEC_FEE_PER_LEVEL, TIER_POINTS,
+  LEVEL_CAP, SKILL_BONUS_EVERY, SKILL_BONUS_LATE_FROM, LEVEL_XP, LOCATION_XP, KIND_XP, RARITY_XP, XP_FIRST_CATCH, XP_PERFECT_HOOK, RESPEC_FEE_PER_LEVEL, TIER_POINTS,
   SKILLS, SKILLS_BY_ID, SKILL_BRANCHES, kindOf,
 } from "./content.js";
 
@@ -21,8 +21,9 @@ export function levelInfo(xp) {
 export const levelOf = xp => levelInfo(xp).level;
 
 export const rankOf = (state, id) => state.skills[id] ?? 0;
-/** One point per level gained plus a bonus point on every SKILL_BONUS_EVERY-th level. */
-export const pointsAtLevel = level => Math.max(0, level - 1) + Math.floor(level / SKILL_BONUS_EVERY);
+/** One point per level gained, a bonus point on every SKILL_BONUS_EVERY-th level and a second point per level from SKILL_BONUS_LATE_FROM on. */
+export const pointsAtLevel = level => Math.max(0, level - 1) + Math.floor(level / SKILL_BONUS_EVERY) + Math.max(0, level - SKILL_BONUS_LATE_FROM + 1);
+export const pointsAllRanks = SKILLS.reduce((n, s) => n + s.max, 0);
 export const pointsTotal = xp => pointsAtLevel(levelOf(xp));
 const spentIn = (skills, branch) => SKILLS.reduce((n, s) => n + (!branch || s.branch === branch ? skills[s.id] ?? 0 : 0), 0);
 export const pointsSpent = (state, branch) => spentIn(state.skills, branch);

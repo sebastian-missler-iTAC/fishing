@@ -15,7 +15,7 @@ import { keyForReward, isUnlocked, isNew, markSeen, optionTitle, unlockReason } 
 import { moonPhase } from "../game/fishing.js";
 import { availableRumours, dailyRumours, pinnedSpecies, rumourChecks, rumourForecast, rumourLimit, rumourSleepMs } from "../game/rumours.js";
 import { sleepMs } from "../game/time.js";
-import { levelInfo, pointsFree, pointsSpent, rankOf, tierOpen, branchOpen, canLearn, respecCost, skillEffects, branchOf } from "../game/skills.js";
+import { levelInfo, pointsAllRanks, pointsFree, pointsSpent, rankOf, tierOpen, branchOpen, canLearn, respecCost, skillEffects, branchOf } from "../game/skills.js";
 import { fishSvg, rarityIcon } from "./fishArt.js";
 import { gameSvg } from "./gameArt.js";
 import { keepsakeSvg } from "./keepsakeArt.js";
@@ -304,6 +304,10 @@ export function createUI(handlers) {
   const flyoverToggle = $("flyover-toggle");
   flyoverToggle.checked = handlers.getPrefs().flyovers !== false;
   flyoverToggle.addEventListener("change", () => handlers.setPref("flyovers", flyoverToggle.checked));
+  // Vehicle controls: "car" (default; W/S throttle and brake along the heading, A/D steer) or "classic" (move in the pressed direction).
+  const vehicleSteer = $("vehicle-steer");
+  vehicleSteer.value = handlers.getPrefs().vehicleSteer === "classic" ? "classic" : "car";
+  vehicleSteer.addEventListener("change", () => handlers.setPref("vehicleSteer", vehicleSteer.value));
   // Fullscreen toggle: desktop shell only (window.desktop comes from desktop/preload.js).
   const fullscreenToggle = $("fullscreen-toggle");
   if (window.desktop) {
@@ -1117,8 +1121,11 @@ export function createUI(handlers) {
     el.skillsLevel.textContent = `Level ${info.level}${info.maxed ? " · max" : ""}`;
     el.skillsXpFill.style.width = info.maxed ? "100%" : pct(info.into / info.needed);
     el.skillsXpText.textContent = info.maxed ? `${state.xp} XP` : `${info.into} / ${info.needed} XP`;
-    el.skillsPoints.innerHTML = `<b>${free}</b> skill point${free === 1 ? "" : "s"} to spend`;
-    el.skillsPoints.classList.toggle("has", free > 0);
+    const spentAll = pointsSpent(state), mastered = spentAll >= pointsAllRanks;
+    el.skillsPoints.innerHTML = mastered ? `<b>All skills mastered</b> · ${spentAll} / ${pointsAllRanks}`
+      : `<b>${free}</b> skill point${free === 1 ? "" : "s"} to spend · ${spentAll} / ${pointsAllRanks} learned`;
+    el.skillsPoints.classList.toggle("has", free > 0 && !mastered);
+    el.skillsPoints.classList.toggle("mastered", mastered);
     const focused = el.skillsBody.contains(document.activeElement) ? document.activeElement.dataset.learn : null;
     el.skillsBody.innerHTML = SKILL_BRANCHES.map(b => {
       const tiers = TIER_POINTS.map((need, tier) => {
@@ -1133,7 +1140,7 @@ export function createUI(handlers) {
       }).join("");
       return `<section class="skill-branch ${branchOpen(state, b.id) ? "" : "closed"}" style="--branch: ${b.color}" aria-label="${b.name}">
         <header class="branch-head"><span class="branch-ico">${ICONS[b.icon]}</span><span class="branch-name"><b>${b.name}</b><small>${b.about}</small></span>
-          <span class="branch-spent" title="Points spent in ${b.name}">${pointsSpent(state, b.id)}</span></header>${tiers}</section>`;
+          <span class="branch-spent" title="Points spent in ${b.name}">${pointsSpent(state, b.id)} / ${SKILLS.filter(k => k.branch === b.id).reduce((n, k) => n + k.max, 0)}</span></header>${tiers}</section>`;
     }).join("");
     if (focused) {
       el.skillsBody.querySelector(`[data-learn="${focused}"]`)?.focus();

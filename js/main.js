@@ -5,7 +5,7 @@ import { advanceTime, timeBucket, bucketProgress } from "./game/time.js";
 import { PLAYER_SPEED, PLAYER_RADIUS, isWalkable, nearestInteraction, regionName, biomeAt, surfaceAt } from "./game/world.js";
 import { shapeOf } from "./game/npcCollide.js";
 import { MINE_DOOR, mineOpen, fallsSolids } from "./game/mine.js";
-import { driveVehicle } from "./game/vehicles.js";
+import { driveVehicle, driveVehicleCar } from "./game/vehicles.js";
 import * as terrain from "./game/terrain.js";
 import * as fishing from "./game/fishing.js";
 import * as casting from "./game/casting.js";
@@ -48,6 +48,7 @@ import { createTours } from "./app/tours.js";
 import { createCutscene } from "./app/cutscene.js";
 import { createHuntSession } from "./app/huntSession.js";
 import { installDebug } from "./app/debug.js";
+import { createProbe, createGovernor } from "./app/perf.js";
 import { createInteractions } from "./app/interactions.js";
 
 const canvas = document.getElementById("world");
@@ -250,7 +251,7 @@ const ui = createUI({
     if (skills.respec(state)) { ui.toast(`Skills refunded for ${cost} coins — spend your points again (press K)`); audio.play("unlock"); afterChange(); }
   },
   getPrefs: () => audio.prefs,
-  setPref: (name, value) => { audio.setPref(name, value); if (name === "flyovers") flyovers.setEnabled(value); if (name === "sceneryDetail") renderer.setSceneryDetail(value); },
+  setPref: (name, value) => { audio.setPref(name, value); if (name === "flyovers") flyovers.setEnabled(value); if (name === "sceneryDetail") setDetailPref(value); },
   onDialogOpened: () => audio.play("open"),
   sleep: (...args) => goToSleep(...args),
   buyPermit: (...args) => buyPermit(...args),
@@ -304,6 +305,9 @@ function projectEvents(events) {
     if (ev.type === "done") {
       ui.toast(`${project.name} is finished! The village thanks you.`);
       audio.play("projectDone");
+      // Say what it opened: the first two payoffs as toasts a moment apart, the whole list stays on its card in the Projects tab.
+      wardrobe.projectRewards(ev.id).slice(0, 2).forEach((line, i) => setTimeout(() => ui.toast(line), 1100 * (i + 1)));
+      setTimeout(() => ui.toast("All rewards: Projects tab of the notice board (O)"), 3300);
     }
   }
 }
@@ -343,7 +347,19 @@ const input = createInput({
   castButton: document.getElementById("cast-btn"),
 });
 const renderer = createRenderer(canvas);
-renderer.setSceneryDetail(audio.prefs.sceneryDetail);
+// "Auto" scenery detail follows the real frame rate (js/app/perf.js); a manual choice is never touched.
+const probe = createProbe();
+const governor = createGovernor({
+  start: matchMedia("(hover: none) and (pointer: coarse)").matches ? "low" : "high",
+  apply: level => renderer.setSceneryDetail(level),
+  onLower: () => ui.toast("Graphics lowered for smoother play. Change it under Settings, Scenery detail."),
+});
+function setDetailPref(value) {
+  const auto = value !== "high" && value !== "low" && value !== "off";
+  renderer.setSceneryDetail(auto ? "auto" : value); // "auto" resolves to the device default
+  governor.setEnabled(auto);
+}
+setDetailPref(audio.prefs.sceneryDetail);
 const flyovers = createFlyovers({ axes: renderer.screenAxes() }); // rare decorative screen-space events (js/render/flyovers.js)
 flyovers.setEnabled(audio.prefs.flyovers !== false);
 const flyFrame = { paused: true, bucket: "day", weather: "clear", area: "land", biome: "village", px: 0, pz: 0, day: 0, timeMs: 0 };
@@ -561,7 +577,7 @@ function announceWeather(wx) { ui.toast(weather.weatherNews(wx, newsLocations())
 
 const { TOUCH, inMine, huntWind, armedWeapon, cycleTool, selectTool, updateBow, aimView, stepHunt, bundleNear, pickUpBundle, allBundles, bundleLabel, KNOCK_S } = createHuntSession({ game, ui, audio, input, renderer, afterChange, progressChanged, announceLevelUp, weatherNow, huntTourEvent, readLetter, showNote });
 
-const { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, actionLabelFor, goToSleep, buyPermit, offerCellar, openMirror } = createInteractions({
+const { truckWithin, truckCanSell, cycleBait, openCooler, nearbyVehicle, mountVehicle, dismountVehicle, interact, mineDoorInteraction, fallsDoorInteraction, lighthouseInteraction, ternInteraction, actionLabelFor, goToSleep, buyPermit, offerCellar, openMirror } = createInteractions({
   game, ui, audio, input, renderer, life, gameMenu, mapView, flashlightButton, afterChange, progressChanged,
   tourEvent, talkToGuide, introGate, learnClue, keeperLine, keeperHintDue, openSecret, pickUpBundle, startHarpoon, openOrders, weatherNow,
 });
@@ -599,6 +615,10 @@ function startFishing(aim) {
   session.cast = { x: aim.x, z: aim.z, y: aim.y, facing: aim.facing, ox: aim.ox, oz: aim.oz };
   state.player.facing = aim.facing;
   audio.play("cast");
+  if (aim.pier === "lighthouse" && !game.litHinted) { // the first cast into the lit ring says why it is special
+    game.litHinted = true;
+    ui.toast(timeBucket(state.timeMs) === "dusk" || timeBucket(state.timeMs) === "night" ? "Lit water: the lamp-fish rise here" : "Lit water. The lamp-fish bite here at dusk and night");
+  }
 }
 
 /** The harpoon spot at the trawler's bow: the player steps to it and the giants come to the bow. */
@@ -658,7 +678,7 @@ function awardCatchXp(s) {
 
 function announceLevelUp(levels) {
   const level = skills.levelOf(state.xp);
-  const points = skills.pointsAtLevel(level) - skills.pointsAtLevel(level - levels); // a bonus point comes on every fifth level
+  const points = skills.pointsAtLevel(level) - skills.pointsAtLevel(level - levels); // bonus points: every fifth level, two per level from 23
   const run = state;
   setTimeout(() => {
     if (state !== run || game.menu) return;
@@ -779,6 +799,11 @@ function updateMovement(actions, dt) {
   }
   game.walking = false;
   if (state.riding) {
+    // Car-style (default): W/S throttle and brake along the heading, A/D steer (js/game/vehicleDrive.js). "classic" = old direct control.
+    if (audio.prefs.vehicleSteer !== "classic") {
+      if (driveVehicleCar(state, game.ride, { throttle: actions.move.y, steer: -actions.move.x }, dt, game.moveTarget, peopleAt)) game.moveTarget = null;
+      return;
+    }
     if (driveVehicle(state, game.ride, mx, mz, dt, targetDistance, peopleAt)) game.moveTarget = null;
     return;
   }
@@ -801,7 +826,11 @@ function updateMovement(actions, dt) {
 // --- Main loop -------------------------------------------------------------
 let lastT = performance.now();
 let wasActive = false;
+// Coming back from another tab or window: forget the stall, so the first frames neither jump nor count as slow.
+const resumed = () => { wasActive = false; lastT = performance.now(); governor.resume(); renderer.resize(); };
+addEventListener("focus", resumed);
 document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) resumed();
   wasActive = false;
   if (document.hidden) saveOnLeave();
 });
@@ -828,6 +857,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const titleLive = titleScene.live();
   if (titleLive && now - lastT < 32) return; // the live title runs at about 30 fps
+  probe.begin();
   const elapsedMs = Math.max(0, now - lastT);
   const dt = Math.min(0.05, elapsedMs / 1000);
   lastT = now;
@@ -858,8 +888,15 @@ function frame(now) {
       ui.toast("New orders and rumours on the notice board");
     }
     game.ordersSeen = true;
+    const place = projectsLogic.placeAt(state); // first steps onto a finished project's place: one message that says what is there
+    if (place && !state.placesSeen.includes(place)) {
+      state.placesSeen.push(place);
+      ui.toast(projectsLogic.PLACES[place].toast);
+      audio.play("chime");
+    }
     if (state.huntTour) observeHuntTour();
   }
+  if (active && !titleLive && !game.menu) governor.sample(elapsedMs);
   wasActive = active;
   checkMilestones();
   if (state.player.area === "home") renderer.setKeepsakes(secretsLogic.keepsakes(state)); // cheap: only rebuilt when the list changes
@@ -933,7 +970,7 @@ function frame(now) {
       if (walkedOver && !walkedOver.fullWarned) pickUpBundle(walkedOver);
       const bundle = !state.riding && (state.player.area === "land" || state.player.area === "mine") ? bundleNear(2.4) : null;
       const worldInteraction = nearestInteraction(state.player) ?? life.interaction(state.player) ?? secretsLogic.secretInteraction(state)
-        ?? mineDoorInteraction() ?? fallsDoorInteraction() ?? (bundle ? { type: "bundle", bundle, label: bundleLabel(bundle) } : null);
+        ?? mineDoorInteraction() ?? fallsDoorInteraction() ?? lighthouseInteraction() ?? ternInteraction() ?? (bundle ? { type: "bundle", bundle, label: bundleLabel(bundle) } : null);
       if (state.riding) {
         const needsDismount = worldInteraction && ["enter", "dock", "trawler", "harpoon", "enterMine", "enterFalls"].includes(worldInteraction.type);
         ui.setAction(needsDismount ? "Get off first" : `Get off the ${state.riding}`);
@@ -968,6 +1005,7 @@ function frame(now) {
   document.body.classList.toggle("cursor-weapon", cursorTool === "weapon");
   document.body.classList.toggle("cursor-rod", cursorTool === "rod");
   ui.setWind(free && weapon?.kind === "bow" && !inMine() ? huntWind(wx, game.lastLifeFrame) : null);
+  probe.lap("logic");
   const huntEvents = active && !dialogOpen && !game.travelling ? stepHunt(dt, actions, wx, game.lastLifeFrame) : stepHunt(0, actions, wx, null);
   const bowAim = weapon && free ? aimView(weapon) : null;
   if (game.charge) ui.setCharge({ value: game.charge.value, distance: aim.distance, kind: aim.kind });
@@ -977,6 +1015,7 @@ function frame(now) {
   } else ui.setCharge(null);
   ui.setFinder(game.session ? null : finder, state.discovered, finderHunt);
   if (active && !game.travelling) checkWaypoint();
+  probe.lap("hunt");
   updateMinimap();
   if (mapView.isOpen()) mapView.render(mapViewData());
 
@@ -991,6 +1030,7 @@ function frame(now) {
   const ordersNew = !questReady && state.ordersSeenDay < state.day;
   const tourStep = game.menu ? null : tutorial.currentStep(state);
   const huntStep = game.menu || tourStep ? null : huntTour.currentHuntStep(state); // Wren's tour goes first
+  probe.lap("ui");
   ui.guide.updateCard(tourStep ? { step: tourStep, tip: tourTip(tourStep) }
     : huntStep ? { step: huntStep, tip: huntTourTip(huntStep), label: "Hunting", n: huntTour.stepsOf(state).indexOf(huntStep) + 1, total: huntTour.stepsOf(state).length } : null);
   // Outside the tour Wren walks home to the lake path (no marker).
@@ -1003,6 +1043,7 @@ function frame(now) {
   const wren = game.guide?.visible && state.player.area === "land" ? [{ x: game.guide.x, z: game.guide.z, r: PLAYER_RADIUS }] : null;
   const lifeFrame = game.menu && !titleCam ? null : life.update(titleCam || (active && !game.travelling) ? dt : 0, state, { weather: wx, vehicle: !!state.riding, talkId: game.talkWith ?? null, extraFixed: wren });
   game.lastLifeFrame = lifeFrame;
+  probe.lap("life");
   const hunting = game.menu ? null : {
     hunt: game.hunt, events: huntEvents, bundles: allBundles(), aim: bowAim, tool: state.tool,
     pose: weapon && game.bow.aiming ? (weapon.arc ? "aim" : "aim-rifle") : null, moving: game.walking, sneak: !!weapon && actions.sneak,
@@ -1011,6 +1052,7 @@ function frame(now) {
   const hoverOn = free && !weapon && !state.riding && state.player.area !== "home" && !game.charge && !game.reveal && !TOUCH()
     && actions.pointer.over && performance.now() - actions.pointer.at < 2500 && document.body.classList.contains("cursor-rod");
   const hover = hoverOn ? actions.pointer : null;
+  probe.lap("prep");
   let view;
   try {
     view = renderer.render({ title: titleCam, life: lifeFrame, state, flashlightOn: game.flashlight, session: game.session?.practice ? null : game.session, walking: game.walking, ride: game.ride, dt, elapsed: game.elapsed, result: game.reveal ? "caught" : result, reveal: game.reveal, questReady, ordersNew, weather: wx, tour, cine: cineCam, aim: game.charge ? { ...aim, charge: game.charge.value } : null, hover, hunting, shake: knocked ? Math.min(1, game.knock / (KNOCK_S * 0.6)) : 0 });
@@ -1019,6 +1061,7 @@ function frame(now) {
     titleScene.fail(err); // the painted still stays
     return;
   }
+  probe.lap("render");
   if (titleCam) titleScene.drawn();
   game.guide = view.guide; // where Wren is on screen (the cutscenes wait for her to arrive)
   flyFrame.paused = !!titleCam || !!cineCam || !free || !!game.reveal || game.secretBusy || knocked; flyFrame.bucket = bucket; flyFrame.weather = wx; flyFrame.area = state.player.area;
@@ -1029,7 +1072,7 @@ function frame(now) {
   if (view.lifeEvents.length) cueLife(view.lifeEvents);
   const fight = game.session?.phase === "fight" ? game.session.fight : null;
   const vehicle = free ? state.riding : null;
-  const vehicleSpeed = vehicle ? game.ride.speed / (PLAYER_SPEED * content.VEHICLES[vehicle].speed) : 0;
+  const vehicleSpeed = vehicle ? Math.abs(game.ride.speed) / (PLAYER_SPEED * content.VEHICLES[vehicle].speed) : 0;
   const ground = vehicle === "bike" ? surfaceAt(state.player.x, state.player.z, "land") : null;
   audio.update({
     menu: game.menu, bucket, weather: wx, wind: lifeFrame ? lifeFrame.wind : 0.25, area: state.player.area, biome: biomeAt(state.player), x: state.player.x, z: state.player.z,
@@ -1037,6 +1080,8 @@ function frame(now) {
     lighthouse: lighthouseHearing(), vehicle, vehicleSpeed, vehicleSurface: ground === "wood" || ground === "grass" ? ground : "gravel",
   });
 
+  probe.lap("audio+fx");
+  probe.end();
   if (active && game.autosaveMs >= AUTOSAVE_MS) {
     game.autosaveMs %= AUTOSAVE_MS;
     saveNow().then(() => {
@@ -1069,6 +1114,6 @@ async function boot() {
   setTimeout(() => intro.hideLoading(), 500); // the loading art gives way to the title (or the game)
 
   // Test/debug hook, only with ?debug in the URL.
-  if (params.has("debug")) installDebug({ game, ui, flyovers, audio, renderer, life, saveNow, getGameId, syncProjects, startReveal, showNote, openMirror, wardrobeCheck });
+  if (params.has("debug")) installDebug({ probe, governor, game, ui, flyovers, audio, renderer, life, saveNow, getGameId, syncProjects, startReveal, showNote, openMirror, wardrobeCheck });
 }
 boot();
