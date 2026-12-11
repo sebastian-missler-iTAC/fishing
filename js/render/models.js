@@ -1,7 +1,8 @@
 // Low-poly model kit. Static builders write into a Kit (merged later); dynamic builders return Groups.
 import * as THREE from "three";
 import { G, Kit, GroupSink } from "./kit.js";
-import { foliageCrowns, firBough, fieldStones } from "./models/sceneryShapes.js";
+import { foliageCrowns, firBough, boulders, pebbleStones, timber } from "./models/sceneryShapes.js";
+import * as art from "./models/props.js";
 
 const PI = Math.PI;
 
@@ -114,13 +115,14 @@ export function bush(k, M, s, i = 0) {
 }
 
 // `i` is a seed and may be fractional or negative.
-const stoneAt = i => fieldStones[((Math.floor(i) % fieldStones.length) + fieldStones.length) % fieldStones.length];
+const pick = (list, i) => list[((Math.floor(i) % list.length) + list.length) % list.length];
 
+/** A boulder with two smaller stones at its foot: faceted, mossy on top, lichen specks (footprint as before). */
 export function rock(k, M, s, i = 0) {
   k.push(0, 0, 0, i * 1.7, s);
-  k.part(stoneAt(i), M.stone, [0, 0.37, 0], [i, 0, 0.18], [1, 0.73, 0.9]);
-  k.part(stoneAt(i + 2), M.stoneDark, [0.68, 0.2, 0.28], [0, i, 0], [0.55, 0.48, 0.58]);
-  k.part(stoneAt(i + 4), M.stoneLight, [-0.59, 0.15, 0.37], [0.12, i, -0.09], [0.39, 0.31, 0.39]);
+  k.part(pick(boulders, i), M.stone, [0, -0.02, 0], [0, i, 0], [1, 0.9, 0.9]);
+  k.part(pick(boulders, i + 2), M.stoneDark, [0.74, -0.02, 0.3], [0, i + 1, 0], [0.5, 0.46, 0.5]);
+  k.part(pick(pebbleStones, i + 4), M.stoneLight, [-0.66, -0.02, 0.42], [0, i, 0], [0.38, 0.4, 0.38]);
   k.pop();
 }
 
@@ -155,23 +157,9 @@ export function lilyPad(k, M, i) {
 // ---------------------------------------------------------------------------------------------
 export function prop(k, M, type, i) {
   switch (type) {
-    case "bench":
-      for (const x of [-0.7, 0.7]) { k.part(G.box(0.1, 0.45, 0.45), M.woodDark, [x, 0.22, 0]); k.part(G.box(0.1, 0.5, 0.08), M.woodDark, [x, 0.7, -0.22]); }
-      for (let j = 0; j < 3; j++) k.part(G.box(1.7, 0.06, 0.14), M.woodLight, [0, 0.47, -0.16 + j * 0.16]);
-      for (let j = 0; j < 2; j++) k.part(G.box(1.7, 0.12, 0.05), M.woodLight, [0, 0.72 + j * 0.2, -0.25], [-0.15, 0, 0]);
-      break;
-    case "barrel":
-      k.part(G.cyl(0.4, 0.34, 0.45, 10), M.wood, [0, 0.225, 0]);
-      k.part(G.cyl(0.34, 0.4, 0.45, 10), M.wood, [0, 0.675, 0]);
-      for (const y of [0.12, 0.78]) k.part(G.cyl(0.371, 0.371, 0.06, 10), M.metal, [0, y, 0]);
-      k.part(G.cyl(0.33, 0.33, 0.02, 10), M.woodDark, [0, 0.905, 0]);
-      break;
-    case "crate":
-      k.part(G.box(0.8, 0.7, 0.8), M.woodLight, [0, 0.35, 0]);
-      for (const z of [-0.41, 0.41]) for (const y of [0.12, 0.58]) k.part(G.box(0.84, 0.1, 0.04), M.wood, [0, y, z]);
-      for (const z of [-0.41, 0.41]) k.part(G.box(0.1, 0.72, 0.04), M.wood, [0, 0.35, z], [0, 0, 0.9]);
-      if (i % 2 === 0) for (let j = 0; j < 3; j++) k.part(G.sphere(0.15, 8, 5), M.blue, [-0.2 + j * 0.2, 0.74, 0], [0, 0, 0], [1.6, 0.6, 0.7]);
-      break;
+    case "bench": art.bench(k, M, i); break;
+    case "barrel": art.barrel(k, M, i); break;
+    case "crate": art.crate(k, M, i); break;
     case "mailbox":
       k.part(G.box(0.1, 1.0, 0.1), M.woodDark, [0, 0.5, 0]);
       k.part(G.box(0.34, 0.3, 0.5), M.red, [0, 1.1, 0]);
@@ -218,26 +206,9 @@ export function prop(k, M, type, i) {
       for (const x of [-0.91, 0.91]) k.part(G.cyl(0.29, 0.29, 0.02, 9), M.woodLight, [x, 0.32, 0], [0, 0, PI / 2]);
       k.part(G.ico(0.18, 0), M.moss, [0.3, 0.6, 0.05], [0, 0, 0], [2, 0.5, 1.5]);
       break;
-    case "signpost":
-      k.part(G.box(0.14, 2.0, 0.14), M.woodDark, [0, 1.0, 0]);
-      [[0.35, 1.7, 0.4], [-0.3, 1.35, -0.5], [0.3, 1.0, 0.2]].forEach(([x, y, r]) => {
-        k.push(0, y, 0, r);
-        k.part(G.box(0.9, 0.24, 0.05), M.woodLight, [x, 0, 0.09]);
-        k.part(G.box(0.2, 0.2, 0.05), M.woodLight, [x + Math.sign(x) * 0.5, 0, 0.09], [0, 0, PI / 4], [0.8, 0.8, 1]);
-        k.pop();
-      });
-      break;
-    case "flowerbed":
-      k.part(G.box(2.2, 0.2, 0.9), M.soil, [0, 0.1, 0]);
-      for (const z of [-0.47, 0.47]) k.part(G.box(2.3, 0.26, 0.08), M.woodDark, [0, 0.13, z]);
-      for (let j = 0; j < 12; j++) flower(k, M, -0.95 + (j % 6) * 0.38, j < 6 ? -0.18 : 0.2, [M.pink, M.petalYellow, M.lilac, M.petalWhite, M.red][(j + i) % 5], 0.35 + (j % 3) * 0.08);
-      break;
-    case "umbrella":
-      k.part(G.cyl(0.04, 0.04, 2.3, 5), M.white, [0, 1.15, 0], [0.1, 0, 0]);
-      k.part(G.cone(1.2, 0.5, 8), M.red, [0.11, 2.3, 0], [0.1, 0, 0]);
-      k.part(G.cone(0.62, 0.26, 8), M.white, [0.13, 2.45, 0], [0.1, 0, 0]);
-      k.part(G.sphere(0.06, 6, 4), M.white, [0.14, 2.6, 0]);
-      break;
+    case "signpost": art.signpost(k, M, i); break;
+    case "flowerbed": art.flowerbed(k, M, i); break;
+    case "umbrella": art.umbrella(k, M); break;
     case "towel":
       for (let j = 0; j < 5; j++) k.part(G.box(0.2, 0.02, 1.6), j % 2 ? M.blue : M.white, [-0.4 + j * 0.2, 0.02, 0]);
       break;
@@ -324,11 +295,7 @@ export function prop(k, M, type, i) {
       break;
     case "campfire":
       k.part(G.cyl(0.45, 0.46, 0.09, 9), M.soil, [0, 0.02, 0]);
-      for (let j = 0; j < 8; j++) {
-        const a = j * PI / 4;
-        k.part(G.dodeca(0.17), j % 3 ? M.stone : M.stoneDark, [Math.cos(a) * 0.44, 0.075, Math.sin(a) * 0.43],
-          [0.4, a * 2, 0], [1.1, 0.68, 0.92]);
-      }
+      art.stoneRing(k, M, 8, 0.44, 0.17, i);
       for (const ry of [0.43, -0.54]) k.part(G.cyl(0.077, 0.095, 0.58, 6), M.woodDark, [0, 0.095, 0], [0, ry, PI / 2]);
       break;
     case "mossLog":
@@ -475,13 +442,7 @@ export function building(k, M, b) {
 
 export function wallboardFrame(k, M, wb) {
   k.push(wb.x, 0, wb.z);
-  for (const x of [-wb.w / 2 - 0.05, wb.w / 2 + 0.05]) k.part(G.box(0.24, 3.4, 0.24), M.woodDark, [x, 1.7, 0]);
-  k.part(G.box(wb.w + 0.2, 2.5, 0.16), M.wood, [0, 1.95, 0]);
-  k.part(G.box(wb.w + 0.4, 0.14, 0.28), M.woodDark, [0, 0.66, 0.05]);
-  // Little gable roof over the board
-  k.part(G.box(wb.w + 0.9, 0.08, 0.75), M.roofRed, [0, 3.4, 0.25], [0.5, 0, 0]);
-  k.part(G.box(wb.w + 0.9, 0.08, 0.75), M.roofRedDark, [0, 3.4, -0.25], [-0.5, 0, 0]);
-  k.part(G.box(wb.w + 0.95, 0.12, 0.12), M.woodDark, [0, 3.58, 0]);
+  art.noticeBoard(k, M, wb.w);
   // Lantern on the left post
   k.part(G.box(0.2, 0.28, 0.2), M.lampGlass, [-wb.w / 2 - 0.05, 2.6, 0.25]);
   k.pop();
@@ -502,17 +463,7 @@ export function boardPapers(k, M) {
   }
 }
 
-export function lampPost(k, M) {
-  k.part(G.cyl(0.22, 0.28, 0.25, 8), M.stoneDark, [0, 0.12, 0]);
-  k.part(G.cyl(0.07, 0.09, 2.6, 7), M.woodDark, [0, 1.4, 0]);
-  k.part(G.box(0.7, 0.08, 0.08), M.woodDark, [0.3, 2.65, 0]);
-  k.part(G.box(0.08, 0.3, 0.08), M.woodDark, [0.06, 2.5, 0], [0, 0, -0.7]);
-  k.part(G.cyl(0.01, 0.01, 0.2, 3), M.metal, [0.58, 2.52, 0]);
-  k.part(G.cone(0.2, 0.18, 4), M.black, [0.58, 2.38, 0], [0, PI / 4, 0]);
-  k.part(G.box(0.24, 0.3, 0.24), M.lampGlass, [0.58, 2.15, 0]);
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.part(G.box(0.03, 0.32, 0.03), M.black, [0.58 + x * 0.12, 2.15, z * 0.12]);
-  k.part(G.box(0.26, 0.04, 0.26), M.black, [0.58, 1.99, 0]);
-}
+export const lampPost = art.lampPost;
 
 export function walkway(k, M, w, withRails) {
   const along = w.maxZ - w.minZ > w.maxX - w.minX ? "z" : "x";
@@ -576,8 +527,12 @@ export function fenceLine(k, M, [x1, z1], [x2, z2]) {
   const len = Math.hypot(x2 - x1, z2 - z1), n = Math.ceil(len / 2);
   const ry = -Math.atan2(z2 - z1, x2 - x1);
   k.push((x1 + x2) / 2, 0, (z1 + z2) / 2, ry);
-  for (let j = 0; j <= n; j++) k.part(G.box(0.14, 1.0, 0.14), M.woodDark, [-len / 2 + (j * len) / n, 0.5, 0]);
-  for (const y of [0.4, 0.78]) k.part(G.box(len, 0.1, 0.06), M.wood, [0, y, 0]);
+  for (let j = 0; j <= n; j++) {
+    const x = -len / 2 + (j * len) / n;
+    k.part(timber(0.15, 1.0, 0.15, j), M.woodDark, [x, 0.5, 0], [0, 0, ((j * 7) % 3 - 1) * 0.02]);
+    k.part(G.cone(0.1, 0.1, 4), M.woodDark, [x, 1.04, 0], [0, PI / 4, 0]);
+  }
+  for (const [j, y] of [0.4, 0.78].entries()) k.part(timber(len, 0.1, 0.06, j), M.wood, [0, y, 0]);
   k.pop();
 }
 
@@ -995,8 +950,8 @@ export function shrub(k, M, i = 0) {
 /** A few flat pebbles. */
 export function pebbles(k, M, i = 0, n = 3) {
   for (let j = 0; j < n; j++) {
-    const a = j * 2.3 + i, r = j ? 0.18 + (j % 2) * 0.14 : 0;
-    k.part(G.dodeca(0.09 + ((i + j) % 3) * 0.035), (i + j) % 2 ? M.stone : M.stoneLight, [Math.cos(a) * r, 0.02, Math.sin(a) * r], [a, a * 0.5, 0], [1.2, 0.45, 1]);
+    const a = j * 2.3 + i, r = j ? 0.18 + (j % 2) * 0.14 : 0, big = 0.1 + ((i + j) % 3) * 0.035;
+    k.part(pick(pebbleStones, i + j), (i + j) % 2 ? M.stone : M.stoneLight, [Math.cos(a) * r, -0.01, Math.sin(a) * r], [0, a, 0], [big * 1.25, big * 0.8, big]);
   }
 }
 
@@ -1010,8 +965,12 @@ export function beachGrass(k, M, i = 0) {
 
 /** Sun-bleached driftwood with a stubby branch. */
 export function driftwood(k, M, i = 0) {
-  k.part(G.cyl(0.17, 0.22, 2.0, 6), M.driftwood, [0, 0.16, 0], [0, 0, PI / 2 + 0.05]);
-  k.part(G.cyl(0.06, 0.09, 0.7, 5), M.driftwood, [0.45, 0.3, 0.22], [0.9, 0.4 + i, 0]);
+  k.part(G.cyl(0.15, 0.23, 2.1, 6), M.driftwood, [0, 0.17, 0], [0.04, 0.1, PI / 2 + 0.05]);
+  k.part(G.cyl(0.19, 0.19, 0.05, 6), M.woodLight, [1.04, 0.18, 0.02], [0.04, 0.1, PI / 2 + 0.05]);
+  k.part(G.cyl(0.05, 0.09, 0.75, 5), M.driftwood, [0.45, 0.32, 0.22], [0.9, 0.4 + i, 0]);
+  k.part(G.cyl(0.03, 0.06, 0.5, 5), M.driftwood, [-0.5, 0.3, -0.16], [-0.8, i, 0.3]);
+  k.part(G.ico(0.1, 0), M.stoneDark, [0.2, 0.1, 0.34], [0, i, 0], [1.3, 0.6, 1]);
+  k.part(G.ico(0.06, 0), M.moss, [-0.6, 0.31, 0.02], [0, i, 0], [1.6, 0.4, 1.1]);
 }
 
 /** A small cluster of wildflowers. */

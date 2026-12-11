@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Driftwood Cove · Props lab</title>
+<link rel="icon" href="../icons/icon-192.png">
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js" } }</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #aedcee; font: 13px system-ui, sans-serif; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #hint { position: fixed; left: 10px; top: 8px; color: #25372d; background: #ffffffaa; padding: 4px 8px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">?set=stones|plaza|plaza2|birds|birds2|beach|misc &amp; time=day|dusk &amp; zoom=1.0</div>
+<script type="module">
+  // Art check for the small props and wildlife models: the real world materials and batching, a flat grass slab, the
+  // game's camera angle. ?set picks the line-up, ?time the light, ?zoom scales the view.
+  import * as THREE from "three";
+  import { Batch, createMaterials, Kit, TIME } from "../js/render/kit.js";
+  import * as models from "../js/render/models.js";
+  import { sceneryProps, bankStones } from "../js/render/models/scenery.js";
+  import * as fauna from "../js/render/models/fauna.js";
+
+  const q = new URLSearchParams(location.search);
+  const set = q.get("set") ?? "stones", time = q.get("time") ?? "day", zoom = Number(q.get("zoom") ?? 1.8);
+  const canvas = document.querySelector("#c");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.setSize(innerWidth, innerHeight, false);
+  renderer.shadowMap.enabled = true;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const scene = new THREE.Scene();
+  const dusk = time === "dusk";
+  scene.background = new THREE.Color(dusk ? "#f4a07a" : "#aedcee");
+  const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.5, 200);
+  const M = createMaterials();
+  const fill = new THREE.HemisphereLight(dusk ? "#e0a8b6" : "#dcecf6", dusk ? "#5e4a52" : "#7e8c58", dusk ? 0.8 : 1.05);
+  const sun = new THREE.DirectionalLight(dusk ? "#ff9a5a" : "#fff6e6", dusk ? 1.9 : 2.6);
+  sun.position.set(...(dusk ? [-26, 12, 10] : [9, 30, 14]));
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 10, bottom: -10, near: 1, far: 80 });
+  scene.add(fill, sun);
+
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(60, 0.4, 24), M.grass);
+  slab.position.y = -0.2;
+  slab.receiveShadow = true;
+  scene.add(slab);
+  const plaza = set.startsWith("plaza");
+  if (plaza) {
+    const paving = new THREE.Mesh(new THREE.BoxGeometry(60, 0.06, 24), new THREE.MeshStandardMaterial({ color: "#cdbf9f", roughness: 1 }));
+    paving.position.y = 0.01;
+    paving.receiveShadow = true;
+    scene.add(paving);
+  }
+
+  const batch = new Batch();
+  const k = new Kit(batch);
+  const row = (items, z = 0, step = 3.2) => items.forEach((fn, i) => {
+    const x = (i - (items.length - 1) / 2) * step;
+    batch.ground = 0;
+    k.push(x, 0, z);
+    fn(k);
+    k.pop();
+  });
+  const live = [];
+  const alive = (make, state, x, z, scale = 3, ry = 0.6) => {
+    const m = make();
+    m.position.set(x, 0, z);
+    m.scale.multiplyScalar(scale);
+    m.rotation.y = ry;
+    scene.add(m);
+    live.push(() => m.update?.(0.016, 0.4 + performance.now() / 4000, state));
+  };
+  const P = (type, i = 0) => kk => models.prop(kk, M, type, i);
+  if (set === "stones") {
+    row([0, 1, 2, 3, 4, 5].map(i => kk => models.rock(kk, M, 1.4, i)), -4, 4);
+    row([0, 1, 2, 3, 4, 5].map(i => kk => models.pebbles(kk, M, i, 5)), 0, 3);
+    row([0, 1, 2, 3].map(i => kk => bankStones(kk, M, i)), 3, 4);
+    row([P("campfire"), P("well"), P("milestone"), P("ruins")], 7, 6);
+  } else if (set === "plaza") {
+    row([kk => models.wallboardFrame(kk, M, { x: 0, z: 0, w: 5 }), P("bench"), P("flowerbed"), kk => models.lampPost(kk, M)], -4, 7);
+    row([kk => sceneryProps.marketStall(kk, M, 0), kk => sceneryProps.marketStall(kk, M, 1), P("barrel"), P("crate"), P("signpost"), P("mailbox")], 3, 4.5);
+  } else if (set === "plaza2") {
+    row([kk => sceneryProps.pot(kk, M), kk => sceneryProps.laundry(kk, M), kk => sceneryProps.netRack(kk, M), kk => sceneryProps.fishingHut(kk, M), kk => sceneryProps.bridgeShrine(kk, M), P("picnic")], -3, 5);
+    row([P("haystack"), P("cart"), P("woodpile"), P("log"), P("stump"), P("beehive")], 3, 4.5);
+  } else if (set === "beach") {
+    row([P("umbrella"), P("towel"), P("shell"), kk => models.driftwood(kk, M, 1), kk => models.driftwood(kk, M, 2), kk => models.beachGrass(kk, M, 1), P("tacklebox"), P("bucket")], 0, 3);
+  } else if (set === "misc") {
+    row([kk => models.bush(kk, M, 1.2, 1), kk => models.bush(kk, M, 1.2, 2), kk => models.mushrooms(kk, M, 1), kk => models.shrub(kk, M, 1), kk => models.fern(kk, M, 1), kk => models.flowerCluster(kk, M, 1, "meadow")], -3, 4);
+    row([P("lookout"), kk => models.fenceLine(kk, M, [-1.5, 0], [1.5, 0]), P("scarecrow"), kk => models.haybale(kk, M), P("mossLog"), P("carvingBench")], 4, 5);
+  } else if (set === "birds") {
+    [["Heron", fauna.makeHeron, "idle"], ["Gull", fauna.makeGull, "walk"], ["Puffin", fauna.makePuffin, "idle"], ["Tern", fauna.makeTern, "idle"], ["Chicken", fauna.makeChicken, "peck"], ["Owl", fauna.makeOwl, "idle"]]
+      .forEach(([, make, state], i) => alive(make, state, (i - 2.5) * 4.2, 0, 4.2));
+    alive(() => fauna.makeSongbirdFlock({ inWorld: true, perches: false }), "idle", -6, 6, 3);
+    alive(fauna.makePondDucks, "swim", 0, 6, 4);
+    alive(fauna.makeGoosePair, "swim", 6, 6, 4);
+  } else if (set === "birds2") {
+    [["Woodpecker", fauna.makeWoodpecker, "idle"], ["Eagle", fauna.makeEagle, "idle"], ["Crab", fauna.makeCrab, "walk"], ["Seal", fauna.makeSeal, "idle"], ["Cat", fauna.makeCat, "idle"], ["Dog", fauna.makeDog, "idle"]]
+      .forEach(([, make, state], i) => alive(make, state, (i - 2.5) * 4.2, 0, 3));
+  }
+  scene.add(batch.build({ bake: true }));
+  scene.traverse(o => { if (o.isMesh && o !== slab) o.castShadow = true; });
+
+  const dist = 70 / zoom;
+  camera.position.set(0.28 * dist * 0.5, 0.67 * dist * 0.5, 0.67 * dist * 0.5 + 6);
+  camera.lookAt(0, 0.6, 2);
+  const draw = () => { TIME.value = performance.now() / 1000; live.forEach(f => f()); renderer.render(scene, camera); requestAnimationFrame(draw); };
+  draw();
+  window.ready = true;
+</script>
+</body>
+</html>

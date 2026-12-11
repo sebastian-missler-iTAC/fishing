@@ -1,6 +1,7 @@
 // Treasure models use local +Z as the front. Held items are centered; scenery sits at y = 0.
 import * as THREE from "three";
 import { G, GroupSink, Kit, markShared } from "../kit.js";
+import { rockChunks } from "./sceneryShapes.js";
 
 const { PI, cos, sin } = Math;
 const ACROSS = [0, 0, PI / 2];
@@ -234,7 +235,7 @@ const P = { ...M,
   glow: new THREE.MeshStandardMaterial({ color: "#8ee4c8", emissive: "#4fd1b0", emissiveIntensity: 1.1, flatShading: true, roughness: 0.6 }),
   lantern: new THREE.MeshStandardMaterial({ color: "#f4e3a0", emissive: "#ffcf66", emissiveIntensity: 0.9, flatShading: true, transparent: true, opacity: 0.8 }),
 };
-const rock = (k, x, z, s, material = P.stone, y = 0) => k.part(G.ico(1), material, [x, y + s * 0.36, z], [0.2, x * 5 + z * 3, 0.1], [s, s * 0.7, s * 0.85]);
+const rock = (k, x, z, s, material = P.stone, y = 0) => k.part(rockChunks[Math.abs(Math.floor(x * 5 + z * 3)) % 6], material, [x, y + s * 0.36, z], [0.2, x * 5 + z * 3, 0.1], [s, s * 0.7, s * 0.85]);
 
 /** A small scene for each hiding place type (see SECRETS in js/game/letters.js). The sparkle is added by the caller. */
 export function makeSecretProp(type) {

@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { G, GroupSink, Kit, windCloth } from "../kit.js";
 import { fenceLine, prop } from "../models.js";
+import { foliageCrowns, pebbleStones } from "./sceneryShapes.js";
 import { WALL_OUT, cottageVariant, decorFor, solidsFor, worldPoint } from "../../game/decor.js";
 
 export { decorFor, solidsFor };
@@ -876,6 +877,28 @@ export function doorFor(b) {
   return { ...worldPoint(b, 0, pier ? -distance : distance), facing };
 }
 
+const DRESSED = new Set(["home", "permitOffice", "generalStore", "tackleShop", "garage", "inn", "bakery", "windmill", "cottage", "kiosk", "lodge", "hut", "hunterLodge", "boathouse"]);
+
+/**
+ * Settles a building into the ground: mossy stones at every corner and, behind it, a leafy shrub with a few blossoms
+ * (variation from the building id, so every house gets its own arrangement). Purely visual; the footprint is unchanged.
+ */
+function dressing(k, M, b) {
+  if (!DRESSED.has(b.kind)) return;
+  const seed = [...b.id].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0), 7) >>> 0;
+  const hw = b.kind === "windmill" ? b.w * 0.3 : b.w / 2, hd = b.kind === "windmill" ? b.d * 0.3 : b.d / 2;
+  const petals = [M.pink, M.petalYellow, M.lilac, M.petalWhite, M.red];
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz], i) => {
+    const j = (seed + i * 3) % 5, x = sx * (hw + 0.34 + ((seed >> i) % 3) * 0.06), z = sz * (hd + 0.3);
+    k.part(pebbleStones[j], i % 2 ? M.stone : M.stoneDark, [x, -0.04, z], [0, seed + i, 0], [0.36, 0.26, 0.3]);
+    k.part(pebbleStones[(j + 2) % 5], M.stoneLight, [x + sx * 0.34, -0.04, z - sz * 0.08], [0, i * 2, 0], [0.18, 0.13, 0.16]);
+    if (sz < 0 && (seed >> (i + 2)) % 3 !== 0) {
+      k.part(foliageCrowns[(seed + i) % 4], M.leafStill, [x + sx * 0.5, 0.3, z - 0.3], [i, seed, 0], [0.55, 0.42, 0.5]);
+      for (let f = 0; f < 3; f++) k.part(G.ico(0.07, 0), petals[(seed + f + i) % 5], [x + sx * (0.4 + f * 0.1), 0.6 + (f % 2) * 0.05, z - 0.3 + (f - 1) * 0.16], [f, i, 0]);
+    }
+  });
+}
+
 /** Add static parts to the caller's Kit. Any returned pivot is already in world space. */
 export function buildBuilding(kit, mats, b) {
   if (!Object.hasOwn(BUILDERS, b.kind)) return {};
@@ -883,6 +906,7 @@ export function buildBuilding(kit, mats, b) {
   try {
     const pivot = BUILDERS[b.kind](kit, mats, b);
     drawDecor(kit, mats, b);
+    dressing(kit, mats, b);
     if (!pivot) return {};
     const { object, x, y, z } = pivot;
     object.position.set(x, y, z);

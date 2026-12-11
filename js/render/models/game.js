@@ -1,6 +1,6 @@
 import { ANIMALS_DEMO } from "../../game/hunting.js";
 import { GAME_BY_ID } from "../../game/content.js";
-import { THREE, finish, pivot, mesh, egg, sphere, oval, accessory, boot, small, detail } from "./softKit.js";
+import { THREE, finish, faceted, pivot, mesh, egg, sphere, oval, accessory, boot, small, detail } from "./softKit.js";
 
 export const MAMMAL_STATES = ["idle", "walk", "run", "graze", "alert", "sleep", "rest"];
 export const BIRD_STATES = ["idle", "walk", "peck", "takeoff", "fly", "glide", "land"];
@@ -445,7 +445,7 @@ export function makeBird(spec) {
   const [hx, hy, hz] = headShape;
   const [bx, by, bz] = billShape ?? [hx * 0.63, hy * 0.29, hz * 0.60];
   const [wx, wy, wz] = wingShape ?? [rx * 0.85, ry * 0.24, rz * 0.82];
-  const paints = { base: finish(base), accent: finish(accent), dark: finish(dark) };
+  const paints = { base: faceted(base), accent: faceted(accent), dark: faceted(dark) };
   const root = new THREE.Group();
   const posture = pivot(root);
   posture.scale.set(...scale);

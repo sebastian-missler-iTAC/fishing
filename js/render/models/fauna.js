@@ -1,5 +1,5 @@
 import {
-  THREE, finish, pivot, mesh, egg, cord, sphere, oval, accessory, boot, small, detail,
+  THREE, finish, faceted, pivot, mesh, egg, cord, sphere, oval, accessory, boot, small, detail,
 } from "./softKit.js";
 import { makeMallard, makeGreylagGoose } from "./game.js";
 
@@ -136,7 +136,7 @@ function animateMammal(rig, t, state) {
 }
 
 function mammal(spec, decorate) {
-  const paint = spec.paints.map(finish);
+  const paint = spec.paints.map(faceted);
   const [coat, marking, dark] = paint;
   const group = new THREE.Group();
   const motion = pivot(group);
@@ -384,9 +384,13 @@ function bird(spec, decorate) {
   let flight = spec.world === "gull" ? 1 : 0;
   const group = new THREE.Group();
   const body = pivot(group);
-  const [coat, accents, dark] = spec.paints.map(finish);
+  const [coat, accents, dark] = spec.paints.map(faceted);
   const { breast, headAt, face, eyes, bill, shin, stance } = spec;
   feature(body, coat, spec.hull || boot, [0, breast[0], 0], breast.slice(1)).rotation.x = spec.tilt || 0;
+  // Countershading: a pale underside and a darker saddle make the small silhouettes read from the game's high camera.
+  const [bx, by, bz, bw] = [breast[0], breast[1], breast[2], breast[3]];
+  if (spec.belly) feature(body, faceted(spec.belly), boot, [0, bx - bz * 0.36, bw * 0.06], [by * 0.97, bz * 0.74, bw * 0.95]).rotation.x = spec.tilt || 0;
+  if (spec.mantle) feature(body, faceted(spec.mantle), boot, [0, bx + bz * 0.3, -bw * 0.1], [by * 0.99, bz * 0.72, bw * 0.97]).rotation.x = spec.tilt || 0;
   const head = pivot(body, 0, ...headAt);
   feature(head, spec.cap || coat, spec.skull || small, [0, 0, 0], face);
   const beak = feature(head, spec.billDark ? dark : accents, spec.needle ? taper : detail,
@@ -465,7 +469,7 @@ function bird(spec, decorate) {
 
 export function makeOwl() {
   return bird({
-    paints: ["chestnut", "biscuit", "espresso"], hull: accessory, skull: boot,
+    paints: ["chestnut", "biscuit", "espresso"], belly: "cream", mantle: "umber", hull: accessory, skull: boot,
     breast: [0.26, 0.141, 0.179, 0.113], headAt: [0.41, 0.042], face: [0.138, 0.112, 0.103],
     eyes: [0.062, 0.012, 0.112, 0.025], bill: [-0.038, 0.101, 0.031, 0.035, 0.04],
     tail: [0.091, 0.034, 0.116], wing: [0.206, 0.035, 0.121], shin: 0.104, stance: 0.05, foot: 0.021,
@@ -481,7 +485,7 @@ export function makeOwl() {
 
 export function makeWoodpecker() {
   return bird({
-    paints: ["charcoal", "berry", "cream"], breast: [0.211, 0.079, 0.114, 0.142], tilt: -0.52,
+    paints: ["charcoal", "berry", "cream"], belly: "cream", breast: [0.211, 0.079, 0.114, 0.142], tilt: -0.52,
     headAt: [0.309, 0.079], face: [0.07, 0.069, 0.075], eyes: [0.039, 0.017, 0.064, 0.014],
     bill: [-0.003, 0.101, 0.013, 0.091, 0.012], needle: true, billDark: true, wingDark: true,
     tail: [0.051, 0.031, 0.138], tailTilt: -0.44, wing: [0.149, 0.024, 0.078], shin: 0.087, stance: 0.038,
@@ -496,7 +500,7 @@ export function makeWoodpecker() {
 export function makeHeron({ inWorld = false } = {}) {
   return bird({
     world: inWorld ? "heron" : undefined,
-    paints: ["slate", "honey", "charcoal"], hull: boot, breast: [0.329, 0.105, 0.091, 0.183],
+    paints: ["fog", "honey", "charcoal"], mantle: "slate", belly: "snow", hull: boot, breast: [0.329, 0.105, 0.091, 0.183],
     headAt: [0.526, 0.088], face: [0.061, 0.066, 0.075], eyes: [0.032, 0.009, 0.068, 0.014],
     bill: [-0.009, 0.127, 0.021, 0.155, 0.02], needle: true,
     neck: [0.418, 0.099, 0.053, 0.138, 0.049], neckTilt: -0.1,
@@ -511,13 +515,13 @@ export function makeHeron({ inWorld = false } = {}) {
 export function makeEagle({ inWorld = false } = {}) {
   return bird({
     world: inWorld ? "eagle" : undefined,
-    paints: ["espresso", "honey", "espresso"], cap: finish("cream"), hull: boot, breast: [0.265, 0.112, 0.099, 0.172],
+    paints: ["espresso", "honey", "espresso"], cap: faceted("cream"), hull: boot, breast: [0.265, 0.112, 0.099, 0.172],
     headAt: [0.353, 0.119], face: [0.077, 0.075, 0.082], eyes: [0.035, 0.008, 0.07, 0.015],
     bill: [-0.024, 0.074, 0.035, 0.036, 0.051], tail: [0.086, 0.044, 0.128], wing: [0.32, 0.034, 0.113],
     shin: 0.123, stance: 0.052, foot: 0.028, pace: 1.53, flap: 1.18, wingDark: true, air: 0.91,
   }, ({ head, tail, accents, wing, coat }) => {
     feature(head, accents, detail, [0, -0.047, 0.099], [0.019, 0.032, 0.024], 0.09);
-    feature(tail, finish("cream"), detail, [0, -0.009, -0.091], [0.089, 0.034, 0.094]);
+    feature(tail, faceted("cream"), detail, [0, -0.009, -0.091], [0.089, 0.034, 0.094]);
     wing.forEach((tip, index) => {
       const side = index ? 1 : -1;
       feature(tip, coat, detail, [side * 0.175, 0.012, -0.104], [0.1, 0.026, 0.037]);
@@ -528,7 +532,7 @@ export function makeEagle({ inWorld = false } = {}) {
 export function makeGull({ inWorld = false } = {}) {
   return bird({
     world: inWorld ? "gull" : undefined,
-    paints: ["cream", "honey", "slate"], breast: [0.189, 0.083, 0.079, 0.15],
+    paints: ["snow", "honey", "slate"], mantle: "fog", breast: [0.189, 0.083, 0.079, 0.15],
     headAt: [0.251, 0.113], face: [0.058, 0.064, 0.061], eyes: [0.034, 0.009, 0.052, 0.012],
     bill: [-0.015, 0.08, 0.025, 0.021, 0.055], tail: [0.058, 0.027, 0.095],
     wing: [0.215, 0.024, 0.081], wingDark: true, shin: 0.095, stance: 0.036, foot: 0.018,
@@ -541,7 +545,7 @@ export function makeGull({ inWorld = false } = {}) {
 export function makeChicken() {
   return bird({
     scale: SMALL_WILDLIFE_SCALE,
-    paints: ["cream", "berry", "espresso"], hull: accessory, breast: [0.192, 0.097, 0.106, 0.126],
+    paints: ["cream", "berry", "espresso"], mantle: "wheat", hull: accessory, breast: [0.192, 0.097, 0.106, 0.126],
     headAt: [0.309, 0.089], face: [0.057, 0.072, 0.056], eyes: [0.032, 0.012, 0.049, 0.012],
     bill: [-0.012, 0.068, 0.022, 0.019, 0.03], tail: [0.068, 0.054, 0.099], tailTilt: 0.64,
     wing: [0.102, 0.028, 0.072], shin: 0.104, stance: 0.039, foot: 0.021,
@@ -555,7 +559,7 @@ export function makeChicken() {
 
 export function makePuffin() {
   return bird({
-    paints: ["charcoal", "russet", "cream"], hull: accessory, skull: boot, breast: [0.188, 0.102, 0.123, 0.116], tilt: -0.26,
+    paints: ["charcoal", "russet", "cream"], belly: "snow", hull: accessory, skull: boot, breast: [0.188, 0.102, 0.123, 0.116], tilt: -0.26,
     headAt: [0.299, 0.059], face: [0.088, 0.091, 0.081], eyes: [0.038, 0.021, 0.076, 0.016],
     bill: [-0.016, 0.101, 0.039, 0.049, 0.059], tail: [0.061, 0.026, 0.079],
     wing: [0.127, 0.032, 0.083], shin: 0.078, stance: 0.042, foot: 0.026, pace: 2.31,
@@ -572,17 +576,17 @@ export function makePuffin() {
 // The Crested Tern of Tern Isle: white with a shaggy black cap, a slim orange dagger bill, grey wing tips and two long tail streamers.
 export function makeTern() {
   return bird({
-    paints: ["snow", "russet", "slate"], hull: boot, skull: boot, breast: [0.17, 0.072, 0.07, 0.155], tilt: -0.12,
+    paints: ["snow", "russet", "slate"], mantle: "fog", hull: boot, skull: boot, breast: [0.17, 0.072, 0.07, 0.155], tilt: -0.12,
     headAt: [0.262, 0.118], face: [0.05, 0.054, 0.058], eyes: [0.03, 0.014, 0.046, 0.012],
     bill: [-0.012, 0.118, 0.017, 0.125, 0.017], needle: true,
     tail: [0.05, 0.02, 0.13], wing: [0.27, 0.02, 0.085], shin: 0.07, stance: 0.026, foot: 0.016,
     pace: 2.0, flap: 1.55, states: WATER_BIRD,
   }, ({ head, tail, wing, dark }) => {
-    const cap = finish("soot");
+    const cap = faceted("soot");
     feature(head, cap, small, [0, 0.024, -0.012], [0.054, 0.04, 0.062]);
     feature(head, cap, detail, [0, 0.026, -0.066], [0.022, 0.018, 0.05]).rotation.x = -0.3; // the shaggy crest
     for (const side of [-1, 1]) {
-      feature(tail, finish("snow"), detail, [side * 0.026, 0, -0.14], [0.013, 0.012, 0.12], side * 0.16); // forked streamers
+      feature(tail, faceted("snow"), detail, [side * 0.026, 0, -0.14], [0.013, 0.012, 0.12], side * 0.16); // forked streamers
     }
     wing.forEach((tip, i) => feature(tip, dark, detail, [(i ? 1 : -1) * 0.2, 0.01, -0.01], [0.09, 0.016, 0.07]));
   });
