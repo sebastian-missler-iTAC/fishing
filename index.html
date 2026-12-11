@@ -194,10 +194,13 @@
       <span class="coins"><span class="coin-icon" aria-hidden="true"></span><span id="shop-coins">0</span></span>
       <button type="button" class="close" data-close aria-label="Close">✕</button>
     </header>
-    <div id="shop-bubble" class="shop-bubble" role="status" hidden>
-      <span id="shop-keeper-face" class="shop-keeper-face" aria-hidden="true"></span>
-      <div class="shop-line-text"><blockquote id="shop-line" class="speech-line"></blockquote>
-      <p class="shop-fact" id="shop-fact" hidden></p></div>
+    <div id="shop-bubble" class="shop-bubble dlg" role="status" hidden>
+      <span id="shop-keeper-face" class="dlg-portrait" aria-hidden="true"></span>
+      <div class="dlg-main">
+        <strong class="dlg-name" id="shop-keeper-name"></strong>
+        <p id="shop-line" class="dlg-text"></p>
+        <p class="shop-fact" id="shop-fact" hidden></p>
+      </div>
     </div>
     <div class="tabs" role="tablist">
       <button type="button" role="tab" id="tab-market" aria-selected="true" data-tab="market"><span class="tab-label">Sell</span></button>
@@ -256,6 +259,7 @@
       <button type="button" class="close" data-close aria-label="Close">✕</button>
     </header>
     <div id="board-tabs" class="board-tabs" role="group" aria-label="Gallery sections"></div>
+    <p id="board-hint" class="board-hint muted"></p>
     <div id="board-body" class="panel-body board-body"></div>
   </dialog>
 
@@ -323,7 +327,13 @@
     </header>
     <div class="panel-body unlock-body">
       <div id="unlock-art" class="unlock-art" aria-hidden="true"></div>
-      <p id="unlock-text"></p>
+      <div class="dlg unlock-say">
+        <span id="unlock-face" class="dlg-portrait" aria-hidden="true" hidden></span>
+        <div class="dlg-main">
+          <strong id="unlock-name" class="dlg-name" hidden></strong>
+          <p id="unlock-text" class="dlg-text"></p>
+        </div>
+      </div>
       <ol id="unlock-jobs" class="unlock-jobs" hidden></ol>
       <p id="unlock-cost" class="unlock-price"><span class="value"><span class="coin-icon" aria-hidden="true"></span><span id="unlock-price">0</span></span> <span id="unlock-have" class="muted"></span></p>
     </div>
@@ -334,13 +344,14 @@
     </footer>
   </dialog>
 
-  <dialog id="guide-dialog" class="panel speech-dialog guide-dialog" aria-labelledby="guide-title">
-    <header class="panel-head">
-      <span class="guide-portrait" id="guide-portrait" aria-hidden="true"></span>
-      <h2 id="guide-title">Wren</h2>
-    </header>
-    <div class="panel-body guide-body" id="guide-body"></div>
-    <div class="panel-footer guide-actions" id="guide-actions"></div>
+  <dialog id="guide-dialog" class="dlg-dialog dlg guide-dialog" aria-labelledby="guide-name">
+    <span class="dlg-portrait" id="guide-portrait" aria-hidden="true"></span>
+    <div class="dlg-main">
+      <strong class="dlg-name" id="guide-name">Wren</strong>
+      <h2 class="dlg-title" id="guide-title"></h2>
+      <div class="dlg-text guide-body" id="guide-body"></div>
+      <div class="dlg-actions guide-actions" id="guide-actions"></div>
+    </div>
   </dialog>
 
   <!-- Cutscenes (js/ui/cutscene.js): letterbox bars, story cards and a talk box. Modal, so the game is paused for input underneath. -->
@@ -348,28 +359,26 @@
     <div class="cine-bar cine-top"></div>
     <div class="cine-bar cine-bottom"><p id="cine-card" class="cine-card" aria-live="polite"></p></div>
     <button type="button" id="cine-skip" class="cine-skip secondary" hidden>Skip <span class="key" aria-hidden="true">Esc</span></button>
-    <div id="cine-say" class="cine-say ui-frame" hidden>
-      <span class="cine-portrait" id="cine-portrait" aria-hidden="true"></span>
-      <div class="cine-say-main">
-        <strong id="cine-name" class="cine-name"></strong>
-        <p id="cine-text" class="cine-text" aria-live="polite"></p>
+    <div id="cine-say" class="cine-say dlg ui-frame" hidden>
+      <span class="dlg-portrait" id="cine-portrait" aria-hidden="true"></span>
+      <div class="dlg-main">
+        <strong id="cine-name" class="dlg-name"></strong>
+        <p id="cine-text" class="dlg-text" aria-live="polite"></p>
         <div id="cine-extra" class="cine-extra"></div>
-        <div id="cine-choices" class="cine-choices" role="group" aria-label="Your answer"></div>
+        <div id="cine-choices" class="dlg-choices" role="group" aria-label="Your answer"></div>
       </div>
-      <span class="cine-more" id="cine-more" aria-hidden="true"><span class="key">E</span></span>
+      <span class="dlg-more" id="cine-more" aria-hidden="true"><span class="key">E</span></span>
     </div>
     <div id="cine-dip" class="cine-dip" aria-hidden="true"></div>
   </dialog>
 
-  <dialog id="speech-dialog" class="panel speech-dialog" aria-labelledby="speech-title">
-    <header class="panel-head">
-      <span class="panel-icon" data-panel-icon="chat" aria-hidden="true"></span>
-      <h2 id="speech-title"></h2>
-    </header>
-    <div class="panel-body speech-line" id="speech-text"></div>
-    <footer class="panel-footer">
-      <button type="button" class="primary" data-close>Continue <span class="key" aria-hidden="true">E</span></button>
-    </footer>
+  <dialog id="speech-dialog" class="dlg-dialog dlg" aria-labelledby="speech-title">
+    <span class="dlg-portrait" id="speech-portrait" aria-hidden="true"></span>
+    <div class="dlg-main">
+      <strong class="dlg-name" id="speech-title"></strong>
+      <p class="dlg-text" id="speech-text"></p>
+    </div>
+    <button type="button" class="dlg-more" id="speech-more" aria-label="Continue"><span class="key" aria-hidden="true">E</span></button>
   </dialog>
 
   <dialog id="reward-dialog" class="panel small" aria-labelledby="reward-title">
@@ -378,7 +387,7 @@
       <h2 id="reward-title">Treasure found</h2>
     </header>
     <div class="panel-body">
-      <p class="speech-line" id="reward-text"></p>
+      <p class="dlg-text" id="reward-text"></p>
       <ul class="ui-slot-grid reward-grid" id="reward-items"></ul>
     </div>
     <footer class="panel-footer">
@@ -503,14 +512,10 @@
         </section>
         <div class="creator-side">
           <div class="creator-editor-head">
-            <h3 id="creator-appearance">Appearance</h3>
+            <div class="creator-tabs" id="creator-tabs" role="tablist" aria-label="Outfit sections"></div>
             <button type="button" class="secondary creator-tool" id="creator-dice">Randomise</button>
           </div>
-          <div class="creator-rows" id="creator-appearance-rows" role="group" aria-labelledby="creator-appearance"></div>
-          <section class="creator-wardrobe" aria-labelledby="creator-wardrobe">
-            <h3 id="creator-wardrobe">Wardrobe</h3>
-            <div class="creator-rows" id="creator-wardrobe-rows"></div>
-          </section>
+          <div class="creator-rows" id="creator-rows" role="tabpanel"></div>
         </div>
       </div>
       <div class="panel-footer creator-actions">

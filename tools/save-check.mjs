@@ -17,6 +17,8 @@ import { goalOf, MAX_PINS } from "../js/game/projectPins.js";
 import { isWalkable } from "../js/game/world.js";
 import { sanitizeLook, defaultLook, LOOK_ROWS, LOOK_KEYS, randomLook, fitLook, optionsFor } from "../js/game/look.js";
 import { pointsFree, pointsTotal, pointsAtLevel, levelOf } from "../js/game/skills.js";
+import { WARDROBE_KEYS, isUnlocked } from "../js/game/wardrobe.js";
+import { LOCKED_OPTIONS } from "../js/game/look.js";
 
 const CELLAR_BONUS_MAX = C.SKILLS_BY_ID.cellar_keeper.max * C.SKILLS_BY_ID.cellar_keeper.per;
 
@@ -58,7 +60,8 @@ function richSave() {
   s.leads = [{ n: 1, day: 2, speciesId: C.GAME_LEGENDS[0].id, keys: ["ground", "time"], src: "Hazel", kind: "person" }, { n: 2, day: 3, secretId: "secret_sunken_boat", letterId: "robin_rowboat_chart", src: "The Boat That Stayed", kind: "letter" }]; s.leadsSeen = 1;
   s.villagerTalk = { oldAbe: { days: [1, 2], count: 2, given: ["legend_old_whiskers:time+gear"], lastHint: 2, lastLine: 3 }, beachKiosk: { days: [2], count: 1, given: [], lastHint: -1, lastLine: 0 } };
   s.hero = "guy";
-  s.look = { hero: "guy", skin: "brown", face: "beard", hair: "shag", hairColor: "teal", top: "jacket", topColor: "plum", bottom: "cargo", bottomColor: "pine", shoes: "deckBoots", shoeColor: "red", hat: "flatcap", hatColor: "sun" };
+  s.look = { hero: "guy", skin: "brown", face: "beard", hair: "shag", hairColor: "teal", top: "jacket", topColor: "plum", bottom: "cargo", bottomColor: "pine", shoes: "deckBoots", shoeColor: "red", hat: "flatcap", hatColor: "sun", layer: "anglerVest", neck: "compass", wrist: "goldBangle", back: "none" };
+  s.wardrobe = { unlocked: ["layer:anglerVest", "neck:compass", "wrist:goldBangle", "hat:minerHat"], seen: ["neck:compass"] };
   s.nextFishUid = uid;
   s.projects = { forestPier: { paid: 6000, handed: Array(5).fill("forestLake"), stage: 3, done: true }, oldMine: { paid: 2000, handed: ["highland", "big"], stage: 1, done: false }, islandBridge: { paid: 400000, handed: ["legend"], stage: 3, done: true }, lighthouse: { paid: 80000, handed: ["sea", "sea", "sea", "offshore"], stage: 4, done: true } };
   s.projectPins = ["oldMine:coins", "oldMine:highland"]; // oldMine is open and unfinished here
@@ -110,6 +113,8 @@ function rules(s) {
   }
   if (!["rod", ...s.weapons].includes(s.tool)) out.push(`tool ${s.tool}`);
   if (!["girl", "guy"].includes(s.hero)) out.push(`hero ${s.hero}`);
+  if (!s.wardrobe || s.wardrobe.unlocked.some(k => !WARDROBE_KEYS.includes(k)) || new Set(s.wardrobe.unlocked).size !== s.wardrobe.unlocked.length || s.wardrobe.seen.some(k => !s.wardrobe.unlocked.includes(k))) out.push(`bad wardrobe ${JSON.stringify(s.wardrobe)}`);
+  for (const { key, row, option } of LOCKED_OPTIONS) if (s.look[row] === option.id && !s.wardrobe?.unlocked.includes(key)) out.push(`wearing the locked ${key}`);
   if (s.look.hero !== s.hero || LOOK_ROWS.some(r => !optionsFor(r.list, s.hero).some(o => o.id === s.look[r.key])) || Object.keys(s.look).length !== LOOK_KEYS.length) out.push(`look ${JSON.stringify(s.look)}`);
   return out;
 }
@@ -283,6 +288,34 @@ check("rich save", rich);
   for (const bad of ["x", 5, [], null, true, { hero: 3 }]) {
     const look = sanitizeLook(bad); if (look.hero !== "girl" || Object.keys(look).length !== LOOK_KEYS.length) fail("a broken look must mean the default", JSON.stringify(bad));
   }
+}
+// Wardrobe: pieces are earned (secrets, projects, milestones ...); a look wearing a locked piece falls back to the default.
+{
+  const free = defaultLook("guy");
+  const wearing = { ...free, hat: "goldHat", neck: "compass", wrist: "goldWatch", layer: "goldVest", shoes: "goldBoots", back: "cedarPack" };
+  const locked = deserialize({ version: 14, hero: "guy", look: wearing });
+  for (const key of ["hat", "neck", "wrist", "layer", "shoes", "back"]) if (locked.look[key] !== free[key]) fail("a locked piece in a save must fall back to the default", `${key}=${locked.look[key]}`);
+  if (JSON.stringify(locked.wardrobe.unlocked) !== "[]") fail("an empty save must own nothing", JSON.stringify(locked.wardrobe));
+  // The same look with the pieces granted is kept; only the unknown or still-locked ones go.
+  const owned = deserialize({ version: 14, hero: "guy", look: wearing, wardrobe: { unlocked: ["hat:goldHat", "neck:compass", "hat:nope", 5, null, "hat:goldHat"], seen: ["hat:goldHat", "wrist:goldWatch", "x"] } });
+  if (owned.look.hat !== "goldHat" || owned.look.neck !== "compass" || owned.look.wrist !== free.wrist || owned.look.layer !== free.layer) fail("owned pieces stay, locked ones go", JSON.stringify(owned.look));
+  if (JSON.stringify(owned.wardrobe.unlocked) !== JSON.stringify(["hat:goldHat", "neck:compass"].sort((a, b) => WARDROBE_KEYS.indexOf(a) - WARDROBE_KEYS.indexOf(b)))) fail("unknown and duplicate wardrobe keys must be dropped", JSON.stringify(owned.wardrobe));
+  if (JSON.stringify(owned.wardrobe.seen) !== JSON.stringify(["hat:goldHat"])) fail("seen keys must be owned keys", JSON.stringify(owned.wardrobe.seen));
+  for (const bad of ["x", 5, [], null, true, { unlocked: 5 }, { unlocked: { a: 1 } }, { unlocked: [[]], seen: "x" }]) {
+    const w = deserialize({ version: 14, wardrobe: bad }).wardrobe;
+    if (w.unlocked.length || w.seen.length) fail("a broken wardrobe must mean nothing owned", JSON.stringify(bad));
+  }
+  // Old saves (no wardrobe field) get what they have already earned; the count is only a runtime hint for one toast.
+  const earned = deserialize({ version: 13, hero: "girl", xp: 400000, secretsFound: ["secret_miners_journal", "secret_stone_circle", "secret_old_mine"], letters: LETTERS.slice(0, 10).map(l => l.id),
+    projects: { forestPier: { paid: 6000, handed: Array(5).fill("forestLake"), stage: 3, done: true } }, permits: ["forestLake"] });
+  const want = ["hat:minerHat", "neck:moonPendant", "wrist:fossilCuff", "hat:beret", "hat:bandana", "layer:anglerVest"];
+  for (const key of want) if (!isUnlocked(earned, key)) fail("an old save must get what it earned", key);
+  if (earned.wardrobe.retro !== earned.wardrobe.unlocked.length || !earned.wardrobe.retro) fail("retro must count the grants of a load", String(earned.wardrobe.retro));
+  if ("retro" in serialize(earned, null).wardrobe || "retro" in JSON.parse(JSON.stringify(earned.wardrobe))) fail("retro must not be saved");
+  if (deserialize(serialize(earned, null)).wardrobe.retro !== 0) fail("reloading a settled save grants nothing new");
+  if (isUnlocked(earned, "hat:goldHat") || isUnlocked(earned, "wrist:goldWatch") === false && levelOf(earned.xp) >= 35) fail("gold must follow its rules");
+  const fresh = deserialize({ version: 14, wardrobe: { unlocked: ["hat:goldHat"], seen: [] } });
+  if (!fresh.wardrobe.unlocked.includes("hat:goldHat")) fail("an explicit grant must survive a load");
 }
 // An older tour (before the open-world steps): unknown or old step ids are dropped and the tour continues.
 {

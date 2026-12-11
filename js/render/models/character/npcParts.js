@@ -61,14 +61,14 @@ const rowsAt = (d, ys, off, flare = 0) => ys.map((y, i) => {
   return [y, w + off + open, z + off + open * .8, c];
 });
 
-function apron(add, node, d, color, bibOnly) {
+function apron(add, node, d, color, bibOnly, grow = 0) {
   const dark = tint(color, '#3b2a22', .22);
-  const bib = rowsAt(d, bibOnly ? [1.93, 1.83, 1.72, 1.6, 1.5] : [1.92, 1.82, 1.7, 1.6], .062);
+  const bib = rowsAt(d, bibOnly ? [1.93, 1.83, 1.72, 1.6, 1.5] : [1.92, 1.82, 1.7, 1.6], .062 + grow);
   arcShell(add, node, bib, color, -.78, .78, 8);
   if (bibOnly) {
-    arcShell(add, node, rowsAt(d, [1.5, 1.4, 1.3, 1.2, 1.12], .066, .02), color, -.98, .98, 10);
+    arcShell(add, node, rowsAt(d, [1.5, 1.4, 1.3, 1.2, 1.12], .066 + grow, .02), color, -.98, .98, 10);
   } else {
-    arcShell(add, node, rowsAt(d, [1.6, 1.5, 1.4, 1.3, 1.2, 1.1], .066, .035), color, -1.05, 1.05, 12);
+    arcShell(add, node, rowsAt(d, [1.6, 1.5, 1.4, 1.3, 1.2, 1.1], .066 + grow, .035), color, -1.05, 1.05, 12);
   }
   const [w, z, c] = torsoAt(d, 1.4);
   bead(add, node, w * .46, 1.34, z + c + .1, .105, .07, .03, dark).rotation.z = -.1;
@@ -80,20 +80,20 @@ function apron(add, node, d, color, bibOnly) {
   }
 }
 
-function vest(add, node, d, color, pockets = true) {
+function vest(add, node, d, color, pockets = true, grow = 0) {
   const dark = tint(color, '#2f2a27', .3);
   const ys = [2.08, 1.99, 1.86, 1.7, 1.55, 1.42, 1.34];
   const rows = ys.map(y => {
     const [w, z, c] = torsoAt(d, y);
     const inset = y > 1.9 ? .86 : 1;
-    return [y, w * inset + .052, z + .052, c];
+    return [y, w * inset + .052 + grow, z + .052 + grow, c];
   });
   arcShell(add, node, rows, color, .34, TAU - .34, 16);
   for (const side of [-1, 1]) {
     for (const [dy, size] of [[1.5, .085], [1.66, .06]]) {
       if (!pockets && size < .08) continue;
       const [w, z, c] = torsoAt(d, dy);
-      const flap = bead(add, node, side * w * .62, dy, z + c + .078, size * 1.15, size * .62, .027, dark);
+      const flap = bead(add, node, side * w * .62, dy, z + c + .078 + grow, size * 1.15, size * .62, .027, dark);
       flap.rotation.y = side * .7;
     }
   }
@@ -235,7 +235,7 @@ function feather(add, hat, look, color) {
   bead(add, hat, -.58, .72, -.12, .036, .15, .02, tint(color, '#f7e3c1', .4)).rotation.z = .62;
 }
 
-export const EXTRAS = { apron: (a, n, d, c) => apron(a, n, d, c, false), bibApron: (a, n, d, c) => apron(a, n, d, c, true),
+export const EXTRAS = { apron: (a, n, d, c, g) => apron(a, n, d, c, false, g), bibApron: (a, n, d, c, g) => apron(a, n, d, c, true, g),
   vest, scarf, satchel, backpack, necklace, sack };
 export const HEAD_EXTRAS = { glasses, veil, feather };
 
