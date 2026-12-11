@@ -11,7 +11,7 @@ import * as models from "./models.js";
 import { bankStones, bracken, clover, fallenLeaves, sceneryProps } from "./models/scenery.js";
 import { buildBuilding } from "./models/buildings.js";
 import { pebbleStones } from "./models/sceneryShapes.js";
-import { NXC, NZC, CHUNK, chunkOf, chunkBox, terrainChunk, groundHeight, shoreDistance, roadSamples } from "./terrainChunks.js";
+import { NXC, NZC, CHUNK, chunkOf, chunkBox, terrainChunk, groundHeight, shoreDistance, roadSamples, fieldsAt } from "./terrainChunks.js";
 import { buildWater, SEA_Y } from "./waterBodies.js";
 import { createCobbleTexture, createSignTexture } from "./textures.js";
 
@@ -127,6 +127,11 @@ const COVER = {
 };
 const DCELL = 1.5;
 const castClear = (x, z) => MAP.castingClearings.some(([cx, cz, r]) => (x - cx) ** 2 + (z - cz) ** 2 < r ** 2);
+// Plants stay off bare ground: the same surface fields the terrain shader paints with (sand, wet sand). Sand starts to show at about
+// -0.3; beach grass may stand right at that dune edge, everything leafy keeps a margin.
+const surfaceScratch = new Float32Array(12);
+const bareness = (x, z, y) => { fieldsAt(x, z, y, 0, surfaceScratch); return Math.max(surfaceScratch[3], surfaceScratch[4]); };
+const ON_SAND = new Set(["tuft", "flower", "clover", "fern", "bracken", "shrub", "heather", "beachGrass"]);
 const broadPatch = (x, z) => 0.59 + 0.41 * (0.5 + 0.5 * Math.sin(x * 0.19 + z * 0.13) * Math.cos(z * 0.31 - x * 0.17));
 
 function bankWater(x, z, kind) {
@@ -174,7 +179,7 @@ function chunkDetail(key, k, batch, M, oaks) {
     if (d < 0) continue;
     if (kind === "sea" && d < 4.2) {
       if (roll < 0.29 * patch && detailOk(x, z, { road: 0.8, water: 0, slope: 0.6 })) {
-        const draw = i % 8 === 0 && d > 1 ? models.driftwood : i % 3 ? COVER.shell : models.beachGrass;
+        const draw = i % 8 === 0 && d > 1 ? models.driftwood : i % 3 ? COVER.shell : bareness(x, z, y) < -0.1 ? models.beachGrass : COVER.shell;
         put(draw, x, z, y, ry, sc * 0.84, i);
       }
       continue;
@@ -192,6 +197,7 @@ function chunkDetail(key, k, batch, M, oaks) {
       if (roll < acc) { type = t; break; }
     }
     if (!type) continue;
+    if (ON_SAND.has(type) && bareness(x, z, y) > (type === "beachGrass" ? -0.1 : -0.3)) continue;
     put(COVER[type], x, z, y, ry, sc, i, region.biome);
     // A few adjacent flowers read as a patch from the game's camera.
     if (type === "flower" && i % 3 === 0) {

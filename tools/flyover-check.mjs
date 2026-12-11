@@ -33,7 +33,7 @@ for (const area of ["mine", "home", "trench"]) for (const bucket of BUCKETS) for
 for (const weather of ["rain", "storm"]) for (const bucket of BUCKETS) for (const biome of BIOMES) for (const water of WATERS)
   for (const f of allowedFlyovers({ ...base, weather, bucket, biome, water })) check(["windLeaves"].includes(f.id), `${f.id} in ${weather}`);
 for (const bucket of BUCKETS) for (const biome of BIOMES)
-  for (const f of allowedFlyovers({ ...base, weather: "fog", bucket, biome })) check(["lightShafts", "fogWisps", "sailboat", "fallingLeaves"].includes(f.id), `${f.id} in fog`);
+  for (const f of allowedFlyovers({ ...base, weather: "fog", bucket, biome })) check(["fogWisps", "fallingLeaves"].includes(f.id), `${f.id} in fog`);
 check(allowedFlyovers({ ...base, weather: "fog" }).some(f => f.id === "fogWisps"), "fog wisps missing in fog");
 check(!allowedFlyovers({ ...base, weather: "clear" }).some(f => f.id === "fogWisps"), "fog wisps in clear weather");
 
@@ -41,10 +41,9 @@ check(!allowedFlyovers({ ...base, weather: "clear" }).some(f => f.id === "fogWis
 const ids = ctx => allowedFlyovers({ ...base, ...ctx }).map(f => f.id);
 check(ids({ bucket: "night", biome: "forest" }).includes("fireflies") && !ids({ bucket: "day", biome: "forest" }).includes("fireflies"), "fireflies at night only");
 check(ids({ bucket: "night" }).includes("shootingStar") && !ids({ bucket: "day" }).includes("shootingStar"), "shooting star only at night");
-check(ids({ biome: "beach" }).includes("sailboat") && !ids({ biome: "forest" }).includes("sailboat"), "sea events at the beach only");
 check(ids({ biome: "forest" }).includes("fallingLeaves") && !ids({ biome: "beach" }).includes("fallingLeaves"), "falling leaves in forests only");
 check(ids({ water: "pond" }).includes("dragonflies") && !ids({ water: null }).includes("dragonflies"), "dragonflies by water only");
-check(ids({ area: "offshore", biome: "offshore" }).includes("sailboat") && !ids({ area: "offshore", biome: "offshore" }).includes("butterflies"), "on the boat: sea events");
+check(!ids({ area: "offshore", biome: "offshore" }).includes("butterflies"), "on the boat: no land events");
 // No bird-like or bat-like events at all (the birds were removed on purpose).
 check(!FLYOVERS.some(d => /bird|geese|swallow|bat|owl|gull|eagle|duck|flock/i.test(d.id)), "a bird-like fly-over came back");
 

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { createRng } from "../game/rng.js";
 
 import { detailOk, heightAt, regionAt, roadEdgeAt } from "../game/terrain.js";
-import { shoreDistance } from "./terrainChunks.js";
+import { shoreDistance, fieldsAt } from "./terrainChunks.js";
 
 const kinds = {
   lawn: { capacity: 4400, blades: 5, height: .23, width: .075, root: 0x4a602f, tip: 0xa2b961 },
@@ -19,6 +19,7 @@ const CACHE_TILES = 72;
 const FOOTPRINTS = 5;
 const BEND_RADIUS = 1.2;
 const TAU = Math.PI * 2;
+const surface = new Float32Array(12); // scratch: the terrain shader's surface fields at one point
 
 function smooth(low, high, value) {
   const t = THREE.MathUtils.clamp((value - low) / (high - low), 0, 1);
@@ -140,10 +141,17 @@ function tuftGeometry(name, kind) {
   return mesh;
 }
 
+// The reach follows the picture, not the tier: `update` gets the ground footprint of the view (corner distance from the centre) and the
+// plants fade out only beyond it, so a wide or tall window never shows grass popping in at its edges. The tier only sets the density
+// (and the instance budget grows with the visible ground area, `areaScale`).
 const TIERS = {
-  high: { radius: 21, density: 1, shadows: true },
-  low: { radius: 15, density: .42, shadows: false },
+  high: { density: 1, shadows: true },
+  low: { density: .42, shadows: false },
 };
+const FADE_MARGIN = 3.5; // world units beyond the footprint where the first plants start to thin out (camera lag, slopes)
+const FADE_SPAN = 5; // width of the thinning band
+const REF_AREA = 870; // visible ground area (units squared) the instance capacities were tuned for (a 16:9 window at the default zoom)
+const MAX_SCALE = 3;
 const GRASS_DENSITY = { village: .75, forest: .81, meadow: 1, river: .93, mountain: .55, beach: .13, sea: .55 };
 const TERRAIN_DETAIL = { road: .18, water: 0, slope: .55 };
 
@@ -161,6 +169,7 @@ function grassMaterial(uniforms) {
       uniform float grassTime;
       uniform vec2 grassCenter;
       uniform float grassRadius;
+      uniform float grassFade;
       uniform float grassWind;
       uniform vec3 footsteps[${FOOTPRINTS}];
     `).replace("#include <color_vertex>", `
@@ -169,8 +178,8 @@ function grassMaterial(uniforms) {
     `).replace("#include <begin_vertex>", `
       vec2 fromCenter = plant.xz - grassCenter;
       float distanceToCenter = length(fromCenter);
-      float fadeStart = grassRadius * (0.50 + fract(plantTint.w * 1.293) * 0.30);
-      float visiblePlant = 1.0 - smoothstep(fadeStart, fadeStart + grassRadius * 0.20, distanceToCenter);
+      float fadeStart = grassRadius + fract(plantTint.w * 1.293) * grassFade * 0.5;
+      float visiblePlant = 1.0 - smoothstep(fadeStart, fadeStart + grassFade * 0.5, distanceToCenter);
       visiblePlant *= mix(1.0, 1.0 - step(0.35, fract(plantTint.w * 1.71)), accent);
       float angle = plantTint.w;
       float c = cos(angle), s = sin(angle);
@@ -237,7 +246,14 @@ function buildTile(tx, tz) {
     const reed = random.next() < bank * (.06 + .13 * broad);
     if (!reed && density < random.next()) continue;
     if (!detailOk(x, z, TERRAIN_DETAIL)) continue;
-    if (roadEdgeAt(x, z) < .68 && random.next() < .72) continue;
+    // Sand, wet sand and dunes are bare ground: the same surface fields the terrain shader paints with decide, with a soft
+    // falloff (sand starts to show at about -0.3) and a margin, so no blade stands on open sand. Reeds keep the freshwater bank.
+    fieldsAt(x, z, heightAt(x, z), 0, surface);
+    const bare = Math.max(surface[3], surface[4]);
+    if (!reed || shore.kind === "sea") {
+      if (bare > -0.3 || random.next() < smooth(-0.55, -0.3, bare) * 0.8) continue;
+    }
+    if (roadEdgeAt(x, z) < .45 || (roadEdgeAt(x, z) < .68 && random.next() < .72)) continue;
     const height = heightAt(x, z);
     if (height < -.15 || (z < -254 && height > 16.5)) continue;
     let name;
@@ -272,14 +288,15 @@ export function createWorldGrass() {
     grassTime: { value: 0 },
     grassCenter: { value: new THREE.Vector2() },
     grassRadius: { value: 1 },
+    grassFade: { value: FADE_SPAN },
     grassWind: { value: 1 },
     footsteps: { value: footsteps },
   };
   const material = grassMaterial(uniforms);
   const batches = Object.entries(kinds).map(([name, kind]) => {
     const geometry = tuftGeometry(name, kind);
-    const plant = new THREE.InstancedBufferAttribute(new Float32Array(kind.capacity * 4), 4).setUsage(THREE.DynamicDrawUsage);
-    const tint = new THREE.InstancedBufferAttribute(new Float32Array(kind.capacity * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    const plant = new THREE.InstancedBufferAttribute(new Float32Array(kind.capacity * MAX_SCALE * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    const tint = new THREE.InstancedBufferAttribute(new Float32Array(kind.capacity * MAX_SCALE * 4), 4).setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute("plant", plant);
     geometry.setAttribute("plantTint", tint);
     geometry.instanceCount = 0;
@@ -337,10 +354,10 @@ export function createWorldGrass() {
     return tiles.sort((a, b) => a.distance - b.distance);
   }
 
-  function fillBuffers(tier) {
+  function fillBuffers(tier, areaScale) {
     for (const { name, kind, geometry, mesh, plant, tint } of batches) {
       let count = 0;
-      const limit = Math.floor(kind.capacity * tier.density);
+      const limit = Math.floor(kind.capacity * tier.density * areaScale);
       for (const { id } of candidates) {
         const source = cache.get(id)?.[name];
         if (!source) continue;
@@ -366,20 +383,23 @@ export function createWorldGrass() {
     }
   }
 
-  function update({ p, center = p, camera, elapsed, dt, wind, quality, outdoors = true }) {
+  /** `view`: { footprint, area } of the picture on the ground (scene.js `viewGround`): corner distance from the centre, and area. */
+  function update({ p, center = p, camera, elapsed, dt, wind, quality, outdoors = true, view }) {
     const tier = TIERS[quality];
+    const reach = (view?.footprint ?? 21) / (camera.zoom || 1) + FADE_MARGIN;
+    const areaScale = Math.min(MAX_SCALE, Math.max(1, (view?.area ?? REF_AREA) / REF_AREA * 1.2));
     root.visible = !!(tier && outdoors && center);
     if (!root.visible) { previous = null; recent.length = 0; return; }
     uniforms.grassTime.value = elapsed;
     uniforms.grassCenter.value.set(center.x, center.z);
-    uniforms.grassRadius.value = tier.radius;
+    uniforms.grassRadius.value = reach;
     uniforms.grassWind.value = Math.min(2.6, Math.max(.25, wind ?? 1));
     updateFootprints(p, dt);
 
-    const bucket = `${Math.floor(center.x / 3)},${Math.floor(center.z / 3)},${quality},${camera.projectionMatrix.elements[0]},${camera.projectionMatrix.elements[5]}`;
+    const bucket = `${Math.floor(center.x / 3)},${Math.floor(center.z / 3)},${quality},${Math.round(reach)},${camera.projectionMatrix.elements[0]},${camera.projectionMatrix.elements[5]}`;
     if (bucket !== anchor) {
       anchor = bucket;
-      candidates = findTiles(center, camera, tier.radius);
+      candidates = findTiles(center, camera, reach + FADE_SPAN);
       dirty = true;
       for (const { id } of candidates) if (cache.has(id)) {
         const tile = cache.get(id);
@@ -396,7 +416,7 @@ export function createWorldGrass() {
       if (++built === 2) break;
     }
     while (cache.size > CACHE_TILES) cache.delete(cache.keys().next().value);
-    if (dirty) { fillBuffers(tier); dirty = false; }
+    if (dirty) { fillBuffers(tier, areaScale); dirty = false; }
   }
 
   function stats() {
