@@ -72,7 +72,7 @@ const rosa = MAP.npcs.find(n => n.id === "mechanic"), garage = poi("garageShop")
 
 // The MAP work point places each keeper. Facing points toward the walk-up interaction.
 const KEEPERS = [
-  { npc: "tackler", outfit: "finn", shop: "tackle", facing: 0, label: "Talk to Finn (Hook & Reel)" },
+  { npc: "tackler", outfit: "finn", shop: "tackle", facing: 0, label: "Talk to Finn (fishing gear)" },
   { npc: "lodgeKeeper", outfit: "birch", shop: "lodgeKiosk", facing: Math.PI / 4, label: "Talk to Birch (Forest Lodge kiosk)" },
   { npc: "campKeeper", outfit: "tomas", shop: "campKiosk", facing: 0, label: "Talk to Tomas (River Camp kiosk)" },
   { npc: "hutKeeper", outfit: "ingrid", shop: "hutKiosk", facing: 0, label: "Talk to Ingrid (Mountain Hut kiosk)" },
@@ -85,7 +85,7 @@ const KEEPERS = [
 
 export const INTERACTIONS = [
   { id: "spot_harpoon", type: "fish", location: "trench", mode: "harpoon", area: "trench", x: TRENCH.cx, z: TRENCH.cz + 4.4, r: 1.3, facing: 0, label: "Harpoon at the bow" },
-  { id: "shop", type: "shop", shop: "store", area: "land", x: mira.work[0], z: mira.work[1] + 2, r: 2.1, label: "Talk to Mira (shop)" },
+  { id: "shop", type: "shop", shop: "store", area: "land", x: mira.work[0], z: mira.work[1] + 2, r: 2.1, label: "Talk to Mira (sell fish)" },
   ...KEEPERS.map(k => ({ id: `shop_${k.shop}`, type: "shop", shop: k.shop, area: "land", x: k.x + Math.sin(k.facing) * 2, z: k.z + Math.cos(k.facing) * 2, r: 2.1, label: k.label })),
   { id: "garage", type: "garage", area: "land", x: garage.x, z: garage.z, r: 2.8, label: "Garage" },
   { id: "permits", type: "permits", area: "land", x: agnes.work[0], z: agnes.work[1] + 2, r: 2.1, label: "Talk to Agnes (fishing permits)" },

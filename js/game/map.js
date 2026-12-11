@@ -159,6 +159,14 @@ export const MAP = {
     { id: "trail_cove", kind: "trail", width: 2.5, points: [[-96, 80], [-120, 84], [-146, 85]] },
 
     // --- Village paths (~1.8) ---
+    // Short open lanes link the rows of homes to the plaza and shop approaches.
+    { id: "lane_hearth", kind: "path", courtyard: true, width: 2.25, points: [[-18.2, -8.1], [-17.2, -10.6], [-16.35, -12.1]] },
+    { id: "lane_north", kind: "path", courtyard: true, width: 2.0, points: [[1.0, -18.2], [6.8, -13.1], [10.5, -12.5], [16.4, -11.9]] },
+    { id: "lane_market", kind: "path", courtyard: true, width: 2.8, points: [[11.0, 7.3], [18.4, 7.8], [25.2, 8.3], [31.9, 6.5], [34.3, -4.5]] },
+    { id: "lane_tackle_yard", kind: "path", courtyard: true, width: 2.45, points: [[23.4, 25.0], [24.9, 22.6], [25.2, 20.25]] },
+    { id: "lane_market_south", kind: "path", courtyard: true, width: 2.15, points: [[8.9, 9.0], [8.8, 15.4], [8.7, 23.1], [10.2, 25.0]] },
+    { id: "lane_baker", kind: "path", courtyard: true, width: 2.3, points: [[-9.2, 9.0], [-12.4, 13.4], [-17.2, 14.6], [-22.0, 17.1], [-27.4, 14.3], [-29.4, 11.6]] },
+    { id: "lane_store_yard", kind: "path", courtyard: true, width: 2.2, points: [[20.0, -12.5], [25.2, -12.8], [30.1, -14.1], [36.4, -12.2], [37.6, -8.6]] },
     { id: "path_home", kind: "path", width: 1.8, points: [[-9, -4], [-18, -8], [-24, -12]] },
     { id: "path_townhall", kind: "path", width: 1.8, points: [[1, -18], [-10, -19]] },
     { id: "path_store", kind: "path", width: 1.8, points: [[14, -2], [20, -12]] },
@@ -208,6 +216,18 @@ export const MAP = {
     { id: "cottage8", kind: "cottage", x: -60, z: 12, w: 6, d: 5, ry: 0.5, label: "Cottage" },
     { id: "cottage9", kind: "cottage", x: 15, z: 52, w: 6, d: 5, ry: Math.PI, label: "Cottage" },
     { id: "cottage10", kind: "cottage", x: 58, z: 6, w: 6, d: 5, ry: Math.PI, label: "Cottage" },
+    // Village infill. Small footprints, varied setbacks and doors toward a connected lane.
+    { id: "hearthLane1", kind: "cottage", x: -16.7, z: -15.1, w: 4.65, d: 4.35, ry: 0.13, label: "Hearth Lane cottage" },
+    { id: "hearthLane2", kind: "cottage", x: -25.4, z: -25.2, w: 5.85, d: 4.9, ry: 0.12, label: "Hearth Lane cottage" },
+    { id: "northLane1", kind: "cottage", x: 8.2, z: -17.9, w: 5.4, d: 5, ry: 0.1, label: "North Lane house" },
+    { id: "northLane2", kind: "cottage", x: 10.1, z: -25.6, w: 5.9, d: 4.9, ry: 0.08, label: "North Lane house" },
+    { id: "marketLane1", kind: "cottage", x: 17.8, z: 3.2, w: 5.1, d: 4.25, ry: 0.1, label: "Market Lane house" },
+    { id: "marketLane2", kind: "cottage", x: 26.65, z: 3.65, w: 5.5, d: 4.55, ry: -0.07, label: "Market Lane house" },
+    { id: "marketLane3", kind: "cottage", x: 12.6, z: 17.0, w: 4.55, d: 4.6, ry: -1.53, label: "Market Lane house" },
+    { id: "marketLane4", kind: "cottage", x: 13.4, z: 22.35, w: 4.4, d: 4.1, ry: -1.55, label: "Market Lane house" },
+    { id: "bakerLane1", kind: "cottage", x: -17.2, z: 21.3, w: 4.8, d: 4.55, ry: 3.08, label: "Baker Lane cottage" },
+    { id: "bakerLane2", kind: "cottage", x: -23.55, z: 13.6, w: 4.6, d: 4.25, ry: -0.14, label: "Baker Lane cottage" },
+    { id: "storeYard1", kind: "cottage", x: 29.8, z: -20, w: 5.25, d: 4.8, ry: -0.09, label: "Store Yard cottage" },
     // --- Kiosks around the map ---
     { id: "lodge", kind: "lodge", x: -68, z: -90, w: 9, d: 7, ry: -1.57, label: "Forest Lodge" },
     { id: "hunterLodge", kind: "hunterLodge", x: 10, z: -84, w: 9, d: 7, ry: -1.57, label: "Hunter's Lodge" }, // by the mountain road
@@ -278,7 +298,7 @@ export const MAP = {
 
   npcs: [
     // Existing characters
-    { id: "shopkeeper", name: "Mira", role: "General store: sells fish, buys bags", home: [20, -17], work: [20, -11] },
+    { id: "shopkeeper", name: "Mira", role: "General store: buys fish, sells bags", home: [20, -17], work: [20, -11] },
     { id: "courier", name: "Nell", role: "Notice board: orders and rumours", home: [42, 20], work: [-2, -1] },
     { id: "boatseller", name: "Captain Olsen", role: "Sells the boat, sails offshore", home: [14, 88], work: [6, 86] },
     { id: "guide", name: "Wren", role: "Village guide and tour", home: [-60, 12], work: [-27, 6] },
@@ -558,6 +578,10 @@ export const MAP = {
     // Market and homesteads. Entries remain separated from roads, counters and doors.
     ["marketStall", -3.35, 4.9, 0.82, 0.12, 2.5, 1.55],
     ["marketStall", 3.45, 4.9, 0.82, -0.08, 2.5, 1.55],
+    ["marketStall", 16.0, -10.8, 0.79, 0.21, 2.5, 1.55],
+    ["marketStall", 31.6, -12.4, 0.83, -0.12, 2.5, 1.55],
+    ["flowerbed", 10.5, 13.0, 0.72, Math.PI / 2, 2.25, 0.86],
+    ["bench", -13.3, 18.3, 0.90, -0.32, 1.7, 0.58],
     ["laundry", -29.8, -16.9, 1, -1.55, 3.4, 0.42],
     ["laundry", -20.6, -45.4, 0.94, -1.5, 3.4, 0.42],
     ["garden", -33.7, -16.3, 0.95, 0.2, 3.3, 2.5],
@@ -614,7 +638,7 @@ export const MAP = {
     ["splitFence", 4.97, 39.84, 1, -2.16, 3.2, 0.14],
     ["splitFence", 3.14, 42.59, 1, -2.16, 3.2, 0.14],
     ["well", 6.2, 44.4, 1, 0.12, 2.2, 2.2],
-    ["picnic", 30.73, 2.95, 1, 0.29, 2.1, 1.55],
+    ["picnic", 36.8, 2.7, 1, 0.29, 2.1, 1.55],
     ["milestone", 52.19, -6.95, 1, -2.99, 0.62, 0.34],
     ["splitFence", 80.07, -11.66, 1, 0.23, 3.2, 0.14],
     ["splitFence", 83.29, -12.4, 1, 0.23, 3.2, 0.14],

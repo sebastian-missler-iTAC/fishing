@@ -574,30 +574,55 @@ function mesh(geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = null) {
   return m;
 }
 
+// A band along the hull outline. Different radii at its top and bottom give the bow and keel a cut, tapering profile.
+function hullBand(outline, y0, y1, inner, outer) {
+  const positions = [];
+  for (let i = 0; i < outline.length; i++) {
+    const [x0, z0] = outline[i], [x1, z1] = outline[(i + 1) % outline.length];
+    const a = [x0 * inner, y0, z0 * inner], b = [x1 * inner, y0, z1 * inner];
+    const c = [x1 * outer, y1, z1 * outer], d = [x0 * outer, y1, z0 * outer];
+    positions.push(...a, ...d, ...b, ...b, ...d, ...c);
+  }
+  const geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 export function makeBoat(M, scale = 1) {
   const g = new THREE.Group();
   const k = new Kit(new GroupSink(g));
-  const outline = [[-1.1, -2.3], [1.1, -2.3], [1.15, 1.2], [0, 3.0], [-1.15, 1.2]];
-  const hullGeo = (sc, h) => {
+  const outline = [[-0.98, -2.3], [0.98, -2.3], [1.12, -1.75], [1.15, 0.9], [0.92, 1.62], [0.50, 2.37], [0, 3.0],
+    [-0.50, 2.37], [-0.92, 1.62], [-1.15, 0.9], [-1.12, -1.75]];
+  const hullGeo = (sc, h, hole = 0) => {
     const shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x * sc, -z * sc)));
+    if (hole) shape.holes.push(new THREE.Path(outline.map(([x, z]) => new THREE.Vector2(x * hole, -z * hole)).reverse()));
     return new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false }).rotateX(-PI / 2);
   };
-  k.part(hullGeo(1, 0.8), M.boatHull, [0, -0.3, 0]);
-  k.part(hullGeo(1.03, 0.14), M.boatTrim, [0, 0.2, 0]);
-  k.part(hullGeo(1.04, 0.08), M.woodDark, [0, 0.48, 0]);
+  k.part(hullBand(outline, -0.46, 0.18, 0.57, 0.94), M.boatHull, [0, 0, 0]);
+  k.part(hullBand(outline, 0.18, 0.34, 0.94, 1.01), M.boatTrim, [0, 0, 0]);
+  k.part(hullBand(outline, 0.34, 0.48, 1.01, 1.04), M.boatHull, [0, 0, 0]);
+  k.part(hullGeo(1.04, 0.08, 0.85), M.woodDark, [0, 0.48, 0]);
+  k.part(hullGeo(1.038, 0.024, 0.93), M.boatTrim, [0, 0.554, 0]);
   k.part(hullGeo(0.86, 0.06), M.plank, [0, 0.47, 0]);
   for (let j = 0; j < 6; j++) k.part(G.box(1.8, 0.02, 0.04), M.plankDark, [0, 0.535, -1.8 + j * 0.75]);
   k.part(G.box(2.0, 0.1, 0.4), M.woodLight, [0, 0.75, -0.9]);
   k.part(G.box(1.6, 0.1, 0.4), M.woodLight, [0, 0.75, 1.1]);
   k.part(G.cyl(0.08, 0.08, 3.6, 6), M.woodDark, [0, 2.2, -0.5]);
   k.part(G.cyl(0.04, 0.04, 2.0, 5), M.woodDark, [0, 1.25, 0.45], [PI / 2, 0, 0]);
-  const sail = new THREE.BufferGeometry();
-  sail.setAttribute("position", new THREE.Float32BufferAttribute([0, 1.3, -0.45, 0, 3.9, -0.45, 0, 1.3, 1.4], 3));
+  const sail = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([
+    0, 1.3, -0.45, 0, 3.9, -0.45, 0.12, 2.33, 0.31,
+    0, 3.9, -0.45, 0.05, 2.59, 0.53, 0.12, 2.33, 0.31,
+    0.12, 2.33, 0.31, 0.05, 2.59, 0.53, 0, 1.3, 1.4,
+    0, 1.3, 1.4, 0.07, 1.3, 0.42, 0.12, 2.33, 0.31,
+    0.07, 1.3, 0.42, 0, 1.3, -0.45, 0.12, 2.33, 0.31,
+  ], 3));
   sail.computeVertexNormals();
   k.part(sail, M.sail, [0.05, 0, 0]);
   for (const s of [-1, 1]) k.part(G.box(0.08, 0.06, 2.2), M.woodLight, [s * 0.8, 0.62, -0.1], [0, s * 0.12, 0]);
   k.part(G.torus(0.22, 0.06, 5, 10), M.rope, [-0.55, 0.58, -1.7], [PI / 2, 0, 0]);
   k.part(G.box(0.5, 0.4, 0.4), M.woodLight, [0.55, 0.72, -1.6]);
+  for (const z of [-1.7, -1.5]) k.part(G.box(0.51, 0.055, 0.046), M.woodDark, [0.55, 0.942, z]);
+  k.part(G.torus(0.19, 0.042, 5, 10), M.boatTrim, [1.07, 0.38, -0.03], [0, PI / 2, 0]);
   k.part(G.box(0.2, 0.26, 0.2), M.lampGlass, [0, 3.3, -0.35]);
   g.scale.setScalar(scale);
   return g;
@@ -622,6 +647,7 @@ export function makeTrawler(M, scale = 1) {
   k.part(hullGeo(1, 1.2), M.steel, [0, -0.3, 0]); // red steel hull
   k.part(hullGeo(1.012, 0.12), M.steelLight, [0, 0.52, 0]); // white band
   k.part(hullGeo(1.015, 0.08), M.steelDark, [0, -0.32, 0]); // boot top
+  k.part(hullBand(outline, 0.43, 0.46, 1.003, 1.003), M.rust, [0, 0, 0]);
   k.part(hullGeo(1.0, 0.42, 0.9), M.steel, [0, 0.9, 0]); // bulwark
   k.part(hullGeo(1.02, 0.07, 0.88), M.steelLight, [0, 1.3, 0]); // capping rail
   k.part(hullGeo(0.92, 0.06), M.deckSteel, [0, 0.9, 0]); // deck
@@ -630,12 +656,19 @@ export function makeTrawler(M, scale = 1) {
   for (const sx of [-1, 1]) {
     for (let j = 0; j < 6; j++) k.part(G.box(0.07, 1.25, 0.12), M.steel, [sx * 2.17, 0.3, -4.2 + j * 1.5]);
     for (const z of [-2.4, -0.2, 2]) k.part(G.torus(0.26, 0.11, 6, 10), M.tyre, [sx * 2.28, 0.25, z], [0, PI / 2, 0]);
+    for (const z of [-1.5, 0.75, 2.8]) {
+      k.part(G.box(0.072, 0.19, 0.49), M.rust, [sx * 2.12, 1.015, z], [0, 0.07 * sx, 0]);
+      k.part(G.cyl(0.038, 0.038, 0.10, 5), M.steelDark, [sx * 2.14, 1.07, z - 0.14], [0, 0, PI / 2]);
+    }
   }
   // Wheelhouse with a window band, roof, mast, radar and lamps.
   k.part(G.box(2.2, 1.75, 2.0), M.steelLight, [0, 0.96 + 0.875, -3.6]);
   k.part(G.box(2.24, 0.55, 2.04), M.window, [0, 2.2, -3.6]);
   for (const x of [-0.55, 0, 0.55]) k.part(G.box(0.06, 0.57, 2.06), M.steelLight, [x, 2.2, -3.6]);
   k.part(G.box(2.5, 0.14, 2.3), M.steel, [0, 2.78, -3.6]);
+  for (const z of [-4.33, -3.92, -3.51, -3.10, -2.69]) {
+    k.part(G.box(2.44, 0.038, 0.047), M.steelDark, [0, 2.852, z], [0, 0.011 * Math.sin(z), 0]);
+  }
   k.part(G.box(0.7, 1.1, 0.06), M.steelDark, [0.55, 1.5, -2.58]); // door
   k.part(G.torus(0.26, 0.07, 6, 12), M.red, [-0.55, 1.5, -2.55]); // life ring
   k.part(G.torus(0.26, 0.072, 2, 4), M.white, [-0.55, 1.5, -2.54], [0, 0, PI / 4]);
@@ -649,6 +682,7 @@ export function makeTrawler(M, scale = 1) {
   for (const sx of [-1, 1]) k.part(G.cyl(0.12, 0.14, 0.35, 6), M.steelDark, [sx * 1.4, 1.14, 3.6]);
   // Stern: a winch drum, net and crates behind the wheelhouse.
   k.part(G.box(0.7, 0.5, 0.6), M.woodDark, [1.55, 1.2, -1.9]);
+  for (const z of [-2.11, -1.7]) k.part(G.box(0.72, 0.045, 0.10), M.plank, [1.55, 1.46, z]);
   k.part(G.torus(0.3, 0.1, 5, 10), M.rope, [-1.55, 1.02, -2.0], [PI / 2, 0, 0]);
   const lights = [];
   for (const [x, y, z] of [[0.62, 4.62, -3.9], [-0.62, 4.62, -3.9], [0, 1.55, 6.2]]) {

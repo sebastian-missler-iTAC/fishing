@@ -75,7 +75,8 @@ function animateMammal(rig, t, state) {
   const climbing = state === "climb";
   const swimming = state === "swim";
   const floating = state === "float";
-  const pulse = Math.sin(t * (running ? 1.65 : 1) * (spec.pace || 1.65) * TWO_PI);
+  const beat = t * (running ? 1.65 : state === "wounded" ? 0.72 : 1) * (spec.pace || 1.65) * TWO_PI;
+  const pulse = Math.sin(beat);
   const breath = Math.sin(t * 2.2);
   const stride = walking || climbing ? pulse : 0;
   const limping = state === "wounded";
@@ -86,18 +87,21 @@ function animateMammal(rig, t, state) {
   motion.position.set(0, restHeight + gaitLift, 0);
   motion.rotation.set(0, 0, 0);
   body.position.set(0, breath * hip * 0.022, stretching ? hip * 0.14 : 0);
-  body.rotation.set(sitting ? -0.37 : stretching ? 0.17 : 0.04 * stride, 0, 0.048 * stride);
+  body.rotation.set(sitting ? -0.37 : stretching ? 0.17 : 0.045 * stride, 0.043 * stride, 0.048 * stride);
   body.scale.set(1, stretching ? 0.91 : 1, stretching ? 1.12 : 1);
-  head.rotation.set(grazing ? 0.65 + 0.1 * breath : limping ? 0.5 + 0.06 * breath : alert ? -0.24 : asleep ? 0.15 : 0.045 * breath,
-    alert ? 0.24 * breath : 0.078 * breath, -0.05 * breath);
+  const idle = state === "idle" || sitting;
+  const glance = idle ? Math.sin(t * 0.9) * 0.15 : 0;
+  head.rotation.set(grazing ? 0.65 + 0.1 * breath : limping ? 0.5 + 0.06 * breath : alert ? -0.24 : asleep ? 0.15 : 0.045 * breath - 0.038 * stride,
+    alert ? 0.24 * breath : 0.078 * breath + glance, -0.05 * breath);
   head.position.y = spec.headAt[0] + (grazing ? -hip * 0.24 : alert ? hip * 0.09 : 0);
   for (const [ear, side, tilt] of ears) {
-    ear.rotation.z = side * (tilt + (alert ? -0.12 : asleep ? 0.25 : 0.03 * breath));
+    const flick = idle ? Math.max(0, Math.sin(t * 1.4 + side * 0.61)) ** 14 * 0.16 : 0;
+    ear.rotation.z = side * (tilt + (alert ? -0.12 : asleep ? 0.25 : 0.03 * breath + flick));
   }
   tail.rotation.set(asleep ? 0.15 : 0.05 * breath,
     (state === "wag" || spec.follow && walking ? 0.62 : asleep ? 0.045 : 0.18) * Math.sin(t * (state === "wag" ? 11 : 4)), 0);
   for (const { limb, paw, diagonal, near } of legs) {
-    const swing = diagonal * stride;
+    const swing = running && hip < 0.29 ? Math.sin(beat + near * 0.74 + diagonal * 0.20) : diagonal * stride;
     limb.rotation.x = asleep ? near * 0.98 : sitting ? Math.min(0, near) * -0.92 : stretching ? near * 0.43
       : swing * (running ? 0.65 : 0.31);
     const lift = Math.max(0, -swing) * hip * 0.23;
@@ -431,6 +435,7 @@ function bird(spec, decorate) {
     const stride = walk ? Math.sin(beat) : 0;
     const dip = peck ? Math.pow(Math.max(Math.sin(beat * 0.86), 0), 2) : 0;
     const breath = Math.sin(t * 3);
+    const ripple = swim ? Math.sin(beat * 0.7) : 0;
     const phase = ((t % 1) + 1) % 1;
     if (spec.world) flight += ((airborne ? 1 : 0) - flight) * (1 - Math.exp(-dt * 3.2));
     const step = spec.world ? flight : takeoff ? THREE.MathUtils.smoothstep(phase, 0.06, 0.85)
@@ -443,13 +448,14 @@ function bird(spec, decorate) {
     body.position.set(Math.sin(circle) * orbit, swim ? -shin * 0.92 + breath * shin * 0.1 : step * lift
       + Math.abs(stride) * shin * 0.1, Math.cos(circle) * orbit);
     const clinging = spec.cling && (peck || state === "perch");
-    body.rotation.set((takeoff ? -0.3 : land ? 0.22 : 0) * step + dip * (clinging ? 0.1 : 0.28)
+    body.rotation.set((takeoff ? -0.3 : land ? 0.22 : 0) * step + dip * (clinging ? 0.1 : 0.28) - 0.038 * ripple
       + (clinging ? -0.34 : 0.019 * breath),
       eagle ? Math.atan2(Math.cos(circle), -Math.sin(circle)) * step : 0,
       eagle ? (-0.26 + Math.sin(t * 1.9) * 0.05) * step : glide ? Math.sin(t * 1.9) * 0.16 : 0.037 * stride);
     head.position.y = headAt[0] - dip * Math.max(0, headAt[0] - shin) * (clinging ? 0.04 : 0.62);
     head.position.z = headAt[1] + dip * (clinging ? breast[3] * 0.19 : breast[3] * 0.21);
-    head.rotation.set(0.73 * dip + 0.07 * stride, swim ? 0.06 * breath : 0.16 * breath, 0);
+    head.rotation.set(0.73 * dip + 0.07 * stride - 0.045 * ripple,
+      swim ? 0.06 * breath : 0.16 * breath, swim ? -0.028 * ripple : 0);
     tail.rotation.set(-0.15 * step + 0.065 * breath, swim ? 0.16 * Math.sin(beat * 0.6) : 0, 0);
     for (const { wing, feather, side } of wings) {
       const open = eagle ? 0.06 + Math.sin(t * 6.5) * ((Math.sin(t * 0.85) + 1) / 2) ** 4 * 0.32

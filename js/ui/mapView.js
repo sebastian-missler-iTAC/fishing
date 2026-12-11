@@ -41,6 +41,8 @@ function mapMarkup() {
         <li><span class="map-legend-glyph">${playerIcon}</span>You</li>
         <li><span class="map-legend-glyph">${waypointIcon}</span>Waypoint</li>
         <li><span class="map-legend-glyph">${goalIcon}</span>Pinned goal</li>
+        <li><span class="map-legend-glyph">${ICONS.fish}</span>Sell fish</li>
+        <li><span class="map-legend-glyph">${ICONS.rod}</span>Fishing gear</li>
         <li><span class="map-legend-glyph">${ICONS.lock}</span>Permit required</li>
       </ul>
       <div class="map-shortcuts"><span>Close</span> <kbd class="key">M</kbd> <kbd class="key">Esc</kbd> <kbd class="key">E</kbd></div>
@@ -942,12 +944,13 @@ function paintMapRoads(ctx) {
 }
 
 const MAP_ART_BUILDINGS = {
-  home: "house", permitOffice: "permit", generalStore: "shop", tackleShop: "shop",
+  home: "house", permitOffice: "permit", generalStore: "fishMarket", tackleShop: "tackle",
   garage: "garage", lodge: "kiosk", hut: "kiosk", kiosk: "kiosk", hunterLodge: "lodge",
 };
 const MAP_ART_GLYPHS = {
   house: "M-3.1-.1 0-2.85 3.15-.1 M-2.45-.5v3h4.9v-3 M-.55 2.5V.75H.7V2.5",
-  shop: "M-2.5-.2v2.6h5V-.2 M-3.25-.2l.8-2.15h4.9l.8 2.15z M-1.1-.2l.34-2.05 M1.1-.2l-.34-2.05",
+  fishMarket: "M-3.3 0c1.6-2 3.75-2.15 5.2-.5l1.42-1.1v3.2L1.9.5C.4 2.15-1.7 2-3.3 0z M-1.64-.2h.08",
+  tackle: "M-2.9 2.4 2.35-2.75q.9.65.65 2.55v1.13m-.08 0q1.15-.1.85 1.07m-6-.1.65.67",
   permit: "M-3.3-.9 0-2.95 3.3-.9z M-3.2 2.45h6.4 M-2-1v3.35 M0-1v3.35 M2-1v3.35",
   garage: "M-2.9 2.5V-2.2h5.8v4.7z M-1.8 2.4V-.75h3.6V2.4 M-1.8.4h3.6m-3.6 1h3.6",
   kiosk: "M-3-.55l.65-1.72h4.7L3-.55z M-2.45-.5v2.9m4.9-2.9v2.9M-2.4.85h4.8",
@@ -971,7 +974,8 @@ function paintMapIcon(ctx, kind, x, z, scale = 1) {
   ctx.strokeStyle = kind === "dock" ? "#607f86" : "#aa8a5e";
   ctx.lineWidth = 0.6;
   ctx.stroke();
-  mapArtStroke(ctx, new Path2D(glyph), kind === "dock" ? "#527482" : MAP_ART_INK, 0.72);
+  const mark = kind === "dock" || kind === "fishMarket" ? "#527482" : kind === "tackle" ? "#925844" : MAP_ART_INK;
+  mapArtStroke(ctx, new Path2D(glyph), mark, 0.72);
   ctx.restore();
 }
 

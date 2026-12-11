@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { G, Kit, Batch, TIME } from "./kit.js";
 import { WATER_MARKS } from "./waterStyle.js";
+import { bareChunks, timber as handCut } from "./models/sceneryShapes.js";
 import { MINE, SHAPES, PILLARS, LAKE, LAKE_Y, ROOST, DOOR, MINE_SPOTS, CARVED_STONE, FALLS_INSIDE, wallSamples } from "../game/mine.js";
 
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.95, flatShading: true, ...o });
@@ -22,7 +23,7 @@ export function createMineView(scene) {
   root.visible = false;
   scene.add(root);
 
-  const floorA = std("#3a3a40"), floorB = std("#2f3036"), rockA = std("#4a4a52"), rockB = std("#3b3b43"), rockC = std("#575559"), rockPale = std("#7d7a74");
+  const floorA = std("#464347"), floorB = std("#36363e"), rockA = std("#59575c"), rockB = std("#41454d"), rockC = std("#65615d"), rockPale = std("#8b8475");
   const timber = std("#5a4330"), timberDark = std("#3f2f22"), iron = std("#6a5a52", { roughness: 0.7 }), rust = std("#7a4a30"), guano = std("#26262a");
   const glowCyan = new THREE.MeshBasicMaterial({ color: "#7fe8ff", fog: false }), glowPink = new THREE.MeshBasicMaterial({ color: "#d9a0ff", fog: false });
   // A faint cold glow from the way out, not a solid panel: dim, see-through and never written to depth.
@@ -58,15 +59,24 @@ export function createMineView(scene) {
   k.part(G.circle(1, 20), guano, [ROOST.x, 0.012, ROOST.z + 1], [0, 0, 0], [3.4, 1, 2.4]); // the bats' droppings
 
   // --- Walls: rock blocks around the rim. Walls facing the camera stay low (a cutaway), the others stand tall. -----------
-  for (const w of wallSamples(1.25)) {
+  const walls = wallSamples(1.25);
+  for (const [i, w] of walls.entries()) {
     if (Math.abs(w.x - DOOR.x) < 1.9 && w.z > DOOR.z - 2) continue; // the doorway
     if (Math.abs(w.x - FALLS_INSIDE.x) < 2.0 && w.z < FALLS_INSIDE.z + 0.6) continue; // the rear opening behind the falls
     const f = w.nx * CAM.x + w.nz * CAM.z; // 1: the wall faces the camera
     const h = f > 0.55 ? 0.8 + rand() * 0.6 : f > 0.2 ? 2.1 + rand() * 0.7 : 4 + rand() * 1.2;
     const pick = rand(), mat = pick < 0.4 ? rockA : pick < 0.75 ? rockB : rockC;
     const out = 0.55 + rand() * 0.35, r = 1.05 + rand() * 0.35;
-    k.part(G.dodeca(1), mat, [w.x + w.nx * out, h / 2 - 0.15, w.z + w.nz * out], [rand() * 3, rand() * 6, rand() * 3], [r, h / 2 + 0.1, r]);
+    k.part(bareChunks[i % bareChunks.length], mat, [w.x + w.nx * out, h / 2 - 0.15, w.z + w.nz * out],
+      [rand() * 0.32, rand() * 6, rand() * 0.32], [r, h / 2 + 0.1, r]);
     if (h > 3) k.part(G.dodeca(1), rand() < 0.5 ? rockB : rockA, [w.x + w.nx * (out + 1.7), h / 2, w.z + w.nz * (out + 1.7)], [rand() * 3, rand() * 6, 0], [1.5, h / 2 + 0.6, 1.5]); // a second row closes the gaps
+    // Narrow, asymmetric bedding shows along the far wall, under the broad rock silhouettes.
+    if (h > 3 && i % 3 !== 2) {
+      const lay = Math.atan2(w.nx, w.nz), x = w.x + w.nx * 0.12, z = w.z + w.nz * 0.12;
+      const y = h * 0.55 + Math.sin(w.x * 0.3 + w.z * 0.16) * 0.33;
+      k.part(G.dodeca(1), i % 3 ? rockC : rockPale, [x, y, z], [0, lay, 0.09], [r * 0.86, 0.10, 0.31]);
+      k.part(G.dodeca(1), rockB, [x, y - 0.24, z], [0, lay, 0.09], [r * 0.8, 0.14, 0.25]);
+    }
   }
 
   // --- Stalagmites ---------------------------------------------------------------------------------------------
@@ -89,8 +99,11 @@ export function createMineView(scene) {
     const dx = bx - ax, dz = bz - az, ry = -Math.atan2(dz, dx);
     for (const u of [0.25, 0.7]) {
       k.push(ax + dx * u, 0, az + dz * u, ry);
-      for (const side of [-1.65, 1.65]) k.part(G.box(0.28, 2.5, 0.28), timber, [0, 1.25, side]);
-      k.part(G.box(0.3, 0.3, 4.2), timberDark, [0, 2.55, 0]);
+      for (const side of [-1.65, 1.65]) {
+        k.part(handCut(0.28, 2.5, 0.28), timber, [0, 1.25, side]);
+        k.part(handCut(0.14, 0.65, 0.14), timber, [0, 2.22, side * 0.83], [Math.sign(side) * 0.65, 0, 0]);
+      }
+      k.part(handCut(0.3, 0.3, 4.2, 1), timberDark, [0, 2.55, 0]);
       k.pop();
     }
   }
@@ -179,7 +192,7 @@ export function createMineView(scene) {
     for (let u = 0; u < 1; u += 0.34) k.part(G.dodeca(1), rockB, [ax + (bx - ax) * u, 0.06, az + (bz - az) * u], [rand() * 3, rand() * 3, 0], [0.32, 0.2, 0.3]);
   }
 
-  const rock = batch.build({ castShadow: false, receiveShadow: false });
+  const rock = batch.build({ castShadow: false, receiveShadow: false, bake: true });
   root.add(rock);
 
   // The carving: a canvas plane on the slab's front (the camera's side).
@@ -283,7 +296,7 @@ export function createMineView(scene) {
   root.add(drips);
 
   // --- Lights (always in the scene; intensity 0 elsewhere) ------------------------------------------------------------------
-  const lamp = new THREE.PointLight("#ffcf94", 0, 11, 1.5); // the soft pool of the player's own lamp
+  const lamp = new THREE.PointLight("#ffcf94", 0, 13, 1.5); // the soft pool of the player's own lamp
   const doorLight = new THREE.PointLight("#b5d2ff", 0, 17, 1.4);
   doorLight.position.set(MINE.cx + DOOR.x, 1.9, MINE.cz + DOOR.z - 2.2);
   const lakeLight = new THREE.PointLight("#4fd6e6", 0, 20, 1.5);
@@ -292,7 +305,7 @@ export function createMineView(scene) {
 
   function update({ active, player, elapsed, dt }) {
     root.visible = active;
-    lamp.intensity = active ? 6.5 : 0;
+    lamp.intensity = active ? 8 : 0;
     doorLight.intensity = active ? 11 + Math.sin(elapsed * 1.3) * 0.6 : 0;
     lakeLight.intensity = active ? 5 + Math.sin(elapsed * 0.9) * 0.8 : 0;
     halos.forEach((h, i) => { h.material.opacity = 0.42 + Math.sin(elapsed * 1.9 + i * 2.1) * 0.1; });
@@ -309,7 +322,7 @@ export function createMineView(scene) {
     }
     mistGeo.attributes.position.needsUpdate = true;
     mist.material.opacity = 0.2 + Math.sin(elapsed * 0.7) * 0.04;
-    lamp.position.set(player.x, 2.1, player.z);
+    lamp.position.set(player.x, 2.35, player.z);
     // ripples: a slow ring now and then at a random spot on the lake
     for (const r of rings) {
       r.t += dt;

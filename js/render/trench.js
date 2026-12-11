@@ -97,16 +97,24 @@ export function buildTrench(M) {
     g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
   });
   const spiral = radialTexture(g => {
-    g.strokeStyle = "rgba(220,240,255,0.55)"; g.lineCap = "round";
+    g.lineCap = "round";
     for (let arm = 0; arm < 3; arm++) {
-      g.lineWidth = 5;
-      g.beginPath();
-      for (let t = 0; t < 1; t += 0.01) {
-        const a = arm * (Math.PI * 2 / 3) + t * 7, r = 18 + t * 104;
-        const x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r;
-        if (t === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      for (let tip = 0; tip < 60; tip++) {
+        const t = tip / 60;
+        const patch = Math.sin(t * 61 + arm * 2.4) + Math.cos(t * 24 - arm);
+        if (patch < -0.75) continue;
+        const fade = Math.sin(t * Math.PI) * (0.62 + 0.28 * Math.sin(t * 32 + arm));
+        g.strokeStyle = `rgba(191,222,215,${0.17 + fade * 0.29})`;
+        g.lineWidth = 1.15 + fade * 3.9;
+        g.beginPath();
+        for (let step = 0; step < 3; step++) {
+          const u = t + step * 0.012, angle = arm * Math.PI * 2 / 3 + u * 7.3;
+          const radius = 19 + u * 101 + 2.4 * Math.sin(u * 39 + arm);
+          const x = 128 + Math.cos(angle) * radius, y = 128 + Math.sin(angle) * radius;
+          if (!step) g.moveTo(x, y); else g.lineTo(x, y);
+        }
+        g.stroke();
       }
-      g.stroke();
     }
   });
   const abyssPos = new THREE.Vector3(cx + ABYSS.dx, SEA_Y, cz + ABYSS.dz);
@@ -119,19 +127,41 @@ export function buildTrench(M) {
   root.add(abyssDark, abyssFoam);
   const discBase = Float32Array.from(disc.attributes.position.array);
 
+  const droplet = radialTexture(g => {
+    const fade = g.createRadialGradient(128, 128, 10, 128, 128, 125);
+    fade.addColorStop(0, "rgba(255,255,255,1)");
+    fade.addColorStop(0.42, "rgba(255,255,255,0.64)");
+    fade.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = fade;
+    g.fillRect(0, 0, 256, 256);
+  });
+
   // Glowing plankton over the abyss.
   const PLANKTON = 110;
   const plankSeed = Array.from({ length: PLANKTON }, (_, i) => [Math.sqrt((i * 0.618) % 1) * ABYSS.r * 0.9, i * 2.399, i * 0.37]);
   const plankPos = new Float32Array(PLANKTON * 3);
   const plankGeo = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(plankPos, 3));
-  const plankton = new THREE.Points(plankGeo, new THREE.PointsMaterial({ color: "#7ff4ff", size: 5, sizeAttenuation: false, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const plankton = new THREE.Points(plankGeo, new THREE.PointsMaterial({ color: "#91e1d5", map: droplet, size: 5, sizeAttenuation: false, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
   plankton.frustumCulled = false;
   root.add(plankton);
 
-  // Foam collars around the stacks.
+  // Foam washes around the stacks, with a bright edge and a broken fade toward open water.
+  const stackFoam = radialTexture(g => {
+    for (let i = 0; i < 72; i++) {
+      const a = i * Math.PI / 36;
+      const breakup = 0.5 + 0.35 * Math.sin(i * 1.2) + 0.13 * Math.cos(i * 2.3);
+      if (breakup < 0.23) continue;
+      const radius = 105 + Math.sin(a * 5 + 0.6) * 3.5;
+      g.lineWidth = 2.8 + breakup * 9;
+      g.strokeStyle = `rgba(204,231,221,${breakup * 0.57})`;
+      g.beginPath();
+      g.arc(128, 128, radius, a, a + 0.15);
+      g.stroke();
+    }
+  });
   const collars = STACKS.map(([dx, dz, h]) => {
     const r = 0.9 + h * 0.2;
-    const m = new THREE.Mesh(new THREE.RingGeometry(r * 1.2, r * 1.55, 18).rotateX(-Math.PI / 2), M.foam.clone());
+    const m = new THREE.Mesh(new THREE.RingGeometry(r * 1.2, r * 1.55, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: stackFoam, transparent: true, depthWrite: false }));
     m.position.set(cx + dx, SEA_Y, cz + dz);
     m.renderOrder = 2;
     root.add(m);
@@ -142,7 +172,7 @@ export function buildTrench(M) {
   const SPRAY = 120;
   const sprayPos = new Float32Array(SPRAY * 3), sprayVel = new Float32Array(SPRAY * 3), sprayLife = new Float32Array(SPRAY);
   const sprayGeo = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(sprayPos, 3));
-  const spray = new THREE.Points(sprayGeo, new THREE.PointsMaterial({ color: "#f2f8ff", size: 6, sizeAttenuation: false, transparent: true, opacity: 0.85, depthWrite: false }));
+  const spray = new THREE.Points(sprayGeo, new THREE.PointsMaterial({ color: "#eaf1e2", map: droplet, size: 6, sizeAttenuation: false, transparent: true, opacity: 0.85, depthWrite: false }));
   spray.frustumCulled = false;
   root.add(spray);
   let sprayNext = 0, sprayCursor = 0;

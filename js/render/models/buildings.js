@@ -132,17 +132,18 @@ const GABLE = new THREE.ExtrudeGeometry(new THREE.Shape([
 
 const shingleCache = new Map();
 
-function shingleProfile(w, d, rise) {
-  const key = `${w}:${d}:${rise}`;
+function shingleProfile(w, d, rise, bias) {
+  const key = `${w}:${d}:${rise}:${bias}`;
   if (shingleCache.has(key)) return shingleCache.get(key);
   const groups = ROOF_TONES.map(() => []);
-  const run = w / 2 + 0.36;
   const length = d + 0.84;
-  const pitch = Math.atan2(rise, w / 2);
-  const rows = Math.max(5, Math.min(7, Math.round(run / 0.69)));
   const columns = Math.max(6, Math.round(length / 0.89));
   const column = length / columns;
   for (const side of SIDES) {
+    const span = w / 2 - side * bias;
+    const run = span + 0.36;
+    const slope = rise / span;
+    const rows = Math.max(5, Math.min(7, Math.round(run / 0.69)));
     for (let row = 0; row < rows; row++) {
       const innerX = row * run / rows;
       const outerX = (row + 1) * run / rows;
@@ -156,10 +157,10 @@ function shingleProfile(w, d, rise) {
         const inner = 0.051 + variation * 0.0007;
         const lip = 0.087 + variation * 0.0011;
         const corner = variation % 3 === 0 ? 0.029 : 0;
-        const nearLeft = [side * innerX, inner - innerX * Math.tan(pitch), a];
-        const nearRight = [side * innerX, inner - innerX * Math.tan(pitch), b];
-        const farLeft = [side * (outerX - corner), lip - (outerX - corner) * Math.tan(pitch), a];
-        const farRight = [side * outerX, lip - outerX * Math.tan(pitch), b];
+        const nearLeft = [bias + side * innerX, inner - innerX * slope, a];
+        const nearRight = [bias + side * innerX, inner - innerX * slope, b];
+        const farLeft = [bias + side * (outerX - corner), lip - (outerX - corner) * slope, a];
+        const farRight = [bias + side * outerX, lip - outerX * slope, b];
         const tint = groups[variation % ROOF_TONES.length];
         if (side > 0) tint.push(...nearLeft, ...farRight, ...farLeft, ...nearLeft, ...nearRight, ...farRight);
         else tint.push(...nearLeft, ...farLeft, ...farRight, ...nearLeft, ...farRight, ...nearRight);
@@ -172,36 +173,104 @@ function shingleProfile(w, d, rise) {
 }
 
 /** Gable faces the street; to run the ridge across the front, swap w/d under a quarter turn. */
-function roof(k, M, w, d, eaves, rise, roofMat, trim, gableMat) {
-  k.part(GABLE, wallPaint(M, gableMat), [0, eaves, 0], undefined, [w, rise, d]);
-  const run = w / 2 + 0.36;
+function roof(k, M, w, d, eaves, rise, roofMat, trim, gableMat, ridgeOffset = 0) {
+  const bias = ridgeOffset * w;
+  const material = wallPaint(M, gableMat);
+  if (bias === 0) k.part(GABLE, material, [0, eaves, 0], undefined, [w, rise, d]);
+  else {
+    const gables = [];
+    for (const side of SIDES) {
+      const z = side * d / 2;
+      gables.push(-side * w / 2, 0, z, side * w / 2, 0, z, bias, rise, z);
+    }
+    k.part(facetGeometry(gables), material, [0, eaves, 0]);
+  }
   const length = d + 0.84;
-  const pitch = Math.atan2(rise, w / 2);
-  const slopeLength = run / cos(pitch);
   const ridgeY = eaves + rise;
   const color = roofMat === M.roofGreen || roofMat === M.roofGreenDark ? "#778251"
     : roofMat === M.roofHome || roofMat === M.boatTrim ? "#647f7d"
       : roofMat === M.roofRed || roofMat === M.roofRedDark ? "#ab7059" : undefined;
   const roofPaint = paint(roofMat, 1, color);
   for (const side of SIDES) {
+    const span = w / 2 - side * bias;
+    const run = span + 0.36;
+    const pitch = Math.atan2(rise, span);
+    const slopeLength = run / cos(pitch);
     const angle = -side * pitch;
-    box(k, paint(roofPaint, 0.65), slopeLength + 0.025, 0.078, length, side * run / 2,
-      ridgeY - rise * run / w, 0, [0, 0, angle]);
+    const center = bias + side * run / 2;
+    box(k, paint(roofPaint, 0.65), slopeLength + 0.025, 0.078, length, center,
+      ridgeY - run * Math.tan(pitch) / 2, 0, [0, 0, angle]);
     for (const z of [-length / 2, length / 2]) {
-      box(k, trim, slopeLength + 0.08, 0.19, 0.14, side * run / 2,
+      box(k, trim, slopeLength + 0.08, 0.19, 0.14, center,
         ridgeY - run / 2 * Math.tan(pitch) + 0.04, z, [0, 0, angle]);
     }
   }
-  for (const [i, geometry] of shingleProfile(w, d, rise).entries()) {
+  for (const [i, geometry] of shingleProfile(w, d, rise, bias).entries()) {
     if (geometry.attributes.position.count) k.part(geometry, paint(roofPaint, ROOF_TONES[i]), [0, ridgeY, 0]);
   }
-  box(k, trim, 0.20, 0.13, length + 0.13, 0, ridgeY + 0.095);
+  box(k, trim, 0.20, 0.13, length + 0.13, bias, ridgeY + 0.095);
 }
 
-function crossRoof(k, M, w, d, eaves, rise, paint, trim, gable) {
+function crossRoof(k, M, w, d, eaves, rise, paint, trim, gable, ridgeOffset = 0) {
   k.push(0, 0, 0, PI / 2);
-  roof(k, M, d, w, eaves, rise, paint, trim, gable);
+  roof(k, M, d, w, eaves, rise, paint, trim, gable, ridgeOffset);
   k.pop();
+}
+
+const hipCache = new Map();
+function hipProfile(w, d, rise) {
+  const key = `${w}:${d}:${rise}`;
+  if (hipCache.has(key)) return hipCache.get(key);
+  const x = w / 2 + 0.34, z = d / 2 + 0.31;
+  const ridge = Math.max(0, x - z * 0.83);
+  const rim = [[-x, 0, z], [x, 0, z], [x, 0, -z], [-x, 0, -z]];
+  const peaks = [[-ridge, rise, 0], [ridge, rise, 0], [ridge, rise, 0], [-ridge, rise, 0]];
+  const mix3 = (from, to, t) => from.map((value, i) => value + (to[i] - value) * t);
+  const groups = ROOF_TONES.map(() => []);
+  const deck = [];
+  for (let side = 0; side < 4; side++) {
+    const next = (side + 1) % 4;
+    const point = (r, u, lift = 0) => {
+      const a = mix3(rim[side], peaks[side], r), b = mix3(rim[next], peaks[next], r);
+      const p = mix3(a, b, u);
+      p[1] += lift;
+      return p;
+    };
+    deck.push(...point(0, 0), ...point(0, 1), ...point(1, 0));
+    if (side % 2 === 0 && ridge) deck.push(...point(0, 1), ...point(1, 1), ...point(1, 0));
+    const columns = Math.max(5, Math.round((side % 2 ? d : w) / 0.83));
+    const rows = Math.max(3, Math.round(Math.min(w, d) * 0.65));
+    for (let row = 0; row < rows; row++) {
+      for (let i = 0; i <= columns; i++) {
+        const shift = (row % 2) * 0.5;
+        const u1 = Math.max(0, (i - shift + 0.024) / columns);
+        const u2 = Math.min(1, (i - shift + 0.976) / columns);
+        if (u2 <= u1) continue;
+        const r1 = row / rows, r2 = (row + 1) / rows;
+        const tone = (i * 3 + side * 4 + row * 2 + i % 4) % groups.length;
+        const p = point(r1, u1, 0.058), q = point(r1, u2, 0.058);
+        const a = point(r2, u1, 0.014), b = point(r2, u2, 0.014);
+        groups[tone].push(...p, ...q, ...a);
+        if (r2 < 1 || (side % 2 === 0 && ridge)) groups[tone].push(...q, ...b, ...a);
+      }
+    }
+  }
+  const profile = { deck: facetGeometry(deck), tiles: groups.map(facetGeometry), ridge };
+  hipCache.set(key, profile);
+  return profile;
+}
+
+function hipRoof(k, w, d, eaves, rise, material, trim) {
+  const { deck, tiles, ridge } = hipProfile(w, d, rise);
+  k.part(deck, paint(material, 0.67), [0, eaves, 0]);
+  for (const [i, geometry] of tiles.entries()) {
+    if (geometry.attributes.position.count) k.part(geometry, paint(material, ROOF_TONES[i]), [0, eaves, 0]);
+  }
+  for (const side of SIDES) {
+    box(k, trim, w + 0.72, 0.16, 0.13, 0, eaves, side * (d / 2 + 0.31));
+    box(k, trim, 0.13, 0.16, d + 0.72, side * (w / 2 + 0.34), eaves, 0);
+  }
+  box(k, trim, ridge * 2 + 0.17, 0.11, 0.16, 0, eaves + rise + 0.053);
 }
 
 function windowUnit(k, M, { x = 0, y, z, ry = 0, w = 1.25, h = 1.25, shutter, flowers = false }) {
@@ -343,28 +412,68 @@ function notice(k, M, x, z) {
   }
 }
 
+function clockFace(k, M, y, z, turn = 0) {
+  k.push(0, y, z, turn);
+  k.part(G.cyl(0.94, 0.94, 0.16, 16), M.woodDark, undefined, FRONT_DISC);
+  k.part(G.cyl(0.80, 0.80, 0.10, 16), M.cream, [0, 0, 0.12], FRONT_DISC);
+  for (let i = 0; i < 12; i++) {
+    const angle = i * PI / 6;
+    box(k, M.wood, 0.057, i % 3 ? 0.075 : 0.14, 0.045, 0.64 * sin(angle), 0.64 * cos(angle), 0.18, [0, 0, -angle]);
+  }
+  box(k, M.black, 0.075, 0.55, 0.05, 0.114, 0.241, 0.22, [0, 0, -0.5]);
+  box(k, M.black, 0.075, 0.44, 0.05, -0.151, -0.07, 0.22, [0, 0, -1.27]);
+  k.pop();
+}
+
+function plaque(k, M, { x = 0, y, z, side = 1, w, h, color }, symbol) {
+  k.push(x, y, z, side < 0 ? PI : 0);
+  box(k, M.woodDark, w + 0.14, h + 0.13, 0.14);
+  box(k, color, w, h, 0.09, 0, 0, 0.09);
+  symbol();
+  k.pop();
+}
+
 function permitOffice(k, M, { w, d }) {
   const f = d / 2;
   const eaves = 4.65;
   const floor = 0.58;
   shell(k, M, w, d, eaves, M.cream, M.stoneDark, floor);
-  roof(k, M, w, d, eaves, 3.38, M.roofGreen, M.roofGreenDark, M.plaster);
+  const copper = paint(M.roofGreen, 1, "#789186");
+  const civicStone = paint(M.stone, 1, "#bbae95");
+  hipRoof(k, w, d, eaves, 1.38, copper, M.roofGreenDark);
+
+  const towerW = 3.55, towerD = 3;
+  k.push(0, 0, f - towerD / 2 + 0.08);
+  box(k, civicStone, towerW, 4.8, towerD, 0, 6.62);
+  for (const ribY of [5.45, 6.07, 8.29, 8.91]) {
+    box(k, M.stoneLight, towerW + 0.15, 0.12, towerD + 0.15, 0, ribY);
+  }
+  for (const side of SIDES) {
+    clockFace(k, M, 7.24, side * (towerD / 2 + 0.11), side > 0 ? 0 : PI);
+    for (const x of [-towerW * 0.37, towerW * 0.37]) {
+      box(k, M.stoneLight, 0.17, 2.98, 0.12, x, 7.47, side * (towerD / 2 + 0.055));
+    }
+    box(k, M.roofGreenDark, 0.07, 1.34, 0.73, side * (towerW / 2 + 0.02), 7.26, 0);
+    for (const height of [6.82, 7.02, 7.22, 7.42, 7.61]) {
+      box(k, M.woodDark, 0.065, 0.045, 0.60, side * (towerW / 2 + 0.065), height, 0);
+    }
+  }
+  hipRoof(k, towerW + 0.08, towerD + 0.08, 9.02, 1.62, copper, M.roofGreenDark);
+  k.part(G.ico(0.13), M.yellow, [0, 10.79, 0]);
+  k.pop();
   box(k, M.stoneLight, w, 0.23, 0.20, 0, 3.76, f + 0.05);
-  box(k, M.stone, 2.36, 0.33, 0.37, 0, 5.02, f + 0.12);
+  box(k, civicStone, 5.23, 0.52, 0.74, 0, 4.23, f + 0.17);
   for (const x of [-2.4, 2.4]) {
     box(k, M.stoneLight, 0.36, 3.56, 0.38, x, 2.36, f + 0.14);
     box(k, M.stoneDark, 0.57, 0.27, 0.55, x, floor + 0.13, f + 0.16);
   }
-  k.part(G.cyl(0.91, 0.91, 0.16, 16), M.woodDark, [0, 6.43, f + 0.13], FRONT_DISC);
-  k.part(G.cyl(0.77, 0.77, 0.10, 16), M.cream, [0, 6.43, f + 0.25], FRONT_DISC);
-  for (let i = 0; i < 4; i++) {
-    const angle = i * PI / 2;
-    box(k, M.wood, 0.077, 0.14, 0.05, 0.60 * sin(angle), 6.43 + 0.60 * cos(angle), f + 0.32, [0, 0, -angle]);
-  }
-  box(k, M.black, 0.078, 0.48, 0.065, 0.09, 6.60, f + 0.34, [0, 0, -0.5]);
-  box(k, M.black, 0.078, 0.36, 0.065, -0.14, 6.39, f + 0.34, [0, 0, -1.27]);
   steps(k, M, 4.89, f, floor, 3, 0.48);
   door(k, M, f, floor, M.boatTrim, { w: 1.80, h: 2.75, trim: M.woodDark, glass: true });
+  plaque(k, M, { y: 4.22, z: f + 0.58, w: 1.60, h: 0.64, color: M.roofGreenDark }, () => {
+    box(k, M.cream, 0.56, 0.45, 0.07, 0, 0, 0.16, [0, 0, 0.12]);
+    for (const y of [-0.11, 0, 0.11]) box(k, M.wood, 0.33, 0.032, 0.026, 0.006, y, 0.205);
+    k.part(G.ico(0.13), M.roofRed, [0.26, -0.13, 0.214], undefined, [1, 1, 0.36]);
+  });
   for (const x of [-w * 0.34, w * 0.34]) {
     windowUnit(k, M, { x, y: 2.81, z: f, w: 1.55, h: 1.53, shutter: M.boatTrim });
   }
@@ -387,19 +496,18 @@ function permitOffice(k, M, { w, d }) {
 
 function generalStore(k, M, { w, d }) {
   const f = d / 2;
-  const eaves = 3.9;
-  shell(k, M, w, d, eaves, M.sand, M.woodDark);
-  crossRoof(k, M, w, d, eaves, 1.84, M.roofGreen, M.roofGreenDark, M.cream);
-  awning(k, M, f, w - 0.31, 3.18, M.roofGreen);
-  // Short pennants hang from the gable, clear of the doorway and cast-free.
-  rod(k, M.rope, 0.017, [-1.28, 4.19, f + 0.14], [1.28, 4.19, f + 0.14], 4);
-  for (let i = 0; i < 5; i++) {
-    const h = i % 2 ? 0.34 : 0.47;
-    clothPanel(k, [M.terracotta, M.cream, M.boatTrim][i % 3], 0.29, h, 0.03, (i - 2) * 0.46, 4.19 - h / 2, f + 0.14, "top");
-  }
-  door(k, M, f, 0.28, M.roofRed, { glass: true });
+  const eaves = 3.88;
+  const jade = paint(M.boatTrim, 1, "#60837c");
+  const tile = paint(M.roofGreen, 1, "#7b875a");
+  shell(k, M, w, d, eaves, M.sand, jade);
+  hipRoof(k, w, d, eaves, 1.12, tile, M.roofGreenDark);
+  awning(k, M, f, w - 0.18, 3.13, jade, M.cream, 11);
+  door(k, M, f, 0.28, M.roofRed, { glass: true, trim: jade });
   steps(k, M, 1.65, f, 0.28, 2, 0.34);
-  for (const x of [-w * 0.29, w * 0.29]) windowUnit(k, M, { x, y: 1.76, z: f, w: 1.75, h: 1.25 });
+  for (const x of [-w * 0.29, w * 0.29]) {
+    windowUnit(k, M, { x, y: 1.76, z: f, w: 2.10, h: 1.26 });
+    box(k, jade, 2.25, 0.56, 0.13, x, 0.69, f + 0.064);
+  }
   windowUnit(k, M, { x: w / 2, y: 2.12, z: 0.5, ry: PI / 2, shutter: M.roofGreen });
   placeProp(k, M, "crate", 0, 2.4, f + 0.87, 0.12, 1.08);
   placeProp(k, M, "crate", 1, -2.35, f + 0.81, -0.08, 1.10);
@@ -408,28 +516,55 @@ function generalStore(k, M, { w, d }) {
     const x = -2.61 + i % 3 * 0.26;
     k.part(G.ico(0.16), i % 2 ? M.orange : M.roofRed, [x, 0.84, f + 0.69 + Math.floor(i / 3) * 0.28]);
   }
-  box(k, M.wood, 3.15, 0.47, 0.22, 0, 3.62, f + 0.13);
-  for (const x of [-1.24, 1.24]) k.part(G.ico(0.1), M.yellow, [x, 3.62, f + 0.28]);
-  box(k, M.cream, 1.60, 0.088, 0.08, 0, 3.61, f + 0.27);
+  // The fish and ice sit on the counter's existing crate footprint.
+  box(k, M.cream, 1.00, 0.12, 0.81, 2.41, 0.80, f + 0.84);
+  box(k, paint(M.stoneLight, 1, "#a9c8c0"), 0.85, 0.085, 0.66, 2.41, 0.879, f + 0.84);
+  for (let i = 0; i < 3; i++) {
+    const body = [2.41, 0.956, f + 0.64 + i * 0.19];
+    k.part(G.sphere(1, 8, 4), i === 1 ? M.boatTrim : M.steelLight, body, undefined, [0.24, 0.047, 0.075]);
+    k.part(G.cone(0.074, 0.14, 3), M.steelLight, [body[0] - 0.29, body[1], body[2]], [PI / 2, 0, -PI / 2]);
+  }
+  for (const side of SIDES) {
+    plaque(k, M, { y: 3.72, z: side * (f + 0.46), side, w: 3.63, h: 1.10, color: jade }, () => fishEmblem(k, M));
+  }
 }
 
-function fishSign(k, M, y, z) {
-  box(k, M.woodDark, 2.05, 0.33, 0.12, 0, y, z - 0.10);
-  k.part(G.sphere(1, 10, 5), M.woodLight, [0.15, y, z], [0, 0, 0.04], [1.26, 0.50, 0.18]);
-  k.part(G.cone(0.46, 0.67, 3), M.woodLight, [-1.14, y, z], [0, 0, -PI / 2], [1, 1, 0.32]);
-  k.part(G.ico(0.10), M.woodDark, [0.92, y + 0.12, z + 0.17]);
-  box(k, M.wood, 0.58, 0.105, 0.060, 0.10, y + 0.082, z + 0.183, [0, 0, -0.18]);
+function fishEmblem(k, M) {
+  k.part(G.sphere(1, 10, 5), M.cream, [0.24, 0.02, 0.19], [0, 0, 0.04], [1.04, 0.37, 0.105]);
+  k.part(G.cone(0.34, 0.58, 3), M.cream, [-0.94, 0.008, 0.20], [0, 0, -PI / 2], [1, 1, 0.26]);
+  k.part(G.ico(0.085), M.woodDark, [0.90, 0.103, 0.28]);
+  box(k, M.woodLight, 0.48, 0.071, 0.044, 0.22, 0.04, 0.30, [0, 0, -0.26]);
+}
+
+const HOOK_CREST = new THREE.TorusGeometry(0.36, 0.069, 5, 14, PI * 1.2);
+function tackleEmblem(k, M) {
+  const metal = M.cream;
+  k.part(HOOK_CREST, metal, [-0.45, -0.08, 0.21], [0, 0, PI]);
+  rod(k, metal, 0.069, [-0.81, -0.08, 0.21], [-0.80, 0.40, 0.21], 5);
+  k.part(G.torus(0.105, 0.051, 5, 8), metal, [-0.80, 0.40, 0.21]);
+  rod(k, metal, 0.05, [-0.16, 0.13, 0.21], [-0.30, 0.08, 0.22], 5);
+  k.part(G.cyl(0.35, 0.35, 0.09, 12), M.woodLight, [0.53, 0, 0.20], FRONT_DISC);
+  k.part(G.torus(0.26, 0.047, 5, 14), metal, [0.53, 0, 0.252]);
+  for (const angle of [0, PI / 3, 2 * PI / 3]) box(k, metal, 0.39, 0.05, 0.045, 0.53, 0, 0.267, [0, 0, angle]);
 }
 
 function tackleShop(k, M, { w, d }) {
   const f = d / 2;
   const eaves = 3.65;
-  shell(k, M, w, d, eaves, M.plaster, M.boatTrim);
-  roof(k, M, w, d, eaves, 2.21, M.boatTrim, M.steelDark, M.cream);
+  const slate = paint(M.boatTrim, 1, "#506575");
+  shell(k, M, w, d, eaves, M.boatTrim, slate);
+  roof(k, M, w, d, eaves, 3.02, M.boatTrim, slate, M.boatTrim, 0.15);
   box(k, M.boatTrim, w, 0.41, 0.11, 0, 0.52, f + 0.027);
   door(k, M, f, 0.28, M.terracotta, { glass: true });
   steps(k, M, 1.65, f, 0.28, 2, 0.32);
-  fishSign(k, M, 4.53, f + 0.20);
+  for (const side of SIDES) {
+    const signY = side > 0 ? 4.86 : 5.08;
+    for (const x of [-0.38, 1.19]) {
+      box(k, M.woodDark, 0.10, 0.12, 0.53, x, signY + 0.39, side * (f + 0.22));
+    }
+    plaque(k, M, { x: w * 0.055, y: signY, z: side * (f + 0.47), side, w: 2.40, h: 1.15, color: slate },
+      () => tackleEmblem(k, M));
+  }
   for (const x of [-w * 0.29, w * 0.29]) windowUnit(k, M, { x, y: 2.12, z: f, w: 1.35, shutter: M.boatTrim });
   windowUnit(k, M, { x: w / 2, y: 1.89, z: 0, ry: PI / 2, w: 1.3, shutter: M.boatTrim });
   // Angled cane rods and a cream-lidded bait fridge flank the entrance.
@@ -449,8 +584,18 @@ function tackleShop(k, M, { w, d }) {
 function garage(k, M, { w, d }) {
   const f = d / 2;
   const eaves = 4.53;
+  const zinc = paint(M.stoneDark, 1, "#757d79");
   shell(k, M, w, d, eaves, M.plank, M.steelDark, 0.12);
-  crossRoof(k, M, w, d, eaves, 1.40, M.roofGreenDark, M.steelDark, M.woodLight);
+  hipRoof(k, w, d, eaves, 0.97, zinc, M.steelDark);
+  // A workshop clerestory gets a low metal cap and two continuous bands of glazing.
+  box(k, M.woodDark, w * 0.59, 1.24, 1.82, 0, eaves + 0.87);
+  for (const side of SIDES) {
+    box(k, M[BUILDING_WINDOW], w * 0.55, 0.57, 0.085, 0, eaves + 1.14, side * 0.921);
+    for (let i = -3; i <= 3; i++) {
+      box(k, M.woodDark, 0.09, 0.62, 0.075, i * w * 0.078, eaves + 1.14, side * 0.975);
+    }
+  }
+  crossRoof(k, M, w * 0.62, 1.84, eaves + 1.51, 0.38, zinc, M.steelDark, M.woodDark);
   box(k, M.steelDark, w * 0.55 + 0.40, 3.62, 0.26, 0, 1.93, f + 0.055);
   box(k, M.stone, w * 0.55, 3.36, 0.12, 0, 1.80, f + 0.205);
   for (let i = 0; i < 10; i++) {
@@ -461,11 +606,14 @@ function garage(k, M, { w, d }) {
   box(k, M.stoneDark, w * 0.57, 0.12, 1.07, 0, 0.06, f + 0.53);
   for (const x of [-w * 0.39, w * 0.39]) windowUnit(k, M, { x, y: 2.49, z: f, w: 1.22, h: 1.34 });
   windowUnit(k, M, { x: w / 2, y: 2.60, z: 0, ry: PI / 2, w: 1.8 });
-  box(k, M.steelDark, 2.32, 0.59, 0.18, 0, 4.05, f + 0.15);
-  box(k, M.steelLight, 1.20, 0.14, 0.09, -0.10, 4.05, f + 0.273, [0, 0, 0.20]);
-  k.part(G.torus(0.17, 0.059, 4, 8), M.steelLight, [-0.79, 3.92, f + 0.285]);
-  for (const side of [-1, 1]) {
-    box(k, M.steelLight, 0.44, 0.11, 0.09, 0.64, 4.18 + side * 0.12, f + 0.28, [0, 0, side * 0.35]);
+  for (const side of SIDES) {
+    plaque(k, M, { y: 4.21, z: side * (f + 0.19), side, w: 2.86, h: 0.75, color: M.steelDark }, () => {
+      box(k, M.steelLight, 1.20, 0.14, 0.09, -0.10, 0, 0.16, [0, 0, 0.20]);
+      k.part(G.torus(0.17, 0.059, 4, 8), M.steelLight, [-0.79, -0.13, 0.18]);
+      for (const jaw of SIDES) {
+        box(k, M.steelLight, 0.44, 0.11, 0.09, 0.64, 0.13 + jaw * 0.12, 0.17, [0, 0, jaw * 0.35]);
+      }
+    });
   }
   for (let i = 0; i < 3; i++) {
     k.part(G.torus(0.41, 0.135, 5, 10), M.tyre,
@@ -479,11 +627,23 @@ function garage(k, M, { w, d }) {
   chimney(k, M, w * 0.33, -d * 0.24, 4.58, 1.46, M.stone);
 }
 
+function dormer(k, M, x, z, y, side, color, trim) {
+  const w = 1.50, d = 1.30, wall = 1.39;
+  k.push(x, y, z, side > 0 ? 0 : PI);
+  box(k, wallPaint(M, M.plaster), w, wall, d, 0, wall / 2);
+  roof(k, M, w, d, wall, 0.59, color, trim, M.plaster);
+  windowUnit(k, M, { y: 0.75, z: d / 2, w: 0.67, h: 0.80 });
+  k.pop();
+}
+
 function inn(k, M, { w, d }) {
   const f = d / 2;
   const eaves = 6.06;
   shell(k, M, w, d, eaves, M.cream);
   crossRoof(k, M, w, d, eaves, 2.30, M.roofRed, M.roofRedDark, M.plaster);
+  for (const side of SIDES) {
+    for (const x of [-w * 0.24, 0, w * 0.24]) dormer(k, M, x, side * d * 0.32, eaves + 0.53, side, M.roofRed, M.roofRedDark);
+  }
   chimney(k, M, w * 0.35, -d * 0.18, eaves + 0.80, 1.84);
   for (const x of [-w / 2, w / 2]) box(k, M.woodDark, 0.17, 0.23, d + 0.20, x, 3.47);
   for (const z of [-f, f]) box(k, M.woodDark, w + 0.18, 0.23, 0.17, 0, 3.47, z);
@@ -521,21 +681,30 @@ function inn(k, M, { w, d }) {
 function bakery(k, M, { w, d }) {
   const f = d / 2;
   const eaves = 3.46;
-  shell(k, M, w, d, eaves, M.plaster, M.terracotta);
-  roof(k, M, w, d, eaves, 2.02, M.roofRed, M.roofRedDark, M.cream);
+  const brick = paint(M.terracotta, 1, "#ad765f");
+  shell(k, M, w, d, eaves, M.plaster, brick);
+  roof(k, M, w, d, eaves, 1.70, M.roofRed, M.roofRedDark, M.cream, -0.10);
+  for (const side of SIDES) {
+    box(k, brick, w - 0.16, 0.57, 0.08, 0, 0.55, side * (f + 0.008));
+    box(k, M.stoneLight, w - 0.16, 0.12, 0.11, 0, 0.86, side * (f + 0.036));
+  }
   const ovenX = w * 0.34;
   const ovenZ = -d * 0.27;
-  k.part(G.cyl(0.45, 0.63, 2.04, 10), M.terracotta, [ovenX, 4.30, ovenZ]);
-  for (const y of [4.52, 5.32]) k.part(G.cyl(0.53, 0.53, 0.17, 10), M.roofRedDark, [ovenX, y, ovenZ]);
-  k.part(G.cyl(0.38, 0.38, 0.04, 10), M.steelDark, [ovenX, 5.42, ovenZ]);
+  k.part(G.cyl(0.56, 0.79, 2.60, 10), brick, [ovenX, 4.58, ovenZ]);
+  for (const y of [4.52, 5.39, 5.81]) k.part(G.cyl(0.64, 0.64, 0.15, 10), M.roofRedDark, [ovenX, y, ovenZ]);
+  k.part(G.cyl(0.44, 0.44, 0.055, 10), M.steelDark, [ovenX, 5.91, ovenZ]);
+  awning(k, M, f, 3.25, 3.08, brick, paint(M.cream, 1, "#eeceb0"), 5);
   door(k, M, f, 0.28, M.terracotta, { glass: true });
   steps(k, M, 1.65, f, 0.28, 2, 0.35);
   for (const x of [-w * 0.27, w * 0.27]) windowUnit(k, M, { x, y: 1.88, z: f, w: 1.18, shutter: M.roofRed, flowers: true });
   windowUnit(k, M, { x: w / 2, y: 1.92, z: 0, ry: PI / 2, w: 1.40 });
-  box(k, M.woodDark, 2.24, 0.66, 0.18, 0, 4.22, f + 0.14);
-  k.part(G.sphere(1, 10, 5), M.yellow, [0, 4.23, f + 0.29], [0, 0, -0.12], [0.94, 0.36, 0.175]);
-  for (const x of [-0.40, -0.04, 0.32]) {
-    box(k, M.cream, 0.078, 0.22, 0.056, x, 4.36 - x * 0.12, f + 0.43, [0, 0, -0.47]);
+  for (const side of SIDES) {
+    plaque(k, M, { x: -0.28, y: side > 0 ? 4.21 : 4.70, z: side * (f + 0.20), side, w: 2.26, h: 0.78, color: M.roofRedDark }, () => {
+      k.part(G.sphere(1, 10, 5), M.yellow, [0, 0.01, 0.18], [0, 0, -0.12], [0.94, 0.35, 0.142]);
+      for (const x of [-0.40, -0.04, 0.32]) {
+        box(k, M.cream, 0.078, 0.22, 0.056, x, 0.14 - x * 0.13, 0.312, [0, 0, -0.47]);
+      }
+    });
   }
   placeProp(k, M, "barrel", 0, w * 0.40, f + 0.58, 0, 0.76);
 }
@@ -548,17 +717,38 @@ function cottage(k, M, b) {
   const fisher = style.porch === 2;
   const walls = fisher ? M.boatTrim : M[style.wall];
   const timber = fisher ? paint(M.woodDark, 1, "#516b60") : M.woodDark;
+  const tile = M[style.roof], trim = M[style.trim];
   shell(k, M, w, d, eaves, walls, timber);
-  const makeRoof = style.porch === 1 || style.porch === 3 ? crossRoof : roof;
-  makeRoof(k, M, w, d, eaves, 1.53 + style.porch * 0.14, M[style.roof], M[style.trim], walls);
+  const cross = style.porch === 1 || style.porch === 3;
+  const makeRoof = cross ? crossRoof : roof;
+  makeRoof(k, M, w, d, eaves, [2.28, 1.65, 1.95, 1.36][style.porch], tile, trim, walls, fisher ? 0.11 : 0);
   chimney(k, M, style.chimney * w * 0.28, -0.83, eaves + 0.57, 1.38);
   if (style.porch === 0) {
     steps(k, M, 1.65, f, 0.28, 2, 0.34);
+    for (const side of SIDES) {
+      box(k, timber, w, 0.115, 0.095, 0, eaves - 0.03, side * (f + 0.024));
+      for (const x of [-w * 0.28, w * 0.28]) {
+        box(k, timber, 0.11, 0.65, 0.081, x, eaves + 0.30, side * (f + 0.022));
+      }
+    }
+  } else if (style.porch === 1) {
+    porch(k, M, f, 2.10, 0.65);
+    for (const side of SIDES) dormer(k, M, 0.34, side * d * 0.24, eaves + 0.34, side, tile, trim);
+    for (const side of SIDES) {
+      box(k, M.plankDark, w - 0.2, 0.19, 0.06, 0, 0.47, side * (f + 0.024));
+    }
   } else {
     porch(k, M, f, style.porch === 3 ? w - 0.40 : 2.10, 0.53 + style.porch * 0.12);
-    if (style.porch === 2) {
-      box(k, M[style.roof], 2.43, 0.16, 1.02, 0, 2.86, f + 0.43, [0.18, 0, 0]);
+    if (fisher) {
+      box(k, tile, 2.43, 0.16, 1.02, 0, 2.86, f + 0.43, [0.18, 0, 0]);
       for (const x of [-1.01, 1.01]) box(k, M.wood, 0.13, 2.53, 0.14, x, 1.51, f + 0.74);
+    } else {
+      // The deep porch is covered by a wall-supported lean-to, clear of the walkway.
+      box(k, paint(tile, 1, "#8c6b5b"), w - 0.23, 0.14, 1.15, 0, 2.86, f + 0.44, [0.17, 0, 0]);
+      box(k, M.woodDark, w - 0.19, 0.14, 0.11, 0, 2.77, f + 0.99);
+      for (const x of [-w * 0.39, w * 0.39]) {
+        rod(k, M.woodDark, 0.067, [x, 2.21, f + 0.02], [x, 2.76, f + 0.88], 4);
+      }
     }
   }
   door(k, M, f, 0.28, M[style.door], { w: 1.13, h: 2.09, glass: style.porch % 2 === 0 });
@@ -566,7 +756,7 @@ function cottage(k, M, b) {
     windowUnit(k, M, { x, y: 1.73, z: f, w: 0.97, h: 1.08, shutter: fisher ? undefined : M[style.roof], flowers: style.flowers });
   }
   windowUnit(k, M, { x: w / 2, y: 1.81, z: 0.21, ry: PI / 2, w: 0.96, h: 1.05, shutter: M[style.roof] });
-  if (makeRoof === roof) windowUnit(k, M, { y: eaves + 0.57, z: f, w: 0.48, h: 0.50 });
+  if (!cross) windowUnit(k, M, { x: fisher ? w * 0.085 : 0, y: eaves + (fisher ? 0.57 : 0.83), z: f, w: 0.48, h: 0.50 });
 }
 
 // --- Backs and sides ---------------------------------------------------------------------------------
@@ -853,7 +1043,12 @@ const DRAW = {
 
 function drawDecor(k, M, b) {
   const out = WALL_OUT[b.kind] ?? 0;
-  for (const it of decorFor(b)) {
+  for (let it of decorFor(b)) {
+    // The hipped roofs have no gable walls. Move or remove the former attic fixtures.
+    if (b.kind === "generalStore" && it.type === "window" && it.y > 4) continue;
+    if (b.kind === "permitOffice" && it.type === "window" && it.y > 5) continue;
+    if (b.kind === "tackleShop" && it.type === "window" && it.y > 4) continue;
+    if (b.kind === "garage" && it.type === "vent" && it.y > 4.5) it = { ...it, y: 3.93 };
     const draw = DRAW[it.type];
     if (!draw) continue;
     if (it.wall) onWall(k, b, it.wall, it.s, out);

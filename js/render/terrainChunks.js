@@ -5,7 +5,7 @@
 // Roads, trails and paths are painted into the terrain as one continuous textured surface (see roadMask).
 import * as THREE from "three";
 import { MAP } from "../game/map.js";
-import { heightAt, regionAt, waterAt, deckAt, isLandWalkable, slopeAt, islandU } from "../game/terrain.js";
+import { heightAt, regionAt, waterAt, deckAt, isLandWalkable, slopeAt, islandU, roadEdgeAt } from "../game/terrain.js";
 import { createPathTextures } from "./textures.js";
 
 export const CHUNK = 32;
@@ -62,7 +62,7 @@ export function stepOf(cx, cz) {
 // Surface weights preserve the existing palette and topology while letting material transitions follow the field contour.
 const C = hex => new THREE.Color(hex);
 const PAL = {
-  grass: C("#809e58"), grassLight: C("#99ad62"), grassDark: C("#638448"),
+  grass: C("#809e58"), grassLight: C("#99ad62"), grassDark: C("#638448"), dryGrass: C("#a59c60"), hardpack: C("#a58b60"),
   forest: C("#6c8c50"), forestLight: C("#839855"), forestDark: C("#597347"), dirt: C("#84754f"),
   alpine: C("#849667"), alpineLight: C("#9ba06d"), alpineDark: C("#6e8059"),
   sand: C("#dec296"), dune: C("#b9b77b"), gravel: C("#af9e82"), wet: C("#ac8e68"),
@@ -151,7 +151,7 @@ function biomeWeight(x, z, id) {
 
 /**
  * The surface fields at a ground point, written to `out` (12 floats):
- * [patch, forest, alpine, sand,  wet, rock, snow, -,  dirt, dune, gravel, faceTone]. Positive = that surface.
+ * [patch, forest, alpine, sand,  wet, rock, snow, wear, dirt, dune, gravel, faceTone]. Positive = that surface.
  */
 export function fieldsAt(x, z, y, slope, out, o = 0) {
   if (!biomeGrid) buildGrids();
@@ -165,9 +165,9 @@ export function fieldsAt(x, z, y, slope, out, o = 0) {
   // a pebbly gravel bank instead.
   let sand = beachW - 0.5 + wob * 0.5;
   let gravel = -1, wet = -1;
-  if (k === "pond") { sand = Math.max(sand, 1.25 + wob * 0.4 - d); wet = 0.45 - d; }
+  if (k === "pond") { sand = Math.max(sand, 1.23 + (n3 - 0.5) * 1.15 + wob * 0.57 - d); wet = 0.42 + wob * 0.23 - d; }
   else if (k === "lake" && shore.id === "mountainLake") { gravel = 1.5 + wob * 0.8 - d; wet = 0.4 - d; }
-  else if (k === "lake") { sand = Math.max(sand, 1.7 + wob * 0.6 - d); wet = 0.5 - d; }
+  else if (k === "lake") { sand = Math.max(sand, 1.64 + (n3 - 0.5) * 1.12 + wob * 0.7 - d); wet = 0.48 + wob * 0.34 - d; }
   else if (k === "river") { gravel = 1.1 + wob * 0.9 - d; wet = 0.35 - d; }
   else if (k === "sea") { sand = Math.max(sand, 6 - d); wet = 2.4 + wob * 0.8 - d; }
   // An islet in the sea: green crown, a wobbling sand ring, wet sand at the tide line (the open sea is sand all over, so it is overridden here).
@@ -184,10 +184,15 @@ export function fieldsAt(x, z, y, slope, out, o = 0) {
   let snow = Math.min(y - 38 - wob * 10 - n3 * 4, 1.5 - slope);
   // Lingering snow patches on the high ground behind the Mountain Lake and along the northern ridge.
   if (alpineW > 0.5 && z < -258) snow = Math.max(snow, Math.min(y - 17.5 - wob * 5, (n3 - 0.45) * 4, (2.6 - slope) * 3));
+  // Patchy exposed soil in clearings and along road shoulders. This is render-only and also thins the blade cover.
+  const village = biomeWeight(x, z, BIOME_ID.village);
+  const clearing = n3 * 0.65 + n * 0.35;
+  const shoulder = 1 - smooth(0.35, 2.45, roadEdgeAt(x, z));
+  const wear = (clearing - 0.75 + village * 0.075 + shoulder * 0.13) * 2.2;
   const dirt = forestW > 0.5 ? vn(x * 0.42 - 5, z * 0.42 + 11) - 0.84 : -1;
   const dune = Math.min(vn(x * 0.17 + 3, z * 0.26 - 1) - 0.66, (71 - z) / 3, d - 6);
   out[o] = n; out[o + 1] = forestW - 0.5 + wob * 0.45; out[o + 2] = alpineW - 0.5 + wob * 0.45; out[o + 3] = sand;
-  out[o + 4] = wet; out[o + 5] = rock; out[o + 6] = snow; out[o + 7] = 0;
+  out[o + 4] = wet; out[o + 5] = rock; out[o + 6] = snow; out[o + 7] = wear;
   out[o + 8] = dirt; out[o + 9] = dune; out[o + 10] = gravel; out[o + 11] = vn(x * 0.37 + 91, z * 0.37 - 77); // rock facet tone: neighbouring faces share it in clusters
   return out;
 }
@@ -231,7 +236,7 @@ function makeTerrainMaterial(mask, key) {
   if (!surfaceGrain) surfaceGrain = makeSurfaceGrain();
   if (!emptyMask) { emptyMask = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); emptyMask.needsUpdate = true; }
   const m = new THREE.MeshStandardMaterial({ color: "#ffffff", flatShading: true, roughness: 0.92 });
-  m.customProgramCacheKey = () => "world-terrain-pigment-v1";
+  m.customProgramCacheKey = () => "world-terrain-pigment-v2";
   const origin = key === undefined ? new THREE.Vector2(0, 0) : (() => { const { x0, z0 } = chunkBox(key); return new THREE.Vector2(x0 - MASK_MARGIN, z0 - MASK_MARGIN); })();
   m.onBeforeCompile = shader => {
     for (const [k, c] of Object.entries(PAL)) shader.uniforms[`c_${k}`] = { value: c };
@@ -267,18 +272,23 @@ function makeTerrainMaterial(mask, key) {
         float pale = 1.0 - smoothstep(0.22, 0.53, pn);
         float shade = smoothstep(0.49, 0.81, pn);
         vec3 g = mix(mix(c_grass, c_grassLight, pale), c_grassDark, shade);
+        float sunny = smoothstep(0.54, 0.81, grain.r + 0.42 + pale * 0.08);
+        g = mix(g, c_dryGrass, sunny * 0.42);
         vec3 fo = mix(mix(c_forest, c_forestLight, pale), c_forestDark, shade);
         g = mix(g, mix(fo, c_dirt, cover(vFC.x + grain.r * 0.12, 0.11)), cover(vFA.y, 0.18));
         vec3 al = mix(mix(c_alpine, c_alpineLight, pale), c_alpineDark, shade);
         g = mix(g, al, cover(vFA.z, 0.19));
+        float worn = cover(vFB.w + grain.r * 0.17 + grain.g * 0.06, 0.14);
+        g = mix(g, c_hardpack * (1.0 + grain.g * 0.19 + grain.b * 0.25), worn * 0.83);
         float sand = cover(vFA.w + grain.r * 0.19, 0.24);
         float wet = cover(vFB.x + grain.r * 0.18, 0.23);
         float dune = cover(vFC.y, 0.23);
         // Attenuate ripples where the grain is below pixel size.
-        float ripple = dot(vXZ, vec2(7.5, 3.1)) + grain.r * 4.1 + grain.g * 1.15;
-        float rippleShade = sin(ripple) * (1.0 - smoothstep(0.6, 2.6, fwidth(ripple)));
-        float ripplePatch = smoothstep(0.0, 0.30, grain.r + 0.14);
-        vec3 drySand = mix(c_sand, c_dune, dune) * (1.0 + rippleShade * ripplePatch * 0.088);
+        float rippleA = dot(vXZ, vec2(7.5, 3.1)) + grain.r * 5.1 + grain.g * 1.8;
+        float rippleB = dot(vXZ, vec2(3.9, 7.6)) - grain.r * 3.7 + grain.g * 1.4;
+        float windA = smoothstep(0.0, 0.34, grain.r + 0.11) * (1.0 - smoothstep(0.6, 2.6, fwidth(rippleA)));
+        float windB = smoothstep(0.06, 0.30, -grain.r) * (1.0 - smoothstep(0.6, 2.6, fwidth(rippleB)));
+        vec3 drySand = mix(c_sand, c_dune, dune) * (1.0 + sin(rippleA) * windA * 0.09 + sin(rippleB) * windB * 0.055);
         g = mix(g, drySand, sand);
         g = mix(g, c_gravel * (1.0 + grain.b * 0.36), cover(vFC.z, 0.31));
         g = mix(g, c_wet, wet);

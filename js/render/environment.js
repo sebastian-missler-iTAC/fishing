@@ -484,6 +484,7 @@ export function buildHome(M) {
   const std = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, flatShading: true });
   const wallpaper = std("#e3c9a0"), wainscot = std("#647b65"), rugA = std("#53736c"), rugB = std("#d7ad77");
   const quilt = std("#76918a"), quiltB = std("#ecddbf"), brass = std("#cfab63"), felt = std("#294744");
+  const clay = std("#ab6c53"), pottery = std("#7e9892"), linen = std("#e4cda2");
   const fire = new THREE.MeshStandardMaterial({ color: "#ffb347", emissive: "#ff7a1a", emissiveIntensity: 1.6, roughness: 1 });
   k.push(h.cx, 0, h.cz);
   // Dark void around the room so the outside world never shows.
@@ -515,6 +516,22 @@ export function buildHome(M) {
   for (let z = -D / 2 + 0.28; z < D / 2; z += 0.58) {
     k.part(G.box(0.045, 0.78, 0.05), M.woodDark, [-W / 2 + 0.061, 0.43, z]);
   }
+  // Two shelves fit between the framed collections, above the room's walkable aisle.
+  k.push(0.08, 0, -D / 2 + 0.05);
+  for (const y of [1.32, 2.12]) {
+    k.part(G.box(0.85, 0.075, 0.24), M.wood, [0, y, 0.13]);
+    for (const x of [-0.29, 0.29]) k.part(G.box(0.065, 0.19, 0.12), M.woodDark, [x, y - 0.125, 0.075]);
+  }
+  for (let i = 0; i < 5; i++) {
+    const height = 0.17 + (i % 3) * 0.035;
+    k.part(G.box(0.084, height, 0.15), [felt, clay, linen][i % 3],
+      [-0.27 + i * 0.116, 1.36 + height / 2, 0.15], [0, 0, i === 4 ? -0.19 : 0]);
+  }
+  for (const [x, width, height, material] of [[-0.18, 0.097, 0.21, pottery], [0.17, 0.12, 0.165, clay]]) {
+    k.part(G.cyl(width * 0.74, width, height, 7), material, [x, 2.16 + height / 2, 0.16]);
+    k.part(G.cyl(width * 0.77, width * 0.77, 0.034, 7), linen, [x, 2.17 + height, 0.16]);
+  }
+  k.pop();
   // Low east and front walls (sills), with the door gap in front
   k.part(G.box(0.3, 0.55, D + 0.3), wainscot, [W / 2 + 0.15, 0.27, 0]);
   for (const s of [-1, 1]) k.part(G.box(W / 2 - 0.9, 0.55, 0.3), wainscot, [s * (W / 4 + 0.45), 0.27, D / 2 + 0.15]);
@@ -528,6 +545,12 @@ export function buildHome(M) {
   k.part(G.box(0.06, 1.0, 0.08), M.white, [0, 0, 0.08]);
   k.part(G.box(1.3, 0.06, 0.08), M.white, [0, 0, 0.08]);
   k.part(G.box(1.65, 0.1, 0.23), M.woodLight, [0, -0.62, 0.08]);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 5; i++) k.part(G.box(0.079, 0.68 + (i % 3) * 0.04, 0.105), i % 2 ? quiltB : linen,
+      [side * (0.50 + i * 0.071), 0.18, 0.15 + i % 2 * 0.018], [0, 0, side * 0.06]);
+    k.part(G.box(0.35, 0.03, 0.13), rugB, [side * 0.64, -0.055, 0.20]);
+  }
+  k.part(G.box(1.81, 0.062, 0.12), M.woodLight, [0, 0.67, 0.14]);
   k.pop();
   // The wall mirror between the window and the fireplace: an oval in a wooden frame with a little brass hook. Interact to change your look.
   const glass = new THREE.MeshStandardMaterial({ color: "#cfe6e4", roughness: 0.18, metalness: 0.35, emissive: "#9cc4c6", emissiveIntensity: 0.28 });
@@ -567,18 +590,32 @@ export function buildHome(M) {
   for (const z of [-1.1, 0.32, 1.74]) {
     k.part(G.box(0.74, 0.012, 0.74), rugB, [0.2, 0.10, z], [0, Math.PI / 4, 0]);
     k.part(G.box(0.47, 0.014, 0.47), rugA, [0.2, 0.11, z], [0, Math.PI / 4, 0]);
+    for (const side of [-1, 1]) {
+      k.part(G.box(0.26, 0.011, 0.12), quilt, [0.2 + side * 0.47, 0.102, z], [0, side * Math.PI / 4, 0]);
+      k.part(G.box(0.12, 0.011, 0.12), linen, [0.2 + side * 0.69, 0.103, z], [0, Math.PI / 4, 0]);
+    }
   }
   k.push(-3.2, 0, 2.2);
   k.part(G.cyl(0.75, 0.75, 0.1, 12), M.woodLight, [0, 0.85, 0]);
   k.part(G.cyl(0.1, 0.16, 0.8, 8), M.woodDark, [0, 0.42, 0]);
   k.part(G.cyl(0.14, 0.18, 0.2, 8), M.terracotta, [0.15, 1.0, 0]);
   k.part(G.ico(0.18, 0), M.leafStill, [0.15, 1.2, 0]);
+  k.part(G.cyl(0.11, 0.086, 0.13, 8), pottery, [-0.22, 0.965, 0.19]);
+  k.part(G.torus(0.058, 0.018, 4, 9), pottery, [-0.103, 0.972, 0.19]);
+  k.part(G.cyl(0.084, 0.084, 0.008, 8), M.woodDark, [-0.22, 1.027, 0.19]);
+  k.part(G.box(0.32, 0.043, 0.23), clay, [0.19, 0.929, 0.3], [0, 0.19, 0]);
+  k.part(G.box(0.29, 0.025, 0.19), linen, [0.19, 0.95, 0.3], [0, 0.19, 0]);
   for (const [x, z] of [[1.0, 0.1], [-0.9, 0.3]]) { k.part(G.cyl(0.28, 0.24, 0.08, 10), M.wood, [x, 0.5, z]); k.part(G.cyl(0.05, 0.05, 0.46, 5), M.woodDark, [x, 0.23, z]); }
   k.pop();
   k.push(4.3, 0, 2.8);
   k.part(G.box(1.9, 0.5, 2.8), M.wood, [0, 0.3, 0]);
   k.part(G.box(1.8, 0.2, 2.7), quiltB, [0, 0.62, 0]);
   k.part(G.box(1.85, 0.12, 1.8), quilt, [0, 0.74, 0.45]);
+  for (let row = 0; row < 5; row++) for (let col = 0; col < 5; col++) {
+    const material = [quiltB, quilt, pottery, linen, clay][(row * 2 + col * 3 + 1) % 5];
+    k.part(G.box(0.336, 0.018, 0.328), material, [-0.7 + col * 0.35, 0.802, -0.23 + row * 0.345]);
+  }
+  k.part(G.box(1.84, 0.11, 0.055), pottery, [0, 0.759, 1.33]);
   k.part(G.box(1.1, 0.2, 0.55), M.white, [0, 0.78, -1.0]);
   k.part(G.box(2.0, 1.1, 0.14), M.woodDark, [0, 0.6, -1.45]);
   k.pop();
@@ -608,7 +645,7 @@ export function buildHome(M) {
   for (const x of [-1.38, 1.38]) k.part(G.box(0.1, 1.56, 0.17), M.wood, [x, 1.8, 0.09]);
   k.pop();
   k.pop();
-  root.add(batch.build({ noShadow: [M.plank, M.plankDark] }));
+  root.add(batch.build({ noShadow: [M.plank, M.plankDark], bake: true }));
 
   // The cellar hatch in the floor east of the runner: nailed shut under crossed boards until the cellar is dug, then open with a
   // propped lid, a ladder and a warm glow from below. Two small static batches (a few merged meshes), toggled by setCellar.
