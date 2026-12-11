@@ -282,7 +282,7 @@ export function createHuntSession({ game, ui, audio, input, renderer, afterChang
     syncSought(hunt);
     const flashlightActive = game.flashlight && !state.riding && (area === "mine" || ["dusk", "night"].includes(timeBucket(state.timeMs)));
     const safe = !!state.riding || (area === "mine" ? mineSafeAt(state.player.x, state.player.z) : huntLogic.attackSafe(state.player.x, state.player.z));
-    hunt.update(dt, { player: { x: state.player.x, z: state.player.z, facing: state.player.facing, moving: game.walking || (!!state.riding && game.ride.speed > 0.5), vehicle: state.riding || null, speed: state.riding ? game.ride.speed : 0, safe, sneak: !!armedWeapon() && actions.sneak, flashlight: flashlightActive }, wind: area === "mine" ? { dx: 0, dz: 0, speed: 0 } : huntWind(wx, lifeFrame) });
+    hunt.update(dt, { player: { x: state.player.x, z: state.player.z, facing: state.player.facing, moving: game.walking || (!!state.riding && Math.abs(game.ride.speed) > 0.5), vehicle: state.riding || null, speed: state.riding ? Math.abs(game.ride.speed) : 0, safe, sneak: !!armedWeapon() && actions.sneak, flashlight: flashlightActive }, wind: area === "mine" ? { dx: 0, dz: 0, speed: 0 } : huntWind(wx, lifeFrame) });
     if (dt > 0) handleHuntEvents(hunt.events);
     return dt > 0 ? hunt.events : [];
   }

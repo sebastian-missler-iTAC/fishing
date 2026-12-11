@@ -61,7 +61,7 @@ export const TUTORIAL_STEPS = [
   },
   {
     id: "garage", icon: "bike", title: "Peek into Rosa's garage",
-    tip: "Rosa sells bikes and trucks for covering ground faster. Just looking is free.",
+    tip: "Rosa sells bikes and trucks for covering ground faster. Just looking is free. On a bike or truck W accelerates, S brakes and reverses, A and D steer (touch: joystick up, down, left, right).",
     guide: { x: 37.2, z: -17.6, facing: 0.5 }, target: at("garage"),
   },
   {

@@ -3,6 +3,7 @@ import { VEHICLES } from "./content.js";
 import { MAP } from "./map.js";
 import { deckAt, roadEdgeAt, walkGrid, waterAt } from "./terrain.js";
 import { isWalkable, NPCS, PLAYER_RADIUS, PLAYER_SPEED } from "./world.js";
+import { inputToward, stepDrive } from "./vehicleDrive.js";
 
 const GARAGE_YARD = MAP.pois.find(p => p.id === "garagePark");
 const RADII = { bike: PLAYER_RADIUS, truck: 1.2 };
@@ -122,4 +123,26 @@ export function driveVehicle(state, ride, mx, mz, dt, targetDistance = Infinity,
   }
   if (distance === targetDistance) { ride.speed = 0; return true; }
   return false;
+}
+
+/**
+ * Car-style driving (the default; "classic" is driveVehicle above): `input` is { throttle, steer } (see vehicleDrive.js), the
+ * heading is player.facing. Walls, water, parked vehicles and people block like in driveVehicle. `target` {x, z} is a tap
+ * target the vehicle drives to by itself. Returns true when it was reached.
+ */
+export function driveVehicleCar(state, ride, input, dt, target = null, peopleAt = null) {
+  const { player, riding, parked } = state;
+  const vehicle = VEHICLES[riding];
+  const limit = vehicle.offRoadSpeed && roadEdgeAt(player.x, player.z) >= 0 ? vehicle.offRoadSpeed : vehicle.speed;
+  const pose = { x: player.x, z: player.z, heading: player.facing };
+  let arrived = false;
+  if (target) {
+    input = inputToward(pose, target.x, target.z);
+    arrived = input.arrived;
+  }
+  const blocked = (x, z, fx, fz, heading) => !isVehicleWalkable(riding, x, z, parked) ||
+    hitsPeople(riding, { x: fx, z: fz, facing: heading }, x, z, peopleAt);
+  stepDrive(riding, pose, ride, input, dt, PLAYER_SPEED * limit, blocked);
+  player.x = pose.x; player.z = pose.z; player.facing = pose.heading;
+  return arrived;
 }

@@ -304,6 +304,10 @@ export function createUI(handlers) {
   const flyoverToggle = $("flyover-toggle");
   flyoverToggle.checked = handlers.getPrefs().flyovers !== false;
   flyoverToggle.addEventListener("change", () => handlers.setPref("flyovers", flyoverToggle.checked));
+  // Vehicle controls: "car" (default; W/S throttle and brake along the heading, A/D steer) or "classic" (move in the pressed direction).
+  const vehicleSteer = $("vehicle-steer");
+  vehicleSteer.value = handlers.getPrefs().vehicleSteer === "classic" ? "classic" : "car";
+  vehicleSteer.addEventListener("change", () => handlers.setPref("vehicleSteer", vehicleSteer.value));
   // Fullscreen toggle: desktop shell only (window.desktop comes from desktop/preload.js).
   const fullscreenToggle = $("fullscreen-toggle");
   if (window.desktop) {
