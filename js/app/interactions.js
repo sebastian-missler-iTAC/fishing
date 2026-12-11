@@ -250,7 +250,7 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
 
   function dismountVehicle() {
     const { player, riding } = state;
-    const spot = findDismount(state);
+    const spot = findDismount(state, (x, z, fx, fz, r) => life.blocked(x, z, fx, fz, r));
     if (!spot) { ui.toast("Move to open ground to get off"); return; }
     state.parked[riding] = { x: player.x, z: player.z, facing: player.facing };
     Object.assign(player, spot);
@@ -308,6 +308,7 @@ export function createInteractions({ game, ui, audio, input, renderer, life, gam
       case "guide": talkToGuide(); break;
       case "villager": {
         const { line, clue } = life.talk(it.id, state, weatherNow());
+        game.talkWith = line ? it.id : null; // the villager stops and faces you while the dialog is open
         if (line) ui.openSpeech(it.name, line, it.outfit);
         if (clue) learnClue(clues.speciesById(clue.speciesId), clue.facts, { queue: true, source: { kind: "person", name: it.name } });
         break;

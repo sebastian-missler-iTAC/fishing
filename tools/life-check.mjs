@@ -275,6 +275,161 @@ for (const seed of SEEDS) {
   console.log(`Wren: ${trips.length} tour walks x 3 modes, ${w.steps} frames, max speed in view ${w.speed.toFixed(2)} u/s (limit ${GUIDE_HURRY}), turn up to ${w.turn.toFixed(1)} rad/s`);
 }
 
+// --- Crowd: nobody walks through anybody, the roads have lanes, nobody stands around all day ---------------------------------------
+// The whole cast every 0.25 s over several days: the scheduled poses (raw), then what the game draws (follow() plus the separation pass
+// of lifeSeparation.js). Overlap = two bodies closer than 0.7 u; a planned gathering stands at a normal distance, so it is no exception.
+{
+  const { follow } = await import("../js/game/life.js");
+  const { separate, SEP_RATE } = await import("../js/game/lifeSeparation.js");
+  const { laneOffset } = await import("../js/game/lifeRoutes.js");
+  const { NPCS, NPC_RADIUS } = await import("../js/game/world.js");
+  const FINE = 0.25, CROWD_DAYS = Math.min(DAYS, 4), OVERLAP = 0.7;
+  const c = { frames: 0, pairSamples: 0, rawOverlap: 0, drawnOverlap: 0, keeperOverlap: 0, maxDrawnSpeed: 0, maxSep: 0, offGround: 0, worst: 9 };
+  const laneStats = { n: 0, sum: 0, sumSq: 0, right: 0, laned: 0, routes: 0 };
+  const idleStats = new Map();
+  for (const seed of SEEDS) {
+    const actors = makeCast(seed);
+    for (let day = 1; day <= DAYS; day++) {
+      const weathers = dayWeathers(seed, day);
+      for (const actor of actors) planActor(actor, day, seed, weathers, actors);
+      for (const actor of actors) for (const seg of actor.plan.segs) if (seg.route && !actor.role.vehicle && seg.route.length > 8) { laneStats.routes++; if (seg.lane) { laneStats.laned++; if ((seg.lane.side ?? 0) < -0.1) laneStats.right++; } }
+      // Idle: standing still doing nothing (not a job, not a planned conversation, not indoors) in the daytime.
+      for (const actor of actors) {
+        if (!actor.homed) continue;
+        const e = idleStats.get(actor.id) ?? { idle: 0, day: 0 };
+        for (const seg of actor.plan.segs) {
+          const from = Math.min(seg.t0, NIGHTFALL), to = Math.min(seg.t1, NIGHTFALL);
+          if (to > from && !seg.route && !seg.hidden && !seg.gather && seg.activity === "idle") e.idle += to - from;
+        }
+        e.day += NIGHTFALL;
+        idleStats.set(actor.id, e);
+      }
+      if (day > CROWD_DAYS) continue;
+      const raw = actors.map(() => ({}));
+      const sims = actors.map(actor => ({ actor, shown: null, sep: { x: 0, z: 0 }, last: null }));
+      for (let t = 0; t < DAY_S; t += FINE) {
+        const items = [], rawSeen = [];
+        for (let i = 0; i < actors.length; i++) {
+          const sim = sims[i], actor = actors[i];
+          if (!scheduledPose(actor, t, raw[i])) { sim.shown = null; sim.last = null; continue; }
+          const cycling = Boolean(actor.role.vehicle);
+          const out = follow(sim, { x: raw[i].x, z: raw[i].z, facing: raw[i].facing, moving: raw[i].moving, activity: raw[i].activity, speed: raw[i].pace }, FINE, cycling);
+          items.push({ sim, x: out.x, z: out.z, facing: out.facing, rider: cycling, sep: sim.sep });
+          rawSeen.push({ x: raw[i].x, z: raw[i].z });
+          // Lane spread of walkers on a road: lateral offset from the route line.
+          if (!cycling && raw[i].moving) {
+            const seg = actor.plan.segs.find(s => s.t0 <= t && t < s.t1);
+            if (seg?.lane && seg.route) {
+              const span = seg.t1 - seg.t0, travelled = Math.min(seg.route.length, Math.max(0, (t - seg.t0) / span * seg.route.length));
+              const o = laneOffset(seg.lane, travelled, seg.route.length);
+              laneStats.n++; laneStats.sum += o; laneStats.sumSq += o * o;
+            }
+          }
+        }
+        separate(items, NPCS.map(n => ({ x: n.x, z: n.z, r: NPC_RADIUS })), FINE);
+        c.frames++;
+        for (const it of items) {
+          const x = it.x + it.sep.x, z = it.z + it.sep.z, last = it.sim.last;
+          c.maxSep = Math.max(c.maxSep, Math.hypot(it.sep.x, it.sep.z));
+          if (!solid(x, z)) c.offGround++;
+          if (last) c.maxDrawnSpeed = Math.max(c.maxDrawnSpeed, Math.hypot(x - last.x, z - last.z) / FINE - (it.rider ? 6.2 : 2.2));
+          it.sim.last = { x, z };
+          for (const n of NPCS) if (Math.hypot(x - n.x, z - n.z) < 0.5) c.keeperOverlap++;
+        }
+        for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+          c.pairSamples++;
+          if (Math.hypot(rawSeen[i].x - rawSeen[j].x, rawSeen[i].z - rawSeen[j].z) < OVERLAP) c.rawOverlap++;
+          const d = Math.hypot(items[i].x + items[i].sep.x - items[j].x - items[j].sep.x, items[i].z + items[i].sep.z - items[j].z - items[j].sep.z);
+          c.worst = Math.min(c.worst, d);
+          if (d < OVERLAP) c.drawnOverlap++;
+        }
+      }
+    }
+  }
+  const sd = Math.sqrt(Math.max(0, laneStats.sumSq / Math.max(1, laneStats.n) - (laneStats.sum / Math.max(1, laneStats.n)) ** 2));
+  console.log(`crowd: ${c.frames} frames x ${SEEDS.length} seeds; body pairs closer than ${OVERLAP}: scheduled ${c.rawOverlap}, drawn ${c.drawnOverlap} (of ${c.pairSamples} pair samples), closest drawn pair ${c.worst.toFixed(2)}, keeper overlaps ${c.keeperOverlap}, max nudge ${c.maxSep.toFixed(2)}, drawn speed over cap at most ${Math.max(0, c.maxDrawnSpeed).toFixed(2)}`);
+  console.log(`lanes: ${laneStats.laned}/${laneStats.routes} long walks have a lane (${laneStats.right} on the right), lateral offset on road walks: mean ${(laneStats.sum / Math.max(1, laneStats.n)).toFixed(2)}, std ${sd.toFixed(2)} (${laneStats.n} samples)`);
+  if (c.drawnOverlap > c.pairSamples * 0.0002) fail(`crowd: ${c.drawnOverlap} drawn body overlaps (limit ${(c.pairSamples * 0.0002).toFixed(0)})`);
+  if (c.keeperOverlap > 0) fail(`crowd: ${c.keeperOverlap} samples inside a shopkeeper`);
+  if (c.offGround) fail(`crowd: ${c.offGround} nudged poses off walkable land`);
+  if (c.maxDrawnSpeed > SEP_RATE + 0.15) fail(`crowd: separation makes bodies faster than the cap by ${c.maxDrawnSpeed.toFixed(2)} u/s`);
+  if (sd < 0.25) fail(`lanes: lateral spread on shared roads only ${sd.toFixed(2)} (want >= 0.25)`);
+  if (laneStats.right < laneStats.laned * 0.95) fail(`lanes: only ${laneStats.right}/${laneStats.laned} lanes keep right`);
+  let worstIdle = null;
+  for (const [id, e] of idleStats) {
+    const share = e.idle / e.day;
+    if (!worstIdle || share > worstIdle.share) worstIdle = { id, share };
+    if (share > 0.45) fail(`stale: ${id} stands idle ${Math.round(share * 100)}% of the daytime (limit 45%)`);
+  }
+  console.log(`idle standing (daytime, jobs and conversations excluded): worst ${worstIdle.id} ${Math.round(worstIdle.share * 100)}%, ${[...idleStats].map(([id, e]) => `${id} ${Math.round(100 * e.idle / e.day)}`).join(" ")}`);
+}
+
+// --- Solid people: the player stops at villagers and riders, never pushes them and slides along -----------------------------------
+{
+  const { PERSON_RADIUS, RIDER_RADIUS, RIDER_LENGTH, blockedByShapes, shapeOf, penetration, shiftOutOfCircle } = await import("../js/game/npcCollide.js");
+  const PR = 0.45, DT = 1 / 60;
+  const person = shapeOf({ x: 0, z: 0, facing: 0 });
+  const rider = shapeOf({ x: 0, z: 0, facing: Math.PI / 2, vehicle: "bike" });
+  if (person.r !== PERSON_RADIUS || rider.r !== RIDER_RADIUS || Math.abs(rider.bx - rider.ax - RIDER_LENGTH) > 1e-6) fail("collide: shape sizes");
+  if (!blockedByShapes([person], 0.8, 0, PR)) fail("collide: a step into a person is blocked");
+  if (blockedByShapes([person], 0.95, 0, PR)) fail("collide: a step just clear of a person is free");
+  if (!blockedByShapes([rider], 0, 1.4, PR) === false) fail("collide: the capsule's long side reaches 0.95 sideways");
+  if (blockedByShapes([rider], 0, 1.0, PR)) fail("collide: clear of the capsule's side"); // the capsule lies along x; z = 1.0 is clear
+  if (!blockedByShapes([rider], 1.1, 0.3, PR)) fail("collide: capsule end");
+  if (!blockedByShapes([rider], 0.6, 0.6, PR)) fail("collide: capsule side");
+  if (blockedByShapes([person], 0.7, 0, PR, 0.6, 0)) fail("collide: stepping away while touching is allowed");
+  if (!blockedByShapes([person], 0.6, 0, PR, 0.7, 0)) fail("collide: stepping deeper is blocked");
+  const push = shiftOutOfCircle(person, 0.5, 0, PR);
+  if (!(push.x < 0) || penetration(shapeOf({ x: 0 + push.x, z: 0, facing: 0 }), 0.5, 0, PR) > 1e-6) fail("collide: shift out of a circle moves the shape away until it is clear");
+  // The player walks at standing, approaching, crossing, riding and fleeing bodies from every side. He never sinks in, and when a
+  // body walks into him it is the drawn body that shifts out (a little each frame), never the player.
+  let deepest = 0, stopped = 0, frames = 0, biggestShift = 0, slid = 0, worstMode = "";
+  const slide = [0, 0.6, -0.6, 1.2, -1.2];
+  const place = (mode, t) => {
+    if (mode === "standing") return { x: 0, z: 0, facing: 0 };
+    if (mode === "approaching") return { x: 0, z: 3 - t * 0.9, facing: Math.PI };
+    if (mode === "crossing") return { x: -5 + t * 1.4, z: 0.2, facing: Math.PI / 2 };
+    if (mode === "bike-crossing") return { x: -9 + t * 4.2, z: -0.2, facing: Math.PI / 2, vehicle: "bike" };
+    return { x: 0, z: -t * 0.9, facing: Math.PI }; // fleeing
+  };
+  for (const mode of ["standing", "approaching", "crossing", "bike-crossing", "fleeing"]) {
+    for (let angle = 0; angle < 360; angle += 30) {
+      const a = angle * Math.PI / 180;
+      const p = { x: 6 * Math.sin(a), z: 6 * Math.cos(a) };
+      let shown = null; // the body's drawn shape after the last shift
+      for (let t = 0; t < 14; t += DT) {
+        const sched = place(mode, t);
+        const ux = -p.x, uz = -p.z, len = Math.hypot(ux, uz), step = 3.4 * DT;
+        const body = shapeOf({ ...sched, x: sched.x + (shown?.dx ?? 0), z: sched.z + (shown?.dz ?? 0) });
+        if (len > 0.05) {
+          let moved = false;
+          for (const s of slide) {
+            const cs = Math.cos(s), sn = Math.sin(s);
+            const nx = p.x + (ux / len * cs - uz / len * sn) * step, nz = p.z + (ux / len * sn + uz / len * cs) * step;
+            if (!blockedByShapes([body], nx, nz, PR, p.x, p.z)) { p.x = nx; p.z = nz; moved = true; if (s) slid++; break; }
+          }
+          if (!moved) stopped++;
+        }
+        frames++;
+        // The drawn body is the scheduled one shifted out of the player (no nudge when it is clear).
+        const raw = shapeOf(sched), shift = shiftOutOfCircle(raw, p.x, p.z, PR);
+        const before = shown ?? { dx: 0, dz: 0 };
+        shown = { dx: shift.x, dz: shift.z };
+        // (A body whose centre passes exactly through the player's is a degenerate case the real villager steers clear of.)
+        if (Math.hypot(sched.x - p.x, sched.z - p.z) > 0.5) {
+          const jump = Math.hypot(shown.dx - before.dx, shown.dz - before.dz);
+          if (jump > biggestShift) { biggestShift = jump; worstMode = `${mode} from ${angle} deg at t=${t.toFixed(2)}`; }
+        }
+        deepest = Math.max(deepest, penetration(shapeOf({ ...sched, x: sched.x + shift.x, z: sched.z + shift.z }), p.x, p.z, PR));
+      }
+    }
+  }
+  console.log(`player vs people: ${frames} frames of walking into standing, approaching, crossing, riding and fleeing bodies; deepest overlap after the step ${deepest.toExponential(1)} u, ${stopped} blocked and ${slid} sliding frames, a body's drawn shift changes by at most ${biggestShift.toFixed(2)} u per frame`);
+  if (deepest > 0.02) fail(`collide: a body and the player overlap by ${deepest.toFixed(3)} u`);
+  if (biggestShift > 0.4) fail(`collide: a body is shifted ${biggestShift.toFixed(2)} u in one frame (${worstMode})`);
+  if (!stopped || !slid) fail("collide: the player should both stop and slide in the test");
+}
+
 // --- Village pets: the dog and the chickens at cottage7 never vanish, never enter a wall, run a short way and come back -----
 {
   const { createFauna } = await import("../js/game/fauna.js");

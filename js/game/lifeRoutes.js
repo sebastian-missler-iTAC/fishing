@@ -197,14 +197,14 @@ export function routeAt(route, traveled, out) {
 }
 
 // --- Walking lane: a slow sideways wander so two walkers on the same road never share one exact line -------------------
-/** Random wander parameters (amplitude in units, two slow sine waves along the route). */
-export function makeLane(rng, amp = 0.34) {
-  return { amp: rng.range(amp * 0.35, amp), k1: rng.range(0.14, 0.3), p1: rng.range(0, TAU), k2: rng.range(0.4, 0.8), p2: rng.range(0, TAU) };
+/** Random wander parameters (amplitude in units, two slow sine waves along the route) around a fixed lane: `side` units to the right of travel (right-hand traffic, so opposing walkers use opposite sides of a road). */
+export function makeLane(rng, amp = 0.34, side = 0) {
+  return { amp: rng.range(amp * 0.35, amp), k1: rng.range(0.14, 0.3), p1: rng.range(0, TAU), k2: rng.range(0.4, 0.8), p2: rng.range(0, TAU), side: -side };
 }
 /** The sideways offset (to the right of travel) `s` units into a route of `length`; zero at both ends. */
 export function laneOffset(lane, s, length) {
   const ramp = Math.min(1, s / 3, (length - s) / 3);
-  return ramp <= 0 ? 0 : lane.amp * ramp * (0.7 * Math.sin(lane.k1 * s + lane.p1) + 0.3 * Math.sin(lane.k2 * s + lane.p2));
+  return ramp <= 0 ? 0 : ramp * ((lane.side ?? 0) + lane.amp * (0.7 * Math.sin(lane.k1 * s + lane.p1) + 0.3 * Math.sin(lane.k2 * s + lane.p2)));
 }
 const laneA = {}, laneB = {};
 /**
@@ -214,8 +214,8 @@ const laneA = {}, laneB = {};
 export function applyLane(route, lane, s, pose) {
   const o = laneOffset(lane, s, route.length);
   if (!o) return pose;
-  routeAt(route, Math.max(0, s - 1.5), laneA);
-  routeAt(route, Math.min(route.length, s + 1.5), laneB);
+  routeAt(route, Math.max(0, s - 3), laneA);
+  routeAt(route, Math.min(route.length, s + 3), laneB);
   const dx = laneB.x - laneA.x, dz = laneB.z - laneA.z, len = Math.hypot(dx, dz);
   if (len < 0.01) return pose;
   pose.x += dz / len * o;
@@ -225,10 +225,14 @@ export function applyLane(route, lane, s, pose) {
 /** Does a wander lane keep a route's walkers on dry, clear ground (samples every 20 cm)? */
 export function laneFits(route, lane) {
   const p = {};
+  let lastX = NaN, lastZ = NaN;
   for (let s = 0.4; s < route.length; s += 0.2) {
     routeAt(route, s, p);
     applyLane(route, lane, s, p);
     if (!isLandWalkable(p.x, p.z)) return false;
+    // A lane around a tight corner must not make the walker faster than the walk itself (the outside of a bend is longer).
+    if (Number.isFinite(lastX) && Math.hypot(p.x - lastX, p.z - lastZ) > 0.2 * 1.25) return false;
+    lastX = p.x; lastZ = p.z;
   }
   return true;
 }

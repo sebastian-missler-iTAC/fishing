@@ -1403,7 +1403,7 @@ export function createRenderer(canvas) {
     syncPerson(P);
     ambience.update(state, camLook, elapsed, dt, weather, life?.wind ?? 0.3, lamps);
     renderer.render(scene, camera);
-    return { footstep, lightning, lifeEvents: lifeView.events, guide: { x: guide.pos.x, z: guide.pos.z, walking: guide.walking } };
+    return { footstep, lightning, lifeEvents: lifeView.events, guide: { x: guide.pos.x, z: guide.pos.z, walking: guide.walking, visible: guide.rig.root.visible } };
   }
 
   resize();

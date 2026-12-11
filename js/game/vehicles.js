@@ -61,7 +61,7 @@ export function defaultParking(state, id) {
   return null;
 }
 
-export function findDismount(state) {
+export function findDismount(state, peopleAt = null) {
   const { riding, player, parked } = state;
   if (player.area !== "land" || !Object.hasOwn(RADII, riding)) return null;
   const radius = RADII[riding];
@@ -70,14 +70,21 @@ export function findDismount(state) {
     for (const offset of offsets) {
       const angle = player.facing + offset;
       const x = player.x + Math.sin(angle) * distance, z = player.z + Math.cos(angle) * distance;
-      if (isWalkable(x, z, "land") && isDry(x, z) && !nearParked(x, z, PLAYER_RADIUS, parked, riding)) return { x, z };
+      if (isWalkable(x, z, "land") && isDry(x, z) && !nearParked(x, z, PLAYER_RADIUS, parked, riding) && !peopleAt?.(x, z, x, z, PLAYER_RADIUS)) return { x, z };
     }
   }
   return null;
 }
 
+/** Does the vehicle's body (its circles along the facing) at (x, z), coming from the player's current spot, run into a person? */
+function hitsPeople(id, player, x, z, peopleAt) {
+  if (!peopleAt) return false;
+  const sx = Math.sin(player.facing), sz = Math.cos(player.facing);
+  return BODY[id].some(([off, r]) => peopleAt(x + sx * off, z + sz * off, player.x + sx * off, player.z + sz * off, r));
+}
+
 /** Step the rider's land pose. Returns true when a click target has been reached or blocked. */
-export function driveVehicle(state, ride, mx, mz, dt, targetDistance = Infinity) {
+export function driveVehicle(state, ride, mx, mz, dt, targetDistance = Infinity, peopleAt = null) {
   const { player, riding, parked } = state;
   const vehicle = VEHICLES[riding];
   const input = Math.min(1, Math.hypot(mx, mz));
@@ -108,7 +115,8 @@ export function driveVehicle(state, ride, mx, mz, dt, targetDistance = Infinity)
   const dx = Math.sin(player.facing) * step, dz = Math.cos(player.facing) * step;
   for (let i = 0; i < steps; i++) {
     const x = player.x + dx, z = player.z + dz;
-    if (!isVehicleWalkable(riding, x, z, parked)) { ride.speed = 0; return true; }
+    // People are solid: a bike or truck stops against a villager or a cyclist and never runs one over (only wildlife is hit).
+    if (!isVehicleWalkable(riding, x, z, parked) || hitsPeople(riding, player, x, z, peopleAt)) { ride.speed = 0; return true; }
     player.x = x;
     player.z = z;
   }

@@ -220,7 +220,8 @@ export function planActor(actor, day, seed, weathers, actors, early = 0) {
     const b = bucketOf(t);
     if (b !== bucket) { bucket = b; rng = seeded(seed, day, actor.index, b, WEATHER_ID[weathers[b]]); }
   };
-  const seg = (dur, props) => { segs.push({ t0: t, t1: t + dur, route: null, x: at.x, z: at.z, facing: 0, activity: "idle", hidden: false, pace: 0, place: last, ...props }); t += dur; };
+  let gathering = false; // inside attend(): a planned conversation, not idle standing
+  const seg = (dur, props) => { segs.push({ t0: t, t1: t + dur, route: null, x: at.x, z: at.z, facing: 0, activity: "idle", hidden: false, pace: 0, place: last, gather: gathering, ...props }); t += dur; };
   const stay = (dur, activity = "idle", facing = 0, hidden = false) => { if (dur > 0) seg(Math.max(dur, 0.25), { activity, facing, hidden }); };
   const pace = () => actor.speed * rng.range(0.92, 1.08) * [1, 0.97, 0.9, 0.8][WEATHER_ID[weathers[Math.max(0, bucket)]]];
   const moveAct = role.vehicle ? "ride" : role.moving ?? "walk";
@@ -236,8 +237,17 @@ export function planActor(actor, day, seed, weathers, actors, early = 0) {
     const route = routeTo(to);
     if (!route) return false;
     const p = pace();
-    let lane = route.length > 8 ? makeLane(rng) : null;
-    if (lane && !laneFits(route, lane)) lane = null;
+    // Right-hand traffic: each walker keeps to its own lane right of the road's line (opposing walkers pass on opposite sides),
+    // narrowing it where the ground does not allow it, then falling back to the plain wander.
+    let lane = null;
+    if (route.length > 8) {
+      const side = (actor.laneSide ?? 0.5) * rng.range(0.85, 1.15);
+      for (const share of [1, 0.55, 0.25, 0]) {
+        lane = makeLane(rng, 0.34, side * share);
+        if (laneFits(route, lane)) break;
+        lane = null;
+      }
+    }
     seg(route.length / p + WALK_RAMP, { route, pace: p, activity: moveAct, place, ramp: WALK_RAMP, lane });
     at = route.end;
     return true;
@@ -267,7 +277,7 @@ export function planActor(actor, day, seed, weathers, actors, early = 0) {
     while (t < end - 1.5) {
       if (act === "idle" && rng.next() < 0.4) face = lookAround();
       stay(Math.min(end - t, rng.range(12, 40)), act, face);
-      if (t < end - 14 && rng.next() < (role.lively ? 0.8 : 0.3)) stroll(spot, 1.2, role.lively ? 4.5 : 3);
+      if (t < end - 14 && rng.next() < (role.lively ? 0.8 : 0.5)) stroll(spot, 1.2, role.lively ? 4.5 : 3);
     }
   };
 
@@ -310,7 +320,7 @@ export function planActor(actor, day, seed, weathers, actors, early = 0) {
     const near = poi.spots.filter(s => distance(s, at) > 1.5);
     const spot = rng.pick(near.length ? near : poi.spots);
     if (!walkTo(spot, key)) { stay(Math.min(cap, 15), "idle", lookAround()); return; }
-    const dur = Math.min(cap - (t - started), rng.range(45, 150) * scale);
+    const dur = Math.min(cap - (t - started), rng.range(30, 100) * scale);
     if (dur >= 6) standAt(dur, poi, spot, key);
   }
 
@@ -321,11 +331,13 @@ export function planActor(actor, day, seed, weathers, actors, early = 0) {
     const reach = (role.radius ?? 3) + 1.5;
     last = "work";
     if (!stops.length && distance(at, actor.work) > reach && !walkTo(actor.work, "work")) { stay(Math.min(dur, 20), role.activity ?? "idle", workFacing ?? lookAround()); return; }
-    const rest = role.rest ? [role.rest * 0.6, role.rest * 2.2] : role.pause ?? [14, 46];
+    const rest = role.rest ? [role.rest * 0.6, role.rest * 2.2] : role.pause ?? [8, 26];
     const activity = role.activity ?? "idle";
     while (t < end - 3) {
       const piece = Math.min(end - t, rng.range(...rest));
-      if (activity === "idle" || rng.next() < 0.2) stay(piece, "idle", workFacing ?? lookAround());
+      // Plain standing is kept short: nobody plants themselves for a whole day (about half the pauses are skipped on the move).
+      if (activity === "idle" && rng.next() < 0.5) { /* keep walking */ }
+      else if (activity === "idle" || rng.next() < 0.2) stay(piece, "idle", workFacing ?? lookAround());
       else stay(piece, activity, workFacing ?? lookAround());
       if (t >= end - 6) break;
       if (stops.length) {
@@ -356,11 +368,13 @@ export function planActor(actor, day, seed, weathers, actors, early = 0) {
       return;
     }
     if (!walkTo(slot, g.id)) return;
+    gathering = true;
     if (t < g.start) stay(g.start - t, "idle", slot.facing);
     const end = g.start + g.dur;
     for (let k = 0; t < end - 0.5; k++) {
       stay(Math.min(GATHER_SLOT, end - t), k % slot.n === slot.i ? "talk" : "idle", slot.facing);
     }
+    gathering = false;
   }
 
   const away = () => {
@@ -397,7 +411,12 @@ export function planActor(actor, day, seed, weathers, actors, early = 0) {
     for (let guard = 0; t < NIGHTFALL - 4 && guard < 600; guard++) {
       tick();
       const bucketEnd = Math.min(NIGHTFALL, (bucket + 1) * BUCKET_S);
-      if (away()) { last = "away"; at = actor.work; stay(bucketEnd - t, "idle", 0, true); continue; }
+      // (A visitor does not vanish for the last few seconds of a bucket: it would reappear at its ground metres away.)
+      if (away()) {
+        if (bucketEnd - t < 6) stay(bucketEnd - t, "idle", workFacing ?? 0);
+        else { last = "away"; at = actor.work; stay(bucketEnd - t, "idle", 0, true); }
+        continue;
+      }
       const dur = Math.min(rng.range(60, 200), bucketEnd - t);
       if (dur < 6) { stay(dur, role.activity ?? "idle", workFacing ?? 0); continue; }
       workBlock(dur);
