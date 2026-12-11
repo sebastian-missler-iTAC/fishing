@@ -251,7 +251,7 @@ function buildTile(tx, tz) {
     fieldsAt(x, z, heightAt(x, z), 0, surface);
     const bare = Math.max(surface[3], surface[4]);
     if (!reed || shore.kind === "sea") {
-      if (bare > -0.3 || random.next() < smooth(-1.4, -0.3, bare)) continue;
+      if (bare > -0.3 || random.next() < smooth(-0.55, -0.3, bare) * 0.8) continue;
     }
     if (roadEdgeAt(x, z) < .45 || (roadEdgeAt(x, z) < .68 && random.next() < .72)) continue;
     const height = heightAt(x, z);
