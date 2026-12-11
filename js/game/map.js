@@ -159,34 +159,34 @@ export const MAP = {
     { id: "trail_cove", kind: "trail", width: 2.5, points: [[-96, 80], [-120, 84], [-146, 85]] },
 
     // --- Village paths (~1.8) ---
-    // Short open lanes link the rows of homes to the plaza and shop approaches.
-    { id: "lane_hearth", kind: "path", courtyard: true, width: 2.25, points: [[-18.2, -8.1], [-17.2, -10.6], [-16.35, -12.1]] },
-    { id: "lane_north", kind: "path", courtyard: true, width: 2.0, points: [[1.0, -18.2], [6.8, -13.1], [10.5, -12.5], [16.4, -11.9]] },
-    { id: "lane_market", kind: "path", courtyard: true, width: 2.8, points: [[11.0, 7.3], [18.4, 7.8], [25.2, 8.3], [31.9, 6.5], [34.3, -4.5]] },
-    { id: "lane_tackle_yard", kind: "path", courtyard: true, width: 2.45, points: [[23.4, 25.0], [24.9, 22.6], [25.2, 20.25]] },
-    { id: "lane_market_south", kind: "path", courtyard: true, width: 2.15, points: [[8.9, 9.0], [8.8, 15.4], [8.7, 23.1], [10.2, 25.0]] },
-    { id: "lane_baker", kind: "path", courtyard: true, width: 2.3, points: [[-9.2, 9.0], [-12.4, 13.4], [-17.2, 14.6], [-22.0, 17.1], [-27.4, 14.3], [-29.4, 11.6]] },
+    // Neighborhood lanes meet the main roads. Short door paths branch off these shared spines.
+    { id: "lane_hearth", kind: "path", courtyard: true, width: 2.05, points: [[-25, -4.5], [-28.8, -9.0], [-29.6, -17.0], [-29.6, -21.6], [-22.0, -21.6], [-21.0, -34.8], [-21.0, -37.0]] },
+    { id: "lane_north", kind: "path", courtyard: true, width: 2.1, points: [[1.7, -29.8], [5.4, -28.7], [5.4, -16.3], [8.4, -12.1], [16.4, -11.9]] },
+    { id: "lane_market", kind: "path", courtyard: true, width: 2.15, points: [[9.0, 7.6], [16.0, 7.4], [28.2, 7.4], [32.0, 4.9], [34.3, -4.5]] },
+    { id: "lane_market_south", kind: "path", courtyard: true, width: 2.1, points: [[9.0, 9.0], [8.7, 14.0], [8.7, 23.3], [10.2, 25.0]] },
+    { id: "lane_baker", kind: "path", courtyard: true, width: 2.15, points: [[-12.4, 13.4], [-17.2, 15.2], [-23.7, 17.1], [-27.4, 14.3], [-29.4, 11.6]] },
     { id: "lane_store_yard", kind: "path", courtyard: true, width: 2.2, points: [[20.0, -12.5], [25.2, -12.8], [30.1, -14.1], [36.4, -12.2], [37.6, -8.6]] },
-    { id: "path_home", kind: "path", width: 1.8, points: [[-9, -4], [-18, -8], [-24, -12]] },
-    { id: "path_townhall", kind: "path", width: 1.8, points: [[1, -18], [-10, -19]] },
-    { id: "path_store", kind: "path", width: 1.8, points: [[14, -2], [20, -12]] },
-    { id: "path_tackle", kind: "path", width: 1.8, points: [[9, 6], [16, 8], [22, 10]] },
-    { id: "path_bakery", kind: "path", width: 1.8, points: [[-9, 9], [-12, 12.6], [-16, 12.6]] },
+    { id: "lane_tackle_yard", kind: "path", courtyard: true, width: 2.25, points: [[22.4, 25.0], [22.2, 21.3], [22.1, 17.35]] },
+    { id: "path_home", kind: "path", width: 1.8, points: [[-9, -4], [-18, -8], [-24, -10.3], [-24, -12.7]] },
+    { id: "path_townhall", kind: "path", width: 1.8, points: [[1, -18], [-7.8, -18.6], [-10, -19.3], [-10, -21.0]] },
+    { id: "path_store", kind: "path", width: 1.8, points: [[14, -2], [20, -9], [20, -13.1]] },
+    { id: "path_tackle", kind: "path", width: 1.8, points: [[22, 7.4], [22, 10.65]] },
+    { id: "path_bakery", kind: "path", width: 1.8, points: [[-9, 9], [-12.4, 13.4], [-15.8, 13.1], [-16, 11.25]] },
     { id: "path_pond", kind: "path", width: 1.8, points: [[-20, -3], [-26, 4], [-30, 10]] },
-    { id: "path_inn", kind: "path", width: 1.8, points: [[-10, 40], [-10, 35.46]] },
+    { id: "path_inn", kind: "path", width: 1.8, points: [[1.4, 37.0], [-4.3, 39.2], [-10.0, 40.1], [-10.0, 34.35]] },
     { id: "path_west", kind: "path", width: 1.8, points: [[-30, -6], [-44, 4], [-58, 8]] },
     { id: "path_north_west", kind: "path", width: 1.8, points: [[2, -36], [-14, -36], [-32, -38]] },
-    { id: "path_windmill", kind: "path", width: 1.8, points: [[-58, -23], [-50, -34]] },
-    { id: "path_c2", kind: "path", width: 1.8, points: [[-50, -14], [-44, -20]] },
-    { id: "path_c4", kind: "path", width: 1.8, points: [[3, -44], [14, -44]] },
-    { id: "path_east_homes", kind: "path", width: 1.8, points: [[3, 25], [24, 25], [37, 22]] },
-    { id: "path_c6", kind: "path", width: 1.8, points: [[24, 25], [31, 36]] },
-    { id: "path_c7", kind: "path", width: 1.8, points: [[1, 40], [-24, 42]] },
-    { id: "path_c9", kind: "path", width: 1.8, points: [[-1, 48], [10, 50]] },
-    { id: "path_c10", kind: "path", width: 1.8, points: [[58, -10], [58, 2]] },
+    { id: "path_windmill", kind: "path", width: 1.8, points: [[-58, -23], [-52.6, -29], [-48.4, -33.0], [-46.75, -36.45]] },
+    { id: "path_c2", kind: "path", width: 1.8, points: [[-50, -14], [-45.3, -18.6], [-41.1, -21.4]] },
+    { id: "path_c4", kind: "path", width: 1.8, points: [[3, -44], [11.4, -41.7], [16.4, -41.6], [17.45, -43.3]] },
+    { id: "path_east_homes", kind: "path", width: 1.8, points: [[4.5, 25], [24, 25], [35.7, 25], [41.0, 22.65]] },
+    { id: "path_c6", kind: "path", width: 1.8, points: [[24, 25], [30.5, 34.3], [32, 38.25]] },
+    { id: "path_c7", kind: "path", width: 1.8, points: [[1, 40], [-10.0, 40.1], [-24, 42], [-30, 42.25]] },
+    { id: "path_c9", kind: "path", width: 1.8, points: [[-6, 48], [6.8, 48.5], [12.4, 47.15], [15.0, 47.75], [15.0, 49.22]] },
+    { id: "path_c10", kind: "path", width: 1.8, points: [[58, -10], [58, 3.2]] },
     { id: "path_dock", kind: "path", width: 1.8, points: [[-2, 80], [-2, 93]] },
     { id: "path_old_pier", kind: "path", width: 1.8, points: [[-70, 77], [-70, 92]] },
-    { id: "path_boathouse", kind: "path", width: 1.8, points: [[8, 79], [12, 84]] },
+    { id: "path_boathouse", kind: "path", width: 1.8, points: [[13.4, 78.6], [14, 81.8], [14, 84.7]] },
     { id: "path_island_bridge", kind: "path", width: 1.8, points: [[66, 78], [66, 91]] }, // from the coast road to the foot of the Island Bridge
   ],
 
@@ -217,17 +217,17 @@ export const MAP = {
     { id: "cottage9", kind: "cottage", x: 15, z: 52, w: 6, d: 5, ry: Math.PI, label: "Cottage" },
     { id: "cottage10", kind: "cottage", x: 58, z: 6, w: 6, d: 5, ry: Math.PI, label: "Cottage" },
     // Village infill. Small footprints, varied setbacks and doors toward a connected lane.
-    { id: "hearthLane1", kind: "cottage", x: -16.7, z: -15.1, w: 4.65, d: 4.35, ry: 0.13, label: "Hearth Lane cottage" },
-    { id: "hearthLane2", kind: "cottage", x: -25.4, z: -25.2, w: 5.85, d: 4.9, ry: 0.12, label: "Hearth Lane cottage" },
-    { id: "northLane1", kind: "cottage", x: 8.2, z: -17.9, w: 5.4, d: 5, ry: 0.1, label: "North Lane house" },
-    { id: "northLane2", kind: "cottage", x: 10.1, z: -25.6, w: 5.9, d: 4.9, ry: 0.08, label: "North Lane house" },
-    { id: "marketLane1", kind: "cottage", x: 17.8, z: 3.2, w: 5.1, d: 4.25, ry: 0.1, label: "Market Lane house" },
-    { id: "marketLane2", kind: "cottage", x: 26.65, z: 3.65, w: 5.5, d: 4.55, ry: -0.07, label: "Market Lane house" },
-    { id: "marketLane3", kind: "cottage", x: 12.6, z: 17.0, w: 4.55, d: 4.6, ry: -1.53, label: "Market Lane house" },
-    { id: "marketLane4", kind: "cottage", x: 13.4, z: 22.35, w: 4.4, d: 4.1, ry: -1.55, label: "Market Lane house" },
-    { id: "bakerLane1", kind: "cottage", x: -17.2, z: 21.3, w: 4.8, d: 4.55, ry: 3.08, label: "Baker Lane cottage" },
-    { id: "bakerLane2", kind: "cottage", x: -23.55, z: 13.6, w: 4.6, d: 4.25, ry: -0.14, label: "Baker Lane cottage" },
-    { id: "storeYard1", kind: "cottage", x: 29.8, z: -20, w: 5.25, d: 4.8, ry: -0.09, label: "Store Yard cottage" },
+    { id: "hearthLane1", kind: "cottage", x: -15.4, z: -15.1, w: 4.65, d: 4.35, ry: 0, label: "Hearth Lane cottage" },
+    { id: "hearthLane2", kind: "cottage", x: -25.4, z: -26.0, w: 5.85, d: 4.9, ry: 0, label: "Hearth Lane cottage" },
+    { id: "northLane1", kind: "cottage", x: 10.1, z: -17.25, w: 5.4, d: 5, ry: -Math.PI / 2, label: "North Lane house" },
+    { id: "northLane2", kind: "cottage", x: 10.1, z: -26.4, w: 5.9, d: 4.9, ry: -Math.PI / 2, label: "North Lane house" },
+    { id: "marketLane1", kind: "cottage", x: 17.8, z: 3.35, w: 5.1, d: 4.25, ry: 0, label: "Market Lane house" },
+    { id: "marketLane2", kind: "cottage", x: 26.65, z: 3.35, w: 5.5, d: 4.55, ry: 0, label: "Market Lane house" },
+    { id: "marketLane3", kind: "cottage", x: 12.7, z: 14.55, w: 4.55, d: 4.6, ry: -Math.PI / 2, label: "Market Lane house" },
+    { id: "marketLane4", kind: "cottage", x: 12.7, z: 22.20, w: 4.4, d: 4.1, ry: -Math.PI / 2, label: "Market Lane house" },
+    { id: "bakerLane1", kind: "cottage", x: -17.2, z: 21.4, w: 4.8, d: 4.55, ry: Math.PI, label: "Baker Lane cottage" },
+    { id: "bakerLane2", kind: "cottage", x: -24.35, z: 12.6, w: 4.6, d: 4.25, ry: 0, label: "Baker Lane cottage" },
+    { id: "storeYard1", kind: "cottage", x: 30.0, z: -17.8, w: 5.25, d: 4.8, ry: 0, label: "Store Yard cottage" },
     // --- Kiosks around the map ---
     { id: "lodge", kind: "lodge", x: -68, z: -90, w: 9, d: 7, ry: -1.57, label: "Forest Lodge" },
     { id: "hunterLodge", kind: "hunterLodge", x: 10, z: -84, w: 9, d: 7, ry: -1.57, label: "Hunter's Lodge" }, // by the mountain road
@@ -664,6 +664,67 @@ export const MAP = {
   ],
 };
 
+// Door links start just outside the rendered wall. The other points are on the
+// yard, a neighboring footpath or a main road. Rear entrances share service
+// walks where the buildings face opposite sides of the same block.
+const ENTRANCE_PATHS = [
+  ["home", "back", 0.9, [[-23.1, -20.5], [-23.1, -21.6]]],
+  ["permitOffice", "back", 3.4, [[-6.6, -32.4], [-6.4, -36]]],
+  ["generalStore", "back", -1.6, [[18.4, -22.05], [16.65, -22.2], [14.05, -22.2]]],
+  ["tackleShop", "back", 2, [[20, 18.2], [22.15, 19.8]]],
+  ["garage", "front", 0, [[44, -15.75], [44.8, -12.1], [45.05, -9.4]]],
+  ["garage", "back", -3.8, [[40.2, -28], [37.15, -28], [36.1, -25.3], [35.9, -17.5], [36.4, -12.2]]],
+  ["inn", "back", 1.6, [[-8.4, 24.7], [-8.7, 21.3], [-11.2, 16.25], [-12.4, 13.4]]],
+  ["bakery", "back", -1.5, [[-17.5, 2.85], [-16.8, 0.05], [-16.0, -2.0]]],
+  ["windmill", "back", 0, [[-50.1, -44.95], [-53.8, -44.9], [-55.5, -40.05], [-54.8, -34.5], [-52.6, -29]]],
+  ["cottage1", "front", 0, [[-32, -40], [-32, -38]]],
+  ["cottage2", "back", 1.4, [[-42.1, -28.35], [-46.0, -30.4], [-48.4, -33.0]]],
+  ["cottage3", "front", 0, [[-16, -39.65], [-16, -36.25]]],
+  ["cottage3", "back", 1.4, [[-14.1, -47.7], [-12.85, -47.75], [-12.35, -46.15], [-12.35, -44.65], [-8.4, -36.0]]],
+  ["cottage5", "back", 1.4, [[44.85, 16.9], [44.85, 13.25], [40.3, 10.8], [35.8, 9.0], [32.0, 4.9]]],
+  ["cottage6", "back", -1.4, [[33.4, 44.6], [36.25, 44.25], [36.25, 42.25], [35.75, 38.25], [32, 38.25]]],
+  ["cottage7", "back", -1.4, [[-28.6, 48.5], [-23.75, 47.75], [-24, 42]]],
+  ["cottage8", "front", 0, [[-58.38, 14.96], [-55.75, 13.25], [-55.75, 11.75], [-56.49, 7.57]]],
+  ["cottage9", "back", -1.4, [[16.4, 56.0], [12.8, 56.5], [10, 60]]],
+  ["cottage10", "back", 1.4, [[56.6, 9.2], [54.25, 8.75], [54.25, 3.25], [55.25, 2.75], [58, 2.7]]],
+  ["hearthLane1", "front", 0, [[-15.4, -11.85], [-16.1, -9.65], [-17.2, -7.65]]],
+  ["hearthLane1", "back", -1.4, [[-16.8, -18.65], [-15.5, -19.3], [-10, -19.3]]],
+  ["hearthLane2", "front", 0, [[-25.4, -21.6]]],
+  ["hearthLane2", "back", 1.4, [[-24, -30.0], [-23.5, -32.8], [-21, -35.2]]],
+  ["northLane1", "front", 0, [[5.4, -17.25]]],
+  ["northLane1", "back", 1.4, [[13.9, -15.85], [14.8, -14.05], [15.0, -11.9]]],
+  ["northLane2", "front", 0, [[5.4, -26.4]]],
+  ["northLane2", "back", -1.4, [[13.65, -27.8], [14.05, -25.0], [14.05, -22.2], [14.05, -16.0]]],
+  ["marketLane1", "front", 0, [[17.8, 7.4]]],
+  ["marketLane1", "back", -1.4, [[16.4, -0.5], [16.0, -2.1]]],
+  ["marketLane2", "front", 0, [[26.65, 7.4]]],
+  ["marketLane2", "back", 1.4, [[28.05, -0.55], [31.3, -1.55], [33.7, -2.4]]],
+  ["marketLane3", "front", 0, [[8.7, 14.55]]],
+  ["marketLane4", "front", 0, [[8.7, 22.20]]],
+  ["marketLane4", "back", -1.4, [[15.8, 20.8], [16.35, 22.5], [16.35, 25]]],
+  ["bakerLane1", "front", 0, [[-17.2, 15.2]]],
+  ["bakerLane1", "back", -1.4, [[-15.8, 25.15], [-14.45, 25.8], [-14.45, 20.8], [-14.45, 16.0], [-17.2, 15.2]]],
+  ["bakerLane2", "front", 0, [[-24.35, 16.6]]],
+  ["bakerLane2", "back", -1.4, [[-25.75, 9.2], [-27.1, 6.3]]],
+  ["storeYard1", "front", 0, [[30.1, -14.1]]],
+  ["lodge", "front", 0, [[-73.4, -90], [-73.6, -87.1], [-72.8, -82.8], [-68.5, -80.8], [-60, -82]]],
+  ["lodge", "back", -2.6, [[-62.9, -92.6], [-58.2, -96.06]]],
+  ["hunterLodge", "front", 0, [[4.5, -84], [1.25, -84.4], [-4.72, -84.15]]],
+  ["hunterLodge", "back", -2.6, [[14.2, -86.6], [13.75, -90.25], [5.75, -96.81]]],
+  ["riverCamp", "front", 0, [[140, -26], [138.5, -24.2], [136, -22]]],
+  ["mountainHut", "front", 0, [[30, -212.1], [27.4, -210.0], [22.5, -209.6], [18.83, -206.75]]],
+  ["beachKiosk", "front", 0, [[-28, 84.7], [-27.63, 79.08]]],
+  ["boathouse", "back", -2.2, [[16.2, 92.15], [12.8, 92.65], [8.6, 91.25], [8.6, 87.6], [9.25, 84.25], [13.95, 82.4]]],
+];
+const buildingsById = new Map(MAP.buildings.map(b => [b.id, b]));
+for (const [id, side, localX, points] of ENTRANCE_PATHS) {
+  const b = buildingsById.get(id);
+  const localZ = (b.d / 2 + 0.2) * (side === "back" ? -1 : 1);
+  const cos = Math.cos(b.ry), sin = Math.sin(b.ry);
+  const atDoor = [b.x + localX * cos + localZ * sin, b.z - localX * sin + localZ * cos];
+  MAP.roads.push({ id: `entrance_${id}_${side}`, kind: "path", courtyard: true, width: id === "garage" && side === "front" ? 2.4 : 1.55,
+    points: [atDoor, ...points] });
+}
 // Ponds and lakes are authored as coarse polygons; round them off (Chaikin corner cutting, 3 passes) so the shore
 // reads as a soft curve. Every consumer (terrain carving, waterAt, the water meshes, the map screen) sees the
 // smoothed outline. Edge midpoints stay put, so the shores only pull in at the authored corners.
