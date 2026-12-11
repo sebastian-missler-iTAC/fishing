@@ -31,23 +31,22 @@ for (const area of ["mine", "home", "trench"]) for (const bucket of BUCKETS) for
 
 // Weather filters: rain and storm only let the wind-blown events through, fog only the soft ones.
 for (const weather of ["rain", "storm"]) for (const bucket of BUCKETS) for (const biome of BIOMES) for (const water of WATERS)
-  for (const f of allowedFlyovers({ ...base, weather, bucket, biome, water })) check(["windLeaves", "gulls"].includes(f.id), `${f.id} in ${weather}`);
+  for (const f of allowedFlyovers({ ...base, weather, bucket, biome, water })) check(["windLeaves"].includes(f.id), `${f.id} in ${weather}`);
 for (const bucket of BUCKETS) for (const biome of BIOMES)
-  for (const f of allowedFlyovers({ ...base, weather: "fog", bucket, biome })) check(["birdFlock", "lightShafts", "fogWisps", "owl", "sailboat", "fallingLeaves"].includes(f.id), `${f.id} in fog`);
+  for (const f of allowedFlyovers({ ...base, weather: "fog", bucket, biome })) check(["lightShafts", "fogWisps", "sailboat", "fallingLeaves"].includes(f.id), `${f.id} in fog`);
 check(allowedFlyovers({ ...base, weather: "fog" }).some(f => f.id === "fogWisps"), "fog wisps missing in fog");
 check(!allowedFlyovers({ ...base, weather: "clear" }).some(f => f.id === "fogWisps"), "fog wisps in clear weather");
 
 // Time of day and place.
 const ids = ctx => allowedFlyovers({ ...base, ...ctx }).map(f => f.id);
-check(!ids({ bucket: "night" }).includes("birdFlock") && ids({ bucket: "night", biome: "forest" }).includes("fireflies"), "night birds / fireflies");
-check(ids({ bucket: "dusk" }).includes("bats") && !ids({ bucket: "day" }).includes("bats"), "bats only at dusk");
+check(ids({ bucket: "night", biome: "forest" }).includes("fireflies") && !ids({ bucket: "day", biome: "forest" }).includes("fireflies"), "fireflies at night only");
 check(ids({ bucket: "night" }).includes("shootingStar") && !ids({ bucket: "day" }).includes("shootingStar"), "shooting star only at night");
-check(ids({ biome: "mountain" }).includes("eagle") && !ids({ biome: "village" }).includes("eagle"), "eagle in the mountains only");
-check(ids({ biome: "beach" }).includes("gulls") && ids({ biome: "beach" }).includes("sailboat") && !ids({ biome: "forest" }).includes("gulls"), "sea events at the beach only");
+check(ids({ biome: "beach" }).includes("sailboat") && !ids({ biome: "forest" }).includes("sailboat"), "sea events at the beach only");
 check(ids({ biome: "forest" }).includes("fallingLeaves") && !ids({ biome: "beach" }).includes("fallingLeaves"), "falling leaves in forests only");
-check(ids({ water: "lake" }).includes("ducks") && !ids({ water: null }).includes("ducks") && !ids({ water: "sea" }).includes("ducks"), "ducks by fresh water only");
 check(ids({ water: "pond" }).includes("dragonflies") && !ids({ water: null }).includes("dragonflies"), "dragonflies by water only");
-check(ids({ area: "offshore", biome: "offshore" }).includes("gulls") && !ids({ area: "offshore", biome: "offshore" }).includes("butterflies"), "on the boat: sea events");
+check(ids({ area: "offshore", biome: "offshore" }).includes("sailboat") && !ids({ area: "offshore", biome: "offshore" }).includes("butterflies"), "on the boat: sea events");
+// No bird-like or bat-like events at all (the birds were removed on purpose).
+check(!FLYOVERS.some(d => /bird|geese|swallow|bat|owl|gull|eagle|duck|flock/i.test(d.id)), "a bird-like fly-over came back");
 
 // Picking: weighted, rare surprises about 1 in 6 where one fits.
 const village = { ...base, biome: "village" };

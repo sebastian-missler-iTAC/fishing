@@ -1,10 +1,10 @@
 // Cosmetic, world-anchored pools. Two batches cover the small effects, independent of how many emitters are nearby.
 import * as THREE from "three";
 import { MAP } from "../game/map.js";
-import { WORLD } from "../game/world.js";
 import { PLAZA_FLOWERBEDS, worldPoint } from "../game/decor.js";
 import { heightAt, trees, waterAt } from "../game/terrain.js";
 import { BUCKET_LENGTH_MS } from "../game/content.js";
+import { createCloudShadows } from "./cloudShadows.js";
 import { windAngle } from "../game/weather.js";
 import { Batch, G, Kit, waveHeight } from "./kit.js";
 
@@ -21,7 +21,7 @@ const SPRITE_LIMIT = 256;
 const COLORS = Object.fromEntries(Object.entries({
   smoke: "#e9e3d8", firefly: "#ffe990", dust: "#ffeed0", leaf: "#c69042", leafDark: "#ae663c",
   petal: "#efa3bb", petalPale: "#ffd6db", glint: "#fff1d2", ripple: "#d8f1e8", foam: "#e9f8ec",
-  gull: "#f7eedc", swallow: "#565766", honey: "#eeb052", rose: "#df8b9b",
+  honey: "#eeb052", rose: "#df8b9b",
 }).map(([name, value]) => [name, new THREE.Color(value)]));
 
 function spritePool() {
@@ -252,7 +252,8 @@ export function createAmbience(scene, materials) {
   const boats = [distantBoat(materials, true), distantBoat(materials, false)];
   boats[0].name = "Decorative sailboat";
   boats[1].name = "Decorative rowing boat";
-  root.add(particles.mesh, wings.mesh, ...boats);
+  const clouds = createCloudShadows();
+  root.add(particles.mesh, wings.mesh, clouds.group, ...boats);
   scene.add(root);
   const boatMaterials = boats.map(boat => boat.children.map(mesh => mesh.material));
   const chimneys = chimneySources(), { canopy, dust } = canopySources();
@@ -261,8 +262,6 @@ export function createAmbience(scene, materials) {
     .map(([x, z]) => ({ x, z, y: heightAt(x, z) + 0.68, phase: hash(x, z) * TAU }));
   const meadows = [[-46, 26], [-29, 22], [-19, 10], [26, 28], [0, 44], [-84, -72], [-106, -69], [51, -230], [108, -28], [126, 16], [11, -144]]
     .map(([x, z]) => ({ x, z, y: heightAt(x, z) + 0.67, phase: hash(x, z) * TAU }));
-  const flockLanes = [[-15, 11], [58, 35], [-92, -83], [0, -123], [51, -230], [102, -15], [-53, 87]];
-  const gullOrbits = [[-3, 106, 10, 4.9], [9, 110, 8, 5.4], [-71, 105, 8, 5.7], [113, 96, 11, 6.1], [WORLD.offshore.cx, WORLD.offshore.cz, 10, 6]];
   const reducedMotion = globalThis.matchMedia("(prefers-reduced-motion: reduce)");
   let fleetTime = 0;
 
@@ -278,6 +277,7 @@ export function createAmbience(scene, materials) {
     const wind = 0.6 + gust;
     particles.reset();
     wings.reset();
+    clouds.update(dt, focus, wx, wz, day && weather === "clear" && land ? 1 : 0); // drifting ground shadows: clear daytime only
 
     if (land) {
       // Soft puffs start small and opaque, spread with age and flatten in rain.
@@ -337,20 +337,6 @@ export function createAmbience(scene, materials) {
             size, size * (0.24 + 0.6 * Math.abs(cos(tumble))), tumble * 0.71, color, 0.86 * fade(u));
         }
       }
-      if (!storm && !night) {
-        for (let i = 0; i < flockLanes.length; i++) {
-          const [x, z] = flockLanes[i];
-          if (!inside(x, z, focus, 38)) continue;
-          const cycle = (elapsed + i * 24 + 6) % 52;
-          if (cycle > 13) continue;
-          for (let j = 0; j < 5; j++) {
-            const rank = floor((j + 1) / 2), side = j % 2 ? -1 : 1;
-            const t = elapsed * 7.5 + j * 0.6;
-            wings.add(x - 25 + cycle * 4.1 - rank * 1.35, 10 + Math.abs(z) * 0.015 + 0.24 * sin(t * 0.28), z - 8 + cycle * 0.82 + rank * side * 1.23,
-              1.38, 0.09, 0.32, 0.42, 0.68 * sin(t), COLORS.swallow);
-          }
-        }
-      }
 
       const col = floor(focus.x / WATER_CELL) - WATER_GRID.x, row = floor(focus.z / WATER_CELL) - WATER_GRID.z;
       for (let r = max(0, row - 5); r <= min(WATER_GRID.height - 1, row + 5); r++) {
@@ -382,15 +368,6 @@ export function createAmbience(scene, materials) {
       }
     }
 
-    if (!storm && !night) {
-      for (let i = 0; i < gullOrbits.length; i++) {
-        const [x, z, radius, height] = gullOrbits[i];
-        if (!inside(x, z, focus, 38)) continue;
-        const a = elapsed * 0.31 + i * 2.38;
-        wings.add(x + cos(a) * radius, height + 0.46 * sin(a * 1.65), z + sin(a) * radius, -a, 0.26, 0.62, 0.77,
-          0.66 * max(0, sin(a * 1.8)) * sin(elapsed * 6.4 + i), COLORS.gull);
-      }
-    }
     if (!storm) fleetTime += dt;
     for (let i = 0; i < boats.length; i++) {
       const boat = boats[i];

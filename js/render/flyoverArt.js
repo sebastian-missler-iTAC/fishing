@@ -1,8 +1,8 @@
 // The pictures of the ambient fly-overs: one entry per event id with `init(e, W, H)` (sets the path when it starts) and
 // `draw(c, e, W, H)` (2D canvas, no allocation per frame). `e` is a pooled slot: t (seconds alive), dur, dir (+1 left to right,
 // -1 right to left), x0 y0 vx vy (px and px/s), ox oy (parallax shift), x y (current position, set by the runtime), sc (size of
-// the layer), al (alpha of the layer), tone (silhouette colour of the time of day), wind (+1 / -1 screen direction of the wind).
-// Palette: warm and low-poly, silhouettes tinted by the time of day, glowing things drawn additively.
+// the layer), al (alpha of the layer), wind (+1 / -1 screen direction of the wind).
+// Palette: warm and low-poly, glowing things drawn additively.
 
 const TAU = Math.PI * 2, { sin, cos, abs, min, max, PI } = Math;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -15,25 +15,6 @@ function cross(e, W, y, margin = 90, vy = 0) {
   e.x0 = e.dir > 0 ? -margin : W + margin; e.vx = e.dir * span / e.dur; e.y0 = y; e.vy = vy;
 }
 
-/** A bird seen from the front: two wing curves that flap (w = -1..1 up/down). */
-function bird(c, x, y, s, w) {
-  c.beginPath();
-  c.moveTo(x - s, y + w * s * 0.55);
-  c.quadraticCurveTo(x - s * 0.45, y - abs(w) * s * 0.35 - s * 0.35 + w * s * 0.3, x, y);
-  c.quadraticCurveTo(x + s * 0.45, y - abs(w) * s * 0.35 - s * 0.35 + w * s * 0.3, x + s, y + w * s * 0.55);
-  c.stroke();
-}
-/** A V formation: bird i sits behind the leader on alternating sides. */
-function vee(c, e, n, s, gap, hz, amp = 0.6, body = false) {
-  c.lineWidth = max(1.3, s * 0.26); c.lineCap = "round"; c.lineJoin = "round";
-  c.strokeStyle = c.fillStyle = e.tone;
-  for (let i = 0; i < n; i++) {
-    const row = (i + 1) >> 1, side = i & 1 ? 1 : -1, d = i ? 1 : 0;
-    const x = e.x - e.dir * row * gap * d, y = e.y + side * row * gap * 0.55 * d + sin(e.t * 1.3 + i) * 2;
-    bird(c, x, y, s, sin(e.t * hz * TAU + i * 1.7) * amp);
-    if (body) { c.beginPath(); c.ellipse(x, y + s * 0.12, s * 0.2, s * 0.14, 0, 0, TAU); c.fill(); }
-  }
-}
 const glow = (c, x, y, r, rgb, a) => {
   c.fillStyle = `rgba(${rgb},${a * 0.12})`; c.beginPath(); c.arc(x, y, r * 3, 0, TAU); c.fill();
   c.fillStyle = `rgba(${rgb},${a * 0.3})`; c.beginPath(); c.arc(x, y, r * 1.7, 0, TAU); c.fill();
@@ -48,17 +29,6 @@ const LEAF_COLORS = ["#d2552f", "#e2ad3c", "#7fae55", "#b9822a", "#f0a8b4"];
 
 export const ART = {
   // --- Day ---------------------------------------------------------------------------------------------------------
-  birdFlock: {
-    init(e, W, H) { cross(e, W, rnd(0.08, 0.3) * H, 80, rnd(-3, 3)); e.n = 5 + ((Math.random() * 4) | 0); },
-    draw(c, e) { vee(c, e, e.n, 9 * e.sc, 21 * e.sc, 3.2); },
-  },
-  birdGlide: {
-    init(e, W, H) { cross(e, W, rnd(0.08, 0.28) * H, 80, rnd(-20, 20)); },
-    draw(c, e) {
-      c.strokeStyle = e.tone; c.lineWidth = 4.5; c.lineCap = "round";
-      bird(c, e.x, e.y + sin(e.t * 1.6) * 6, 26 * e.sc, 0.2 + sin(e.t * 2.1) * 0.22);
-    },
-  },
   balloon: {
     init(e, W, H) { cross(e, W, rnd(0.14, 0.34) * H, 70, rnd(-2.5, 0.5)); e.pal = (Math.random() * 3) | 0; },
     draw(c, e) {
@@ -71,17 +41,6 @@ export const ART = {
       c.moveTo(-r * 0.5, r * 0.95); c.lineTo(-r * 0.2, r * 1.75); c.moveTo(r * 0.5, r * 0.95); c.lineTo(r * 0.2, r * 1.75); c.stroke();
       c.fillStyle = "#8a6a43"; c.fillRect(-r * 0.22, r * 1.75, r * 0.44, r * 0.3);
       c.restore();
-    },
-  },
-  cloudShadow: {
-    init(e, W, H) { e.x0 = e.dir > 0 ? -W * 0.4 : W * 1.4; e.vx = e.dir * W * 1.8 / e.dur; e.y0 = rnd(0.2, 0.8) * H; e.vy = rnd(-4, 4); e.pf = 0.95; e.s = rnd(0.9, 1.3) * W / 1280; },
-    draw(c, e) {
-      c.fillStyle = "#1c2a2a"; c.globalAlpha *= 0.07;
-      for (let i = 0; i < 4; i++) { // stacked ellipses: a soft blob with a darker heart
-        const k = 1 - i * 0.2;
-        c.beginPath(); c.ellipse(e.x, e.y, 380 * e.s * k, 190 * e.s * k, -0.12, 0, TAU); c.fill();
-        c.beginPath(); c.ellipse(e.x + 170 * e.s * k, e.y - 40 * e.s, 220 * e.s * k, 120 * e.s * k, 0.1, 0, TAU); c.fill();
-      }
     },
   },
   seeds: {
@@ -130,33 +89,6 @@ export const ART = {
     },
   },
   // --- Dawn and dusk -------------------------------------------------------------------------------------------------
-  geese: {
-    init(e, W, H) { cross(e, W, rnd(0.1, 0.34) * H, 120, rnd(-4, 0)); e.n = 7 + ((Math.random() * 3) | 0); },
-    draw(c, e) { vee(c, e, e.n, 10 * e.sc, 24 * e.sc, 1.7, 0.45, true); },
-  },
-  swallows: {
-    init(e, W, H) { cross(e, W, rnd(0.12, 0.3) * H, 80); e.n = 6; },
-    draw(c, e) {
-      c.strokeStyle = e.tone; c.lineCap = "round"; c.lineWidth = 2;
-      for (let i = 0; i < e.n; i++) {
-        const x = e.x - e.dir * (hf(i) * 180) + sin(e.t * 3 + i * 2) * 36, y = e.y + (hf(i, 1) - 0.5) * 160 + sin(e.t * 4.3 + i * 5) * 46;
-        bird(c, x, y, 9 * e.sc, sin(e.t * 22 + i * 3) * 0.7);
-      }
-    },
-  },
-  bats: {
-    init(e, W, H) { cross(e, W, rnd(0.14, 0.32) * H, 70); e.n = 9; },
-    draw(c, e) {
-      c.fillStyle = e.tone;
-      for (let i = 0; i < e.n; i++) {
-        const x = e.x - e.dir * hf(i) * 240 + sin(e.t * 3.7 + i * 2.2) * 40, y = e.y + (hf(i, 1) - 0.5) * 200 + sin(e.t * 5.1 + i * 4) * 52;
-        const s = (6 + hf(i, 2) * 3) * e.sc, w = sin(e.t * 17 + i * 2.5);
-        c.beginPath();
-        c.moveTo(x, y); c.lineTo(x - s * 1.2, y - s * 0.3 + w * s * 0.8); c.lineTo(x - s * 0.7, y + s * 0.15); c.lineTo(x - s * 0.3, y + s * 0.1);
-        c.lineTo(x + s * 0.3, y + s * 0.1); c.lineTo(x + s * 0.7, y + s * 0.15); c.lineTo(x + s * 1.2, y - s * 0.3 + w * s * 0.8); c.closePath(); c.fill();
-      }
-    },
-  },
   lightShafts: {
     init(e, W, H) { e.x0 = rnd(0.1, 0.5) * W; e.vx = e.dir * W * 0.03; e.y0 = 0; e.vy = 0; e.pf = 0.2; e.fade = 0.3; },
     draw(c, e, W, H) {
@@ -197,22 +129,6 @@ export const ART = {
       }
     },
   },
-  owl: {
-    init(e, W, H) { cross(e, W, rnd(0.1, 0.26) * H, 120, rnd(-4, 4)); },
-    draw(c, e) {
-      const s = 20 * e.sc, x = e.x, y = e.y + sin(e.t * 1.4) * 5, w = sin(e.t * 2.2) * 0.2;
-      c.fillStyle = e.tone;
-      for (const side of [-1, 1]) { // broad wings, slow beats
-        c.beginPath(); c.moveTo(x, y - s * 0.1);
-        c.quadraticCurveTo(x + side * s * 1.1, y - s * (0.55 + w), x + side * s * 2, y + s * (0.15 - w * 1.4));
-        c.quadraticCurveTo(x + side * s * 1.3, y + s * 0.3, x + side * s * 0.3, y + s * 0.5); c.closePath(); c.fill();
-      }
-      c.beginPath(); c.ellipse(x, y + s * 0.2, s * 0.38, s * 0.62, 0, 0, TAU); c.fill();
-      c.beginPath(); c.arc(x, y - s * 0.5, s * 0.34, 0, TAU); c.fill();
-      c.fillStyle = "#f6dfa0";
-      c.beginPath(); c.arc(x - s * 0.13, y - s * 0.52, s * 0.07, 0, TAU); c.arc(x + s * 0.13, y - s * 0.52, s * 0.07, 0, TAU); c.fill();
-    },
-  },
   // --- Weather and places --------------------------------------------------------------------------------------------
   fogWisps: {
     init(e, W, H) { e.x0 = e.dir > 0 ? -W * 0.3 : W * 1.3; e.vx = e.dir * W * 1.6 / e.dur; e.y0 = rnd(0.25, 0.7) * H; e.vy = 0; e.pf = 0.5; e.fade = 0.25; },
@@ -238,23 +154,8 @@ export const ART = {
       }
     },
   },
-  gulls: {
-    init(e, W, H) {
-      if (e.wind) e.dir = e.wind; // in a storm they ride the wind
-      cross(e, W, rnd(0.12, 0.4) * H, 90, rnd(-5, 5)); e.n = 3 + ((Math.random() * 2) | 0);
-      if (e.wind) { e.vx *= 1.8; }
-    },
-    draw(c, e) {
-      c.lineCap = "round";
-      for (let i = 0; i < e.n; i++) {
-        const x = e.x - e.dir * i * 44 + sin(e.t + i) * 8, y = e.y + sin(e.t * 0.9 + i * 2) * 20 + i * 14, s = 12 * e.sc, w = sin(e.t * 3 + i * 1.3) * 0.55;
-        c.strokeStyle = "rgba(60,60,70,.7)"; c.lineWidth = 4; bird(c, x, y, s, w);
-        c.strokeStyle = "#f1eee6"; c.lineWidth = 2.6; bird(c, x, y, s, w);
-      }
-    },
-  },
   sailboat: {
-    init(e, W, H) { cross(e, W, rnd(0.05, 0.16) * H, 60); },
+    init(e, W, H) { cross(e, W, rnd(0.7, 0.9) * H, 60); }, // the sea lies at the bottom of the picture (the camera looks north)
     draw(c, e) {
       const s = 20 * e.sc, x = e.x, y = e.y + sin(e.t * 0.9) * 1.5;
       c.save(); c.translate(x, y); c.rotate(sin(e.t * 0.7) * 0.04); c.scale(e.dir, 1);
@@ -275,39 +176,7 @@ export const ART = {
       }
     },
   },
-  eagle: {
-    init(e, W, H) { cross(e, W, rnd(0.1, 0.34) * H, 120, rnd(-3, 3)); e.sc = 1; },
-    draw(c, e) {
-      const s = 30, x = e.x, y = e.y + sin(e.t * 0.5) * 7, w = 0.1 + sin(e.t * 0.7) * 0.07;
-      c.fillStyle = e.tone;
-      for (const side of [-1, 1]) {
-        c.beginPath(); c.moveTo(x, y - 2);
-        c.quadraticCurveTo(x + side * s * 0.6, y - s * (0.34 + w), x + side * s * 1.6, y - s * (0.05 - w * 0.5));
-        for (let k = 0; k < 4; k++) c.lineTo(x + side * (s * 1.55 - k * s * 0.22), y + s * (0.22 + (k & 1 ? -0.02 : 0.1))); // spread finger feathers
-        c.lineTo(x + side * s * 0.2, y + s * 0.3); c.closePath(); c.fill();
-      }
-      c.beginPath(); c.ellipse(x, y + 2, s * 0.18, s * 0.3, 0, 0, TAU); c.fill();
-      c.beginPath(); c.moveTo(x - s * 0.14, y + s * 0.3); c.lineTo(x + s * 0.14, y + s * 0.3); c.lineTo(x, y + s * 0.62); c.fill();
-    },
-  },
-  ducks: {
-    init(e, W, H) { cross(e, W, rnd(0.5, 0.78) * H, 70, rnd(-3, 3)); e.n = 4 + ((Math.random() * 2) | 0); },
-    draw(c, e) { vee(c, e, e.n, 13 * e.sc, 28 * e.sc, 6.5, 0.7, true); },
-  },
   // --- Rare surprises ------------------------------------------------------------------------------------------------
-  scatterFlock: {
-    init(e, W, H) { cross(e, W, rnd(0.45, 0.75) * H, 60, 0); e.vx *= 1.6; e.ts = (W * 0.5 + rnd(-0.15, 0.15) * W - e.x0) / e.vx; e.n = 10; e.dur = max(e.dur * 0.7, e.ts + 4.5); },
-    draw(c, e) {
-      c.strokeStyle = e.tone; c.lineCap = "round"; c.lineWidth = 2;
-      const after = max(0, e.t - e.ts);
-      for (let i = 0; i < e.n; i++) {
-        const cx = e.x0 + e.vx * min(e.t, e.ts) + e.ox, a = -PI * (0.1 + hf(i) * 0.8) - (hf(i, 1) < 0.5 ? 0 : 0.15), sp = 120 + hf(i, 2) * 160;
-        const x = cx + (hf(i, 3) - 0.5) * 70 + cos(a) * sp * after * (hf(i, 4) < 0.5 ? 1 : -1) * 0.8;
-        const y = e.y0 + e.oy + (hf(i, 5) - 0.5) * 36 + sin(a) * sp * after - after * after * 14;
-        bird(c, x, y, (6 + hf(i, 6) * 2) * e.sc, sin(e.t * (after ? 20 : 9) + i * 2) * 0.7);
-      }
-    },
-  },
   lantern: {
     init(e, W, H) { e.x0 = (Math.random() < 0.5 ? rnd(0.12, 0.32) : rnd(0.68, 0.88)) * W; e.vx = rnd(-5, 5); e.y0 = H * 1.05; e.vy = -(H * 1.2) / e.dur; e.n = 1 + ((Math.random() * 3) | 0); e.pf = 0.6; },
     draw(c, e, W, H) {

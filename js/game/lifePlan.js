@@ -40,7 +40,7 @@ const POI_DEFS = {
   pond: { spots: [[-30, 12], [-33, 10], [-27, 14], [-36, 9]], look: [-38, 20], water: true, scenic: true, mood: [1, 1, 1] },
   pier: { spots: [[-3.1, 98.5], [-0.9, 98.5], [-2, 101]], look: [-2, 130], water: true, scenic: true, mood: [1.6, 1, 1.2] },
   dunes: { spots: [[60, 70], [58, 68], [62, 68]], look: [60, 100], scenic: true, mood: [1.1, 1, 1.5] },
-  well: { spots: [[3.5, 43], [5.5, 45]], look: [3.55, 45.4], mood: [1, 1, 0.8] },
+  well: { spots: [[4.0, 42.2], [8.6, 46.4]], look: [6.2, 44.4], mood: [1, 1, 0.8] },
   picnic: { spots: [[30.7, 5], [28.5, 3], [33, 4]], look: [30.7, 2.95], mood: [0.5, 1.4, 1] },
   beach: { spots: [[-28, 83.5], [-25, 84], [-31, 84]], look: [-28, 88], scenic: true, mood: [0.6, 1.2, 1.2] },
   bench: { spots: PLAZA_BENCHES.map(([x, z, ry]) => { const p = worldPoint({ x, z, ry }, 0, 1.15); return [p.x, p.z]; }), look: null, mood: [0.8, 1, 1.5] },

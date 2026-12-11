@@ -1,5 +1,5 @@
 // Ambient fly-overs: a light screen-space layer (one 2D canvas between the world and the HUD) with rare decorative events that cross
-// the view at different depths: birds, a balloon, fireflies, gulls ... Rules and timing are in js/game/flyovers.js, the pictures in
+// the view at different depths: a balloon, butterflies, fireflies, a sailboat ... Rules and timing are in js/game/flyovers.js, the pictures in
 // js/render/flyoverArt.js. The layer is driven by the frame loop (`update`): while no event is on screen the canvas is hidden and
 // nothing is drawn. Depth is parallax: when the player walks, near events shift against the walking direction more than far ones.
 // Pointer events never reach it. It pauses (and hides) with dialogs, menus, fishing and cutscenes, and is off with reduced motion.
@@ -13,7 +13,6 @@ const LAYERS = {
   mid: { sc: 1.1, al: 0.88, pf: 0.35 },
   near: { sc: 1.35, al: 0.96, pf: 0.9 },
 };
-const TONES = { dawn: "#f3dcc0", day: "#2c3340", dusk: "#f0c79a", night: "#9fb0d6" };
 const PX_PER_UNIT = 1 / 34; // screen heights per world unit walked (about what the camera shows)
 const WATER_RING = [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7], [16, 0], [-16, 0], [0, 16], [0, -16]];
 
@@ -53,7 +52,7 @@ export function createFlyovers({ axes }) {
     const wind = windAngle(f.day, f.timeMs), stormy = ctx.weather === "rain" || ctx.weather === "storm";
     Object.assign(e, {
       on: true, id: def.id, t: 0, dur: durationOf(def), dir: Math.random() < 0.5 ? 1 : -1, sc: L.sc * u, al: L.al, pf: L.pf, fade: 0.06,
-      tone: TONES[ctx.bucket], ox: 0, oy: 0, alpha: 1, x: 0, y: 0, x0: 0, y0: 0, vx: 0, vy: 0,
+      ox: 0, oy: 0, alpha: 1, x: 0, y: 0, x0: 0, y0: 0, vx: 0, vy: 0,
       wind: stormy ? (axes.right.x * Math.cos(wind) + axes.right.z * Math.sin(wind) >= 0 ? 1 : -1) : 0,
     });
     ART[def.id].init(e, cw, ch);
