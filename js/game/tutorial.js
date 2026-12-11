@@ -62,7 +62,7 @@ export const TUTORIAL_STEPS = [
   {
     id: "garage", icon: "bike", title: "Peek into Rosa's garage",
     tip: "Rosa sells bikes and trucks for covering ground faster. Just looking is free.",
-    guide: { x: 39.2, z: -19.6, facing: 0.5 }, target: at("garage"),
+    guide: { x: 37.2, z: -17.6, facing: 0.5 }, target: at("garage"),
   },
   {
     id: "permits", icon: "permit", title: "Visit the Permit Office",

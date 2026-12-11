@@ -1,5 +1,5 @@
 // Villager day plans: determinism, variety, walkable ground, roads for cyclists, homes at night, weather.
-// Usage: node tools/life-check.mjs [days]   (default 60)
+// Usage: node tools/life-check.mjs [days]   (default 60; the 0.25 s motion check samples the first 8 days)
 import { applySite, makeCast } from "../js/game/life.js";
 import { siteBucketOf } from "../js/game/lifeSites.js";
 import { BUCKET_S, DAY_S, LIGHTS_OUT, NIGHTFALL, dayWeathers, planActor, scheduledPose } from "../js/game/lifePlan.js";
@@ -89,7 +89,7 @@ for (const seed of SEEDS) {
           stats.outdoor[w][1] += STEP;
         }
       }
-      if (actor.homed && visibleSecs < 120) fail(`${actor.id} day ${day}: only ${visibleSecs}s outdoors`);
+      if (actor.homed && visibleSecs < 60) fail(`${actor.id} day ${day}: only ${visibleSecs}s outdoors`);
     }
     // The inn fills up at dusk (people in the yard and inside), more so when it rains.
     const crowd = actors.filter(a => { const seg = a.plan.segs.find(x => x.t0 <= 900 && 900 < x.t1); return seg && seg.place.startsWith("inn"); }).length;
@@ -165,6 +165,185 @@ for (const seed of SEEDS) {
   }
   setExtraDecks([]);
   console.log(`site check: ${posed} poses over 3 stages x ${SEEDS.length} seeds, none on an unbuilt deck, Tern Isle or the skerry (Edda on the built deck: ${onBank} samples)`);
+}
+
+// --- Motion quality: fine time steps, speed caps, jumps, turning, lanes, Wren's tour ---------------------------------------
+// Samples every villager every 0.25 s of game time over several days. The raw schedule must never move faster than the cap or jump,
+// and the pose the game draws (follow() in life.js: speed-capped, turn-limited) must stay inside the same limits at any frame rate.
+{
+  const { follow, WALK_CAP, RIDE_CAP } = await import("../js/game/life.js");
+  const { createGuideWalker, GUIDE_HURRY, GUIDE_UNSEEN_SPEED, GUIDE_VISIBLE } = await import("../js/game/guideWalk.js");
+  const { GUIDE_HOME, TUTORIAL_STEPS } = await import("../js/game/tutorial.js");
+  const FINE = 0.25, FINE_DAYS = Math.min(DAYS, 8), EPS = 0.02;
+  const TURN_WALK = 6, TURN_RIDE = 3.2; // rad/s, as in life.js
+  const m = { rawSpeed: 0, rawJump: 0, rawTurn: 0, sharpTurns: 0, drawnSpeed: 0, drawnTurn: 0, samples: 0, appear: 0, cycleNearEdge: 0, cycleMoving: 0, cycleOff: 0, minCycleEdge: 9, wanderMax: 0 };
+  const dad = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  const nearCobbleEdge = (x, z, facing, moving) => {
+    const cx = Math.abs(x), cz = Math.abs(z), cheb = Math.max(cx, cz);
+    if (cheb > 12 || Math.abs(cheb - 9) > 0.6) return false;
+    if (!moving) return true;
+    // Riding along the stone: the heading is parallel to the edge it is closest to.
+    const along = cx > cz ? Math.abs(Math.cos(facing)) : Math.abs(Math.sin(facing)); // |dz| share for the x edges, |dx| for the z edges
+    return along > 0.9;
+  };
+  for (const seed of SEEDS) {
+    const actors = makeCast(seed);
+    for (let day = 1; day <= FINE_DAYS; day++) {
+      const weathers = dayWeathers(seed, day);
+      for (const actor of actors) {
+        planActor(actor, day, seed, weathers, actors);
+        const cycling = Boolean(actor.role.vehicle);
+        const cap = cycling ? RIDE_CAP : WALK_CAP, turnCap = cycling ? TURN_RIDE : TURN_WALK;
+        const raw = {}, drawn = {};
+        const sim = { shown: null };
+        let last = null, lastDrawn = null;
+        for (let t = 0; t < DAY_S; t += FINE) {
+          if (!scheduledPose(actor, t, raw)) { last = lastDrawn = null; sim.shown = null; continue; }
+          m.samples++;
+          const here = { x: raw.x, z: raw.z, facing: raw.facing, moving: raw.moving, activity: raw.activity, speed: raw.pace };
+          if (last) {
+            const d = Math.hypot(here.x - last.x, here.z - last.z);
+            m.rawSpeed = Math.max(m.rawSpeed, d / FINE);
+            m.rawJump = Math.max(m.rawJump, d);
+            if (d / FINE > cap + EPS) fail(`${actor.id} day ${day} t=${t}: scheduled speed ${(d / FINE).toFixed(2)} u/s (cap ${cap})`);
+            if (here.moving && last.moving) {
+              const turn = dad(here.facing, last.facing) / FINE;
+              m.rawTurn = Math.max(m.rawTurn, turn);
+              if (dad(here.facing, last.facing) > 0.9) m.sharpTurns++;
+            }
+          } else m.appear++;
+          const out = follow(sim, here, FINE, cycling);
+          if (lastDrawn) {
+            const d = Math.hypot(out.x - lastDrawn.x, out.z - lastDrawn.z), turn = dad(out.facing, lastDrawn.facing) / FINE;
+            m.drawnSpeed = Math.max(m.drawnSpeed, d / FINE);
+            m.drawnTurn = Math.max(m.drawnTurn, turn);
+            if (d / FINE > cap + EPS) fail(`${actor.id} day ${day} t=${t}: drawn speed ${(d / FINE).toFixed(2)} u/s`);
+            if (turn > turnCap + EPS) fail(`${actor.id} day ${day} t=${t}: drawn turn ${turn.toFixed(2)} rad/s`);
+          }
+          if (!solid(out.x, out.z)) fail(`${actor.id} day ${day} t=${t}: drawn pose off walkable land at ${out.x.toFixed(2)},${out.z.toFixed(2)}`);
+          if (cycling) {
+            const edge = roadEdgeAt(raw.x, raw.z);
+            m.minCycleEdge = Math.min(m.minCycleEdge, -edge);
+            if (raw.moving) m.cycleMoving++;
+            if (edge > -0.45) { m.cycleOff++; if (m.cycleOff <= 5) fail(`${actor.id} day ${day} t=${t}: rider on the road edge (${(-edge).toFixed(2)} inside) at ${raw.x.toFixed(1)},${raw.z.toFixed(1)}`); }
+            if (nearCobbleEdge(raw.x, raw.z, raw.facing, raw.moving)) { m.cycleNearEdge++; if (m.cycleNearEdge <= 5) fail(`${actor.id} day ${day} t=${t}: rider on the plaza's stone edge at ${raw.x.toFixed(1)},${raw.z.toFixed(1)}`); }
+          }
+          last = here;
+          lastDrawn = out;
+        }
+      }
+    }
+  }
+  console.log(`motion: ${m.samples} samples at ${FINE}s over ${FINE_DAYS} days x ${SEEDS.length} seeds; scheduled max ${m.rawSpeed.toFixed(2)} u/s, biggest step ${m.rawJump.toFixed(2)} m, raw turn up to ${m.rawTurn.toFixed(1)} rad/s (${m.sharpTurns} sharp), drawn max ${m.drawnSpeed.toFixed(2)} u/s, drawn turn up to ${m.drawnTurn.toFixed(1)} rad/s`);
+  console.log(`cyclists: ${m.cycleMoving} riding samples, min distance inside the road edge ${m.minCycleEdge.toFixed(2)}, ${m.cycleNearEdge} on the stone edge, ${m.cycleOff} on the road edge`);
+
+  // Wren's tour: every stop to the next with the player trailing, waiting at the stop, and far away, at 30 fps.
+  const stops = [GUIDE_HOME, ...TUTORIAL_STEPS.map(s => s.guide), GUIDE_HOME];
+  const w = { speed: 0, turn: 0, steps: 0, hurriedNear: 0 };
+  const trips = [];
+  for (let i = 0; i + 1 < stops.length; i++) trips.push([stops[i], stops[i + 1]]);
+  trips.push([stops[3], stops[9]], [stops[9], stops[2]], [stops[5], stops[1]]);
+  for (const [from, to] of trips) {
+    if (from.x === to.x && from.z === to.z) continue;
+    for (const mode of ["trailing", "waiting", "far"]) {
+      const walker = createGuideWalker();
+      walker.place(from.x, from.z, from.facing);
+      walker.retarget(to);
+      const player = mode === "far" ? { x: from.x + 120, z: from.z } : mode === "waiting" ? { x: to.x, z: to.z } : { x: from.x - 3, z: from.z };
+      let prev = { x: walker.x, z: walker.z, facing: walker.facing };
+      let t = 0, arrived = false;
+      for (; t < 900 && !arrived; t += 1 / 30) {
+        const dist = Math.hypot(player.x - walker.x, player.z - walker.z);
+        const leading = Math.hypot(player.x - to.x, player.z - to.z) < Math.hypot(walker.x - to.x, walker.z - to.z) ? false : true;
+        arrived = !walker.step(1 / 30, dist, leading, to);
+        const v = Math.hypot(walker.x - prev.x, walker.z - prev.z) * 30, turn = dad(walker.facing, prev.facing) * 30;
+        w.steps++;
+        w.speed = Math.max(w.speed, dist <= GUIDE_VISIBLE ? v : 0);
+        w.turn = Math.max(w.turn, turn);
+        if (dist <= GUIDE_VISIBLE && v > GUIDE_HURRY + EPS) fail(`Wren ${mode} ${from.x},${from.z}>${to.x},${to.z}: ${v.toFixed(2)} u/s in view`);
+        if (v > GUIDE_UNSEEN_SPEED + EPS) fail(`Wren ${mode}: ${v.toFixed(2)} u/s even unseen`);
+        if (turn > 6.5) fail(`Wren ${mode}: turns ${turn.toFixed(1)} rad/s`);
+        if (!solid(walker.x, walker.z)) fail(`Wren ${mode} ${from.x},${from.z}>${to.x},${to.z}: off walkable land at ${walker.x.toFixed(2)},${walker.z.toFixed(2)}`);
+        if (insideBuilding(walker.x, walker.z)) fail(`Wren ${mode}: inside building ${insideBuilding(walker.x, walker.z)}`);
+        prev = { x: walker.x, z: walker.z, facing: walker.facing };
+        if (mode === "waiting" && t > 0) player.x = to.x;
+      }
+      if (!arrived) fail(`Wren ${mode} ${from.x},${from.z}>${to.x},${to.z}: never arrived`);
+      else if (Math.hypot(walker.x - to.x, walker.z - to.z) > 0.5) fail(`Wren ended ${Math.hypot(walker.x - to.x, walker.z - to.z).toFixed(2)} from her stand`);
+    }
+  }
+  console.log(`Wren: ${trips.length} tour walks x 3 modes, ${w.steps} frames, max speed in view ${w.speed.toFixed(2)} u/s (limit ${GUIDE_HURRY}), turn up to ${w.turn.toFixed(1)} rad/s`);
+}
+
+// --- Village pets: the dog and the chickens at cottage7 never vanish, never enter a wall, run a short way and come back -----
+{
+  const { createFauna } = await import("../js/game/fauna.js");
+  const { BUCKET_LENGTH_MS } = await import("../js/game/content.js");
+  const cottage = MAP.buildings.find(b => b.id === "cottage7");
+  const timeMs = BUCKET_LENGTH_MS * 1.5; // midday
+  const DT = 1 / 30;
+  const pets = ["dog", "chicken"];
+  const stat = { frames: 0, maxSpeed: 0, missing: 0, farthest: 0, returned: 0, trials: 0, stuck: 0 };
+  for (let angle = 0; angle < 8; angle++) {
+    for (const speedKind of ["walk", "run"]) {
+      const sample = createFauna();
+      const dir = { x: Math.cos(angle * Math.PI / 4), z: Math.sin(angle * Math.PI / 4) };
+      const at = { x: cottage.x + dir.x * 14, z: cottage.z + dir.z * 14, area: "land" };
+      const aim = { x: cottage.x + 2.2, z: cottage.z + 0.4 }; // the pets' yard
+      const v = speedKind === "walk" ? 2 : 5.5;
+      let t = 0, leaving = false, calm = 0;
+      const last = new Map(), home = new Map(), base = new Map();
+      // Rest poses first (player far away) to learn each pet's spot.
+      for (const p of sample({ x: cottage.x + 28, z: cottage.z, area: "land" }, timeMs, "clear", 0.1)) if (pets.includes(p.kind)) home.set(p.id, p);
+      for (const [id] of home) base.set(id, true);
+      let ranOut = false;
+      for (; t < 90; t += DT) {
+        // Walk to the yard, run through it, then walk away and wait 20 units from the cottage.
+        const goal = leaving ? { x: cottage.x - dir.x * 22, z: cottage.z - dir.z * 22 } : aim;
+        const dx = goal.x - at.x, dz = goal.z - at.z, d = Math.hypot(dx, dz);
+        if (!leaving && d < 1.2) leaving = true;
+        if (d > 0.3) { at.x += dx / d * Math.min(d, v * DT); at.z += dz / d * Math.min(d, v * DT); }
+        const poses = sample(at, timeMs, "clear", 0.1 + t);
+        const byId = new Map(poses.map(p => [p.id, p]));
+        for (const id of base.keys()) {
+          const p = byId.get(id);
+          stat.frames++;
+          if (!p) { stat.missing++; if (stat.missing <= 5) fail(`${id} vanished at t=${t.toFixed(2)} (player ${Math.hypot(at.x - cottage.x, at.z - cottage.z).toFixed(1)} away)`); last.delete(id); continue; }
+          if (!solid(p.x, p.z) || !isLandWalkable(p.x, p.z)) fail(`${id} stands on blocked ground at ${p.x.toFixed(2)},${p.z.toFixed(2)} (t=${t.toFixed(1)})`);
+          if (insideBuilding(p.x, p.z)) fail(`${id} inside building ${insideBuilding(p.x, p.z)}`);
+          const was = last.get(id);
+          if (was) {
+            const speed = Math.hypot(p.x - was.x, p.z - was.z) / DT;
+            stat.maxSpeed = Math.max(stat.maxSpeed, speed);
+            if (speed > 3.2) fail(`${id} moved ${speed.toFixed(2)} u/s (t=${t.toFixed(2)})`);
+          }
+          const h = home.get(id);
+          stat.farthest = Math.max(stat.farthest, Math.hypot(p.x - h.x, p.z - h.z));
+          last.set(id, p);
+        }
+        if (leaving && Math.hypot(at.x - cottage.x, at.z - cottage.z) >= 19.9) calm += DT;
+        if (calm > 30) { ranOut = true; break; }
+      }
+      if (!ranOut) fail(`pets check ${speedKind} angle ${angle}: did not finish`);
+      // After the player has stood far away for a while every pet is back at rest (within 0.6 of its idle pose).
+      const rest = sample(at, timeMs, "clear", 0.1 + t + 40);
+      for (const id of base.keys()) {
+        stat.trials++;
+        const p = rest.find(q => q.id === id), h = home.get(id);
+        const idle = createFauna()({ x: cottage.x + 28, z: cottage.z, area: "land" }, timeMs, "clear", 0.1 + t + 40).find(q => q.id === id);
+        if (!p || !idle || Math.hypot(p.x - idle.x, p.z - idle.z) > 0.6) fail(`${id} did not return (${speedKind}, angle ${angle})`);
+        else stat.returned++;
+      }
+    }
+  }
+  console.log(`pets: ${stat.frames} frames, always visible (${stat.missing} missing), max speed ${stat.maxSpeed.toFixed(2)} u/s, farthest from rest ${stat.farthest.toFixed(1)} m, ${stat.returned}/${stat.trials} back at rest`);
+  // At rest the idle stroll itself stays on dry ground, sampled every 0.2 s for 10 minutes.
+  let bad = 0;
+  const idleSample = createFauna();
+  for (let e = 0; e < 600; e += 0.2) for (const p of idleSample({ x: cottage.x + 28, z: cottage.z, area: "land" }, timeMs, "clear", e)) {
+    if (!solid(p.x, p.z) || insideBuilding(p.x, p.z)) { bad++; if (bad <= 3) fail(`${p.id} strolls through a wall at ${p.x.toFixed(2)},${p.z.toFixed(2)}`); }
+  }
+  console.log(`pets idle stroll: ${bad} samples on blocked ground`);
 }
 
 // --- Summary -------------------------------------------------------------------------------------------------

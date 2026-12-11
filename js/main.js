@@ -968,7 +968,7 @@ function frame(now) {
     : huntStep ? { step: huntStep, tip: huntTourTip(huntStep), label: "Hunting", n: huntTour.stepsOf(state).indexOf(huntStep) + 1, total: huntTour.stepsOf(state).length } : null);
   // Outside the tour Wren walks home to the lake path (no marker).
   const waypointTarget = state.waypoint && state.player.area === "land" ? state.waypoint : null;
-  const tour = game.menu ? null : { spot: game.guideCall ?? tutorial.guideSpot(state), pace: game.guideCall?.pace, target: game.session || game.travelling || game.guideCall || cineCam ? null : tutorial.guideTarget(state) ?? (huntStep ? huntTour.huntTourTarget(state, { animal: nearestAnimal()?.animal, bundle: bundleNear(Infinity) }) : null) ?? waypointTarget };
+  const tour = game.menu ? null : { spot: game.guideCall ?? tutorial.guideSpot(state), target: game.session || game.travelling || game.guideCall || cineCam ? null : tutorial.guideTarget(state) ?? (huntStep ? huntTour.huntTourTarget(state, { animal: nearestAnimal()?.animal, bundle: bundleNear(Infinity) }) : null) ?? waypointTarget };
   // Villagers and animals stand still while a dialog or the menu is open.
   const cineOnly = !!cineCam && !gameMenu.anyDialogOpen() && !mapView.isOpen(); // the village keeps living behind a cutscene
   const lifeFrame = game.menu && !titleCam ? null : life.update(titleCam || (active && (!dialogOpen || cineOnly) && !game.travelling) ? dt : 0, state, { weather: wx, vehicle: !!state.riding });

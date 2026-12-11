@@ -55,11 +55,11 @@ export function createTours({ game, ui, audio, gameMenu, progressChanged, saveNo
 
   /** Wren walks over (at a natural pace, a jog when she is far) and stands next to the player. */
   async function wrenComes() {
-    const spot = wrenSpot(), far = game.guide ? Math.hypot(game.guide.x - spot.x, game.guide.z - spot.z) > 22 : false;
-    game.guideCall = { ...spot, pace: far ? 7 : 3.4 };
+    const spot = wrenSpot();
+    game.guideCall = spot;
     const t0 = performance.now();
     await cutscene.wait(500);
-    while (performance.now() - t0 < 25000) { // she always arrives; the cap only guards a stalled frame loop
+    while (performance.now() - t0 < 60000) { // she always arrives at her natural pace; the cap only guards a stalled frame loop
       const g = game.guide;
       if (g && !g.walking && Math.hypot(g.x - spot.x, g.z - spot.z) < 0.8) break;
       await cutscene.wait(120);

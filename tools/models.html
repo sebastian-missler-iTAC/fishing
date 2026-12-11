@@ -57,7 +57,8 @@
   import * as THREE from "three";
   import { Batch, createMaterials, G, Kit, TIME } from "../js/render/kit.js";
   import { makeHeldFish } from "../js/render/models.js";
-  import { animatePerson, makeCyclist } from "../js/render/models/people.js";
+  import { animatePerson } from "../js/render/models/people.js";
+  import { makeWorldPerson } from "../js/render/models/npcs.js";
   import { animateVehicle, makeBike, makeTruck } from "../js/render/models/vehicles.js";
 
   const canvas = document.querySelector("#preview");
@@ -122,7 +123,7 @@
   truck.position.x = 1.60;
   scene.add(bike, truck);
 
-  const rider = makeCyclist();
+  const rider = makeWorldPerson("cyclist");
   const { root } = rider;
   root.scale.setScalar(0.55);
   animatePerson(rider, 0, "sit");

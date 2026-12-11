@@ -4,7 +4,7 @@ import { leg, lowerGarment } from './lowerBody.js';
 
 const SIDES = [-1, 1];
 
-function dimensions(body) {
+export function dimensions(body) {
   return body === 'girl'
     ? { shoulder: .32, waist: .249, hip: .335, leg: .153, arm: .104, hand: .098, foot: .126, length: .238,
         shoulderY: 1.99, neck: .115, depth: .206 }
