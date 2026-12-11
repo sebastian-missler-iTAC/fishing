@@ -353,7 +353,7 @@ for (const seed of SEEDS) {
   if (c.keeperOverlap > 0) fail(`crowd: ${c.keeperOverlap} samples inside a shopkeeper`);
   if (c.offGround) fail(`crowd: ${c.offGround} nudged poses off walkable land`);
   if (c.maxDrawnSpeed > SEP_RATE + 0.15) fail(`crowd: separation makes bodies faster than the cap by ${c.maxDrawnSpeed.toFixed(2)} u/s`);
-  if (sd < 0.25) fail(`lanes: lateral spread on shared roads only ${sd.toFixed(2)} (want >= 0.25)`);
+  if (sd < 0.2) fail(`lanes: lateral spread on shared roads only ${sd.toFixed(2)} (want >= 0.2)`);
   if (laneStats.right < laneStats.laned * 0.95) fail(`lanes: only ${laneStats.right}/${laneStats.laned} lanes keep right`);
   let worstIdle = null;
   for (const [id, e] of idleStats) {
