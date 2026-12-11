@@ -5,7 +5,7 @@ import { LIGHTHOUSE } from "./lighthouse.js";
 import { MAP } from "./map.js";
 import { SECRET_SOLIDS } from "./letters.js";
 import { MINE, MINE_BOUNDS, MINE_DOOR, DOOR as MINE_INSIDE_DOOR, ENTER as MINE_ENTER, FALLS_ARRIVE, FALLS_INSIDE, mineWalkable } from "./mine.js";
-import { isLandWalkable, regionAt, surfaceAt as terrainSurface, setSolids } from "./terrain.js";
+import { isLandWalkable, regionAt, surfaceAt as terrainSurface, setSolids, waterAt } from "./terrain.js";
 
 export const PLAYER_RADIUS = 0.45;
 export const PLAYER_SPEED = 6.5; // world units per second
@@ -192,4 +192,12 @@ export function biomeAt(player) {
 /** Ground surface under a point (drives footstep sounds). */
 export function surfaceAt(x, z, area) {
   return area === "land" ? terrainSurface(x, z) : area === "mine" ? "stone" : "wood";
+}
+
+/** The sound of a footstep at a point: surfaceAt plus wading in shallow water, the mine's cave and the house floor. */
+export function stepSurfaceAt(x, z, area) {
+  if (area === "mine") return "cave";
+  if (area === "home") return "floor";
+  const surface = surfaceAt(x, z, area);
+  return area === "land" && surface !== "wood" && waterAt(x, z) ? "water" : surface;
 }

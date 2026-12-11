@@ -2,7 +2,7 @@
 import * as content from "./game/content.js";
 import { state, rng } from "./game/runtime.js";
 import { advanceTime, timeBucket, bucketProgress } from "./game/time.js";
-import { PLAYER_SPEED, PLAYER_RADIUS, isWalkable, nearestInteraction, regionName, biomeAt, surfaceAt } from "./game/world.js";
+import { PLAYER_SPEED, PLAYER_RADIUS, isWalkable, nearestInteraction, regionName, biomeAt, surfaceAt, stepSurfaceAt } from "./game/world.js";
 import { shapeOf } from "./game/npcCollide.js";
 import { MINE_DOOR, mineOpen, fallsSolids } from "./game/mine.js";
 import { driveVehicle, driveVehicleCar } from "./game/vehicles.js";
@@ -1097,7 +1097,8 @@ function frame(now) {
   flyFrame.biome = biomeAt(state.player); flyFrame.px = state.player.x; flyFrame.pz = state.player.z; flyFrame.day = state.day; flyFrame.timeMs = state.timeMs;
   flyovers.update(dt, flyFrame);
   if (view.lightning) audio.play("thunder");
-  if (view.footstep) audio.play("step", state.player.area === "mine" ? "cave" : surfaceAt(state.player.x, state.player.z, state.player.area));
+  // Footsteps follow the legs (one per foot fall, so the cadence matches the pace and stops with the walk); never on a vehicle.
+  if (view.footstep && !state.riding) audio.play("step", stepSurfaceAt(state.player.x, state.player.z, state.player.area), { speed: game.speedMult, sneak: !!hunting?.sneak });
   if (view.lifeEvents.length) cueLife(view.lifeEvents);
   const fight = game.session?.phase === "fight" ? game.session.fight : null;
   const vehicle = free ? state.riding : null;

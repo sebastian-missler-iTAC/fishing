@@ -43,13 +43,28 @@ ok(Math.abs(r.s.ride.speed - top) < 0.1 && r.max <= top + 1e-6, "reaches the top
 ok(Math.abs(r.s.pose.x) < 1e-6 && r.s.pose.z > 40, "straight along the heading (+z at heading 0)", JSON.stringify(r.s.pose));
 let t = 0; const s0 = { pose: { x: 0, z: 0, heading: 0 }, ride: newRide() };
 while (s0.ride.speed < top * 0.9 && t < 30) { stepBoat(s0.pose, s0.ride, { throttle: 1, steer: 0 }, DT, open); t += DT; }
-console.log(`top speed ${top} u/s, 90% after ${t.toFixed(1)} s (the truck takes about 2 s)`);
-ok(t > 3.5 && t < 8, "slow acceleration (3.5 to 8 s to 90% of the top speed)", t.toFixed(2));
+console.log(`top speed ${top} u/s, 90% after ${t.toFixed(2)} s (bike and truck take about 0.9 s)`);
+ok(t > 1.2 && t < 2.2, "soft but quick acceleration (1.2 to 2.2 s to 90% of the top speed)", t.toFixed(2));
+{ const q = { pose: { x: 0, z: 0, heading: 0 }, ride: newRide() }; const w = run(0.2, { throttle: 1, steer: 0 }, open, q);
+  console.log(`speed after 0.2 s ${(q.ride.speed / top * 100).toFixed(0)}% of top`);
+  ok(q.ride.speed >= top * 0.25, "moves at once: >= 25% of the top speed after 0.2 s", String(q.ride.speed)); void w; }
+{ const q = { pose: { x: 0, z: 0, heading: 0 }, ride: newRide() }; run(4, { throttle: 1, steer: 0 }, open, q); let tb = 0;
+  while (q.ride.speed > 0.05 && tb < 5) { stepBoat(q.pose, q.ride, { throttle: -1, steer: 0 }, DT, open); tb += DT; }
+  console.log(`brake from top ${tb.toFixed(2)} s`);
+  ok(tb <= 0.9, "S stops the boat from the top speed in <= 0.9 s", tb.toFixed(2));
+  const g2 = { pose: { x: 0, z: 0, heading: 0 }, ride: newRide() }; run(4, { throttle: 1, steer: 0 }, open, g2); let tg = 0;
+  while (g2.ride.speed > 0.05 && tg < 8) { stepBoat(g2.pose, g2.ride, { throttle: 0, steer: 0 }, DT, open); tg += DT; }
+  console.log(`glide after letting go ${tg.toFixed(2)} s`);
+  ok(tg >= 0.9 && tg <= 2.2, "glide of about 1.5 s after letting go", tg.toFixed(2));
+  console.log(`turn radius ${turnRadius(0).toFixed(1)} u slow, ${turnRadius(top).toFixed(1)} u at top`);
+  ok(turnRadius(top) >= 4.5 && turnRadius(top) <= 7 && turnRadius(0) >= 3.5, "turn radius about 4-6 u (nearly speed independent)"); }
 // Coasting: a boat glides (does not stop at once) and stops by itself.
 r = run(30, tt => ({ throttle: tt < 8 ? 1 : 0, steer: 0 }));
 ok(r.s.ride.speed === 0 || Math.abs(r.s.ride.speed) < 0.05, "coasts to a stop", `${r.s.ride.speed}`);
 const g = run(10, tt => ({ throttle: tt < 6 ? 1 : 0, steer: 0 }));
-ok(g.s.ride.speed > 0.5, "glides for a while after letting go", `${g.s.ride.speed}`);
+ok(g.s.ride.speed === 0 || Math.abs(g.s.ride.speed) < 0.05, "stops again after a short glide", `${g.s.ride.speed}`);
+const g1 = run(6.6, tt => ({ throttle: tt < 6 ? 1 : 0, steer: 0 }));
+ok(g1.s.ride.speed > 0.3, "glides briefly after letting go", `${g1.s.ride.speed}`);
 // Reverse cap, braking.
 r = run(12, { throttle: -1, steer: 0 });
 ok(Math.abs(r.min + top * BOAT_DRIVE.reverseShare) < 0.1, "reverse is capped", `${r.min}`);
@@ -64,7 +79,7 @@ for (let k = 0; k < 600; k++) { stepBoat(sc.pose, sc.ride, { throttle: 1, steer:
 const minX = Math.min(...pts.map(p => p[0])), maxX = Math.max(...pts.map(p => p[0])), minZ = Math.min(...pts.map(p => p[1])), maxZ = Math.max(...pts.map(p => p[1]));
 const radius = (Math.max(maxX - minX, maxZ - minZ)) / 2;
 console.log(`full-lock circle at speed: radius about ${radius.toFixed(1)} u (low-speed analytic ${turnRadius(0).toFixed(1)}, at top ${turnRadius(top).toFixed(1)})`);
-ok(radius > 9 && radius < 40, "turning radius is large but not absurd", radius.toFixed(1));
+ok(radius > 3.5 && radius < 10, "turning radius is tight but a boat's", radius.toFixed(1));
 ok(r.maxSide > 0.5, "the hull slides in turns (side velocity builds up)", r.maxSide.toFixed(2));
 // Drift bleeds off: let go of the rudder after a hard turn; the side velocity falls to near nothing within a few seconds.
 const d = run(3, tt => ({ throttle: 1, steer: tt < 1.5 ? 1 : 0 }));

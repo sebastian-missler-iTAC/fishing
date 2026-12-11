@@ -1,5 +1,5 @@
 // Boat driving: the car model of vehicleDrive.js (W throttle, S brake and reverse, A/D steer, heading-based) with water in it:
-// slow acceleration, water drag, a large turning radius and a hull that slides (the sideways part of the velocity bleeds off slowly).
+// a quick but soft start, water drag, a short glide and a hull that slides a little (the sideways part of the velocity bleeds off).
 // Pure: no DOM, no Three.js, no world. The caller supplies a `blocked` test (js/game/boat.js wires the sea in).
 //
 // ride = { speed (signed, along the heading), side (sideways, + = to the boat's right), steer (-1..1, the rudder), vx, vz (world velocity) }.
@@ -7,20 +7,22 @@
 // Tuning: BOAT_DRIVE below, numbers explained in docs/boat.md. Turn radius R = wheelBase / tan(rudder angle); the rudder bites less at speed.
 
 export const BOAT_DRIVE = {
-  top: 9,            // u/s, full throttle on flat water (the bike does 7.5, the truck 5)
-  reverseShare: 0.35, // reverse cap as a share of the top speed
-  accel: 3.0,        // u/s^2 from rest; shrinks to a quarter at the top speed
-  coast: 0.35,       // u/s^2 of constant water drag with the throttle off ...
-  drag: 0.26,        // ... plus this per u/s of speed (a boat glides for about six seconds)
-  brake: 5.2,        // u/s^2 when the throttle is pressed against the motion
-  grip: 0.9,         // 1/s: how fast the sideways velocity bleeds off (a car is ~infinite; low = more drift)
-  wheelBase: 3.2,    // rudder arm: turn radius at low speed is wheelBase / tan(maxAngle) = 6.5 u
-  maxAngle: 0.46,
-  speedSteer: 1.8,   // the rudder angle shrinks by 1 / (1 + speedSteer * (speed / top)^2): turn radius at top speed about 19 u
-  steerRate: 2.4,    // rudder swing 1/s
-  centreRate: 1.7,   // rudder return when the keys are released
-  yawLag: 3.2,       // 1/s: the bow follows the rudder with a little delay
-  propWash: 1.1,     // turning needs flow over the rudder: at least this much "speed" while the throttle is held
+  top: 9,            // u/s, full throttle on flat water (the bike does 10.4, the truck 14.6)
+  reverseShare: 0.4, // reverse cap as a share of the top speed
+  kick: 0.3,         // the boat jumps to this share of the top speed the moment the throttle goes down (arcade start)
+  accel: 5.4,        // u/s^2 after the kick; shrinks by `taper` at the top speed (90% of the top after about 1.6 s)
+  taper: 0.6,
+  coast: 2.5,        // u/s^2 of constant water drag with the throttle off ...
+  drag: 1.1,         // ... plus this per u/s of speed (a short glide of about 1.5 s)
+  brake: 14,         // u/s^2 when the throttle is pressed against the motion (stops from the top in about 0.65 s)
+  grip: 1.8,         // 1/s: how fast the sideways velocity bleeds off (a car is ~infinite; low = more drift)
+  wheelBase: 2.6,    // rudder arm: turn radius at low speed is wheelBase / tan(maxAngle) = 4.2 u
+  maxAngle: 0.55,
+  speedSteer: 0.3,   // the rudder angle shrinks by 1 / (1 + speedSteer * (speed / top)^2): turn radius at top speed about 5.8 u
+  steerRate: 7,      // rudder swing 1/s (full over in ~0.15 s)
+  centreRate: 10,    // rudder return when the keys are released
+  yawLag: 8,         // 1/s: the bow follows the rudder with a little delay
+  propWash: 1.6,     // turning needs flow over the rudder: at least this much "speed" while the throttle is held
 };
 
 const SUBSTEP = 0.4;
@@ -61,7 +63,11 @@ export function updateRide(pose, ride, input, dt, top = BOAT_DRIVE.top) {
     const target = t >= 0 ? top * t : top * p.reverseShare * t;
     if (t === 0) vf = approach(vf, 0, (p.coast + p.drag * Math.abs(vf)) * dt);
     else if (vf * target < 0) vf = approach(vf, 0, p.brake * dt);
-    else if (Math.abs(target) > Math.abs(vf)) vf = approach(vf, target, p.accel * (1 - 0.75 * Math.min(1, Math.abs(vf) / top)) * dt);
+    else if (Math.abs(target) > Math.abs(vf)) {
+      // The kick: from (almost) rest jump to a share of the top speed, then accelerate with a taper.
+      const from = Math.max(Math.abs(vf), Math.min(Math.abs(target), top * p.kick));
+      vf = approach(Math.sign(target) * from, target, p.accel * (1 - p.taper * Math.min(1, from / top)) * dt);
+    }
     else vf = approach(vf, target, (p.coast + p.drag * Math.abs(vf)) * dt * 1.4);
     vs = approach(vs, 0, Math.abs(vs) * (1 - Math.exp(-p.grip * dt)) + 0.02 * dt);
   }
