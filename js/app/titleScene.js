@@ -12,8 +12,11 @@ const DRIFT_S = 70;        // seconds for one slow sway of the camera
 const YAW = 0.085;         // radians of orbit to each side (about 5 degrees)
 const SLIDE = 2.4;         // world units of sideways drift to each side
 const TIME_SPEED = 1;      // game clock speed while the title shows: real time, so the villagers' feet match their ground speed
-const LAST_LIGHT = 0.745;  // the clock wraps back to the spot's hour here, before the evening turns dark (it never stops: a stopped
-                           // clock froze the villagers' poses while their walk animation kept going, so they walked in place)
+const LAST_LIGHT = 0.745;  // the villagers' clock starts over here (it never stops: a stopped clock froze their poses while their walk
+                           // animation kept going, so they walked in place). The light does not follow this clock: it stays at the spot's
+                           // hour with a slow breath (`lightMs`), so the only thing that restarts is the people, behind the painted still
+const LIGHT_SWAY = 0.012;  // fraction of a day the light breathes to each side (the same period as the camera, so it loops seamlessly)
+const VEIL_S = 1.0;        // the painted still covers the world this long (its fade is 0.8 s) while the villagers' clock restarts
 const VISIT_KEY = "driftwood-cove-title-visit";
 
 // Each spot: the hour (`f`, fraction of the day), the view height relative to the game's (`zoom`), where the camera looks (`focus`) and
@@ -39,7 +42,8 @@ export function createTitleScene({ game, renderer, syncProjects }) {
   const query = new URLSearchParams(location.search);
   const wanted = query.get("titlespot"); // tests: pin a spot
   let spot = SPOTS[0], visit = 0, failed = query.has("nolive"), shown = false;
-  const camera = { x: 0, y: 0, z: 0, yaw: 0, slide: 0, lift: 0 }; // reused every frame
+  const camera = { x: 0, y: 0, z: 0, yaw: 0, slide: 0, lift: 0, lightMs: 0 }; // reused every frame
+  let veil = 0; // seconds the painted still still covers the world while the clock restarts (0 = the live world shows)
 
   // A different spot on each visit (the counter lives in the browser; without storage it is random).
   try { visit = (Number(localStorage.getItem(VISIT_KEY)) || 0) + 1; localStorage.setItem(VISIT_KEY, String(visit)); } catch { visit = Math.floor(Math.random() * 1000); }
@@ -54,15 +58,22 @@ export function createTitleScene({ game, renderer, syncProjects }) {
     state.projects = { forestPier: { ...STILL }, lighthouse: { ...STILL } };
     Object.assign(state.player, spot.player, { area: "land" });
     state.timeMs = Math.floor(spot.f * DAY_LENGTH_MS);
+    veil = 0;
     syncProjects();
   }
 
   /** Once per drawn title frame: the slow clock, the wide view and the drifting camera for `renderer.render({ title })`. */
   function frame(dt, elapsed) {
-    advanceTime(state, dt * 1000 * TIME_SPEED);
-    if (dayFraction(state.timeMs) >= LAST_LIGHT) state.timeMs = Math.floor(spot.f * DAY_LENGTH_MS); // the villagers re-seat for the new hour (a time jump)
+    if (veil > 0) { // the still covers the world: restart the villagers' clock unseen, then let the live world fade back in
+      veil -= dt;
+      if (veil <= 0) { state.timeMs = Math.floor(spot.f * DAY_LENGTH_MS); shown = false; }
+    } else {
+      advanceTime(state, dt * 1000 * TIME_SPEED);
+      if (dayFraction(state.timeMs) >= LAST_LIGHT) { veil = VEIL_S; screen?.classList.remove("live"); shown = true; } // `drawn()` brings the live world back
+    }
     renderer.setTitleView(spot.zoom);
     const phase = reduced ? 0 : Math.sin((elapsed / DRIFT_S) * Math.PI * 2);
+    camera.lightMs = Math.floor((spot.f + phase * LIGHT_SWAY) * DAY_LENGTH_MS);
     camera.x = spot.focus.x; camera.y = spot.focus.y; camera.z = spot.focus.z;
     camera.yaw = phase * YAW; camera.slide = spot.shift + phase * SLIDE; camera.lift = spot.lift;
     return camera;

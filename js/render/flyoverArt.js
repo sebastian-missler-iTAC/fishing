@@ -150,19 +150,6 @@ export const ART = {
     },
   },
   // --- Rare surprises ------------------------------------------------------------------------------------------------
-  lantern: {
-    init(e, W, H) { e.x0 = (Math.random() < 0.5 ? rnd(0.12, 0.32) : rnd(0.68, 0.88)) * W; e.vx = rnd(-5, 5); e.y0 = H * 1.05; e.vy = -(H * 1.2) / e.dur; e.n = 1 + ((Math.random() * 3) | 0); e.pf = 0.6; },
-    draw(c, e, W, H) {
-      for (let i = 0; i < e.n; i++) {
-        const tt = e.t - i * 2.2; if (tt < 0) continue;
-        const x = e.x0 + i * 46 + e.vx * tt + sin(tt * 0.8 + i) * 12 + e.ox, y = e.y0 + e.vy * tt * (1 - i * 0.07) + e.oy, s = 11 * e.sc;
-        c.globalCompositeOperation = "lighter"; glow(c, x, y, s * 1.4, "255,170,70", 0.45); c.globalCompositeOperation = "source-over";
-        c.fillStyle = "#f2a64a"; c.beginPath(); c.roundRect(x - s * 0.7, y - s, s * 1.4, s * 1.8, s * 0.4); c.fill();
-        c.fillStyle = "#ffe29a"; c.beginPath(); c.roundRect(x - s * 0.4, y - s * 0.7, s * 0.8, s * 1.3, s * 0.3); c.fill();
-        c.fillStyle = "#8a4b2c"; c.fillRect(x - s * 0.7, y - s, s * 1.4, 2); c.fillRect(x - s * 0.7, y + s * 0.8 - 2, s * 1.4, 2);
-      }
-    },
-  },
   kite: {
     // A boy strolls slowly in the lower view with his kite on a line above him: it sways in place, never crosses the screen.
     init(e, W, H) {

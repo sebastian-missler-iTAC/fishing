@@ -33,7 +33,6 @@ export const FLYOVERS = [
   // Place
   { id: "fallingLeaves", layer: "mid", buckets: LIGHT, weather: ["clear", "fog"], biomes: ["forest"], weight: 4, dur: [18, 26] },
   // Rare surprises (about one event in six)
-  { id: "lantern", layer: "mid", rare: true, buckets: ["dusk", "night"], weather: CALM, weight: 1, dur: [22, 30] },
   // The kite is a boy strolling in the lower view with the kite tethered above him (he never crosses the screen, see flyoverArt.js).
   { id: "kite", layer: "mid", rare: true, buckets: ["day"], weather: CALM, biomes: ["meadow", "village", "beach", "mountain"], weight: 1, dur: [18, 24] },
   { id: "flyingFish", layer: "near", rare: true, buckets: ["day", "dusk"], weather: CALM, water: ["lake", "sea", "river"], weight: 1, dur: [2.4, 3] },

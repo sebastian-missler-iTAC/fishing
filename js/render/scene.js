@@ -1390,9 +1390,9 @@ export function createRenderer(canvas) {
     });
 
     // Lighting from time of day (also drives day/night critters)
-    const lamps = applyLighting(dayFraction(state.timeMs));
+    const lamps = applyLighting(dayFraction(title?.lightMs ?? state.timeMs));
     {
-      const b = Math.floor(dayFraction(state.timeMs) * 4) % 4, p = bucketProgress(state.timeMs);
+      const b = Math.floor(dayFraction(title?.lightMs ?? state.timeMs) * 4) % 4, p = bucketProgress(title?.lightMs ?? state.timeMs);
       const k = p > 1 - SUN_BLEND ? THREE.MathUtils.smoothstep(p, 1 - SUN_BLEND, 1) : 0;
       sunDir.copy(SUN_DIRS[b]).lerp(SUN_DIRS[(b + 1) % 4], k);
     }
