@@ -191,19 +191,31 @@ export const ART = {
     },
   },
   kite: {
-    init(e, W, H) { cross(e, W, rnd(0.18, 0.4) * H, 80, rnd(-3, 3)); },
+    // A boy strolls slowly in the lower view with his kite on a line above him: it sways in place, never crosses the screen.
+    init(e, W, H) {
+      e.x0 = (Math.random() < 0.5 ? rnd(0.12, 0.3) : rnd(0.7, 0.88)) * W; e.y0 = H * rnd(0.68, 0.76);
+      e.vx = e.dir * rnd(3, 5); e.vy = 0; e.pf = 0.9; e.fade = 0.08; // he is on the ground: he shifts with the player's steps like the world
+    },
     draw(c, e, W, H) {
-      const s = 22 * e.sc, x = e.x, y = e.y + sin(e.t * 0.9) * 9, tilt = sin(e.t * 1.1) * 0.25;
-      c.strokeStyle = "rgba(80,60,40,.55)"; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y + s * 1.5);
-      c.quadraticCurveTo(x - e.dir * 40, y + (H - y) * 0.55, x - e.dir * 120, H + 20); c.stroke();
-      c.save(); c.translate(x, y); c.rotate(tilt);
-      c.fillStyle = "#d2552f"; c.beginPath(); c.moveTo(0, -s * 1.3); c.lineTo(s * 0.85, 0); c.lineTo(0, s * 1.5); c.lineTo(-s * 0.85, 0); c.closePath(); c.fill();
-      c.fillStyle = "#f2d49b"; c.beginPath(); c.moveTo(0, -s * 1.3); c.lineTo(s * 0.85, 0); c.lineTo(0, 0); c.closePath(); c.fill();
-      c.beginPath(); c.moveTo(0, s * 0.02); c.lineTo(-s * 0.85, 0); c.lineTo(0, s * 1.5); c.closePath(); c.fill();
-      c.strokeStyle = "#8a4b2c"; c.lineWidth = 1.3; c.beginPath(); c.moveTo(0, s * 1.5);
-      for (let k = 1; k <= 5; k++) c.lineTo(sin(e.t * 3 - k * 1.2) * s * 0.5, s * 1.5 + k * s * 0.55);
+      const s = e.sc, x = e.x, y = e.y, d = e.dir, step = sin(e.t * 3.2); // y = his feet
+      const hx = x + d * 7 * s, hy = y - 31 * s; // the hand holding the line
+      const kx = x + d * (46 * s + sin(e.t * 0.55) * 14 * s), ky = y - (H * 0.3 + 12 * s) + sin(e.t * 0.9) * 8 * s, tilt = (kx - x) * 0.004 + sin(e.t * 1.1) * 0.12, ks = 17 * s;
+      const bx = kx - sin(tilt) * ks * 1.5, by = ky + cos(tilt) * ks * 1.5; // the bridle point at the kite's lower tip
+      c.strokeStyle = "rgba(70,52,36,.75)"; c.lineWidth = 1; c.beginPath(); c.moveTo(hx, hy);
+      c.quadraticCurveTo((hx + bx) / 2 - d * 6 * s, (hy + by) / 2 + 10 * s, bx, by); c.stroke(); // the line sags a little
+      c.fillStyle = "#3c3a52"; c.fillRect(x - 3.2 * s + step * 2 * s, y - 13 * s, 3 * s, 13 * s); c.fillRect(x + 0.4 * s - step * 2 * s, y - 13 * s, 3 * s, 13 * s); // legs
+      c.fillStyle = "#4a7fa6"; c.beginPath(); c.roundRect(x - 5 * s, y - 29 * s, 10 * s, 17 * s, 3 * s); c.fill(); // jumper
+      c.strokeStyle = "#4a7fa6"; c.lineWidth = 3 * s; c.lineCap = "round"; c.beginPath(); c.moveTo(x + d * 3 * s, y - 27 * s); c.lineTo(hx, hy); c.stroke(); c.lineCap = "butt"; // the raised arm
+      c.fillStyle = "#f0c9a0"; c.beginPath(); c.arc(x, y - 35 * s, 5.2 * s, 0, TAU); c.fill(); // head
+      c.fillStyle = "#7a4a2a"; c.beginPath(); c.arc(x - d * 0.8 * s, y - 37 * s, 5.4 * s, PI, TAU); c.fill(); // hair
+      c.save(); c.translate(kx, ky); c.rotate(tilt);
+      c.fillStyle = "#d2552f"; c.beginPath(); c.moveTo(0, -ks * 1.3); c.lineTo(ks * 0.85, 0); c.lineTo(0, ks * 1.5); c.lineTo(-ks * 0.85, 0); c.closePath(); c.fill();
+      c.fillStyle = "#f2d49b"; c.beginPath(); c.moveTo(0, -ks * 1.3); c.lineTo(ks * 0.85, 0); c.lineTo(0, 0); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(0, ks * 0.02); c.lineTo(-ks * 0.85, 0); c.lineTo(0, ks * 1.5); c.closePath(); c.fill();
+      c.strokeStyle = "#8a4b2c"; c.lineWidth = 1.3; c.beginPath(); c.moveTo(0, ks * 1.5);
+      for (let k = 1; k <= 5; k++) c.lineTo(sin(e.t * 2.4 - k * 1.2) * ks * 0.5, ks * 1.5 + k * ks * 0.55);
       c.stroke();
-      c.fillStyle = "#e2ad3c"; for (let k = 2; k <= 5; k += 1.5) { c.beginPath(); c.arc(sin(e.t * 3 - k * 1.2) * s * 0.5, s * 1.5 + k * s * 0.55, 2.4, 0, TAU); c.fill(); }
+      c.fillStyle = "#e2ad3c"; for (let k = 2; k <= 5; k += 1.5) { c.beginPath(); c.arc(sin(e.t * 2.4 - k * 1.2) * ks * 0.5, ks * 1.5 + k * ks * 0.55, 2.4, 0, TAU); c.fill(); }
       c.restore();
     },
   },
