@@ -767,11 +767,13 @@ export const GEAR_LABELS = { rod: "Rod", reel: "Reel", line: "Line" };
 // Leveling: XP from catches, orders and first finds. XP needed from level L to L+1 grows with the level
 // (see skills.xpToNext), so levels come quickly at the lake and slow down to one every hour or so at the end.
 // One skill point per level gained plus a bonus point on every fifth level (SKILL_BONUS_EVERY), so the bigger tree (four
-// branches) is not out of reach: 23 points at level 20, 29 at 25 and 41 at the cap (a bonus point every fifth level).
+// branches) is not out of reach: 23 points at level 20 and 54 at the cap, which buys every rank (a bonus point every fifth level, two points per level from level 23).
 // Levels 1-12 follow the quadratic base curve (the first hours are as quick as ever); above level 12 every step is stretched
 // by up to +33% (full at level 32), so the cap of 35 lands around 28 hours of play (docs/balance.md). XP per catch depends on the place, not the price.
 export const LEVEL_CAP = 35;
 export const SKILL_BONUS_EVERY = 5;
+// Late bonus: from this level on every level also gives a second point, so the cap (35) affords every rank of every branch (54, skills-check).
+export const SKILL_BONUS_LATE_FROM = 23;
 export const LEVEL_XP = { base: 150, perLevel: 80, perLevelSq: 6, stretchFrom: 12, stretchSpan: 20, stretchMax: 0.33 };
 export const LOCATION_XP = { lake: 5, forestLake: 6, river: 8, forestRiver: 10, mountainLake: 12, sea: 14, offshore: 19, trench: 26, mine: 12 };
 export const RARITY_XP = { common: 1, rare: 2.5, legendary: 6 };
